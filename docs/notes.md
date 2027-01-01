@@ -1,0 +1,41 @@
+# Notes
+
+What the code cannot say by itself: reasons, measured numbers and traps. Each larger part has its own page in this folder.
+
+## Loop and time
+
+The rules run 60 steps a second of real time. Each step advances the world by `STEP * world.scale`. In stopped time the world runs at 0.16 and the player at 0.62. A full charge lasts 6 seconds and refills in 28, faster with kills.
+
+Real bullet speeds are useless for dodging even at 0.16, so in stopped time enemy rounds are slowed further (about 23 m/s on screen) and the player's own rounds are sped up (about 170 m/s) to stay responsive.
+
+## Ballistics
+
+Every round is a projectile with gravity, swept each step against boxes, bodies, panes and tanks. The player's rounds start at the eye so that they land under the crosshair; the view blends them in from the muzzle over the first 25 m. Bodies are seven capsules, fitted to the joints measured on the animated soldiers in both motion sets. The head sits at 1.61 m standing and 1.07 m crouched, and sinks 6 cm at a run. The player's rounds get 15% larger targets. Each kill returns 40% of a magazine to every reserve. Impacts on the head and torso are drawn at the rendered joint.
+
+## Bullet camera
+
+When the player fires, the path is traced ahead. If the round will kill and the shot is notable, the round is guided to its target and time is scaled so the flight takes 1.5 to 2.6 seconds. At most one every 22 seconds.
+
+In flight the drawn round is eased from the capsule onto the rendered joint. After impact the world eases from 0.25 to 0.8 speed over 2.1 seconds, about 1.2 seconds of animation. An earlier version showed only 0.36 seconds and the target barely moved. The camera follows the rendered chest, since a falling body can travel two metres.
+
+## Collision and navigation
+
+The level is a list of boxes turned about y, bucketed in a 4 m grid. Navigation is a 0.5 m grid with up to four floors per cell, built at load. Only the largest connected area is used, and spawns and spots are snapped onto it.
+
+## Bots
+
+Bots look for targets four to six times a second. At most two prefer the player at once. Their aim error shrinks with each shot in an engagement. Damage against the player is reduced so that a newcomer survives the first contact. Before the player arrives, bots prefer the axis of the opening view, so the first fight is in front of them. After dying the player returns to a roam spot about 40 m from the nearest enemy, out of sight where possible. Left alone, eleven bots score about 13 kills a minute in the town.
+
+Up to eight bodies stay on the ground for 30 seconds after their owner respawns.
+
+## Staged takes
+
+`src/game/takes.ts` scripts short scenes for captures. `node tools/rehearse.ts` plays them without graphics and prints when each kill, blast and camera happens. Positions are chosen for this town and fall back to any clear line on another level.
+
+## Performance
+
+On an NVIDIA A10G at 1280 x 720 with 4x MSAA, a whole frame including simulation takes 6 to 12 ms (median), with 120 to 220 draw calls and 2 to 3.3 million triangles across the shadow, reflection and main passes. `stillfall.cost()` measures it under `?debug`.
+
+## Hosting
+
+`window.stillfallHost` lets a hosting page fix the seed and listen for match events. See `src/game/host.ts`.

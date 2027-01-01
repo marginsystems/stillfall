@@ -1,0 +1,503 @@
+import { eyeOf, GRAVITY, gunOf, muzzleOf, partAt, rayBody } from './body.ts'
+import { cast, clear, rayCylinder, rayPane } from './collide.ts'
+import type { Part, WeaponId } from './kinds.ts'
+import type { Vec3 } from './level.ts'
+import { between, rand } from './random.ts'
+import type { Actor, Bullet, Cause, Kill, World } from './types.ts'
+import { add, clamp, copy, dist, dot, heading, len, norm, scale, sub, up } from './vec.ts'
+import { PART_SCALE, WEAPONS } from './weapons.ts'
+
+export const actorById = (w: World, id: number): Actor | undefined => w.actors.find((a) => a.id === id)
+
+function award(w: World, points: number, label: string): void {
+  w.points += points
+  w.events.push({ type: 'score', points, label })
+}
+
+export function damageOf(w: World, b: Bullet, by: Actor | undefined, victim: Actor, part: Part): number {
+  const base = WEAPONS[b.weapon].damage
+  if (victim.kind === 'warden') {
+    const k = part === 'pack' ? 3 : part === 'head' ? 1.3 : 0.45
+    return base * k * (by?.human ? 1 : 0.25)
+  }
+  let dmg = base * PART_SCALE[part]
+  if (by?.human) return b.weapon === 'sniper' && (part === 'chest' || part === 'gut') ? Math.max(dmg, 130) : dmg
+  if (victim.human) {
+    dmg = b.weapon === 'sniper' ? 38 : b.weapon === 'heavy' ? 6 : 9
+    return dmg * (part === 'head' ? 1.3 : 1)
+  }
+  return b.weapon === 'sniper' ? 80 : b.weapon === 'heavy' ? 14 : 22 * Math.min(1.5, PART_SCALE[part])
+}
+
+function scatter(w: World, dir: Vec3, spread: number): Vec3 {
+  if (spread <= 0) return dir
+  const a = rand(w) * Math.PI * 2
+  const r = Math.sqrt(rand(w)) * spread
+  const side = norm([dir[2], 0, -dir[0]])
+  const lift: Vec3 = [
+    side[1] * dir[2] - side[2] * dir[1],
+    side[2] * dir[0] - side[0] * dir[2],
+    side[0] * dir[1] - side[1] * dir[0],
+  ]
+  return norm(add(add(dir, side, Math.cos(a) * r), lift, Math.sin(a) * r))
+}
+
+export function launch(w: World, a: Actor, dir: Vec3, spread: number): Bullet {
+  const gun = gunOf(a)
+  const spec = WEAPONS[gun.id]
+  const d = scatter(w, dir, spread)
+  const eye = eyeOf(a)
+  const muzzle = muzzleOf(a)
+  const from = !a.human && clear(w.field, eye, muzzle) ? muzzle : eye
+  const b: Bullet = {
+    id: w.nextId++,
+    owner: a.id,
+    team: a.team,
+    weapon: gun.id,
+    pos: copy(from),
+    prev: copy(from),
+    vel: scale(d, spec.speed),
+    from: muzzle,
+    age: 0,
+    travelled: 0,
+    pierce: spec.pierce,
+    passed: -1,
+    glass: false,
+    scoped: a.aim > 0.8,
+    slowed: a.human && w.slowing,
+    hero: false,
+    whizzed: false,
+    dead: false,
+  }
+  gun.ammo--
+  w.bullets.push(b)
+  w.events.push({ type: 'shot', id: a.id, weapon: gun.id, at: muzzle, dir: d, bullet: b.id })
+  if (a.human) {
+    w.stats.shots++
+    consider(w, b)
+    hear(w, a)
+  }
+  return b
+}
+
+function hear(w: World, a: Actor): void {
+  for (const o of w.actors) {
+    if (o.human || !o.alive || o.team === a.team || o.brain.target >= 0) continue
+    if (dist(o.pos, a.pos) < 35 && rand(w) < 0.5) alert(o, a)
+  }
+}
+
+function alert(o: Actor, a: Actor): void {
+  if (o.human || !o.alive) return
+  const br = o.brain
+  if (br.target >= 0 && br.seen < 1.5) return
+  br.last = copy(a.pos)
+  if (br.mode === 'roam' || br.mode === 'hold') {
+    br.mode = 'hunt'
+    br.path = []
+    br.stay = 8
+    br.repath = 0
+  }
+}
+
+interface Trace {
+  victim: Actor | null
+  part: Part
+  t: number
+  glass: boolean
+}
+
+function trace(w: World, team: number, o: Vec3, d: Vec3, max: number, slack = 1): Trace {
+  const wall = cast(w.field, o, d, max)
+  let t = wall ? wall.t : max
+  let victim: Actor | null = null
+  let part: Part = 'chest'
+  for (const a of w.actors) {
+    if (!a.alive || a.team === team) continue
+    const h = rayBody(a, o, d, t, slack)
+    if (h) {
+      t = h.t
+      victim = a
+      part = h.part
+    }
+  }
+  let glass = false
+  w.level.panes.forEach((p, i) => {
+    if (w.panes[i] === 0 && rayPane(p, o, d, t) >= 0) glass = true
+  })
+  return { victim, part, t, glass }
+}
+
+function consider(w: World, b: Bullet): void {
+  if (!w.rules.cinema || w.cinema) return
+  const d = norm(b.vel)
+  const hit = trace(w, b.team, b.pos, d, 250, 1.15)
+  const v = hit.victim
+  if (!v) return
+  const lethal = damageOf(w, b, w.player, v, hit.part) >= v.health
+  if (!lethal) return
+  const ready = w.cinemaAt < 0 || w.real - w.cinemaAt > w.rules.cinemaGap
+  const worthy =
+    v.kind === 'warden' ||
+    (b.weapon === 'sniper' && hit.t > 18 && (hit.part === 'head' || hit.glass || hit.t > 40 || w.cinemaAt < 0)) ||
+    (b.slowed && hit.part === 'head' && hit.t > 8)
+  if (!w.forceCinema && !(ready && worthy)) return
+  w.forceCinema = false
+  b.hero = true
+  w.cinemaAt = w.real
+  w.cinema = {
+    bullet: b.id,
+    target: v.id,
+    phase: 'fly',
+    t: 0,
+    total: clamp(1.3 + hit.t / 60, 1.5, 2.6),
+    length: hit.t,
+    at: add(b.pos, d, hit.t),
+    dir: d,
+    from: copy(b.pos),
+    part: hit.part,
+  }
+  w.events.push({ type: 'cinema', on: true })
+}
+
+export function endCinema(w: World): void {
+  if (!w.cinema) return
+  w.cinema = null
+  w.cinemaAt = w.real
+  w.player.shield = Math.max(w.player.shield, 0.6)
+  w.events.push({ type: 'cinema', on: false })
+}
+
+export function hurt(
+  w: World,
+  v: Actor,
+  by: Actor | undefined,
+  dmg: number,
+  part: Part,
+  at: Vec3,
+  dir: Vec3,
+  cause: Cause,
+  b?: Bullet,
+): void {
+  if (!v.alive || v.shield > 0) return
+  if (v.human && (w.rules.god || w.cinema)) dmg = w.rules.god ? Math.min(dmg, Math.max(0, v.health - 35)) : 0
+  if (v.human && w.cinema) return
+  v.health -= dmg
+  v.hurtAgo = 0
+  const killed = v.health <= 0
+  if (by?.human) {
+    w.stats.hits++
+    if (part === 'head') w.stats.heads++
+  }
+  w.events.push({ type: 'hit', id: v.id, by: by?.id ?? -1, part, at, dir, damage: dmg, killed })
+  if (!killed) {
+    if (by && !v.human) {
+      alert(v, by)
+      if (v.brain.target < 0) {
+        v.brain.target = by.id
+        v.brain.seen = 0.5
+        v.brain.react = 0.35
+        v.brain.last = copy(by.pos)
+      }
+    }
+    return
+  }
+  v.alive = false
+  v.health = 0
+  v.deadFor = 0
+  v.deaths++
+  v.streak = 0
+  v.reload = -1
+  v.cycle = -1
+  const force = cause === 'blast' ? 5 : WEAPONS[cause].force
+  w.events.push({ type: 'death', id: v.id, part, dir, force })
+  if (v.human && w.slowing) {
+    w.slowing = false
+    w.events.push({ type: 'slow', on: false })
+  }
+  const killer = by ?? v
+  const kill: Kill = {
+    by: killer.id,
+    victim: v.id,
+    byName: killer.name,
+    victimName: v.name,
+    byTeam: killer.team,
+    victimTeam: v.team,
+    cause,
+    head: part === 'head',
+    distance: Math.round(dist(killer.pos, v.pos)),
+    glass: b?.glass ?? false,
+    slowed: b?.slowed ?? false,
+  }
+  if (killer !== v) {
+    killer.kills++
+    killer.streak++
+    w.score[killer.team] += v.kind === 'warden' ? 5 : 1
+  }
+  w.feed.push(kill)
+  if (w.feed.length > 8) w.feed.shift()
+  w.events.push({ type: 'kill', kill })
+  if (v.kind === 'warden') {
+    w.boss = 'down'
+    award(w, 1500, 'Warden down')
+  }
+  if (killer.human && v !== killer) reward(w, kill, v)
+}
+
+function reward(w: World, k: Kill, v: Actor): void {
+  const p = w.player
+  w.charge = Math.min(1, w.charge + (k.head ? 0.4 : 0.28))
+  for (const g of p.guns) g.reserve = Math.min(WEAPONS[g.id].reserve, g.reserve + Math.ceil(WEAPONS[g.id].mag * 0.4))
+  w.stats.longest = Math.max(w.stats.longest, k.distance)
+  w.stats.best = Math.max(w.stats.best, p.streak)
+  w.multi = w.real - w.multiAt < 5 ? w.multi + 1 : 1
+  w.multiAt = w.real
+  if (v.kind !== 'warden') award(w, 100, 'Kill')
+  if (k.head) award(w, 50, 'Headshot')
+  if (k.distance >= 50) award(w, 25 + Math.round(k.distance / 2), `Long shot ${k.distance} m`)
+  if (k.glass) award(w, 50, 'Through glass')
+  if (k.slowed) award(w, 50, 'In stopped time')
+  if (k.cause === 'blast') award(w, 75, 'Blown away')
+  if (w.multi === 2) award(w, 100, 'Double kill')
+  if (w.multi === 3) award(w, 150, 'Triple kill')
+  if (w.multi >= 4) award(w, 200, 'Rampage')
+}
+
+function breakPane(w: World, i: number, at: Vec3, dir: Vec3): void {
+  if (w.panes[i] !== 0) return
+  w.panes[i] = 75
+  w.events.push({ type: 'shatter', pane: i, at, dir })
+}
+
+const BLAST = 7.5
+
+export function explode(w: World, i: number): void {
+  const h = w.level.hazards[i]
+  const s = w.hazards[i]
+  s.health = 0
+  s.fuse = -1
+  s.back = 60
+  const at = up(h.at, h.h * 0.6)
+  w.events.push({ type: 'explode', at, radius: BLAST, hazard: i })
+  const by = actorById(w, s.by)
+  for (const a of w.actors) {
+    if (!a.alive) continue
+    const c = partAt(a, 'chest')
+    const d = dist(at, c)
+    if (d > BLAST || !clear(w.field, at, c)) continue
+    if (by && a.team === by.team && a !== by) continue
+    let dmg = 220 * (1 - d / BLAST) + 20
+    if (a.human) dmg *= 0.4
+    if (a.kind === 'warden') dmg *= 1.5
+    hurt(w, a, by, dmg, 'chest', c, norm(sub(c, at)), 'blast')
+  }
+  w.level.panes.forEach((p, k) => {
+    if (dist(p.c, at) < BLAST * 1.4) breakPane(w, k, p.c, norm(sub(p.c, at)))
+  })
+  w.level.hazards.forEach((o, k) => {
+    const t = w.hazards[k]
+    if (k !== i && t.health > 0 && t.fuse < 0 && dist(o.at, h.at) < BLAST) {
+      t.fuse = between(w, 0.15, 0.4)
+      t.by = s.by
+    }
+  })
+}
+
+export function stepHazards(w: World, dt: number): void {
+  w.hazards.forEach((s, i) => {
+    if (s.fuse >= 0) {
+      s.fuse -= dt
+      if (s.fuse < 0) explode(w, i)
+    } else if (s.health <= 0) {
+      s.back -= dt
+      if (s.back <= 0 && dist(w.player.pos, w.level.hazards[i].at) > 25) {
+        s.health = 40
+        w.events.push({ type: 'restore', what: 'hazard', index: i })
+      }
+    }
+  })
+  for (let i = 0; i < w.panes.length; i++) {
+    if (w.panes[i] <= 0) continue
+    w.panes[i] -= dt
+    if (w.panes[i] <= 0) {
+      if (dist(w.player.pos, w.level.panes[i].c) > 30) {
+        w.panes[i] = 0
+        w.events.push({ type: 'restore', what: 'pane', index: i })
+      } else w.panes[i] = 5
+    }
+  }
+}
+
+export function bulletRate(w: World, b: Bullet): number {
+  if (w.cinema || w.slow <= 0) return 1
+  const own = b.owner === w.player.id
+  return 1 + ((own ? 2.2 : 0.3) - 1) * w.slow
+}
+
+function guide(w: World, b: Bullet): void {
+  const c = w.cinema
+  if (!c || c.bullet !== b.id) return
+  const v = actorById(w, c.target)
+  if (!v || !v.alive) return
+  const to = partAt(v, c.part)
+  c.at = to
+  b.vel = scale(norm(sub(to, b.pos)), len(b.vel))
+}
+
+function clash(w: World, b: Bullet, d: Vec3, l: number): boolean {
+  for (const o of w.bullets) {
+    if (o.dead || o.team === b.team) continue
+    const rel = sub(o.pos, b.pos)
+    const t = clamp(dot(rel, d), 0, l)
+    if (dist(add(b.pos, d, t), o.pos) < 0.3) {
+      o.dead = b.dead = true
+      w.stats.clashes++
+      w.events.push({ type: 'clash', at: copy(o.pos) })
+      award(w, 250, 'Round intercepted')
+      w.charge = Math.min(1, w.charge + 0.3)
+      return true
+    }
+  }
+  return false
+}
+
+function fly(w: World, b: Bullet, dt: number): void {
+  b.prev = copy(b.pos)
+  b.age += dt
+  if (b.hero) guide(w, b)
+  else b.vel[1] -= GRAVITY * dt
+  const speed = len(b.vel)
+  const d = scale(b.vel, 1 / speed)
+  let l = speed * dt
+  const by = actorById(w, b.owner)
+  const own = by?.human ?? false
+  const spec = WEAPONS[b.weapon]
+  const wall = cast(w.field, b.pos, d, l)
+  if (wall) l = wall.t
+  let hazard = -1
+  w.level.hazards.forEach((h, i) => {
+    if (w.hazards[i].health <= 0) return
+    const t = rayCylinder(h.at, h.r, h.h, b.pos, d, l)
+    if (t >= 0) {
+      l = t
+      hazard = i
+    }
+  })
+  let victim: Actor | null = null
+  let part: Part = 'chest'
+  for (const a of w.actors) {
+    if (!a.alive || a.team === b.team || a.id === b.passed) continue
+    const h = rayBody(a, b.pos, d, l, own ? 1.15 : 1)
+    if (h) {
+      l = h.t
+      victim = a
+      part = h.part
+    }
+  }
+  if (own && w.slow > 0.3 && !w.rules.noClash && clash(w, b, d, l)) return
+  for (let i = 0; i < w.panes.length; i++) {
+    if (w.panes[i] !== 0) continue
+    const t = rayPane(w.level.panes[i], b.pos, d, l)
+    if (t >= 0) {
+      breakPane(w, i, add(b.pos, d, t), d)
+      b.glass = true
+    }
+  }
+  const p = w.player
+  if (!own && !b.whizzed && b.team !== p.team && p.alive) {
+    const e = eyeOf(p)
+    const t = clamp(dot(sub(e, b.pos), d), 0, l)
+    const near = add(b.pos, d, t)
+    if (victim !== p && dist(near, e) < 2.2) {
+      b.whizzed = true
+      w.events.push({ type: 'whiz', at: near })
+    }
+  }
+  b.pos = add(b.pos, d, l)
+  b.travelled += l
+  if (victim) {
+    const v: Actor = victim
+    hurt(w, v, by, damageOf(w, b, by, v, part), part, copy(b.pos), d, b.weapon, b)
+    w.events.push({
+      type: 'impact',
+      at: copy(b.pos),
+      normal: scale(d, -1),
+      dir: d,
+      surface: v.kind === 'warden' && part !== 'pack' ? 'armor' : 'flesh',
+      power: spec.force,
+    })
+    if (b.hero) land(w, b)
+    if (b.pierce > 0 && !v.alive && !b.hero) {
+      b.pierce--
+      b.passed = v.id
+      b.vel = scale(b.vel, 0.7)
+    } else b.dead = true
+    return
+  }
+  if (hazard >= 0) {
+    const s = w.hazards[hazard]
+    w.events.push({
+      type: 'impact',
+      at: copy(b.pos),
+      normal: scale(d, -1),
+      dir: d,
+      surface: 'metal',
+      power: spec.force,
+    })
+    b.dead = true
+    if (own) {
+      s.health -= spec.damage
+      s.by = b.owner
+      if (s.health <= 0 && s.fuse < 0) {
+        s.health = 1
+        s.fuse = 0.05
+      }
+    }
+    if (b.hero) land(w, b)
+    return
+  }
+  if (wall) {
+    w.events.push({
+      type: 'impact',
+      at: copy(b.pos),
+      normal: wall.normal,
+      dir: d,
+      surface: wall.surface,
+      power: spec.force,
+    })
+    b.dead = true
+    if (b.hero) land(w, b)
+    return
+  }
+  if (b.travelled > 400 || b.age > 4) {
+    b.dead = true
+    if (b.hero) land(w, b)
+  }
+}
+
+function land(w: World, b: Bullet): void {
+  const c = w.cinema
+  if (!c || c.bullet !== b.id) return
+  c.phase = 'after'
+  c.t = 0
+  c.at = copy(b.pos)
+  c.dir = norm(b.vel)
+}
+
+export function stepBullets(w: World, dt: number): void {
+  for (const b of w.bullets) if (!b.dead) fly(w, b, dt * bulletRate(w, b))
+  if (w.bullets.some((b) => b.dead)) w.bullets = w.bullets.filter((b) => !b.dead)
+}
+
+export function aimDir(a: Actor): Vec3 {
+  return heading(a.yaw, a.pitch + a.recoil)
+}
+
+export function lead(from: Vec3, target: Actor, part: Part, weapon: WeaponId): Vec3 {
+  const speed = WEAPONS[weapon].speed
+  let to = partAt(target, part)
+  const t = dist(from, to) / speed
+  to = add(to, [target.vel[0], 0, target.vel[2]], t)
+  to[1] += 0.5 * GRAVITY * t * t
+  return norm(sub(to, from))
+}

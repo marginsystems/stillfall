@@ -1,0 +1,268 @@
+:root {
+  --ink: #f4f1ea;
+  --dim: rgba(244, 241, 234, 0.64);
+  --time: #8ff3ff;
+  --foe: #ff6a4d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0b0d10;
+  color: var(--ink);
+  font-family: 'Saira', 'Avenir Next Condensed', 'Arial Narrow', sans-serif;
+  font-stretch: 88%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+
+#hud {
+  pointer-events: none;
+  display: none;
+}
+
+body[data-screen='play'] #hud {
+  display: block;
+}
+
+body[data-screen='play'] {
+  cursor: none;
+}
+
+.screen {
+  position: fixed;
+  inset: 0;
+  display: none;
+}
+
+body[data-screen='load'] #load,
+body[data-screen='title'] #title,
+body[data-screen='pause'] #pause,
+body[data-screen='over'] #over {
+  display: flex;
+}
+
+#load {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 60% 40%, #2a2119 0%, #0b0d10 65%);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(48px, 9vw, 132px);
+  font-weight: 800;
+  font-stretch: 75%;
+  letter-spacing: 0.08em;
+  line-height: 0.95;
+}
+
+h2 {
+  margin: 0 0 24px;
+  font-size: clamp(36px, 5vw, 68px);
+  font-weight: 800;
+  font-stretch: 75%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.bar {
+  width: min(320px, 60vw);
+  height: 2px;
+  margin: 28px 0 14px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--time);
+  transition: width 0.3s;
+}
+
+#status {
+  margin: 0;
+  color: var(--dim);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 13px;
+  max-width: 70vw;
+  text-align: center;
+}
+
+.side {
+  align-items: center;
+  background: linear-gradient(90deg, rgba(8, 10, 12, 0.86) 0%, rgba(8, 10, 12, 0.55) 38%, rgba(8, 10, 12, 0) 70%);
+  animation: in 0.5s ease-out;
+}
+
+@keyframes in {
+  from {
+    opacity: 0;
+  }
+}
+
+.panel {
+  padding: 0 7vw;
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  color: var(--time);
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  font-size: 14px;
+}
+
+.lede {
+  margin: 20px 0 32px;
+  max-width: 440px;
+  font-size: 19px;
+  line-height: 1.45;
+  color: var(--dim);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  text-transform: uppercase;
+}
+
+.primary {
+  background: var(--ink);
+  color: #111;
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: 0.2em;
+  padding: 14px 44px 14px 48px;
+  clip-path: polygon(0 0, 100% 0, 100% 70%, calc(100% - 16px) 100%, 0 100%);
+  transition:
+    background 0.15s,
+    letter-spacing 0.2s;
+}
+
+.primary:hover,
+.primary:focus-visible {
+  background: var(--time);
+  outline: none;
+}
+
+.ghost {
+  margin-top: 18px;
+  background: none;
+  color: var(--dim);
+  letter-spacing: 0.16em;
+  padding: 8px 0;
+}
+
+.ghost:hover {
+  color: var(--ink);
+}
+
+.keys {
+  margin: 40px 0 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 10px 40px;
+  font-size: 14px;
+}
+
+.keys div {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+
+dt {
+  min-width: 64px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+dd {
+  margin: 0;
+  color: var(--dim);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  width: 340px;
+  margin-top: 18px;
+  color: var(--dim);
+  letter-spacing: 0.06em;
+}
+
+input {
+  accent-color: var(--time);
+}
+
+.points {
+  margin: 0 0 20px;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+.points b {
+  color: var(--ink);
+  font-size: 40px;
+  letter-spacing: 0.02em;
+  margin-right: 8px;
+}
+
+.stats {
+  margin: 0 0 32px;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 16px 40px;
+}
+
+.stats dt {
+  color: var(--dim);
+  font-weight: 500;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+
+.stats dd {
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+body.lost #outcome {
+  color: var(--foe);
+}
+
+@media (max-height: 560px) {
+  .keys {
+    display: none;
+  }
+}

@@ -1,0 +1,261 @@
+import { Group, Mesh, MeshStandardMaterial, Quaternion, TextureLoader, Vector3 } from 'three'
+import type { BufferGeometry, Scene } from 'three'
+import { cast, createField, floorAt } from '../../sim/collide.ts'
+import type { Field } from '../../sim/collide.ts'
+import type { SoldierKind, WeaponId } from '../../sim/kinds.ts'
+import { hasLocal, loadBytes, loadModel, asset, UNMIRRORED_LAYER } from '../assets.ts'
+import type { LoadSoldiers, SoldierPose, Soldiers, WorldView } from '../contract.ts'
+import { animate, jointOf, kill, makeAnimator, muzzleOf, shoot, strike } from './animator.ts'
+import type { Animator, Library, Room } from './animator.ts'
+import { makeGaits } from './gait.ts'
+import { gunSpec, makeHands } from './hold.ts'
+import type { GunSpec, Hands } from './hold.ts'
+import { makeBlob, makeFigure, readBody } from './looks.ts'
+import type { BodyAsset, Figure } from './looks.ts'
+import { parseMotion } from './motion.ts'
+import { B, COUNT } from './skeleton.ts'
+
+interface GunAsset {
+  geometry: BufferGeometry
+  material: MeshStandardMaterial
+  marks: Record<string, number[]>
+}
+
+interface Kit {
+  spec: GunSpec
+  hands: Hands
+}
+
+interface Soldier {
+  anim: Animator
+  figure: Figure
+  holder: Group
+  gun: Group
+  blob: Mesh
+  kind: SoldierKind
+  team: number
+  seen: number
+  loose: number
+  glow: number[]
+}
+
+interface SoldierView extends Soldiers {
+  lib: Library
+  find(id: number): Animator | undefined
+}
+
+const KINDS: SoldierKind[] = ['rifleman', 'marksman', 'warden']
+const GUNS: WeaponId[] = ['carbine', 'sniper', 'pistol', 'heavy']
+const FLIP = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI)
+const v = new Vector3()
+const w = new Vector3()
+
+const up = import.meta.env.BASE_URL === './' && location.pathname.includes('/lab/') ? '../' : ''
+const file = (name: string): string => `${up}soldiers/${name}`
+
+async function loadMotion(local: boolean): Promise<ArrayBuffer> {
+  if (local) {
+    try {
+      const bytes = await loadBytes(`${up}local/soldiers/motion.bin`)
+      if (bytes.byteLength > 8 && new DataView(bytes).getUint32(0) === 0x53464d31) return bytes
+    } catch (e) {
+      console.warn('soldiers: private motion unavailable, using the public set', e)
+    }
+  }
+  return loadBytes(file('motion.bin'))
+}
+
+async function loadBody(kind: SoldierKind): Promise<BodyAsset> {
+  const [gltf, other] = await Promise.all([
+    loadModel(file(`${kind}.glb`)),
+    kind === 'warden' ? null : new TextureLoader().loadAsync(asset(file(`${kind}1.webp`))),
+  ])
+  return readBody(kind, gltf.scene, other)
+}
+
+export async function createSoldiers(scene: Scene, world: WorldView, local: boolean): Promise<SoldierView> {
+  const [bytes, guns, ...bodies] = await Promise.all([
+    loadMotion(local),
+    loadModel(file('guns.glb')),
+    ...KINDS.map(loadBody),
+  ])
+  const motion = parseMotion(bytes)
+  const lib: Library = { motion, gaits: makeGaits(motion) }
+  const bodyOf = new Map(bodies.map((b) => [b.kind, b]))
+  const gunOf = new Map<WeaponId, GunAsset>()
+  for (const id of GUNS) {
+    const o = guns.scene.getObjectByName(id)
+    if (!(o instanceof Mesh) || !(o.material instanceof MeshStandardMaterial)) throw Error(`guns.glb lacks ${id}`)
+    gunOf.set(id, {
+      geometry: o.geometry as BufferGeometry,
+      material: o.material,
+      marks: o.userData as Record<string, number[]>,
+    })
+  }
+  const kits = new Map<string, Kit>()
+  const layer = new Group()
+  layer.name = 'soldiers'
+  scene.add(layer)
+  const live = new Map<number, Soldier>()
+  let tick = 0
+  let field: Field | null = null
+  const room: Room = (at, dx, dz, max) => {
+    field ??= createField(world.level)
+    const hit = cast(field, [at.x, at.y + 0.5, at.z], [dx, 0, dz], max)
+    let free = hit ? hit.t : max
+    if (at.y > 0.6)
+      for (let s = 0.5; s < free; s += 0.5)
+        if (floorAt(field, at.x + dx * s, at.z + dz * s, at.y) < at.y - 0.5) {
+          free = s
+          break
+        }
+    return free
+  }
+
+  function spawn(p: SoldierPose): Soldier {
+    const body = bodyOf.get(p.kind) ?? bodies[0]
+    const gunAsset = gunOf.get(p.weapon)
+    if (!gunAsset) throw Error(`unknown weapon ${p.weapon}`)
+    const kitKey = `${p.kind}/${p.weapon}`
+    let kit = kits.get(kitKey)
+    if (!kit) {
+      const size = p.kind === 'warden' ? 1.25 : 1
+      kit = {
+        spec: gunSpec(p.weapon, gunAsset.marks, size),
+        hands: makeHands(motion, p.weapon, body.palm[0], body.palm[1]),
+      }
+      kits.set(kitKey, kit)
+    }
+    const figure = makeFigure(body, p.team)
+    figure.fingers.forEach((f, i) => f.quaternion.copy(kit.hands.fingers[i]))
+    figure.root.matrixAutoUpdate = false
+    const holder = new Group()
+    holder.add(figure.root)
+    const gun = new Group()
+    const mesh = new Mesh(gunAsset.geometry, gunAsset.material.clone())
+    mesh.quaternion.copy(FLIP)
+    mesh.scale.setScalar(kit.spec.size)
+    mesh.castShadow = mesh.receiveShadow = true
+    gun.add(mesh)
+    holder.add(gun)
+    layer.add(holder)
+    world.light(holder)
+    const blob = makeBlob()
+    blob.layers.set(UNMIRRORED_LAYER)
+    layer.add(blob)
+    const anim = makeAnimator(lib, body.build, kit.spec, kit.hands, p)
+    return {
+      anim,
+      figure,
+      holder,
+      gun,
+      blob,
+      kind: p.kind,
+      team: p.team,
+      seen: tick,
+      loose: 0,
+      glow: figure.glow.map((m) => m.emissiveIntensity),
+    }
+  }
+
+  const kept = new Set<string>()
+  function remove(s: Soldier): void {
+    layer.remove(s.holder, s.blob)
+    s.figure.skeleton.dispose()
+    const look = `${s.kind}${s.team}${s.anim.spec.id}`
+    if (!kept.has(look)) {
+      kept.add(look)
+      return
+    }
+    s.holder.traverse((o) => {
+      if (o instanceof Mesh && o.material instanceof MeshStandardMaterial) o.material.dispose()
+    })
+  }
+
+  function show(s: Soldier, time: number): void {
+    const { anim: a, figure, gun, blob } = s
+    const { rig, pose } = a
+    figure.root.matrix.copy(a.world)
+    figure.root.matrixWorldNeedsUpdate = true
+    figure.bones[0].position.copy(pose.hips)
+    for (let i = 0; i < COUNT; i++) figure.bones[i].quaternion.fromArray(pose.q, i * 4)
+    for (const m of figure.meshes) m.boundingSphere?.center.copy(pose.hips)
+    if (Math.abs(a.loose - s.loose) > 0.01) {
+      s.loose = a.loose
+      figure.fingers.forEach((f, i) => f.quaternion.slerpQuaternions(a.hands.fingers[i], motion.loose[i], a.loose))
+    }
+    if (a.dropped) {
+      gun.position.copy(a.dropped.pos)
+      gun.quaternion.copy(a.dropped.q)
+    } else {
+      gun.position.copy(a.held.pos).applyMatrix4(a.world)
+      gun.quaternion.setFromRotationMatrix(a.world).multiply(a.held.q)
+    }
+    const k = rig.scale
+    v.copy(rig.wp[B.hips]).applyMatrix4(a.world)
+    w.copy(rig.wp[B.head]).applyMatrix4(a.world).sub(v)
+    const spread = Math.hypot(w.x, w.z)
+    blob.position.set(v.x, a.at.y + 0.015, v.z)
+    blob.rotation.y = spread > 0.05 ? Math.atan2(w.x, w.z) : 0
+    blob.scale.set(1.1 * k, 1, 1.1 * k + spread * 2.2)
+    figure.glow.forEach((m, i) => {
+      const pulse = m.name === 'coolant' ? 0.85 + 0.15 * Math.sin(time * 3 + a.id) : 1
+      m.emissiveIntensity = s.glow[i] * pulse * (1 - 0.85 * a.loose)
+    })
+  }
+
+  return {
+    lib,
+    find: (id) => live.get(id)?.anim,
+    update(poses, frame) {
+      tick++
+      for (const p of poses) {
+        let s = live.get(p.id)
+        if (s && (s.kind !== p.kind || s.team !== p.team || s.anim.spec.id !== p.weapon)) {
+          remove(s)
+          s = undefined
+        }
+        if (!s) {
+          s = spawn(p)
+          live.set(p.id, s)
+        }
+        s.seen = tick
+        animate(s.anim, p, frame.dt)
+        show(s, frame.time)
+      }
+      for (const [id, s] of live)
+        if (s.seen !== tick) {
+          remove(s)
+          live.delete(id)
+        }
+    },
+    fire(id) {
+      const s = live.get(id)
+      if (s) shoot(s.anim)
+    },
+    hit(id, part, dir, strength) {
+      const s = live.get(id)
+      if (s) strike(s.anim, part, dir, strength)
+    },
+    die(id, part, dir, force, brisk) {
+      const s = live.get(id)
+      if (s) kill(s.anim, part, dir, force, undefined, room, brisk)
+    },
+    muzzle(id, out) {
+      const s = live.get(id)
+      if (s) muzzleOf(s.anim, out)
+      return !!s
+    },
+    joint(id, part, out) {
+      const s = live.get(id)
+      if (s) jointOf(s.anim, part, out)
+      return !!s
+    },
+    clear() {
+      for (const s of live.values()) remove(s)
+      live.clear()
+    },
+  }
+}
+
+export const loadSoldiers: LoadSoldiers = (scene, world) => createSoldiers(scene, world, hasLocal())

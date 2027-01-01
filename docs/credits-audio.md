@@ -1,0 +1,78 @@
+# Audio credits
+
+Every third-party recording used in `public/audio/` is CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+The recordings were processed by `tools/audio/bake.py`, mixed with synthesised layers, loudness matched and encoded to MP3.
+All other sound in the bank (hit confirms, heartbeat, bullet time and bullet camera effects, the boss siren, hum, music and UI tones) was synthesised for this game.
+Some synthesis ideas follow the MIT licensed sound code of Drowned Shift by Margin Systems.
+
+| Source | Author | Licence | Files used | Changes |
+| --- | --- | --- | --- | --- |
+| [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library), raw tracks from [archive.org](https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media) | Still North Media: Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney | CC0 1.0 | See the track list below | Single shots and mechanism clicks cut to mono, compressed, pitched, layered with synthesised body and convolved tails |
+| [Amb Rain Loop 1](https://opengameart.org/content/amb-rain-loop-1) | kresiek-the-furry | CC0 1.0 | `amb_rain_loop_1.ogg` | 20 s excerpt from 20 s, filtered, mixed with the second rain recording, crossfaded into a loop |
+| [Amb Rain Loop 2](https://opengameart.org/content/amb-rain-loop-2) | kresiek-the-furry | CC0 1.0 | `amb_rain2.ogg` | Excerpts from 5 s and 70 s, filtered, mixed into the outdoor rain and the muffled roof rain loops |
+| [Rain + Long Thunder](https://opengameart.org/content/rain-long-thunder) | WuxiaScrub | CC0 1.0 | `rain-thunder.ogg` | Two excerpts from 20.8 s and 25 s, low-passed, layered with synthesised rumble |
+| [Wind Whoosh Loop](https://opengameart.org/content/wind-whoosh-loop) | sketchman3 | CC0 1.0 | `wind woosh loop.ogg` | Tiled, filtered and mixed with synthesised gusts into a 14 s loop |
+| [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck | CC0 1.0 | `bfh1_breaking_02`, `bfh1_breaking_03`, `bfh1_falling_01`, `bfh1_falling_04`, `bfh1_glass_breaking_01`, `bfh1_glass_breaking_02`, `bfh1_glass_breaking_03`, `bfh1_glass_breaking_05`, `bfh1_glass_breaking_06`, `bfh1_glass_falling_01`, `bfh1_glass_falling_02`, `bfh1_glass_falling_03`, `bfh1_glass_falling_04`, `bfh1_glass_hit_01`, `bfh1_glass_hit_02`, `bfh1_hit_02`, `bfh1_hit_07`, `bfh1_hit_08`, `bfh1_metal_falling_01`, `bfh1_metal_falling_02`, `bfh1_metal_hit_02`, `bfh1_metal_hit_04`, `bfh1_metal_hit_05`, `bfh1_metal_hit_06`, `bfh1_rock_breaking_01`, `bfh1_rock_breaking_03`, `bfh1_rock_falling_01`, `bfh1_rock_falling_02`, `bfh1_rock_falling_03`, `bfh1_rock_falling_04`, `bfh1_rock_falling_05`, `bfh1_rock_falling_06`, `bfh1_rock_falling_08`, `bfh1_rock_hit_01`, `bfh1_wood_breaking_01`, `bfh1_wood_breaking_04`, `bfh1_wood_hit_01`, `bfh1_wood_hit_03` | Trimmed, pitched, filtered and layered into impacts, footsteps, glass shatter, explosion debris and body falls |
+| [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | rubberduck | CC0 1.0 | `keys_02`, `keys_03`, `metal_sheet_01`, `metal_sheet_02`, `metal_sheet_05`, `tools_05`, `tools_08`, `wood_cracking_02`, `wood_cracking_04`, `wood_falling_05`, `wood_hammer_01`, `wood_hammer_02`, `wood_hit_01`, `wood_hit_03`, `wood_hit_04`, `wood_hit_07`, `wood_hit_08` | Trimmed, pitched, filtered and layered into wood and metal impacts and steps, headshot confirm, debris and gear rattle |
+| [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | rubberduck | CC0 1.0 | `hit_04`, `metal_01`, `metal_03`, `switch_01`, `switch_02`, `tools_05` | Trimmed, pitched, filtered and layered into armor and flesh impacts, body falls and UI clicks |
+| [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) | rubberduck | CC0 1.0 | `sfx100v2_footstep_01`, `sfx100v2_footstep_02`, `sfx100v2_footstep_wet_01`, `sfx100v2_footstep_wet_02`, `sfx100v2_footstep_wet_03`, `sfx100v2_footstep_wood_01`, `sfx100v2_footstep_wood_02`, `sfx100v2_footstep_wood_03`, `sfx100v2_footstep_wood_04`, `sfx100v2_glass_01`, `sfx100v2_glass_05`, `sfx100v2_glass_06`, `sfx100v2_hit_01`, `sfx100v2_hit_02`, `sfx100v2_metal_hit_01`, `sfx100v2_stones_01`, `sfx100v2_stones_02`, `sfx100v2_stones_03`, `sfx100v2_switch_01`, `sfx100v2_thunder_01`, `sfx100v2_wood_hit_03` | Trimmed, pitched, filtered and layered into footsteps, impacts, hit confirms and one thunder roll |
+| [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | rubberduck | CC0 1.0 | `slime_04`, `slime_10`, `slime_15`, `slime_16`, `splash_02`, `splash_03`, `splash_06`, `splash_09`, `splash_10`, `splash_12`, `splash_14`, `splash_15` | Trimmed, pitched, filtered and layered into water and flesh impacts and steps |
+| [25 CC0 bang / firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx) | rubberduck | CC0 1.0 | `bang_07`, `bang_09`, `cannon_02` | Pitched down and layered into explosions |
+| [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) | Kenney (kenney.nl) | CC0 1.0 | `cloth1`, `cloth2`, `cloth3`, `cloth4`, `clothBelt`, `clothBelt2`, `dropLeather`, `footstep00`, `footstep01`, `footstep02`, `footstep03`, `footstep04`, `footstep05`, `footstep06`, `footstep07`, `footstep08`, `footstep09`, `handleSmallLeather` | Trimmed, pitched, filtered and layered into footsteps, landing, cloth handling, weapon draws and body falls |
+| [Sci-Fi Sounds](https://opengameart.org/content/sci-fi-sounds) | Kenney (kenney.nl) | CC0 1.0 | `explosionCrunch_001`, `explosionCrunch_002`, `explosionCrunch_003`, `lowFrequency_explosion_001` | Pitched and layered under explosions and the bullet time drop |
+| [20 Sword Sound Effects (Attacks and Clashes)](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas | CC0 1.0 | `sword_clash.2`, `sword_clash.4`, `sword_clash.8` | Pitched down, filtered and layered into the clash ring |
+| [Metal Impact Sounds](https://opengameart.org/content/metal-impact-sounds) | Brian MacIntosh (BMacZero) | CC0 1.0 | `bing1`, `clink1`, `clink2`, `clink3` | Pitched, trimmed and layered into casings, headshot confirm and clash |
+
+## Firearm tracks
+
+Names are those of the recordings in `Raw Master Tracks.zip`. They do not appear in the game.
+
+| Track | Recording | Content |
+| --- | --- | --- |
+| `A_3.wav` | 1911 | detatch empty mag |
+| `A_4.wav` | 1911 | insert loaded mag |
+| `A_17.wav` | 1911 | drop slide loaded mag |
+| `A_19.wav` | 1911 | dry fire |
+| `A_31.wav` | 1911 | safety off |
+| `A_34.wav` | 1911 | gunshot, mid distance, front of shooter |
+| `A_36.wav` | 1911 | gunshot, behind shooter |
+| `A_39.wav` | 1911 | gunshot, far distance, front of shooter |
+| `A_41.wav` | 1911 | gunshot, near distance, front of shooter |
+| `A_42.wav` | 1911 | gunshot, near distance, front of shooter |
+| `B_1.wav` | 1917 | bolt up |
+| `B_3.wav` | 1917 | bolt back loaded mag |
+| `B_5.wav` | 1917 | bolt forward loaded mag |
+| `B_6.wav` | 1917 | bolt down |
+| `B_9.wav` | 1917 | dry fire |
+| `B_16.wav` | 1917 | gunshot, mid distance, front of shooter |
+| `B_18.wav` | 1917 | gunshot, behind shooter |
+| `B_21.wav` | 1917 | gunshot, far distance, front of shooter |
+| `B_23.wav` | 1917 | gunshot, near distance, front of shooter |
+| `B_24.wav` | 1917 | gunshot, near distance, front of shooter |
+| `C_7.wav` | AK-47 | dry fire |
+| `C_10.wav` | AK-47 | insert empty mag |
+| `C_11.wav` | AK-47 | detach empty mag |
+| `C_12.wav` | AK-47 | pull slide empty mag |
+| `C_13.wav` | AK-47 | release slide empty mag |
+| `C_25.wav` | AK-47 | gunshot, near distance, front of shooter |
+| `D_3.wav` | AR-15 | detach empty mag |
+| `D_4.wav` | AR-15 | insert loaded mag |
+| `D_6.wav` | AR-15 | pull back bolt no mag |
+| `D_13.wav` | AR-15 | drop bolt loaded |
+| `D_16.wav` | AR-15 | dry fire |
+| `D_20.wav` | AR-15 | safety off |
+| `D_24.wav` | AR-15 | gunshot, mid distance, front of shooter |
+| `D_25.wav` | AR-15 | gunshot, far distance, front of shooter |
+| `D_27.wav` | AR-15 | gunshot, behind shooter |
+| `D_31.wav` | AR-15 | gunshot, near distance, front of shooter |
+| `D_32.wav` | AR-15 | gunshot, near distance, front of shooter |
+| `K_16.wav` | Model 12 | gunshot, far distance, front of shooter |
+| `K_20.wav` | Model 12 | gunshot, near distance, front of shooter |
+| `K_22.wav` | Model 12 | gunshot, near distance, front of shooter |
+| `W_3.wav` | Tikka | detach unloaded mag |
+| `W_4.wav` | Tikka | insert loaded mag |
+| `W_23.wav` | Tikka | gunshot, far distance, front of shooter |
+| `W_24.wav` | Tikka | gunshot, mid distance, front of shooter |
+| `W_26.wav` | Tikka | gunshot, behind shooter |
+| `W_27.wav` | Tikka | gunshot, near distance, front of shooter |
+| `W_29.wav` | Tikka | gunshot, near distance, front of shooter |

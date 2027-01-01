@@ -1,0 +1,318 @@
+import type { WeaponId } from '../sim/kinds.ts'
+import type { Surface, Vec3 } from '../sim/level.ts'
+import type { Bank } from './bank.ts'
+import type { Cue, Ear } from './contract.ts'
+import { BOLT, GUNS, partName, SPECS } from './mix.ts'
+import type { Stage } from './mix.ts'
+import { Mixer } from './mixer.ts'
+import type { Bed, Voice } from './mixer.ts'
+import { airCut, clamp, cleanEar, finite, mix, place, seeded, smooth, travel } from './space.ts'
+
+export interface EngineOptions {
+  seed?: number
+  ambience?: boolean
+}
+
+const db = (g: number): number => 20 * Math.log10(Math.max(1e-4, g))
+const DRY: readonly Surface[] = ['water', 'cloth', 'flesh']
+const HANDS_SLOW = 0.62
+
+export class Engine {
+  readonly mixer: Mixer
+  private beds: Record<string, Bed | null> = {}
+  private started = false
+  private heard = false
+  private weapon: WeaponId = 'carbine'
+  private hands: Voice[] = []
+  private held: Voice | null = null
+  private pendingBolt = false
+  private cinema: Voice | null = null
+  private filming = false
+  private filmSince = 0
+  private nextBeat = 0
+  private nextThunder = 0
+  private lastShot = -10
+  private burst = 0
+  private shock = 0
+  private shockAt = 0
+  private foot = 1
+  private ambience: boolean
+
+  constructor(ctx: BaseAudioContext, bank: Bank, options: EngineOptions = {}) {
+    this.mixer = new Mixer(ctx, bank, seeded(options.seed ?? 1977))
+    this.ambience = options.ambience ?? true
+  }
+
+  start(t: number): void {
+    if (this.started) return
+    this.started = true
+    const m = this.mixer
+    m.now = t
+    for (const name of ['rain', 'wind', 'roof', 'room', 'hum', 'music', 'slow.drone', 'cinema.hold'])
+      this.beds[name] = this.ambience || name.includes('.') ? m.bed(name) : null
+    this.nextThunder = t + 6 + m.rand() * 8
+    this.apply(true)
+  }
+
+  private get ear(): Ear {
+    return this.mixer.ear
+  }
+
+  listen(ear: Ear, t: number): void {
+    const m = this.mixer
+    this.advance(t)
+    m.follow(cleanEar(ear, m.ear))
+    this.apply(!this.heard)
+    this.heard = true
+  }
+
+  advance(t: number): void {
+    const m = this.mixer
+    if (t > m.now) m.now = t
+    if (!this.started) return
+    m.tidy()
+    const { slow, health, shelter } = this.ear
+    const low = 1 - smooth(0.1, 0.5, health)
+    const beat = Math.max(low, this.filming ? 0 : slow * 0.8)
+    if (beat > 0.05 && m.now >= this.nextBeat) {
+      const calm = slow * (1 - low * 0.5)
+      m.play('heart', { more: db(0.35 + 0.65 * beat), rate: mix(1, 0.8, calm) })
+      this.nextBeat = m.now + mix(mix(0.85, 0.55, low), 1.5, calm)
+    }
+    if (this.ambience && m.now >= this.nextThunder) {
+      m.play('thunder', { more: -5 * shelter, cut: mix(16000, 500, shelter) })
+      this.nextThunder = m.now + 22 + m.rand() * 30
+    }
+    if (this.filming && m.now - this.filmSince > 12) this.film(false)
+  }
+
+  rest(t: number): void {
+    this.advance(t)
+    this.dropHands()
+    this.shock = 0
+    if (this.filming) this.film(false, true)
+    this.mixer.ear = { ...this.ear, slow: 0, health: 1 }
+    this.apply(false)
+  }
+
+  private shockNow(): number {
+    return this.shock * Math.exp(-Math.max(0, this.mixer.now - this.shockAt) / 0.8)
+  }
+
+  private apply(snap: boolean): void {
+    const m = this.mixer
+    if (!this.started) return
+    const { slow, shelter, health } = this.ear
+    const low = 1 - smooth(0.1, 0.45, health)
+    const shock = this.shockNow()
+    m.setShelter(shelter, snap)
+    m.setSlow(slow, Math.max(low * 0.45, shock < 0.03 ? 0 : shock), snap)
+    const tau = snap ? 0.08 : 0.25
+    const b = this.beds
+    const outside = 1 - shelter
+    m.fade(b.rain, outside * (1 - 0.4 * slow), tau)
+    m.fade(b.wind, outside, tau)
+    m.fade(b.roof, shelter, tau)
+    m.fade(b.room, shelter, tau)
+    m.fade(b.hum, 0.8 + 0.4 * shelter, tau)
+    m.fade(b.music, 1 - 0.6 * slow, tau)
+    m.fade(b['slow.drone'], this.filming ? slow * 0.5 : slow, snap ? 0.05 : slow > 0.5 ? 0.12 : 0.08)
+  }
+
+  private dropHands(): void {
+    for (const v of this.hands) if (v.start > this.mixer.now) this.mixer.stop(v)
+    this.hands = []
+  }
+
+  private sequence(w: WeaponId, stages: readonly Stage[], seconds: number, more = 0): void {
+    this.dropHands()
+    const stretch = 1 / mix(1, HANDS_SLOW, this.ear.slow)
+    for (const [part, share, extra, rate = 1] of stages) {
+      const v = this.mixer.play(partName(w, part), {
+        delay: share * seconds * stretch,
+        more: more + extra,
+        rate,
+        align: part !== 'cloth',
+      })
+      if (v) this.hands.push(v)
+    }
+  }
+
+  private film(on: boolean, quiet = false): void {
+    const m = this.mixer
+    if (on === this.filming) return
+    this.filming = on
+    const bed = this.beds['cinema.hold'] ?? null
+    if (on) {
+      this.filmSince = m.now
+      if (this.weapon === 'sniper' && this.hands.some((v) => v.start > m.now)) this.pendingBolt = true
+      this.dropHands()
+      this.cinema = m.play('cinema.on')
+      if (bed) {
+        bed.gain.gain.cancelScheduledValues(m.now)
+        bed.gain.gain.setTargetAtTime(bed.base, m.now + 3, 0.3)
+        bed.level = 1
+      }
+      return
+    }
+    m.stop(this.cinema, 0.25)
+    this.cinema = null
+    if (bed) {
+      bed.gain.gain.cancelScheduledValues(m.now)
+      bed.gain.gain.setTargetAtTime(0, m.now, 0.1)
+      bed.level = 0
+    }
+    if (!quiet) {
+      m.play('cinema.off')
+      if (this.pendingBolt) this.sequence('sniper', BOLT, 1.05, 1)
+    }
+    this.pendingBolt = false
+  }
+
+  private shot(w: WeaponId, at: Vec3, own: boolean): void {
+    const m = this.mixer
+    const g = GUNS[w]
+    if (!g) return
+    const inside = this.ear.shelter
+    const room = g.room - (SPECS.get('tail.room')?.level ?? -24)
+    if (own) {
+      this.weapon = w
+      this.dropHands()
+      this.burst = m.now - this.lastShot < 0.2 ? Math.min(1, this.burst + 0.25) : 0
+      this.lastShot = m.now
+      const ease = -2.5 * this.burst
+      m.play(`shot.${w}`, { more: ease })
+      const tail = ease - 4 * this.burst
+      if (inside < 0.95) m.play(`tail.${w}`, { more: tail + db(1 - inside * (w === 'sniper' ? 0.7 : 1)) })
+      else if (w === 'sniper') m.play(`tail.${w}`, { more: -10 })
+      if (inside > 0.05) m.play('tail.room', { more: room + tail + db(inside) })
+      m.duck(g.duck, w === 'sniper' ? 0.6 : 0.25)
+      return
+    }
+    const d = place(this.ear, at).distance
+    const delay = travel(d)
+    const farness = smooth(12, 45, d)
+    const wall = inside * smooth(10, 25, d)
+    const cut = Math.min(airCut(d * 1.3), mix(20000, 1800, wall))
+    const more = -3 - 4 * wall
+    if (farness < 0.97) m.play(`shot.${w}`, { at, delay, cut, more: more + db(Math.sqrt(1 - farness)) })
+    if (farness > 0.03)
+      m.play(`far.${w}`, { at, delay, cut: Math.max(cut * 1.5, 1400), more: more + db(Math.sqrt(farness)) })
+    const tail = more + 4 * farness
+    if (inside < 0.95) m.play(`tail.${w}`, { at, delay, more: tail + db(1 - inside) })
+    if (inside > 0.05) m.play('tail.room', { at, delay, more: room + more + db(inside) })
+    if (d < 25) m.duck(g.duck * 0.5, 0.2)
+  }
+
+  play(cue: Cue, t: number): void {
+    const m = this.mixer
+    this.advance(t)
+    switch (cue.type) {
+      case 'shot':
+        this.shot(cue.weapon, cue.at, cue.own)
+        break
+      case 'bolt':
+        this.weapon = 'sniper'
+        if (this.filming) this.pendingBolt = true
+        else this.sequence('sniper', BOLT, 1.05, 1)
+        break
+      case 'reload':
+        if (!GUNS[cue.weapon]) break
+        this.weapon = cue.weapon
+        this.sequence(cue.weapon, GUNS[cue.weapon].reload, clamp(finite(cue.seconds, 2), 0.3, 10))
+        break
+      case 'draw':
+        if (!GUNS[cue.weapon]) break
+        this.weapon = cue.weapon
+        this.dropHands()
+        m.play(`draw.${cue.weapon}`)
+        break
+      case 'empty':
+        m.play(`dry.${this.weapon}`)
+        break
+      case 'impact':
+        m.play(`impact.${cue.surface}`, { at: cue.at })
+        break
+      case 'whiz':
+        m.play('whiz', { at: cue.at })
+        break
+      case 'casing':
+        m.play('casing', { at: cue.at, rate: this.weapon === 'sniper' ? 0.82 : this.weapon === 'pistol' ? 1.12 : 1 })
+        break
+      case 'shatter':
+        m.play('shatter', { at: cue.at })
+        break
+      case 'explode': {
+        const d = place(this.ear, cue.at).distance
+        const delay = travel(d)
+        m.play('explode', { at: cue.at, delay, cut: Math.max(1500, airCut(d * 0.7)) })
+        m.play('tail.sniper', { at: cue.at, delay, more: -4, rate: 0.8 })
+        const near = 1 - smooth(5, 40, d)
+        m.duck(4 + 6 * near, 1.2)
+        if (near > 0.3) {
+          this.shock = Math.max(0.7 * near, this.shockNow())
+          this.shockAt = m.now + 0.15
+        }
+        break
+      }
+      case 'step': {
+        const loud = clamp(finite(cue.loud, 0.7), 0, 1.5)
+        if (loud <= 0.01) break
+        const more = db(0.25 + 0.75 * loud)
+        this.foot = -this.foot
+        const o = cue.own ? { more: more - 6, pan: this.foot * 0.12 } : { more, at: cue.at }
+        m.play(`step.${cue.surface}`, o)
+        if (this.ear.shelter < 0.5 && !DRY.includes(cue.surface))
+          m.play('wet', { ...o, more: o.more + db(1 - this.ear.shelter) })
+        break
+      }
+      case 'land':
+        m.play('land', { more: db(0.3 + 0.7 * clamp(finite(cue.loud, 0.6), 0, 1.5)) })
+        break
+      case 'marker':
+        if (cue.head) m.play('head', { delay: 0.02 })
+        else if (!cue.kill) m.play('marker', { delay: 0.02 })
+        if (cue.kill) m.play('kill', { delay: cue.head ? 0.04 : 0.025 })
+        break
+      case 'hurt': {
+        const a = clamp(finite(cue.amount, 0.5), 0, 1.5)
+        if (a > 0) m.play('hurt', { more: db(0.45 + 0.55 * Math.min(1, a * 1.5)) })
+        break
+      }
+      case 'death':
+        if (cue.own) {
+          this.dropHands()
+          m.play('down')
+          m.duck(8, 1.5)
+          this.shock = 0.8
+          this.shockAt = m.now + 0.8
+        } else m.play('fall', { at: cue.at })
+        break
+      case 'slow':
+        if (cue.on) {
+          m.stop(this.held, 0.1)
+          this.held = m.play('slow.on')
+          this.nextBeat = Math.max(this.nextBeat, m.now + 0.6)
+        } else {
+          m.stop(this.held, 0.15)
+          this.held = null
+          m.play('slow.off')
+        }
+        break
+      case 'cinema':
+        this.film(cue.on)
+        break
+      case 'clash':
+        m.play('clash', { at: cue.at })
+        break
+      case 'boss':
+        m.play('boss', { at: cue.at })
+        m.duck(5, 3)
+        break
+      case 'ui':
+        if (cue.name === 'start') this.rest(m.now)
+        m.play(`ui.${cue.name}`, { delay: cue.name === 'streak' ? 0.15 : 0 })
+        break
+    }
+  }
+}

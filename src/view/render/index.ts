@@ -1,0 +1,414 @@
+import {
+  DataUtils,
+  DepthTexture,
+  FloatType,
+  HalfFloatType,
+  LinearFilter,
+  Matrix4,
+  Mesh,
+  NoToneMapping,
+  PCFSoftShadowMap,
+  PerspectiveCamera,
+  RedFormat,
+  Scene,
+  UnsignedIntType,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderer,
+  WebGLRenderTarget,
+} from 'three'
+import type { Light, Object3D, ShaderMaterial } from 'three'
+import { ARMS_LAYER, UNMIRRORED_LAYER } from '../assets.ts'
+import type { Arms, CreateStage, Frame, Stage, WorldView } from '../contract.ts'
+import { makeAir } from './air.ts'
+import type { AirSwitches, ViewSlots } from './air.ts'
+import { balance, outdoorSpots, readWorld } from './calibrate.ts'
+import { makeFocus } from './focus.ts'
+import { makeGlow } from './glow.ts'
+import { GRADE } from './grade-glsl.ts'
+import { makePass, makeScreen, makeTarget, mapSlot, screenGeometry, slot } from './pass.ts'
+import { makeSkyProbe } from './sky.ts'
+import { makeSplitter } from './split.ts'
+import {
+  cleanLook,
+  cleanStep,
+  finite,
+  letterbox,
+  neutralLook,
+  pickSamples,
+  shakeOffset,
+  targetExtent,
+  unit,
+} from './tune.ts'
+
+interface Switches extends AirSwitches {
+  bloom: boolean
+  split: boolean
+}
+
+interface Controls {
+  on: Switches
+  snap(): void
+  exposure(): { seen: number; gain: number; anchor: number }
+  mark: ((stage: string) => void) | null
+}
+
+const controls = new WeakMap<Stage, Controls>()
+export const inspect = (stage: Stage): Controls | undefined => controls.get(stage)
+
+const COPY_DEPTH = `
+uniform highp sampler2D source;
+void main() { gl_FragColor = vec4(texelFetch(source, ivec2(gl_FragCoord.xy), 0).r, 0.0, 0.0, 1.0); }`
+
+function sampleCounts(gl: WebGL2RenderingContext, format: number): Int32Array | null {
+  const counts: unknown = gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES)
+  return counts instanceof Int32Array ? counts : null
+}
+
+function rendererName(gl: WebGL2RenderingContext): string {
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  const name: unknown = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
+  return String(name)
+}
+
+const isLight = (o: Object3D): o is Light => (o as Partial<Light>).isLight === true
+
+export const createStage: CreateStage = (canvas) => {
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: false,
+    alpha: false,
+    stencil: false,
+    depth: true,
+    logarithmicDepthBuffer: false,
+    powerPreference: 'high-performance',
+  })
+  renderer.info.autoReset = false
+  renderer.toneMapping = NoToneMapping
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = PCFSoftShadowMap
+  renderer.setClearColor(0x000000, 1)
+
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  const name = rendererName(gl)
+  const samples = pickSamples(sampleCounts(gl, gl.RGBA16F), sampleCounts(gl, gl.DEPTH_COMPONENT24))
+  const oversample = samples >= 4 ? 1 : samples >= 2 ? 1.25 : 1.5
+  const separate = samples > 0 && !renderer.extensions.has('WEBGL_multisampled_render_to_texture')
+
+  const scene = new Scene()
+  const camera = new PerspectiveCamera(62, 16 / 9, 0.05, 3000)
+  camera.layers.enable(0)
+  camera.layers.enable(UNMIRRORED_LAYER)
+  const look = neutralLook()
+  const now = neutralLook()
+
+  const depth = new DepthTexture(4, 4, UnsignedIntType)
+  const target = new WebGLRenderTarget(4, 4, {
+    type: HalfFloatType,
+    samples,
+    minFilter: LinearFilter,
+    magFilter: LinearFilter,
+    generateMipmaps: false,
+    depthBuffer: true,
+    stencilBuffer: false,
+    depthTexture: depth,
+  })
+  const depthCopy: WebGLRenderTarget | null = separate
+    ? null
+    : makeTarget({ type: FloatType, format: RedFormat, crisp: true })
+  const copyDepth = makePass(COPY_DEPTH, { source: mapSlot(depth) })
+
+  const view: ViewSlots = {
+    depthMap: mapSlot(depth),
+    lens: slot(new Vector4(1, 1, 1, 0.1)),
+    shift: slot(new Vector2()),
+    fullSize: slot(new Vector2(4, 4)),
+  }
+  const layView: ViewSlots = { ...view, depthMap: mapSlot(depthCopy ? depthCopy.texture : depth) }
+
+  const screen = makeScreen(renderer)
+  const on: Switches = { occlusion: true, shafts: true, fog: true, bloom: true, split: true }
+  const air = makeAir(screen, target.texture, view, layView, on)
+  const glow = makeGlow(screen, target.texture)
+  const focus = makeFocus(screen, target.texture, view, layView)
+  const sky = makeSkyProbe(screen)
+  const splitter = makeSplitter(renderer, scene)
+  const lead = new Mesh(screenGeometry(), air.lay)
+  lead.frustumCulled = false
+  lead.layers.enableAll()
+
+  const post = {
+    sceneMap: mapSlot(target.texture),
+    bloomMap: mapSlot(glow.bloom),
+    eyeMap: glow.eye,
+    texel: slot(new Vector2()),
+    mood: slot(new Vector4()),
+    lensFx: slot(new Vector4()),
+    jolt: slot(new Vector4()),
+    film: slot(new Vector4(1, 0.06, 0.35, 0)),
+    drift: slot(new Vector2()),
+    pulse: slot(new Vector2(0, 9)),
+  }
+  const grade = makePass(GRADE, post)
+
+  let world: WorldView | null = null
+  let arms: Arms | null = null
+  let spots: Vector3[] = []
+  let anchor = 0.18
+  let clock = 0
+  let frames = 0
+  let cut = true
+  let sized = false
+  let calls = 0
+  let triangles = 0
+  let shelter = 0
+  const toSun = new Vector3(0, 1, 0)
+  const eye = new Vector3()
+  const lastEye = new Vector3()
+  const ahead = new Vector3()
+  const lastAhead = new Vector3(0, 0, -1)
+  const viewProj = new Matrix4()
+  const sway = new Vector2()
+  const offset: [number, number] = [0, 0]
+  const ahead2: [number, number] = [0, 0]
+  const buffer = new Vector2()
+
+  const ctl: Controls = {
+    on,
+    mark: null,
+    snap() {
+      glow.snap()
+      cut = true
+    },
+    exposure() {
+      const px = new Uint16Array(4)
+      renderer.readRenderTargetPixels(glow.state(), 0, 0, 1, 1, px)
+      return { seen: DataUtils.fromHalfFloat(px[0]), gain: DataUtils.fromHalfFloat(px[1]), anchor }
+    },
+  }
+  const mark = (s: string): void => ctl.mark?.(s)
+
+  const shareLights = (): void => {
+    scene.traverse((o) => {
+      if (isLight(o) && (o.layers.mask & 1) !== 0) o.layers.enable(ARMS_LAYER)
+    })
+  }
+
+  const calibrate = (w: WorldView): void => {
+    const first = readWorld(w, spots, 0)
+    const guess = balance(first).anchor
+    const at = spots[0] ?? new Vector3(0, 1.6, 0)
+    sky.capture(scene, guess * 12, at)
+    const b = balance({ ...first, skySeen: sky.level })
+    anchor = b.anchor
+    glow.anchor.value = Math.log2(anchor)
+    glow.snap()
+    toSun.copy(w.toSun)
+    if (!(toSun.lengthSq() > 1e-6)) toSun.set(0, 1, 0)
+    toSun.normalize()
+    air.light({ ...b, toSun, table: sky.table, probed: sky.found })
+  }
+
+  const resize = (width: number, height: number, ratio: number): void => {
+    const limit = Math.min(renderer.capabilities.maxTextureSize, 8192)
+    const out = targetExtent(width, height, ratio, limit / oversample)
+    renderer.setPixelRatio(out.width / Math.max(1, finite(width, 1)))
+    renderer.setSize(Math.max(1, finite(width, 1)), Math.max(1, finite(height, 1)), false)
+    renderer.getDrawingBufferSize(buffer)
+    const w = Math.max(2, Math.round(buffer.x * oversample))
+    const h = Math.max(2, Math.round(buffer.y * oversample))
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+    if (sized && w === target.width && h === target.height) return
+    sized = true
+    target.setSize(w, h)
+    depthCopy?.setSize(w, h)
+    view.fullSize.value.set(w, h)
+    post.texel.value.set(1 / w, 1 / h)
+    air.resize(w, h)
+    glow.resize(w, h)
+    focus.resize(w, h)
+    cut = true
+  }
+
+  const hold = (): (() => void) => {
+    const sm = renderer.shadowMap
+    const auto = sm.autoUpdate
+    const needs = sm.needsUpdate
+    const back = scene.background
+    const matrices = scene.matrixWorldAutoUpdate
+    sm.autoUpdate = false
+    sm.needsUpdate = false
+    scene.background = null
+    scene.matrixWorldAutoUpdate = false
+    return () => {
+      sm.autoUpdate = auto
+      sm.needsUpdate = needs
+      scene.background = back
+      scene.matrixWorldAutoUpdate = matrices
+    }
+  }
+
+  const lay = (m: ShaderMaterial): void => screen.draw(m, target)
+
+  const drawArms = (a: Arms): void => {
+    const mask = a.camera.layers.mask
+    a.camera.layers.set(ARMS_LAYER)
+    if (a.camera.parent) a.camera.updateWorldMatrix(true, false)
+    if (separate) target.resolveDepthBuffer = false
+    renderer.setRenderTarget(target)
+    renderer.clearDepth()
+    try {
+      renderer.render(scene, a.camera)
+    } finally {
+      a.camera.layers.mask = mask
+      target.resolveDepthBuffer = true
+    }
+  }
+
+  const draw = (frame: Frame): void => {
+    const cam = frame.camera
+    const real = cleanStep(frame.real)
+    clock = (clock + real) % 3600
+    cleanLook(look, now)
+    renderer.info.reset()
+    renderer.autoClear = true
+    renderer.setRenderTarget(null)
+    mark('start')
+
+    const camMask = cam.layers.mask
+    cam.layers.enable(0)
+    cam.layers.enable(UNMIRRORED_LAYER)
+    cam.layers.disable(ARMS_LAYER)
+    if (world) {
+      world.prepare(renderer, frame)
+      if (sky.stale(scene)) calibrate(world)
+    }
+    mark('prepare')
+    cam.updateMatrixWorld()
+    if (cam.parent) cam.matrixWorldInverse.copy(cam.matrixWorld).invert()
+
+    const e = cam.projectionMatrix.elements
+    view.lens.value.set(1 / e[0], 1 / e[5], -e[10], -e[14])
+    view.shift.value.set(e[8], e[9])
+    viewProj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+    eye.setFromMatrixPosition(cam.matrixWorld)
+    cam.getWorldDirection(ahead)
+    const turned = 1 - ahead.dot(lastAhead)
+    if (eye.distanceToSquared(lastEye) > 64 || turned > 0.5) cut = true
+
+    renderer.autoClear = true
+    renderer.setRenderTarget(target)
+    if (world && on.split) splitter.early(cam)
+    else {
+      splitter.held = 0
+      renderer.render(scene, cam)
+    }
+    mark('opaque')
+    renderer.autoClear = false
+    const release = hold()
+    try {
+      if (depthCopy) screen.draw(copyDepth, depthCopy)
+      if (world) {
+        const inside = unit(world.shelter(eye))
+        shelter = cut ? inside : shelter + (inside - shelter) * (1 - Math.exp(-real * 4))
+        if (world.toSun.lengthSq() > 1e-6) toSun.copy(world.toSun).normalize()
+        air.gather({ eye: cam.matrixWorld, viewProj, world, toSun, clock: finite(frame.time), shelter, cut })
+        mark('air')
+        if (splitter.held > 0) {
+          renderer.setRenderTarget(target)
+          splitter.late(cam, lead)
+        } else lay(air.lay)
+        mark('late')
+      }
+      if (now.blur > 0.01) {
+        focus.gather(now.focus, now.blur, anchor * 400)
+        lay(focus.lay)
+        mark('focus')
+      }
+      if (arms && arms.root.visible) {
+        if (frames % 60 === 0) shareLights()
+        drawArms(arms)
+        mark('arms')
+      }
+    } finally {
+      release()
+      cam.layers.mask = camMask
+    }
+
+    glow.gain.value = now.exposure
+    glow.measure(real)
+    if (on.bloom) glow.spread()
+    mark('glow')
+
+    const k = 1 - Math.exp(-real * 6)
+    if (now.scope > 0 && !cut) {
+      const right = cam.matrixWorld.elements
+      const dx =
+        (ahead.x - lastAhead.x) * right[0] + (ahead.y - lastAhead.y) * right[1] + (ahead.z - lastAhead.z) * right[2]
+      const rate = 0.1 / Math.max(real, 1 / 240)
+      sway.x += (Math.max(-0.12, Math.min(0.12, -dx * rate)) - sway.x) * k
+      sway.y += (Math.max(-0.12, Math.min(0.12, -(ahead.y - lastAhead.y) * rate)) - sway.y) * k
+    } else sway.set(0, 0)
+    const loose = (1 - now.scope) * 0.5
+    post.drift.value.set(
+      0.035 + sway.x + Math.sin(clock * 0.9) * 0.012 + loose * 0.3,
+      -0.03 + sway.y + Math.cos(clock * 1.3) * 0.01 - loose,
+    )
+
+    shakeOffset(clock, now.shake, offset)
+    shakeOffset(clock + 0.012, now.shake, ahead2)
+    post.jolt.value.set(offset[0], offset[1], (ahead2[0] - offset[0]) * 3, (ahead2[1] - offset[1]) * 3)
+    const pulse = post.pulse.value
+    if (now.slow > 0.02) {
+      if (pulse.x === 0) pulse.y = 0
+      pulse.x += Math.max(real, 1e-4)
+      pulse.y = Math.min(9, pulse.y + real * 1.4)
+    } else pulse.set(0, 9)
+    post.mood.value.set(now.slow, now.hurt, now.flash, now.scope)
+    post.lensFx.value.set(now.cinema, now.shake, now.fade, clock)
+    post.film.value.set(now.exposure, on.bloom ? 0.07 : 0, 0.4, letterbox(target.width / target.height, now.cinema))
+    screen.draw(grade, null)
+    mark('grade')
+
+    renderer.autoClear = true
+    calls = renderer.info.render.calls
+    triangles = renderer.info.render.triangles
+    lastEye.copy(eye)
+    lastAhead.copy(ahead)
+    cut = false
+    frames++
+  }
+
+  const stage: Stage = {
+    renderer,
+    scene,
+    camera,
+    look,
+    attach(w, a) {
+      world = w
+      arms = a
+      w.sun.layers.enable(ARMS_LAYER)
+      shareLights()
+      spots = outdoorSpots(w)
+      calibrate(w)
+      cut = true
+    },
+    draw,
+    resize,
+    report: () => ({
+      calls,
+      triangles,
+      width: target.width,
+      height: target.height,
+      samples,
+      renderer: name,
+      deferred: splitter.held,
+      shafts: air.shadowed ? 1 : 0,
+    }),
+  }
+  controls.set(stage, ctl)
+  resize(canvas.clientWidth || canvas.width || 1280, canvas.clientHeight || canvas.height || 720, 1)
+  return stage
+}

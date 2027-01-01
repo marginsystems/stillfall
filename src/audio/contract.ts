@@ -1,0 +1,49 @@
+import type { WeaponId } from '../sim/kinds.ts'
+import type { Surface, Vec3 } from '../sim/level.ts'
+
+export type Cue =
+  | { type: 'shot'; weapon: WeaponId; at: Vec3; own: boolean }
+  | { type: 'bolt' }
+  | { type: 'reload'; weapon: WeaponId; seconds: number }
+  | { type: 'draw'; weapon: WeaponId }
+  | { type: 'empty' }
+  | { type: 'impact'; at: Vec3; surface: Surface }
+  | { type: 'whiz'; at: Vec3 }
+  | { type: 'casing'; at: Vec3 }
+  | { type: 'shatter'; at: Vec3 }
+  | { type: 'explode'; at: Vec3 }
+  | { type: 'step'; at: Vec3; surface: Surface; own: boolean; loud: number }
+  | { type: 'land'; loud: number }
+  | { type: 'marker'; kill: boolean; head: boolean }
+  | { type: 'hurt'; amount: number }
+  | { type: 'death'; at: Vec3; own: boolean }
+  | { type: 'slow'; on: boolean }
+  | { type: 'cinema'; on: boolean }
+  | { type: 'clash'; at: Vec3 }
+  | { type: 'boss'; at: Vec3 }
+  | { type: 'ui'; name: 'start' | 'click' | 'win' | 'lose' | 'streak' }
+
+export interface Ear {
+  pos: Vec3
+  yaw: number
+  slow: number
+  shelter: number
+  health: number
+}
+
+export interface Sound {
+  play(cue: Cue): void
+  listen(ear: Ear, real: number): void
+  mute(on: boolean): void
+  resume(): void
+}
+
+export type LoadSound = () => Promise<Sound>
+
+export interface Taped {
+  t: number
+  cue?: Cue
+  ear?: Ear
+}
+
+export type RenderTape = (tape: readonly Taped[], seconds: number) => Promise<AudioBuffer>

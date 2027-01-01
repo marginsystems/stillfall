@@ -1,0 +1,136 @@
+import { Euler, Group, PerspectiveCamera } from 'three'
+import type { Object3D, Vector3 } from 'three'
+import type { HeldId } from '../../sim/kinds.ts'
+import type { ArmsState } from '../contract.ts'
+import { HELD } from './feel.ts'
+import type { MarkName } from './grips.ts'
+import type { Fitted } from './hand/fitting.ts'
+import { createHeading } from './heading.ts'
+import { assemble } from './model.ts'
+import type { Model } from './model.ts'
+import { createMotion } from './motion.ts'
+import type { Motion } from './motion.ts'
+import { reproject } from './project.ts'
+import { createReach } from './reach.ts'
+import type { Baked, Reach } from './reach.ts'
+import { clamp, lerp } from './spring.ts'
+
+const ARMS_FOV = 52
+
+export interface Rig {
+  root: Group
+  camera: PerspectiveCamera
+  reach: Reach
+  motion: Motion
+  models: Map<HeldId, Model>
+  fitted: Partial<Record<HeldId, Record<string, Fitted>>>
+  readonly shown: Model
+  update(state: ArmsState, dt: number, eye: PerspectiveCamera): boolean
+  spot(name: MarkName, out: Vector3): Vector3
+  reset(): void
+}
+
+export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Baked): Rig {
+  const root = new Group()
+  root.name = 'arms'
+  root.visible = false
+  const camera = new PerspectiveCamera(ARMS_FOV, 16 / 9, 0.01, 20)
+  const reach = createReach(skin)
+  const motion = createMotion()
+  const heading = createHeading()
+  const models = new Map<HeldId, Model>()
+  const fitted: Rig['fitted'] = {}
+  HELD.forEach((id, i) => {
+    const model = assemble(id, guns[i])
+    fitted[id] = reach.add(model, undefined, baked)
+    motion.sights[id] = model.line
+    model.root.visible = false
+    model.root.traverse((o) => (o.frustumCulled = false))
+    models.set(id, model)
+    root.add(model.root)
+  })
+  root.add(reach.root)
+
+  let shown = models.get(motion.weapon)!
+  shown.root.visible = true
+  let eye = camera
+  let stale = true
+  const turn = new Euler()
+
+  return {
+    root,
+    camera,
+    reach,
+    motion,
+    models,
+    fitted,
+    get shown() {
+      return shown
+    },
+    reset() {
+      motion.reset()
+      heading.reset()
+    },
+    spot(name, out) {
+      out.copy(shown.mark(name)).applyMatrix4(shown.root.matrix)
+      return reproject(out, camera, eye)
+    },
+    update(state, seconds, view) {
+      eye = view
+      eye.updateMatrixWorld()
+      eye.matrixWorld.decompose(root.position, root.quaternion, root.scale)
+      root.scale.set(1, 1, 1)
+      camera.position.copy(root.position)
+      camera.quaternion.copy(root.quaternion)
+      camera.updateMatrixWorld()
+
+      const dt = clamp(seconds || 0, 0, 0.1)
+      heading.step(root.position, root.quaternion, dt)
+      motion.step({
+        state,
+        dt,
+        yaw: state.turnX || 0,
+        pitch: state.turnY || 0,
+        rise: heading.rise,
+        side: heading.side,
+        aspect: eye.aspect,
+      })
+
+      const fov = ARMS_FOV * lerp(1, motion.feel.zoom, motion.aim)
+      if (camera.aspect !== eye.aspect || camera.fov !== fov) {
+        camera.aspect = eye.aspect
+        camera.fov = fov
+        camera.updateProjectionMatrix()
+      }
+      const model = models.get(motion.weapon)!
+      if (model !== shown) {
+        shown.root.visible = false
+        model.root.visible = true
+        shown = model
+      }
+      const o = motion.at
+      model.root.position.set(o[0], o[1], o[2])
+      model.root.quaternion.setFromEuler(turn.set(o[3], o[4], o[5]))
+      model.apply(motion)
+      model.root.updateMatrix()
+      root.visible = !state.hidden && !motion.scoped
+      if (!root.visible) {
+        stale = true
+        heading.reset()
+        return false
+      }
+      reach.frame(dt, model.id, {
+        left: motion.pose.left,
+        right: motion.pose.right,
+        t: motion.pose.t,
+        pull: motion.pull,
+        aim: motion.aim,
+        busy: motion.busy,
+        fresh: motion.fresh || stale,
+      })
+      stale = false
+      root.updateMatrixWorld(true)
+      return true
+    },
+  }
+}

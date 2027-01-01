@@ -1,0 +1,257 @@
+import { Vector3 } from 'three'
+import type { PerspectiveCamera } from 'three'
+import { gunOf, partAt } from '../sim/body.ts'
+import { cast, rayPane } from '../sim/collide.ts'
+import type { Part } from '../sim/kinds.ts'
+import type { Vec3 } from '../sim/level.ts'
+import { AFTERMATH } from '../sim/player.ts'
+import type { Cinema, World } from '../sim/types.ts'
+import { add, clamp, damp, dist, lerp3, mix, norm, scale, sub } from '../sim/vec.ts'
+import { WEAPONS } from '../sim/weapons.ts'
+
+const FOV = 60
+
+export interface Rig {
+  trauma: number
+  punch: number
+  dip: number
+  zoom: number
+  sway: number
+  swayX: number
+  swayY: number
+  update(
+    w: World,
+    cam: PerspectiveCamera,
+    alpha: number,
+    dt: number,
+    yaw: number,
+    pitch: number,
+    kick: Vector3,
+    steady: boolean,
+  ): void
+  snap(): void
+  focus: number
+  joint: (id: number, part: Part) => Vec3 | null
+  shift: Vec3
+}
+
+const ease = (t: number): number => {
+  const u = clamp(t, 0, 1)
+  return u * u * (3 - 2 * u)
+}
+
+const zoomOf = (w: World): number => {
+  const p = w.player
+  if (!p.alive || !p.guns.length) return 1
+  const g = gunOf(p)
+  const z = WEAPONS[g.id].zoom
+  if (g.id === 'sniper') return p.aim < 0.8 ? mix(1, 1.25, p.aim / 0.8) : mix(2.5, z, ease((p.aim - 0.8) / 0.2))
+  return mix(1, z, ease(p.aim))
+}
+
+function keepClear(w: World, from: Vec3, to: Vec3): Vec3 {
+  const d = sub(to, from)
+  const l = Math.hypot(d[0], d[1], d[2])
+  if (l < 1e-4) return to
+  const n = scale(d, 1 / l)
+  const hit = cast(w.field, from, n, l + 0.25)
+  const out = hit ? add(from, n, Math.max(0.05, Math.min(l, hit.t - 0.25))) : to
+  return [out[0], Math.max(0.15, out[1]), out[2]]
+}
+
+export function createRig(): Rig {
+  let eyeY = 0
+  let fresh = true
+  let bob = 0
+  let roll = 0
+  let t = 0
+  let side = 1
+  let lastCine: Cinema | null = null
+  let anchor: Vec3 = [0, 0, 0]
+  let lookAt: Vec3 = [0, 0, 0]
+  let wasAfter = false
+  let landed: Vec3 = [0, 0, 0]
+  let tracked: Vec3 = [0, 0, 0]
+  let orbit = 0
+  let pane = Infinity
+  let deadYaw = 0
+  let fov = FOV
+  const target = new Vector3()
+
+  function cine(w: World, c: Cinema, cam: PerspectiveCamera, alpha: number, dt: number): void {
+    const d = c.dir
+    const right = norm([-d[2], 0, d[0]])
+    if (lastCine !== c) {
+      lastCine = c
+      wasAfter = false
+      const mid = lerp3(c.from, c.at, 0.6)
+      const a = cast(w.field, mid, right, 3)
+      const b = cast(w.field, mid, scale(right, -1), 3)
+      side = (a?.t ?? 9) >= (b?.t ?? 9) ? 1 : -1
+      const end = add(c.at, d, -1)
+      const ea = cast(w.field, end, right, 4)
+      const eb = cast(w.field, end, scale(right, -1), 4)
+      orbit = (ea?.t ?? 9) > (eb?.t ?? 9) ? 1 : (ea?.t ?? 9) < (eb?.t ?? 9) ? -1 : side
+      pane = Infinity
+      w.level.panes.forEach((q, i) => {
+        const hit = w.panes[i] === 0 ? rayPane(q, c.from, d, c.length) : -1
+        if (hit >= 0 && c.length - hit < 8) pane = Math.min(pane, hit)
+      })
+      if (pane < Infinity) orbit = side
+    }
+    let pos: Vec3
+    if (c.phase === 'fly') {
+      const b = w.bullets.find((x) => x.id === c.bullet)
+      const at = b ? lerp3(b.prev, b.pos, alpha) : c.at
+      const u = clamp(c.t / c.total, 0, 1)
+      const v = w.actors.find((x) => x.id === c.target)
+      const seen = v && v.alive ? rig.joint(c.target, c.part) : null
+      const off = seen ? sub(seen, c.at) : ([0, 0, 0] as Vec3)
+      const goal = dist(off, [0, 0, 0]) < 0.6 ? off : ([0, 0, 0] as Vec3)
+      rig.shift = scale(goal, ease(u * 1.3))
+      landed = add(c.at, goal)
+      const shown = add(at, rig.shift)
+      const flown = c.length - dist(at, c.at)
+      const through = pane < Infinity ? ease((flown - (pane - 6)) / 5) : 0
+      const swing = mix(mix(2.3, 0.55, ease(u * 1.25)), 0.5, through) * side
+      const r = mix(0.32, 0.5, u) + Math.max(ease((u - 0.75) / 0.25) * 0.9, through * 1.0)
+      const back = Math.cos(swing) * r
+      const out = Math.sin(swing) * r
+      const lift = mix(0.06, 0.16, u) + ease((u - 0.8) / 0.2) * 0.15
+      pos = keepClear(w, shown, [
+        shown[0] - d[0] * back + right[0] * out,
+        shown[1] - d[1] * back + lift,
+        shown[2] - d[2] * back + right[2] * out,
+      ])
+      const ahead = mix(0.02, 0.6, ease((u - 0.5) / 0.5))
+      lookAt = lerp3(add(shown, d, ahead), landed, Math.max(ease((u - 0.82) / 0.18) * 0.6, through * 0.7))
+      anchor = pos
+      rig.focus = mix(dist(pos, shown), dist(pos, landed), through)
+      fov = mix(42, 50, u)
+    } else {
+      const v = w.actors.find((a) => a.id === c.target)
+      const chest = rig.joint(c.target, 'chest')
+      const head = rig.joint(c.target, 'head')
+      const raw: Vec3 =
+        chest && head
+          ? lerp3(chest, head, mix(0.2, 0, ease(c.t / 1.2)))
+          : v
+            ? [v.pos[0], v.pos[1] + mix(1.3, 0.5, ease(c.t / AFTERMATH)), v.pos[2]]
+            : c.at
+      if (!wasAfter) {
+        wasAfter = true
+        anchor = [cam.position.x, cam.position.y, cam.position.z]
+        tracked = raw
+        if (v && dist(c.at, partAt(v, c.part)) > 1) landed = c.at
+      }
+      tracked = lerp3(tracked, raw, 1 - Math.exp(-8 * dt))
+      const body = tracked
+      const floor = v ? v.pos[1] : body[1] - 1.3
+      const u = ease(c.t / AFTERMATH)
+      const glazed = pane < Infinity
+      const ang = (glazed ? mix(0.6, 1.1, u) : mix(0.75, 1.4, u)) * orbit
+      const r = glazed ? mix(2.6, 3.2, u) : mix(3.1, 3.8, u)
+      const flatD = norm([d[0], 0, d[2]])
+      const want: Vec3 = [
+        body[0] - flatD[0] * Math.cos(ang) * r + right[0] * Math.sin(ang) * r,
+        Math.max(floor + 1.1, body[1] + mix(0.15, 0.5, u)),
+        body[2] - flatD[2] * Math.cos(ang) * r + right[2] * Math.sin(ang) * r,
+      ]
+      const k = ease(c.t / 0.6)
+      pos = keepClear(w, body, lerp3(anchor, want, k))
+      lookAt = lerp3(
+        lookAt,
+        lerp3(landed, [body[0], body[1] - 0.15 * (1 - u), body[2]], ease(c.t / 0.5)),
+        1 - Math.exp(-12 * dt),
+      )
+      rig.focus = dist(pos, lookAt)
+      fov = 50
+    }
+    cam.position.set(pos[0], pos[1], pos[2])
+    cam.up.set(right[0] * 0.08 * side, 1, right[2] * 0.08 * side).normalize()
+    cam.lookAt(target.set(lookAt[0], lookAt[1], lookAt[2]))
+    cam.up.set(0, 1, 0)
+  }
+
+  const rig: Rig = {
+    trauma: 0,
+    punch: 0,
+    dip: 0,
+    zoom: 1,
+    sway: 0,
+    swayX: 0,
+    swayY: 0,
+    focus: 20,
+    joint: () => null,
+    shift: [0, 0, 0],
+    snap() {
+      fresh = true
+    },
+    update(w, cam, alpha, dt, yaw, pitch, kick, steady) {
+      t += dt
+      const p = w.player
+      rig.trauma = Math.max(0, rig.trauma - dt * 1.6)
+      rig.punch = damp(rig.punch, 0, 10, dt)
+      rig.dip = damp(rig.dip, 0, 8, dt)
+      if (w.cinema) {
+        cine(w, w.cinema, cam, alpha, dt)
+        fresh = true
+      } else {
+        lastCine = null
+        rig.shift = [0, 0, 0]
+        const pos = lerp3(p.prev, p.pos, alpha)
+        const h = pos[1] + mix(1.64, 1.08, ease(p.crouch))
+        if (fresh || Math.abs(h - eyeY) > 1.5) eyeY = h
+        eyeY = p.grounded ? damp(eyeY, h, 18, dt) : h
+        fresh = false
+        const pace = Math.hypot(p.vel[0], p.vel[2])
+        bob += pace * dt * 1.9
+        const amp = (p.grounded ? Math.min(1, pace / 6) : 0) * (1 - p.aim * 0.85)
+        const rx = Math.cos(yaw)
+        const rz = -Math.sin(yaw)
+        const lateral = p.vel[0] * rx + p.vel[2] * rz
+        roll = damp(roll, -lateral * 0.004 * (1 - p.aim), 8, dt)
+        const shake = rig.trauma * rig.trauma
+        const n1 = Math.sin(t * 47) * 0.6 + Math.sin(t * 31.7) * 0.4
+        const n2 = Math.sin(t * 53.3 + 1) * 0.6 + Math.sin(t * 27.1) * 0.4
+        cam.position.set(
+          pos[0] + rx * Math.sin(bob) * 0.018 * amp,
+          eyeY + Math.abs(Math.cos(bob)) * 0.035 * amp - rig.dip,
+          pos[2] + rz * Math.sin(bob) * 0.018 * amp,
+        )
+        rig.zoom = zoomOf(w)
+        if (!p.alive && p.life > 0) {
+          const u = ease(p.deadFor / 0.8)
+          cam.position.y = mix(h, pos[1] + 0.3, u)
+          cam.rotation.set(mix(pitch, 0.15, u), deadYaw, u * 0.9, 'YXZ')
+          fov = FOV
+        } else {
+          deadYaw = yaw
+          const g = p.guns.length ? gunOf(p).id : 'carbine'
+          const swayAmt = g === 'sniper' ? p.aim * (steady ? 0.15 : 1) * (1 - w.slow * 0.7) : 0
+          rig.sway = damp(rig.sway, swayAmt, 4, dt)
+          rig.swayX = swayX(t) * rig.sway
+          rig.swayY = swayY(t) * rig.sway
+          cam.rotation.set(
+            pitch + p.recoil + kick.x + n1 * shake * 0.03 + rig.swayY,
+            yaw + kick.y + n2 * shake * 0.03 + rig.swayX,
+            roll + kick.z + n2 * shake * 0.04,
+            'YXZ',
+          )
+          const base = FOV + p.sprint * 5 - w.slow * 4 * (1 - p.aim) + rig.punch
+          fov = (2 * Math.atan(Math.tan((base * Math.PI) / 360) / rig.zoom) * 180) / Math.PI
+        }
+        rig.focus = 20
+      }
+      if (Math.abs(cam.fov - fov) > 1e-3) {
+        cam.fov = fov
+        cam.updateProjectionMatrix()
+      }
+      cam.updateMatrixWorld()
+    },
+  }
+  return rig
+}
+
+const swayX = (t: number): number => Math.sin(t * 0.9) * 0.0035 + Math.sin(t * 2.3) * 0.0008
+const swayY = (t: number): number => Math.sin(t * 1.8 + 0.6) * 0.0025
