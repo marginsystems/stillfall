@@ -188,6 +188,12 @@ export function hurt(
   if (v.human && w.cinema) return
   v.health -= dmg
   v.hurtAgo = 0
+  if (v.human && dmg > 0) {
+    const l = Math.hypot(dir[0], dir[2]) || 1
+    const shove = cause === 'blast' ? 6 : clamp(1.6 + dmg / 10, 1.6, 4.5)
+    v.vel[0] += (dir[0] / l) * shove
+    v.vel[2] += (dir[2] / l) * shove
+  }
   const killed = v.health <= 0
   if (by?.human) {
     w.stats.hits++

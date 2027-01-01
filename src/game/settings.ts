@@ -1,14 +1,20 @@
+import { aimMode, defaultBinds, readBinds } from '../binds.ts'
+import type { AimMode, Binds } from '../binds.ts'
+
 interface Settings {
   sens: number
   scale: number
   cine: boolean
   sound: boolean
+  binds: Binds
+  aim: AimMode
+  wheel: boolean
 }
 
 const KEY = 'stillfall.settings'
 
 export function readSettings(text: string | null): Settings {
-  const s: Settings = { sens: 1, scale: 1, cine: true, sound: true }
+  const s: Settings = { sens: 1, scale: 1, cine: true, sound: true, binds: defaultBinds(), aim: 'keys', wheel: true }
   if (!text) return s
   try {
     const v: unknown = JSON.parse(text)
@@ -17,6 +23,9 @@ export function readSettings(text: string | null): Settings {
     if ('scale' in v && typeof v.scale === 'number') s.scale = Math.min(1, Math.max(0.5, v.scale))
     if ('cine' in v && typeof v.cine === 'boolean') s.cine = v.cine
     if ('sound' in v && typeof v.sound === 'boolean') s.sound = v.sound
+    if ('binds' in v) s.binds = readBinds(v.binds)
+    if ('aim' in v) s.aim = aimMode(v.aim)
+    if ('wheel' in v && typeof v.wheel === 'boolean') s.wheel = v.wheel
   } catch {
     return s
   }

@@ -30,6 +30,12 @@ The simulated round still stops at the target. The round seen leaving the far si
 
 The camera takes its place beside the target before impact, on the side the face is turned to, then swings onto the axis to look through the hole.
 
+## Controls and taking damage
+
+`src/binds.ts` holds two keys or mouse buttons per action, saved with the settings. Binding a key that is in use swaps the two. By default an aim key toggles and an aim mouse button holds, so a one-button mouse or a trackpad can aim and fire together. Switching weapons, reloading and the bullet camera drop a toggled aim.
+
+A hit on the player adds 1.6 to 4.5 m/s along the shot (6 for a blast), which carries about 0.2 to 0.5 m. `src/view/jolt.ts` throws the view on a spring away from the hit and settles in under half a second. The jolt is only drawn and does not move the aim.
+
 ## Collision and navigation
 
 The level is a list of boxes turned about y, bucketed in a 4 m grid. Navigation is a 0.5 m grid with up to four floors per cell, built at load. Only the largest connected area is used, and spawns and spots are snapped onto it.

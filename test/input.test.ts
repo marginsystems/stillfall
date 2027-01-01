@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { bindable, defaultBinds, keyName, readBinds, rebind } from '../src/binds.ts'
 import { createInput } from '../src/input.ts'
 
 test('opposite keys cancel and both layouts work', () => {
@@ -34,4 +35,52 @@ test('aiming slows the look', () => {
   const k = createInput()
   k.look(100, 0, 2)
   assert.ok(Math.abs(k.yaw + 0.11) < 1e-9)
+})
+
+test('Z toggles aim while the right button holds it', () => {
+  const k = createInput()
+  k.press('KeyZ')
+  k.release('KeyZ')
+  k.press('Mouse0')
+  const c = k.read()
+  assert.ok(c.aim && c.fire)
+  k.release('Mouse0')
+  k.press('ShiftLeft')
+  assert.ok(k.read().hold)
+  k.release('ShiftLeft')
+  k.press('KeyZ')
+  assert.equal(k.read().aim, false)
+  k.release('KeyZ')
+  k.press('Mouse2')
+  assert.ok(k.read().aim)
+  k.release('Mouse2')
+  assert.equal(k.read().aim, false)
+  k.aimMode = 'hold'
+  k.press('KeyZ')
+  assert.ok(k.read().aim)
+  k.release('KeyZ')
+  assert.equal(k.read().aim, false)
+})
+
+test('a rebound key takes over and swaps with its old owner', () => {
+  const b = rebind(defaultBinds(), 'aim', 1, 'KeyR')
+  assert.deepEqual(b.reload, ['KeyZ', ''])
+  const k = createInput()
+  k.bind(b)
+  k.press('KeyR')
+  assert.ok(k.read().aim)
+  k.press('KeyZ')
+  const c = k.read()
+  assert.ok(c.reload && !c.aim)
+  k.wheelSwap = false
+  k.wheel(1)
+  assert.equal(k.read().swap, 0)
+})
+
+test('saved bindings drop reserved and repeated keys', () => {
+  const b = readBinds({ aim: ['KeyV', 'Escape'], fire: ['KeyV', 7] })
+  assert.deepEqual(b.aim, ['KeyV', ''])
+  assert.deepEqual(b.fire, ['', ''])
+  assert.equal(keyName('KeyV'), 'V')
+  assert.equal(bindable('KeyP'), false)
 })

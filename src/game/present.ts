@@ -171,8 +171,12 @@ export function createPresenter(parts: Parts): Presenter {
         pierced = false
         killer = e.killed ? e.by : -1
         if (e.id === p.id) {
-          hurt = Math.min(1, hurt + 0.25 + e.damage / 40)
-          rig.trauma = Math.min(1, rig.trauma + 0.3)
+          const blow = clamp(0.7 + e.damage / 25, 0.7, 1.5) * (e.part === 'head' ? 1.25 : 1)
+          hurt = Math.min(1, hurt + 0.55 + e.damage / 40)
+          rig.trauma = Math.min(1, rig.trauma + 0.5 * blow)
+          rig.jolt.hit(e.dir, p.yaw, blow)
+          rig.punch = Math.max(rig.punch, 3 * blow)
+          rig.dip = Math.max(rig.dip, 0.05 * blow)
           cue({ type: 'hurt', amount: e.damage / 40 })
         } else {
           const a = w.actors.find((x) => x.id === e.id)
@@ -371,8 +375,8 @@ export function createPresenter(parts: Parts): Presenter {
           sprint: p.sprint,
           crouch: p.crouch,
           grounded: p.grounded,
-          turnX: view.turnX,
-          turnY: view.turnY,
+          turnX: view.turnX - rig.jolt.yaw * 0.6,
+          turnY: view.turnY + rig.jolt.pitch * 0.6,
           reload: p.reload,
           cycle: p.cycle,
           draw: p.draw,
@@ -422,7 +426,7 @@ export function createPresenter(parts: Parts): Presenter {
       const L = stage.look
       const low = p.alive ? clamp(1 - p.health / 60, 0, 1) * 0.7 : p.life > 0 ? 1 : 0
       L.slow = slowLook
-      L.hurt = view.free ? 0 : Math.max(hurt * 0.8, low)
+      L.hurt = view.free ? 0 : Math.max(hurt, low)
       L.flash = flash
       L.scope = !hidden && g?.id === 'sniper' ? clamp((p.aim - 0.8) / 0.15, 0, 1) : 0
       L.cinema = cine

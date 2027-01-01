@@ -1,0 +1,144 @@
+export const ACTIONS = [
+  ['aim', 'Aim'],
+  ['fire', 'Fire'],
+  ['slow', 'Stop time'],
+  ['forward', 'Move forward'],
+  ['back', 'Move back'],
+  ['left', 'Move left'],
+  ['right', 'Move right'],
+  ['sprint', 'Sprint / hold breath'],
+  ['jump', 'Jump / skip'],
+  ['crouch', 'Crouch'],
+  ['reload', 'Reload'],
+  ['slot1', 'Sniper rifle'],
+  ['slot2', 'Carbine'],
+  ['slot3', 'Pistol'],
+  ['swap', 'Next weapon'],
+  ['board', 'Scoreboard'],
+] as const
+
+export type Action = (typeof ACTIONS)[number][0]
+export type Binds = Record<Action, string[]>
+
+const SLOTS = 2
+
+export type AimMode = 'keys' | 'hold' | 'toggle'
+export const aimMode = (v: unknown): AimMode => (v === 'hold' || v === 'toggle' ? v : 'keys')
+
+const DEFAULTS: Binds = {
+  aim: ['Mouse2', 'KeyZ'],
+  fire: ['Mouse0', ''],
+  slow: ['KeyQ', 'KeyE'],
+  forward: ['KeyW', 'ArrowUp'],
+  back: ['KeyS', 'ArrowDown'],
+  left: ['KeyA', 'ArrowLeft'],
+  right: ['KeyD', 'ArrowRight'],
+  sprint: ['ShiftLeft', 'ShiftRight'],
+  jump: ['Space', ''],
+  crouch: ['KeyC', 'ControlLeft'],
+  reload: ['KeyR', ''],
+  slot1: ['Digit1', ''],
+  slot2: ['Digit2', ''],
+  slot3: ['Digit3', ''],
+  swap: ['KeyX', 'KeyG'],
+  board: ['Tab', ''],
+}
+
+const RESERVED = new Set([
+  'Escape',
+  'KeyP',
+  'KeyM',
+  'MetaLeft',
+  'MetaRight',
+  'AltLeft',
+  'AltRight',
+  'OSLeft',
+  'OSRight',
+])
+
+export const bindable = (code: string): boolean =>
+  /^[A-Za-z0-9]{1,24}$/.test(code) && !RESERVED.has(code) && !/^F\d+$/.test(code)
+
+export function defaultBinds(): Binds {
+  const out = { ...DEFAULTS }
+  for (const [a] of ACTIONS) out[a] = [...DEFAULTS[a]]
+  return out
+}
+
+export function readBinds(v: unknown): Binds {
+  const out = defaultBinds()
+  if (typeof v !== 'object' || v === null) return out
+  const seen = new Set<string>()
+  const saved = new Map<string, unknown>(Object.entries(v))
+  for (const [a] of ACTIONS) {
+    const list = saved.get(a)
+    if (!Array.isArray(list)) continue
+    out[a] = Array.from({ length: SLOTS }, (_, i) => {
+      const c: unknown = list[i]
+      return typeof c === 'string' && bindable(c) ? c : ''
+    })
+  }
+  for (const [a] of ACTIONS)
+    out[a] = out[a].map((c) => {
+      if (!c || seen.has(c)) return ''
+      seen.add(c)
+      return c
+    })
+  return out
+}
+
+export function rebind(b: Binds, action: Action, slot: number, code: string): Binds {
+  const out = { ...b }
+  const old = b[action][slot] ?? ''
+  for (const [a] of ACTIONS) out[a] = b[a].map((c) => (code && c === code ? old : c))
+  out[action][slot] = code
+  return out
+}
+
+const NAMES: Record<string, string> = {
+  Mouse0: 'Left click',
+  Mouse1: 'Middle click',
+  Mouse2: 'Right click',
+  Mouse3: 'Mouse 4',
+  Mouse4: 'Mouse 5',
+  ShiftLeft: 'Shift',
+  ShiftRight: 'R Shift',
+  ControlLeft: 'Ctrl',
+  ControlRight: 'R Ctrl',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  CapsLock: 'Caps',
+  Backquote: '`',
+  Minus: '-',
+  Equal: '=',
+  BracketLeft: '[',
+  BracketRight: ']',
+  Backslash: '\\',
+  Semicolon: ';',
+  Quote: "'",
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+}
+
+export function keyName(code: string): string {
+  if (!code) return '-'
+  return (
+    NAMES[code] ??
+    code
+      .replace(/^Key|^Digit/, '')
+      .replace(/^Numpad/, 'Num ')
+      .replace(/^Intl/, '')
+  )
+}
+
+export function keysFor(b: Binds, a: Action): string {
+  return b[a].filter(Boolean).map(keyName).join(' / ') || 'Unbound'
+}
+
+export function firstKey(b: Binds, a: Action): string {
+  const c = b[a].find(Boolean)
+  return c ? keyName(c) : 'Unbound'
+}

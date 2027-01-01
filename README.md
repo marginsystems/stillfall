@@ -21,7 +21,7 @@ Every round is a simulated projectile. A long or precise kill plays a bullet cam
 | W A S D | Move |
 | Mouse | Look |
 | Left button | Fire |
-| Right button | Aim |
+| Right button or Z | Aim. Z toggles, the right button holds |
 | Q | Stop time |
 | Shift | Sprint, or hold your breath while scoped |
 | 1 2 3 or wheel | Sniper rifle, automatic rifle, pistol |
@@ -31,6 +31,8 @@ Every round is a simulated projectile. A long or precise kill plays a bullet cam
 | Tab | Scoreboard |
 | Esc or P | Pause |
 | M | Sound on or off |
+
+**Change controls** on the title screen and in the pause menu rebinds any action and sets whether aiming holds or toggles.
 
 Contains gun violence, blood and flashing lights.
 

@@ -183,7 +183,7 @@ button {
 }
 
 .keys {
-  margin: 40px 0 0;
+  margin: 32px 0 0;
   display: grid;
   grid-template-columns: auto auto;
   gap: 10px 40px;
@@ -259,6 +259,108 @@ input {
 
 body.lost #outcome {
   color: var(--foe);
+}
+
+.ghost:focus-visible {
+  color: var(--time);
+}
+
+#title .ghost {
+  margin-top: 16px;
+}
+
+#quit {
+  margin-top: 0;
+}
+
+body.binding .screen {
+  visibility: hidden;
+}
+
+#controls {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  background: rgba(8, 10, 12, 0.9);
+}
+
+#controls[hidden] {
+  display: none;
+}
+
+.sheet {
+  margin: auto;
+  padding: 28px 24px;
+  width: min(860px, 100%);
+}
+
+#bindnote {
+  margin: 0 0 20px;
+  color: var(--dim);
+}
+
+#binds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-auto-flow: row;
+  gap: 6px 36px;
+}
+
+.bind {
+  display: grid;
+  grid-template-columns: 1fr 104px 104px;
+  gap: 6px;
+  align-items: center;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+.slot {
+  height: 32px;
+  padding: 0 6px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slot:hover,
+.slot:focus-visible {
+  border-color: var(--ink);
+  outline: none;
+}
+
+.slot.wait {
+  border-color: var(--time);
+  color: var(--time);
+}
+
+.opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
+  margin-top: 24px;
+  color: var(--dim);
+}
+
+.opts .ghost {
+  margin: 0;
+}
+
+select {
+  font: inherit;
+  margin-left: 10px;
+  padding: 4px 8px;
+  background: #1a1d21;
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 @media (max-height: 560px) {

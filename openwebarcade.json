@@ -9,5 +9,5 @@
   "license": "mit",
   "license_url": "https://github.com/marginsystems/stillfall/blob/main/LICENSE",
   "source_url": "https://github.com/marginsystems/stillfall",
-  "controls": "W A S D to move, mouse to look, left button to fire, right button to aim, Q to stop time, Shift to sprint or hold breath, 1 2 3 or wheel to switch weapon, R to reload, C to crouch, Space to jump or skip the bullet camera, Tab for scores, Esc to pause, M for sound. Not supported on phones yet."
+  "controls": "W A S D to move, mouse to look, left button to fire, right button or Z to aim, Q to stop time, Shift to sprint or hold breath, 1 2 3 or wheel to switch weapon, R to reload, C to crouch, Space to jump or skip the bullet camera, Tab for scores, Esc to pause, M for sound. Keys can be changed in the menu. Not supported on phones yet."
 }

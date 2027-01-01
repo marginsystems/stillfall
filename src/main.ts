@@ -1,8 +1,10 @@
 import { loadSound } from './audio/index.ts'
+import { firstKey } from './binds.ts'
 import { expose } from './game/debug.ts'
 import { autopilot, createGame, SILENT } from './game/game.ts'
 import type { Game } from './game/game.ts'
 import { hostSeed, tell } from './game/host.ts'
+import { createKeyMenu } from './game/keymenu.ts'
 import { createLock } from './game/lock.ts'
 import { loadSettings, saveSettings } from './game/settings.ts'
 import type { World } from './sim/types.ts'
@@ -188,6 +190,7 @@ async function boot(): Promise<void> {
     }
     if (e.type === 'kill' && e.kill.by === game.world.player.id) report(game.world.points, false)
     if (e.type === 'slow' && e.on) taught = true
+    if (e.type === 'cinema' && e.on) game.input.lower()
   }
 
   find('go', HTMLButtonElement).onclick = begin
@@ -223,9 +226,21 @@ async function boot(): Promise<void> {
     }
   }
   for (const id of ['sens', 'scale', 'cine', 'sound'] as const) bind(id)
+  const applyKeys = (): void => {
+    game.input.bind(settings.binds)
+    game.input.aimMode = settings.aim
+    game.input.wheelSwap = settings.wheel
+    hud.keys.slow = firstKey(settings.binds, 'slow')
+    hud.keys.reload = firstKey(settings.binds, 'reload')
+  }
+  applyKeys()
+  const menu = createKeyMenu(settings, () => {
+    applyKeys()
+    saveSettings(settings)
+  })
 
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.altKey) return
+    if (e.metaKey || e.altKey || menu.open) return
     if (state === 'title' && (e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
       e.preventDefault()
       begin()
@@ -287,7 +302,7 @@ async function boot(): Promise<void> {
     if (g.auto || taught) return
     if (hints === 0 && t > 4) {
       hints = 1
-      hud.hint('Press Q to stop time. Kills recharge it.')
+      hud.hint(`Press ${hud.keys.slow} to stop time. Kills recharge it.`)
     } else if (hints === 1 && t > 30) {
       hints = 2
       hud.hint('In stopped time you can dodge rounds, or shoot them out of the air.')
@@ -332,6 +347,7 @@ async function boot(): Promise<void> {
       d.shots = String(w.stats.shots)
       d.slot = String(p.slot)
       d.slow = w.slowing ? '1' : '0'
+      d.aim = p.aim > 0.5 ? '1' : '0'
       d.at = `${p.pos[0].toFixed(1)},${p.pos[2].toFixed(1)}`
     }
   }

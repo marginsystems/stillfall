@@ -44,6 +44,7 @@ export interface Hud {
   reset(): void
   hint(text: string): void
   visible: boolean
+  keys: { slow: string; reload: string }
 }
 
 const MAP = 1024
@@ -318,9 +319,10 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     if (!w.slowing && ready) {
       g.strokeStyle = 'rgba(143,243,255,0.8)'
       g.lineWidth = 1
-      g.strokeRect(cx + bw / 2 + 10, y - 12, 16, 16)
       font(11, 600)
-      text('Q', cx + bw / 2 + 18, y, TIME, 'center')
+      const kw = Math.max(16, g.measureText(hud.keys.slow).width + 8)
+      g.strokeRect(cx + bw / 2 + 10, y - 12, kw, 16)
+      text(hud.keys.slow, cx + bw / 2 + 10 + kw / 2, y, TIME, 'center')
     }
   }
 
@@ -360,7 +362,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       bar(W / 2 - 32, H / 2 - 62, 64, 2, p.reload, INK)
     } else if (low && gun.reserve > 0) {
       font(12, 600)
-      text('R  RELOAD', W / 2, H / 2 - 70, FOE, 'center', 3)
+      text(`${hud.keys.reload}  RELOAD`, W / 2, H / 2 - 70, FOE, 'center', 3)
     }
     if (gun.id === 'sniper' && p.aim > 0.9) {
       font(11, 500)
@@ -413,11 +415,24 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     for (const m of marks) {
       const rel = wrap(yawOf(sub(m.from, p.pos)) - p.yaw)
       const a = -Math.PI / 2 - rel
-      g.globalAlpha = clamp(1.4 - m.t, 0, 1) * 0.85
+      const fresh = clamp(1 - m.t / 0.5, 0, 1)
+      if (fresh > 0) {
+        const ex = cx + Math.cos(a) * W * 0.55
+        const ey = cy + Math.sin(a) * H * 0.6
+        const glow = g.createRadialGradient(ex, ey, 0, ex, ey, H * 0.6)
+        glow.addColorStop(0, `rgba(255,40,20,${0.55 * fresh})`)
+        glow.addColorStop(1, 'rgba(255,40,20,0)')
+        g.globalAlpha = 1
+        g.shadowBlur = 0
+        g.fillStyle = glow
+        g.fillRect(0, 0, W, H)
+        g.shadowBlur = 4 * S
+      }
+      g.globalAlpha = clamp(1.4 - m.t, 0, 1) * 0.95
       g.strokeStyle = FOE
-      g.lineWidth = 3.5
+      g.lineWidth = 5 + fresh * 5
       g.beginPath()
-      g.arc(cx, cy, 140, a - 0.18, a + 0.18)
+      g.arc(cx, cy, 150 + fresh * 14, a - 0.26, a + 0.26)
       g.stroke()
     }
     g.globalAlpha = 1
@@ -603,6 +618,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   const hud: Hud = {
     canvas,
     visible: true,
+    keys: { slow: 'Q', reload: 'R' },
     resize(width, height, ratio) {
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)

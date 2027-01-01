@@ -154,7 +154,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
     }
     lastYaw = view.yaw
     lastPitch = view.pitch
-    view.board = input.held('Tab')
+    view.board = input.held('board')
     show.draw(w, alpha, dt, view, render)
   }
   return game

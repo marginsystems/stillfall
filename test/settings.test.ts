@@ -8,3 +8,9 @@ test('settings fall back and stay in range', () => {
   const s = readSettings('{"sens":40,"scale":0.1,"cine":false}')
   assert.deepEqual([s.sens, s.scale, s.cine], [3, 0.5, false])
 })
+
+test('bindings and aim mode are kept', () => {
+  const s = readSettings('{"binds":{"aim":["KeyV",""]},"aim":"hold","wheel":false}')
+  assert.deepEqual([s.binds.aim[0], s.aim, s.wheel], ['KeyV', 'hold', false])
+  assert.equal(readSettings('{"aim":"nope"}').aim, 'keys')
+})

@@ -179,3 +179,10 @@ test('stopped time favours the player and the warden is weak from behind', () =>
   const boss = callBoss(w)
   assert.ok(damageOf(w, mine, w.player, boss, 'pack') > 3 * damageOf(w, mine, w.player, boss, 'chest'))
 })
+
+test('a hit shoves the player along the shot', () => {
+  const { w, foe } = duel()
+  w.player.vel = [0, 0, 0]
+  hurt(w, w.player, foe, 9, 'chest', w.player.pos, [0, 0, 1], 'carbine')
+  assert.ok(w.player.vel[2] > 1.5)
+})

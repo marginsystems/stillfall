@@ -8,10 +8,13 @@ import { AFTERMATH, LINGER } from '../sim/player.ts'
 import type { Cinema, World } from '../sim/types.ts'
 import { add, clamp, damp, dist, heading, lerp3, mix, norm, scale, sub } from '../sim/vec.ts'
 import { WEAPONS } from '../sim/weapons.ts'
+import { createJolt } from './jolt.ts'
+import type { Jolt } from './jolt.ts'
 
 const FOV = 60
 
 export interface Rig {
+  jolt: Jolt
   trauma: number
   punch: number
   dip: number
@@ -227,6 +230,7 @@ export function createRig(): Rig {
   }
 
   const rig: Rig = {
+    jolt: createJolt(),
     trauma: 0,
     punch: 0,
     dip: 0,
@@ -241,6 +245,7 @@ export function createRig(): Rig {
     shift: [0, 0, 0],
     snap() {
       fresh = true
+      rig.jolt.reset()
     },
     update(w, cam, alpha, dt, yaw, pitch, kick, steady) {
       t += dt
@@ -248,6 +253,7 @@ export function createRig(): Rig {
       rig.trauma = Math.max(0, rig.trauma - dt * 1.6)
       rig.punch = damp(rig.punch, 0, 10, dt)
       rig.dip = damp(rig.dip, 0, 8, dt)
+      rig.jolt.step(dt)
       if (w.cinema) {
         cine(w, w.cinema, cam, alpha, dt)
         fresh = true
@@ -270,12 +276,14 @@ export function createRig(): Rig {
         const shake = rig.trauma * rig.trauma
         const n1 = Math.sin(t * 47) * 0.6 + Math.sin(t * 31.7) * 0.4
         const n2 = Math.sin(t * 53.3 + 1) * 0.6 + Math.sin(t * 27.1) * 0.4
-        cam.position.set(
-          pos[0] + rx * Math.sin(bob) * 0.018 * amp,
-          eyeY + Math.abs(Math.cos(bob)) * 0.035 * amp - rig.dip,
-          pos[2] + rz * Math.sin(bob) * 0.018 * amp,
-        )
         rig.zoom = zoomOf(w)
+        const j = rig.jolt
+        const give = 1 / Math.sqrt(rig.zoom)
+        cam.position.set(
+          pos[0] + rx * Math.sin(bob) * 0.018 * amp + j.push[0] * give,
+          eyeY + Math.abs(Math.cos(bob)) * 0.035 * amp - rig.dip,
+          pos[2] + rz * Math.sin(bob) * 0.018 * amp + j.push[2] * give,
+        )
         if (!p.alive && p.life > 0) {
           const u = ease(p.deadFor / 0.8)
           cam.position.y = mix(h, pos[1] + 0.3, u)
@@ -289,9 +297,9 @@ export function createRig(): Rig {
           rig.swayX = swayX(t) * rig.sway
           rig.swayY = swayY(t) * rig.sway
           cam.rotation.set(
-            pitch + p.recoil + kick.x + n1 * shake * 0.03 + rig.swayY,
-            yaw + kick.y + n2 * shake * 0.03 + rig.swayX,
-            roll + kick.z + n2 * shake * 0.04,
+            pitch + p.recoil + kick.x + n1 * shake * 0.03 + rig.swayY + j.pitch * give,
+            yaw + kick.y + n2 * shake * 0.03 + rig.swayX + j.yaw * give,
+            roll + kick.z + n2 * shake * 0.04 + j.roll,
             'YXZ',
           )
           const base = FOV + p.sprint * 5 - w.slow * 4 * (1 - p.aim) + rig.punch
