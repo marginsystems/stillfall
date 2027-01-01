@@ -1,0 +1,58 @@
+# Stillfall, for agents
+
+A first-person shooter in a research town where time can be stopped. One player and computer-run squads fight a team match. Three.js, Vite, strict TypeScript, no framework. Read this file first, then the notes in `docs` on the part you change.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | the game on a local address |
+| `npm run check` | types, lint, file rules, unused code, copied code, format, tests, build and its size. It passes before every pull request, and CI runs the same command |
+| `npm run format` | puts every file in shape |
+| `node --test test/world.test.ts` | one test file |
+| `node tools/probe.ts` | runs three minutes of a bot match on the real level and prints the outcome |
+| `node tools/rehearse.ts` | plays the staged takes without graphics and prints their timing |
+| `node tools/shots.ts shots/game open,snipe=1/2.5` | after `npm run build`, captures frames of the staged takes |
+| `node tools/playtest.ts` | plays the build inside a sandboxed frame like the one on Open Web Arcade |
+| `node tools/bench.ts <lab>` | captures a test bench from `lab/` |
+| `node tools/film.ts open:0.3:5,close:0.4:4:card` and `node tools/cut.ts out.mp4 open:0:5,snipe:1:6` | record takes with sound and join them |
+
+## Where things are
+
+| Folder | What lives there |
+| --- | --- |
+| `src/sim` | the rules in fixed steps, 60 a second: collision, navigation, ballistics, bots, time. No Three.js, no DOM, no clock, no `Math.random` |
+| `src/view` | what is drawn. It reads the simulation and never changes it. `contract.ts` and `docs/contract.md` define the seams |
+| `src/view/world`, `soldiers`, `arms`, `fx`, `render`, `hud` | the town and its baked light, the soldiers, the first-person weapons, effects, post-processing, the overlay |
+| `src/audio` | sound, live and offline for recordings |
+| `src/game` | ties simulation, view and sound together; staged takes for captures |
+| `src/lab`, `lab` | test benches for single parts |
+| `src/input.ts`, `src/loop.ts`, `src/main.ts` | keys, the clock, menus and start-up |
+| `test` | one test file per part, named after it |
+| `tools` | the checks, asset makers and measurements |
+
+## Code
+
+- Strict TypeScript only, for the game, its tests and its tools.
+- No `any`, no `@ts-` comment, no `eslint-disable`. Use `unknown` and narrow it when you cannot know.
+- A shape used in two files is one named type in one place. Import it.
+- No comments in the code. A reason, a measured number or a trap goes into `docs`.
+- A file has at most 1,000 lines, tests and tools included. Split it by what its parts do. Only what a tool writes, in a `generated/` folder, may be longer.
+- Never weaken a check or add an exception to get a change through.
+- Look for an existing helper before you write one.
+- A bug fix brings a test that fails without it.
+
+## What must not change by accident
+
+- The same seed and the same keys give the same run. `test/world.test.ts` checks it.
+- Only assets that may be passed on go into `public/`. Each has a line in `docs/credits-*.md`. Restricted files live in the ignored `private/` folder.
+- `?mute` keeps the game silent and `?seed=N` fixes the match.
+- The budget in `tools/build-budget.json`. Raise it only with a reason in the pull request.
+
+## Playtests
+
+Start muted. Check the built game in motion at its real size.
+
+## Pull requests
+
+Every change goes on a branch and through a small pull request. Say in plain words what changed for the player and how it was checked.

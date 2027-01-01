@@ -1,0 +1,57 @@
+interface Lock {
+  readonly on: boolean
+  readonly free: boolean
+  take(): void
+  drop(): void
+}
+
+export function createLock(canvas: HTMLCanvasElement, lost: () => void): Lock {
+  let refused = 0
+  let asking = false
+  let wanted = false
+  const on = (): boolean => document.pointerLockElement === canvas
+  const ask = (raw: boolean): void => {
+    asking = true
+    const fail = (e: unknown): void => {
+      if (raw && e instanceof Error && e.name === 'NotSupportedError') return ask(false)
+      asking = false
+      refused++
+    }
+    try {
+      const r: unknown = raw ? canvas.requestPointerLock({ unadjustedMovement: true }) : canvas.requestPointerLock()
+      if (r instanceof Promise)
+        r.then(() => {
+          asking = false
+          refused = 0
+        }, fail)
+      else asking = false
+    } catch (e) {
+      fail(e)
+    }
+  }
+  document.addEventListener('pointerlockchange', () => {
+    if (on()) {
+      refused = 0
+      if (!wanted) document.exitPointerLock()
+    } else if (wanted) {
+      wanted = false
+      lost()
+    }
+  })
+  return {
+    get on() {
+      return on()
+    },
+    get free() {
+      return refused > 1
+    },
+    take() {
+      wanted = true
+      if (!on() && !asking) ask(true)
+    },
+    drop() {
+      wanted = false
+      if (on()) document.exitPointerLock()
+    },
+  }
+}

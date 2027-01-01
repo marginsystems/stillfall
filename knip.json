@@ -1,0 +1,1 @@
+{ "entry": ["test/**/*.test.ts", "tools/**/*.ts", "src/lab/*.ts"] }

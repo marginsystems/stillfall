@@ -1,0 +1,21 @@
+# Credits: first-person weapons and arms
+
+| File | Source | Author | Licence | Changes |
+| --- | --- | --- | --- | --- |
+| `public/arms/sniper.glb` | [Bolt Action Rifle 7.62](https://polyhaven.com/a/bolt_action_rifle_7_62), Poly Haven | Mateusz Sadek | [CC0](https://polyhaven.com/license) | Moved onto game axes. Magazine cut free and extended, loose cartridge reused on top of it. Stock scope and rear iron sight removed. Curved edges near the eye subdivided. The star on the cocking piece painted out. Wood toned down, metal and roughness adjusted, ambient occlusion packed in. 4K maps and a 2K wrap re-encoded as WebP by `tools/arms/sniper.py`. |
+| `public/arms/sniper.glb`: the scope and its mounts | Modelled and textured from code in `tools/arms/scope.py` | Stillfall | MIT | None. |
+| `public/arms/carbine.glb` | [Game Ready Yugoslavia M70](https://sketchfab.com/3d-models/game-ready-ak-47-4e9ee694cce444848572446bbafa0e4a) (published in Objaverse as "Game Ready AK-47") | [Jazavac](https://sketchfab.com/Jazavac) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | This work is based on "Game Ready Yugoslavia M70" by Jazavac, licensed under CC BY 4.0. Rescaled to metres and moved onto game axes. Bolt, trigger and magazine kept as moving parts, hidden recoil spring dropped, one cartridge reused on the magazine, rear notch and front post remodelled. Steel and wood maps reworked and packed into one atlas by `tools/arms/carbine.py`. The source maps carry no maker marks. |
+| `public/arms/pistol.glb` | [Service Pistol](https://polyhaven.com/a/service_pistol), Poly Haven, through the Tallyman of [Drowned Shift](https://github.com/marginsystems/drowned-shift) | Mateusz Sadek (Poly Haven); reworked by Margin Systems | [CC0](https://polyhaven.com/license) | Drowned Shift removed every real mark, fitted the parts to the hands and added its own finish, lettering and cartridges. `tools/arms/pistol.py` removes that lettering and the number on the grip tag and softens the tally scratches. |
+| `public/arms/arms.glb` | This work is based on "First-Person Arm & Hand - Fingerless Gloves" (<https://sketchfab.com/3d-models/first-person-arm-hand-fingerless-gloves-1db487dc4cda4c2e93e79e7989eb587d>) by Exactly (<https://sketchfab.com/txyrm70>) licensed under CC-BY-4.0 (<http://creativecommons.org/licenses/by/4.0/>) | Exactly | CC BY 4.0 | The form of the hand and the fine lines of its skin come from there. Drowned Shift made a new net, skeleton, weights and grips, with its own glove, cuff and sleeve. `tools/arms/suit.py` repaints all of it as a rubberised suit sleeve, taped cuff and dark rubber gloves, thickens the fingers slightly and draws in the sleeve at the cuff. |
+| `public/arms/arms.glb`: creases under the glove | [Fabric Leather 02](https://polyhaven.com/a/fabric_leather_02) | Rob Tuytel, Poly Haven | CC0 | Only softened creases remain in the normal map. |
+| `src/view/arms/hand/`, `spring.ts`, `recoil.ts`, `curve.ts`, `grain.ts`, `contact.ts`, `ammo.ts`, `drills/pistol.ts` and parts of `reach.ts`, `motion.ts`, `grips.ts`, `feel.ts`, `look.ts` | [Drowned Shift](https://github.com/marginsystems/drowned-shift) at `4463f564` | Margin Systems | MIT | Adapted and trimmed. The notice follows. |
+
+## MIT notice for code from Drowned Shift
+
+Copyright (c) 2026 Margin Systems
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

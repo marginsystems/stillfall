@@ -1,0 +1,13 @@
+{
+  "title": "Stillfall",
+  "summary": "Drop into a firefight in a sealed research town, stop time and walk between the bullets. A first-person shooter.",
+  "description": "Meridian was a closed research town on the steppe until an experiment in slowing time breached its core. The storm over it has never finished.\n\nOne click drops you into a team firefight that is already under way. Press Q to stop time: rain hangs in the air and you can see enemy rounds coming, dodge them or shoot them down. Kills recharge the ability.\n\nCarry a scoped bolt-action rifle, an automatic rifle and a pistol. Every round is a real projectile, and long or precise kills play a bullet camera that rides the round to its target. Fight through streets, labs and dormitories, break windows, blow up gas tanks and bring down the armoured Warden by hitting the tanks on its back. The first team to 40 kills wins.\n\nThis is an early playable version. It contains gun violence, blood and flashing lights.\n\nSky, surfaces and props from Poly Haven (CC0). Character and weapon models by sanyaork, tnnv, Jazavac, Exactly and maximiliaanmaene (CC BY 4.0), adapted for this game. Full credits are in CREDITS.txt and ASSETS.md.",
+  "developer": "Margin Systems",
+  "developer_url": "https://github.com/marginsystems",
+  "engine": "three-js",
+  "genre": "shooter",
+  "license": "mit",
+  "license_url": "https://github.com/marginsystems/stillfall/blob/main/LICENSE",
+  "source_url": "https://github.com/marginsystems/stillfall",
+  "controls": "W A S D to move, mouse to look, left button to fire, right button to aim, Q to stop time, Shift to sprint or hold breath, 1 2 3 or wheel to switch weapon, R to reload, C to crouch, Space to jump or skip the bullet camera, Tab for scores, Esc to pause, M for sound. Not supported on phones yet."
+}

@@ -1,0 +1,137 @@
+import type { Color, DirectionalLight, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
+import type { HeldId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
+import type { Level, Surface, Team, Vec3 } from '../sim/level.ts'
+
+export interface Frame {
+  dt: number
+  real: number
+  time: number
+  slow: number
+  camera: PerspectiveCamera
+}
+
+export interface WorldView {
+  level: Level
+  sun: DirectionalLight
+  toSun: Vector3
+  sunColor: Color
+  skyColor: Color
+  groundColor: Color
+  light(object: Object3D): void
+  ambient(at: Vector3, out: Color): Color
+  shelter(at: Vector3): number
+  setPane(index: number, whole: boolean): void
+  setHazard(index: number, whole: boolean): void
+  prepare(renderer: WebGLRenderer, frame: Frame): void
+  toggle(layer: 'baked' | 'probes' | 'shadows' | 'mirror', on: boolean): void
+}
+
+export type LoadWorld = (renderer: WebGLRenderer, scene: Scene, progress: (share: number) => void) => Promise<WorldView>
+
+export interface SoldierPose {
+  id: number
+  team: Team
+  kind: SoldierKind
+  weapon: WeaponId
+  pos: Vec3
+  vel: Vec3
+  yaw: number
+  pitch: number
+  crouch: number
+  aim: number
+  sprint: boolean
+  reload: number
+  alive: boolean
+}
+
+export interface Soldiers {
+  update(poses: readonly SoldierPose[], frame: Frame): void
+  fire(id: number): void
+  hit(id: number, part: Part, dir: Vec3, strength: number): void
+  die(id: number, part: Part, dir: Vec3, force: number, brisk?: boolean): void
+  muzzle(id: number, out: Vector3): boolean
+  joint(id: number, part: Part, out: Vector3): boolean
+  clear(): void
+}
+
+export type LoadSoldiers = (scene: Scene, world: WorldView) => Promise<Soldiers>
+
+export interface ArmsState {
+  weapon: HeldId
+  aim: number
+  speed: number
+  sprint: number
+  crouch: number
+  grounded: boolean
+  turnX: number
+  turnY: number
+  reload: number
+  cycle: number
+  draw: number
+  ammo: number
+  hidden: boolean
+}
+
+export interface Arms {
+  root: Object3D
+  camera: PerspectiveCamera
+  update(state: ArmsState, frame: Frame): void
+  fire(weapon: HeldId): void
+  kick(out: Vector3): Vector3
+  muzzle(out: Vector3): Vector3
+  eject(out: Vector3): Vector3
+}
+
+export type LoadArms = (scene: Scene, world: WorldView) => Promise<Arms>
+
+export interface Round {
+  id: number
+  weapon: WeaponId
+  team: Team
+  pos: Vec3
+  vel: Vec3
+  from: Vec3
+  age: number
+  hero: boolean
+}
+
+export interface Effects {
+  shot(weapon: WeaponId, at: Vec3, dir: Vec3, own: boolean): void
+  impact(at: Vec3, normal: Vec3, dir: Vec3, surface: Surface, power: number): void
+  shatter(pane: number, at: Vec3, dir: Vec3): void
+  explode(at: Vec3, radius: number): void
+  casing(weapon: WeaponId, at: Vec3, vel: Vec3, floor: number): void
+  splash(at: Vec3, power: number): void
+  clash(at: Vec3): void
+  rounds(list: readonly Round[], frame: Frame): void
+  update(frame: Frame): void
+  clear(): void
+}
+
+export type LoadEffects = (renderer: WebGLRenderer, scene: Scene, world: WorldView) => Promise<Effects>
+
+export interface Look {
+  slow: number
+  hurt: number
+  flash: number
+  scope: number
+  focus: number
+  blur: number
+  cinema: number
+  shake: number
+  fade: number
+  exposure: number
+}
+
+export interface Stage {
+  renderer: WebGLRenderer
+  scene: Scene
+  camera: PerspectiveCamera
+  look: Look
+  attach(world: WorldView, arms: Arms | null): void
+  draw(frame: Frame): void
+  resize(width: number, height: number, ratio: number): void
+  report(): Record<string, number | string>
+}
+
+export type CreateStage = (canvas: HTMLCanvasElement) => Stage

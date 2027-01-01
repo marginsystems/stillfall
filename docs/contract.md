@@ -1,0 +1,66 @@
+# Contract between the parts
+
+## Space
+
+Metres, y up. The outdoor ground of the playable area is flat at y = 0. `level.half` is the half size of the square playable area around the origin.
+
+`yaw` is a turn about +y in radians, the same as `Object3D.rotation.y`. Yaw 0 looks along -z, yaw +PI/2 looks along -x. Forward is `(-sin(yaw), 0, -cos(yaw))`. `pitch` is positive looking up.
+
+## Level (`src/sim/level.ts`, data in `public/world/level.json`)
+
+- `Solid`: a box with centre `c`, half extents `h`, turned by `yaw` about y. Default blocks movement and bullets. `only: 'move'` blocks only bodies (railings, map edge, invisible walls). `only: 'shoot'` blocks only bullets. Stairs are stacks of boxes with a rise of at most 0.3 m. Doorways are at least 1.3 m wide and 2.2 m high. Bodies are cylinders of radius 0.35 m and height 1.8 m, and step up 0.42 m.
+- `Pane`: a vertical breakable glass rectangle centred at `c`, width `w` along its local x, height `h`. Leave the opening free of solids.
+- `Hazard`: an explosive upright cylinder standing on `at`. Not repeated in `solids`.
+- `Room`: an indoor volume, used for shelter from rain, reverb and exposure.
+- `Spawn`, `Spot`: `at` is on the floor. A `cover` spot is where a body crouches behind cover, facing `yaw` toward the threat. A `perch` is a raised or window position for marksmen. `roam` spots are places worth walking to, indoors and outdoors.
+- `Puddle`: an ellipse of standing water at y = 0.
+- `Lamp`: a practical light, for reference by effects.
+- `sun`: unit vector toward the sun.
+- `opening`: the first spawn of the player, the hero shot. `boss`: where the warden enters.
+
+## Frame
+
+`dt` is world seconds this frame (slowed in bullet time), `real` is unscaled seconds, `time` is accumulated world seconds, `slow` is 0 in normal time and 1 in full bullet time.
+
+## Modules
+
+| Entry | Export | Type |
+| --- | --- | --- |
+| `src/view/world/index.ts` | `loadWorld` | `LoadWorld` |
+| `src/view/soldiers/index.ts` | `loadSoldiers` | `LoadSoldiers` |
+| `src/view/arms/index.ts` | `loadArms` | `LoadArms` |
+| `src/view/fx/index.ts` | `loadEffects` | `LoadEffects` |
+| `src/view/render/index.ts` | `createStage` | `CreateStage` |
+| `src/audio/index.ts` | `loadSound`, `renderTape` | `LoadSound`, `RenderTape` |
+
+## World
+
+`loadWorld` adds all static geometry, the sky (`scene.background`, `scene.environment`), the sun and any other lights to `scene`. Every light has `layers.enableAll()`.
+
+- `light(object)` patches the `MeshStandardMaterial`s below `object` so they take their indirect light from the baked probes and cast and receive sun shadows. It keeps an existing `onBeforeCompile`. Call it once per object after its materials are final.
+- `ambient(at, out)` is the average indirect radiance at a point, linear.
+- `shelter(at)` is 0 outdoors and 1 indoors.
+- `setPane` and `setHazard` show or hide the intact object.
+- `prepare` runs once per frame before the main pass: follows the camera with the shadow frustum and renders planar reflections. It must leave the render target as it found it.
+
+## Soldiers
+
+`update` gets every soldier that should be visible. Unknown ids appear, missing ids disappear. `pos` is at the feet. `vel` is in world m/s. `crouch` and `aim` run 0..1. `reload` is -1 when not reloading, else 0..1. `die` is called once before the pose reports `alive: false`. `force` is about 1 for a carbine round, 2.5 for a sniper round, 5 for a blast. `dir` is the travel direction of the round. `brisk` asks for a fall that reads within about a second, for the bullet camera. `joint` gives a world position for effects and the bullet camera.
+
+## Arms
+
+`root` is in the main scene with every mesh on `ARMS_LAYER`. `camera` is the camera the arms are drawn with; the stage clears depth and draws `ARMS_LAYER` with it after the world. `Arms.update` places `root` and `camera` from `frame.camera`.
+
+`aim`, `sprint`, `crouch` run 0..1. `speed` is m/s. `turnX`, `turnY` are look deltas in radians this frame. `reload` and `cycle` (working the bolt) are -1 when idle, else 0..1. `draw` runs 0..1 while raising a weapon and is 1 when ready. `kick` returns the view kick in radians (x pitch up, y yaw, z roll) for the game to add to the camera. `muzzle` and `eject` return world positions that line up on screen with the drawn weapon as seen by `frame.camera`.
+
+## Effects
+
+`rounds` is called every frame with all live rounds. `hero` marks the round the bullet camera follows. `own` marks the player's shot.
+
+## Stage
+
+`createStage` makes the renderer, scene and camera (near 0.05, far 3000, fov 62 vertical). `draw` calls `world.prepare`, renders the world (layers 0 and `UNMIRRORED_LAYER`) into a half float target with up to 4x MSAA, as the hardware allows, clears depth, renders `ARMS_LAYER` with `arms.camera` unless hidden, then post processes to the canvas. `Look` values run 0..1 except `focus` in metres and `exposure` as a multiplier (1 is neutral).
+
+## Private assets
+
+Files under the ignored `private/` folder are served at `local/...` when present. Check `hasLocal()` in `src/view/assets.ts`.

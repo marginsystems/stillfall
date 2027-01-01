@@ -1,0 +1,460 @@
+{
+ "plaster": {
+  "asset": "plastered_wall_03",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "size": 2048,
+  "metres": 4.0,
+  "mean": [
+   0.4996,
+   0.4996,
+   0.4995
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "worn": {
+  "asset": "damaged_plaster",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "size": 2048,
+  "metres": 1.85,
+  "mean": [
+   0.4136,
+   0.3845,
+   0.3453
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "concrete": {
+  "asset": "concrete_layers_02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "size": 2048,
+  "metres": 2.0,
+  "mean": [
+   0.3562,
+   0.3463,
+   0.3266
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "inner": {
+  "asset": "painted_plaster_wall",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "size": 2048,
+  "metres": 2.0,
+  "mean": [
+   0.5392,
+   0.5392,
+   0.5392
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "terrazzo": {
+  "asset": "terrazzo_tiles",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "size": 2048,
+  "metres": 2.0,
+  "mean": [
+   0.2988,
+   0.2689,
+   0.229
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "asphalt": {
+  "asset": "asphalt_02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "size": 2048,
+  "metres": 3.0,
+  "mean": [
+   0.0958,
+   0.0923,
+   0.0888
+  ],
+  "metal": 0,
+  "ground": true
+ },
+ "dirt": {
+  "asset": "red_laterite_soil_stones",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "size": 2048,
+  "metres": 2.6,
+  "mean": [
+   0.2011,
+   0.1258,
+   0.0837
+  ],
+  "metal": 0,
+  "ground": true
+ },
+ "paving": {
+  "asset": "large_grey_tiles",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "size": 2048,
+  "metres": 4.0,
+  "mean": [
+   0.2718,
+   0.2537,
+   0.2266
+  ],
+  "metal": 0,
+  "ground": true
+ },
+ "brick": {
+  "asset": "factory_brick",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "size": 1024,
+  "metres": 1.5,
+  "mean": [
+   0.2854,
+   0.1897,
+   0.1421
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "peel": {
+  "asset": "peeling_painted_wall",
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "size": 1024,
+  "metres": 1.8,
+  "mean": [
+   0.4686,
+   0.4686,
+   0.4686
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "board": {
+  "asset": "concrete_wall_006",
+  "authors": [
+   "Dario Barresi",
+   "Charlotte Baglioni"
+  ],
+  "size": 1024,
+  "metres": 2.0,
+  "mean": [
+   0.2873,
+   0.2787,
+   0.2613
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "trim": {
+  "asset": "brushed_concrete",
+  "authors": [
+   "Dario Barresi",
+   "Dimitrios Savva"
+  ],
+  "size": 1024,
+  "metres": 2.5,
+  "mean": [
+   0.4283,
+   0.4188,
+   0.3997
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "tile": {
+  "asset": "worn_tile_floor",
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "size": 1024,
+  "metres": 2.0,
+  "mean": [
+   0.2514,
+   0.2418,
+   0.2224
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "boards": {
+  "asset": "wood_floor_worn",
+  "authors": [
+   "Dimitrios Savva"
+  ],
+  "size": 1024,
+  "metres": 2.0,
+  "mean": [
+   0.2069,
+   0.1315,
+   0.0845
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "lino": {
+  "asset": "old_linoleum_flooring_01",
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "size": 1024,
+  "metres": 1.99,
+  "mean": [
+   0.2989,
+   0.259,
+   0.1993
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "slab": {
+  "asset": "concrete_floor_damaged_01",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "size": 1024,
+  "metres": 5.0,
+  "mean": [
+   0.2186,
+   0.2087,
+   0.1888
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "walltile": {
+  "asset": "long_white_tiles",
+  "authors": [
+   "Jenelle van Heerden",
+   "Sergej Majboroda"
+  ],
+  "size": 1024,
+  "metres": 1.27,
+  "mean": [
+   0.488,
+   0.4885,
+   0.46
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "wood": {
+  "asset": "fine_grained_wood",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "size": 1024,
+  "metres": 1.0,
+  "mean": [
+   0.2017,
+   0.1375,
+   0.0916
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "planks": {
+  "asset": "weathered_planks",
+  "authors": [
+   "Dario Barresi",
+   "Dimitrios Savva"
+  ],
+  "size": 1024,
+  "metres": 2.0,
+  "mean": [
+   0.23,
+   0.1916,
+   0.1533
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "siding": {
+  "asset": "green_rough_planks",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "size": 1024,
+  "metres": 1.5,
+  "mean": [
+   0.1766,
+   0.2301,
+   0.2034
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "paint": {
+  "asset": "green_metal_rust",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "size": 1024,
+  "metres": 1.0,
+  "mean": [
+   0.4715,
+   0.4715,
+   0.4715
+  ],
+  "metal": 0.15,
+  "ground": false
+ },
+ "rust": {
+  "asset": "rusty_metal_04",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "size": 1024,
+  "metres": 2.0,
+  "mean": [
+   0.1989,
+   0.1293,
+   0.0895
+  ],
+  "metal": 0.35,
+  "ground": false
+ },
+ "steel": {
+  "asset": "metal_plate_02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "size": 1024,
+  "metres": 2.0,
+  "mean": [
+   0.1958,
+   0.1958,
+   0.1958
+  ],
+  "metal": 0.6,
+  "ground": false
+ },
+ "iron": {
+  "asset": "worn_corrugated_iron",
+  "authors": [
+   "Jenelle van Heerden",
+   "Dimitrios Savva"
+  ],
+  "size": 1024,
+  "metres": 1.8,
+  "mean": [
+   0.2838,
+   0.2745,
+   0.2651
+  ],
+  "metal": 0.4,
+  "ground": false
+ },
+ "cloth": {
+  "asset": "hessian_230",
+  "authors": [
+   "colormass",
+   "Rico Cilliers"
+  ],
+  "size": 1024,
+  "metres": 0.45,
+  "mean": [
+   0.3458,
+   0.2977,
+   0.2305
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "rubble": {
+  "asset": "concrete_debris",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "size": 1024,
+  "metres": 2.0,
+  "mean": [
+   0.2529,
+   0.2275,
+   0.2021
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "bark": {
+  "asset": "bark_willow_02",
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "size": 1024,
+  "metres": 1.2,
+  "mean": [
+   0.1712,
+   0.1456,
+   0.12
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "tar": {
+  "asset": "bitumen",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "size": 1024,
+  "metres": 6.0,
+  "mean": [
+   0.1198,
+   0.1148,
+   0.1098
+  ],
+  "metal": 0,
+  "ground": false
+ },
+ "rock": {
+  "asset": "cliff_side",
+  "authors": [
+   "James Ray Cock",
+   "Jenelle van Heerden",
+   "Dario Barresi"
+  ],
+  "size": 1024,
+  "metres": 1.83,
+  "mean": [
+   0.2953,
+   0.1673,
+   0.1082
+  ],
+  "metal": 0,
+  "ground": true
+ },
+ "steppe": {
+  "asset": "dirt_aerial_03",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "size": 1024,
+  "metres": 25.0,
+  "mean": [
+   0.2003,
+   0.1387,
+   0.0924
+  ],
+  "metal": 0,
+  "ground": true
+ }
+}

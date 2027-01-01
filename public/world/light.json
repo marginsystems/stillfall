@@ -1,0 +1,36 @@
+{
+ "stamp": "035d5a124c90",
+ "range": 0.8,
+ "power": 2.4,
+ "origin": [
+  -72.0,
+  0.6,
+  -72.0
+ ],
+ "spacing": [
+  1.5,
+  1.15,
+  1.5
+ ],
+ "counts": [
+  97,
+  7,
+  97
+ ],
+ "scale": 0.7679686486721397,
+ "open": 0.3936026394367218,
+ "samples": 193,
+ "probeSamples": 128,
+ "seconds": 366,
+ "stats": {
+  "atlasMedian": 0.1095,
+  "atlasP95": 0.415,
+  "coverage": 0.3746,
+  "groundMedian": 0.3859,
+  "indoorMedian": 0.0861,
+  "indoorP90": 0.1917,
+  "outdoorMedian": 0.3299,
+  "probes": 65429,
+  "texelsPerMetre": 16.0
+ }
+}

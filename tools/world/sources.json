@@ -1,0 +1,342 @@
+{
+  "sky": {
+    "asset": "table_mountain_1_puresky",
+    "azimuth": -128,
+    "mirror": true,
+    "elevation": 18,
+    "sky": 1.25,
+    "sun": [1.0, 0.66, 0.38],
+    "strength": 5.0
+  },
+  "surfaces": {
+    "plaster": {
+      "asset": "plastered_wall_03",
+      "size": 2048,
+      "sat": 0.25,
+      "mean": [0.5, 0.5, 0.5],
+      "even": 0.5,
+      "rough": [0.7, 0.95]
+    },
+    "worn": {
+      "asset": "damaged_plaster",
+      "size": 2048,
+      "sat": 0.6,
+      "mean": [0.42, 0.39, 0.35],
+      "even": 0.5,
+      "contrast": 0.75,
+      "rough": [0.7, 0.97]
+    },
+    "concrete": {
+      "asset": "concrete_layers_02",
+      "size": 2048,
+      "sat": 0.5,
+      "mean": [0.36, 0.35, 0.33],
+      "even": 0.4,
+      "rough": [0.7, 0.95]
+    },
+    "inner": {
+      "asset": "painted_plaster_wall",
+      "size": 2048,
+      "sat": 0.0,
+      "mean": [0.55, 0.55, 0.55],
+      "even": 0.6,
+      "rough": [0.55, 0.85],
+      "contrast": 1.2
+    },
+    "terrazzo": {
+      "asset": "terrazzo_tiles",
+      "size": 2048,
+      "sat": 0.7,
+      "mean": [0.3, 0.27, 0.23],
+      "even": 0.3,
+      "rough": [0.25, 0.55]
+    },
+    "asphalt": {
+      "asset": "asphalt_02",
+      "size": 2048,
+      "sat": 0.5,
+      "mean": [0.11, 0.106, 0.102],
+      "even": 0.5,
+      "rough": [0.55, 0.95],
+      "ground": true
+    },
+    "dirt": {
+      "asset": "red_laterite_soil_stones",
+      "size": 2048,
+      "sat": 0.75,
+      "mean": [0.24, 0.15, 0.1],
+      "even": 0.5,
+      "rough": [0.6, 0.98],
+      "ground": true,
+      "metres": 2.6
+    },
+    "paving": {
+      "asset": "large_grey_tiles",
+      "size": 2048,
+      "sat": 0.6,
+      "mean": [0.3, 0.28, 0.25],
+      "even": 0.4,
+      "rough": [0.55, 0.95],
+      "ground": true,
+      "metres": 4.0
+    },
+    "brick": {
+      "asset": "factory_brick",
+      "size": 1024,
+      "sat": 0.7,
+      "mean": [0.3, 0.2, 0.15],
+      "even": 0.3,
+      "rough": [0.7, 0.95]
+    },
+    "peel": {
+      "asset": "peeling_painted_wall",
+      "size": 1024,
+      "sat": 0.0,
+      "mean": [0.5, 0.5, 0.5],
+      "even": 0.4,
+      "rough": [0.4, 0.8]
+    },
+    "board": {
+      "asset": "concrete_wall_006",
+      "size": 1024,
+      "sat": 0.5,
+      "mean": [0.33, 0.32, 0.3],
+      "even": 0.4,
+      "rough": [0.7, 0.95]
+    },
+    "trim": {
+      "asset": "brushed_concrete",
+      "size": 1024,
+      "sat": 0.3,
+      "mean": [0.45, 0.44, 0.42],
+      "even": 0.5,
+      "rough": [0.65, 0.92]
+    },
+    "tile": {
+      "asset": "worn_tile_floor",
+      "size": 1024,
+      "sat": 0.6,
+      "mean": [0.26, 0.25, 0.23],
+      "even": 0.6,
+      "contrast": 0.6,
+      "rough": [0.3, 0.65]
+    },
+    "boards": {
+      "asset": "wood_floor_worn",
+      "size": 1024,
+      "sat": 0.65,
+      "mean": [0.22, 0.14, 0.09],
+      "even": 0.3,
+      "rough": [0.35, 0.7]
+    },
+    "lino": {
+      "asset": "old_linoleum_flooring_01",
+      "size": 1024,
+      "sat": 0.45,
+      "mean": [0.3, 0.26, 0.2],
+      "even": 0.3,
+      "rough": [0.35, 0.65]
+    },
+    "slab": {
+      "asset": "concrete_floor_damaged_01",
+      "size": 1024,
+      "sat": 0.6,
+      "mean": [0.22, 0.21, 0.19],
+      "even": 0.3,
+      "rough": [0.4, 0.85]
+    },
+    "walltile": {
+      "asset": "long_white_tiles",
+      "size": 1024,
+      "sat": 0.5,
+      "mean": [0.5, 0.5, 0.47],
+      "even": 0.3,
+      "rough": [0.2, 0.6]
+    },
+    "wood": {
+      "asset": "fine_grained_wood",
+      "size": 1024,
+      "sat": 0.6,
+      "mean": [0.22, 0.15, 0.1],
+      "even": 0.7,
+      "contrast": 0.55,
+      "rough": [0.4, 0.75],
+      "metres": 1.0
+    },
+    "planks": {
+      "asset": "weathered_planks",
+      "size": 1024,
+      "sat": 0.7,
+      "mean": [0.24, 0.2, 0.16],
+      "even": 0.3,
+      "rough": [0.65, 0.95]
+    },
+    "siding": {
+      "asset": "green_rough_planks",
+      "size": 1024,
+      "sat": 0.6,
+      "mean": [0.2, 0.26, 0.23],
+      "even": 0.3,
+      "rough": [0.55, 0.9]
+    },
+    "paint": {
+      "asset": "green_metal_rust",
+      "size": 1024,
+      "sat": 0.0,
+      "mean": [0.5, 0.5, 0.5],
+      "even": 0.4,
+      "rough": [0.35, 0.7],
+      "metal": 0.15,
+      "contrast": 1.1
+    },
+    "rust": {
+      "asset": "rusty_metal_04",
+      "size": 1024,
+      "sat": 0.7,
+      "mean": [0.2, 0.13, 0.09],
+      "even": 0.3,
+      "rough": [0.45, 0.9],
+      "metal": 0.35
+    },
+    "steel": {
+      "asset": "metal_plate_02",
+      "size": 1024,
+      "sat": 0.4,
+      "mean": [0.2, 0.2, 0.2],
+      "even": 0.4,
+      "rough": [0.35, 0.7],
+      "metal": 0.6
+    },
+    "iron": {
+      "asset": "worn_corrugated_iron",
+      "size": 1024,
+      "sat": 0.5,
+      "mean": [0.3, 0.29, 0.28],
+      "even": 0.3,
+      "rough": [0.4, 0.8],
+      "metal": 0.4
+    },
+    "cloth": {
+      "asset": "hessian_230",
+      "size": 1024,
+      "sat": 0.5,
+      "mean": [0.36, 0.31, 0.24],
+      "even": 0.5,
+      "rough": [0.8, 1.0],
+      "metres": 0.45
+    },
+    "rubble": {
+      "asset": "concrete_debris",
+      "size": 1024,
+      "sat": 0.6,
+      "mean": [0.3, 0.27, 0.24],
+      "even": 0.3,
+      "rough": [0.75, 1.0]
+    },
+    "bark": {
+      "asset": "bark_willow_02",
+      "size": 1024,
+      "sat": 0.5,
+      "mean": [0.2, 0.17, 0.14],
+      "even": 0.3,
+      "rough": [0.75, 1.0],
+      "metres": 1.2
+    },
+    "tar": {
+      "asset": "bitumen",
+      "size": 1024,
+      "sat": 0.4,
+      "mean": [0.12, 0.115, 0.11],
+      "even": 0.3,
+      "rough": [0.5, 0.9],
+      "metres": 6.0
+    },
+    "rock": {
+      "asset": "cliff_side",
+      "size": 1024,
+      "sat": 0.8,
+      "mean": [0.3, 0.17, 0.11],
+      "even": 0.5,
+      "rough": [0.8, 1.0],
+      "ground": true
+    },
+    "steppe": {
+      "asset": "dirt_aerial_03",
+      "size": 1024,
+      "sat": 0.7,
+      "mean": [0.26, 0.18, 0.12],
+      "even": 0.4,
+      "rough": [0.8, 1.0],
+      "ground": true
+    }
+  },
+  "props": {
+    "desk": { "asset": "metal_office_desk", "tris": 3000, "big": true },
+    "radio": { "asset": "vintage_radio_transceiver", "tris": 6000, "big": true },
+    "chem": { "asset": "chemistry_set", "tris": 7000, "big": true },
+    "bed": { "asset": "old_bed_frame", "tris": 4000, "big": true },
+    "daybed": { "asset": "vintage_day_bed", "tris": 2700, "big": true },
+    "rack": { "asset": "worn_metal_rack", "tris": 2400, "big": true },
+    "crate": { "asset": "wooden_military_crate", "tris": 1800, "big": true },
+    "crate2": { "asset": "old_military_crate", "tris": 1500, "only": "_a$", "drop": "cloth" },
+    "table": { "asset": "dining_table", "tris": 1100, "big": true },
+    "table2": { "asset": "wooden_table_02", "tris": 300 },
+    "table3": { "asset": "painted_wooden_table", "tris": 700, "big": true },
+    "chair": { "asset": "painted_wooden_chair_01", "tris": 800 },
+    "stool": { "asset": "metal_stool_02", "tris": 1000 },
+    "bench": { "asset": "painted_wooden_bench", "tris": 700 },
+    "cabinet": { "asset": "painted_wooden_cabinet", "tris": 1800, "big": true },
+    "cupboard": { "asset": "painted_wooden_cabinet_02", "tris": 1000, "big": true },
+    "nightstand": { "asset": "painted_wooden_nightstand", "tris": 500 },
+    "drawers": { "asset": "drawer_cabinet", "tris": 3000, "big": true },
+    "bookshelf": { "asset": "wooden_bookshelf_worn", "tris": 2000 },
+    "shelves": { "asset": "steel_frame_shelves_01", "tris": 2000, "scale": 0.1, "big": true },
+    "armchair": { "asset": "mid_century_lounge_chair", "tris": 2500 },
+    "files": { "asset": "vintage_wooden_drawer_01", "tris": 2000, "big": true },
+    "tv": { "asset": "Television_01", "tris": 1200 },
+    "meter": { "asset": "retro_multimeter", "tris": 1500 },
+    "scope": { "asset": "vintage_spacecraft_instrument", "tris": 2500 },
+    "microscope": { "asset": "vintage_microscope", "tris": 2000 },
+    "papers": { "asset": "office_notepads", "tris": 700 },
+    "clipboard": { "asset": "clipboard", "tris": 500 },
+    "books": { "asset": "book_encyclopedia_set_01", "tris": 2500 },
+    "clock": { "asset": "wall_clock", "tris": 800 },
+    "medkit": { "asset": "medical_box", "tris": 900 },
+    "cart": { "asset": "tool_cart", "tris": 3000 },
+    "drill": { "asset": "old_drill_press", "tris": 3000 },
+    "welder": { "asset": "portable_welding_cart", "tris": 3500, "big": true },
+    "compressor": { "asset": "old_military_compressor", "tris": 5000, "big": true },
+    "chest": { "asset": "metal_tool_chest", "tris": 2000 },
+    "toolbox": { "asset": "metal_toolbox", "tris": 1200 },
+    "stove": { "asset": "electric_stove", "tris": 2000 },
+    "kettle": { "asset": "vintage_electric_kettle", "tris": 1200 },
+    "pot": { "asset": "pot_enamel_01", "tris": 1000 },
+    "chalkboard": { "asset": "standing_chalkboard_01", "tris": 800 },
+    "lamp": { "asset": "industrial_pipe_lamp", "tris": 1500 },
+    "car": { "asset": "covered_car", "tris": 6000, "big": true },
+    "barrier": { "asset": "concrete_road_barrier_02", "tris": 1500, "big": true },
+    "barrel": { "asset": "Barrel_01", "tris": 1200 },
+    "drum": { "asset": "barrel_03", "tris": 900, "sat": 0.35 },
+    "tank": { "asset": "propane_tank", "tris": 1500 },
+    "utility": { "asset": "utility_box_02", "tris": 1500 },
+    "jerrycan": { "asset": "metal_jerrycan_green", "tris": 1000 },
+    "box": { "asset": "cardboard_box_01", "tris": 500 },
+    "bin": { "asset": "plastic_container", "tris": 800, "sat": 0.5 },
+    "basket": { "asset": "plastic_crate_02", "solid": true, "tris": 1500, "sat": 0.6 },
+    "case": { "asset": "wooden_crate_02", "tris": 1200 },
+    "ladder": { "asset": "wooden_ladder_02", "tris": 1200 },
+    "tyre": { "asset": "old_tyre", "tris": 900 },
+    "ammo": { "asset": "ammo_box", "tris": 600 },
+    "suitcase": { "asset": "vintage_suitcase", "tris": 1500 },
+    "thermos": { "asset": "modified_thermos", "tris": 700 },
+    "oiltin": { "asset": "oil_tin", "tris": 500 },
+    "phone": { "asset": "vintage_telephone_wall_clock", "solid": true, "tris": 1500 },
+    "boulder": { "asset": "namaqualand_boulder_03", "tris": 2500, "big": true, "rock": true },
+    "boulder2": { "asset": "namaqualand_boulder_04", "tris": 2500, "big": true, "rock": true },
+    "stone": { "asset": "namaqualand_boulder_05", "tris": 900, "rock": true },
+    "stone2": { "asset": "namaqualand_boulder_02", "tris": 1500, "rock": true },
+    "cliff": { "asset": "namaqualand_cliff_02", "tris": 9000, "big": true, "rock": true },
+    "cliff2": { "asset": "namaqualand_cliff_01", "tris": 6000, "big": true, "rock": true },
+    "branches": { "asset": "dry_branches_medium_01", "tris": 1500 }
+  }
+}
