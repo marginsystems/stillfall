@@ -50,7 +50,7 @@ vec3 tap(vec2 o) { return textureLod(source, vUv + o * texel, 0.0).rgb; }
 vec3 clean(vec2 o, float e) {
   vec3 c = sane(tap(o), 60000.0) * e;
   float m = max(c.r, max(c.g, c.b));
-  return m > 24.0 ? c * ((24.0 + 24.0 * (1.0 - exp(-(m - 24.0) / 24.0))) / m) : c;
+  return m > 12.0 ? c * ((12.0 + 12.0 * (1.0 - exp(-(m - 12.0) / 12.0))) / m) : c;
 }
 float karis(vec3 c) { return 1.0 / (1.0 + luma(c) * 0.5); }
 #endif
@@ -76,7 +76,7 @@ void main() {
   float soft = clamp(l - 0.6, 0.0, 1.2);
   soft = soft * soft / 2.4;
   float hot = max(soft, l - 1.2) / max(l, 1e-4);
-  o *= 0.35 + 0.65 * hot * 2.2;
+  o *= 0.2 + 0.65 * hot * 2.0;
 #else
   vec3 o = g0 * 0.5 + (g1 + g2 + g3 + g4) * 0.125;
 #endif

@@ -8,11 +8,12 @@ import { WEAPONS } from '../../sim/weapons.ts'
 import { RESPAWN } from '../../sim/world.ts'
 import { icon, skull } from './icons.ts'
 
-const FRIEND = '#7fd8ff'
-const FOE = '#ff6a4d'
-const TIME = '#8ff3ff'
-const INK = '#f4f1ea'
-const DIM = 'rgba(244,241,234,0.8)'
+const FRIEND = '#8fd6f5'
+const FOE = '#ff7a60'
+const TIME = '#9eeef7'
+const INK = '#f4f2ec'
+const GOLD = '#f2d48a'
+const DIM = 'rgba(244,242,236,0.88)'
 
 interface Line {
   kill: Kill
@@ -53,15 +54,9 @@ function paintMap(level: Level): HTMLCanvasElement {
   const g = c.getContext('2d')
   if (!g) return c
   const k = MAP / (level.half * 2)
-  g.fillStyle = 'rgba(20,24,28,0.55)'
+  g.fillStyle = 'rgba(16,19,22,0.5)'
   g.fillRect(0, 0, MAP, MAP)
-  g.fillStyle = 'rgba(120,170,200,0.25)'
-  for (const p of level.puddles) {
-    g.beginPath()
-    g.ellipse((p.x + level.half) * k, (p.z + level.half) * k, p.rx * k, p.rz * k, 0, 0, Math.PI * 2)
-    g.fill()
-  }
-  g.fillStyle = 'rgba(230,225,215,0.16)'
+  g.fillStyle = 'rgba(225,228,230,0.13)'
   for (const r of level.rooms)
     g.fillRect(
       (r.min[0] + level.half) * k,
@@ -72,12 +67,12 @@ function paintMap(level: Level): HTMLCanvasElement {
   const order = [...level.solids].filter((s) => s.only !== 'move').sort((a, b) => a.c[1] + a.h[1] - (b.c[1] + b.h[1]))
   for (const s of order) {
     const top = s.c[1] + s.h[1]
-    if (top < 0.6 || s.c[1] - s.h[1] > 2.5) continue
+    if (top < 0.8 || s.c[1] - s.h[1] > 2.5 || Math.max(s.h[0], s.h[2]) < 0.6) continue
     g.save()
     g.translate((s.c[0] + level.half) * k, (s.c[2] + level.half) * k)
     g.rotate(-s.yaw)
-    g.fillStyle = `rgba(235,230,220,${clamp(0.25 + top / 12, 0.3, 0.75)})`
-    g.fillRect(-s.h[0] * k, -s.h[2] * k, s.h[0] * 2 * k, s.h[2] * 2 * k)
+    g.fillStyle = top > 2.4 ? 'rgba(222,226,230,0.62)' : 'rgba(222,226,230,0.3)'
+    g.fillRect(-s.h[0] * k, -s.h[2] * k, Math.max(2, s.h[0] * 2 * k), Math.max(2, s.h[2] * 2 * k))
     g.restore()
   }
   return c
@@ -119,8 +114,8 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     g.textAlign = align
     g.letterSpacing = `${spacing}px`
     g.lineJoin = 'round'
-    g.lineWidth = 3
-    g.strokeStyle = 'rgba(8,10,12,0.55)'
+    g.lineWidth = 2.8
+    g.strokeStyle = 'rgba(8,10,12,0.5)'
     g.strokeText(s, x, y)
     g.fillStyle = color
     g.fillText(s, x, y)
@@ -149,103 +144,133 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     banner = { title, note, color, t: 0, life }
   }
 
+  function bar(x: number, y: number, len: number, thick: number, share: number, color: string, back = false): void {
+    g.fillStyle = 'rgba(10,12,14,0.45)'
+    g.fillRect(x, y, len, thick)
+    const f = len * clamp(share, 0, 1)
+    g.fillStyle = color
+    g.fillRect(back ? x + len - f : x, y, f, thick)
+  }
+
   function score(w: World): void {
     const cx = W / 2
-    const y = 44
-    veil(cx, y + 8, 380, 70)
-    font(22, 600)
-    text(clockText(w.rules.length - w.clock), cx, y + 7, INK, 'center', 1)
+    const y = 36
+    veil(cx, y + 4, 320, 56, 0.42)
+    font(17, 500)
+    text(clockText(w.rules.length - w.clock), cx, y + 6, INK, 'center', 1)
     for (const t of [0, 1] as const) {
       const s = t === 0 ? -1 : 1
       const color = t === 0 ? FRIEND : FOE
-      font(30, 700)
-      text(String(w.score[t]), cx + s * 62, y + 10, color, t === 0 ? 'right' : 'left')
-      const x0 = cx + s * 112
-      const len = 190
-      g.fillStyle = 'rgba(255,255,255,0.18)'
-      g.fillRect(t === 0 ? x0 - len : x0, y - 2, len, 4)
-      const f = (len * Math.min(w.score[t], w.rules.goal)) / w.rules.goal
-      g.fillStyle = color
-      g.fillRect(t === 0 ? x0 - f : x0, y - 2, f, 4)
+      const align = t === 0 ? 'right' : 'left'
+      font(22, 600)
+      text(String(w.score[t]), cx + s * 50, y + 8, color, align)
+      const x0 = cx + s * 90
+      const len = 150
+      bar(t === 0 ? x0 - len : x0, y - 1, len, 3, w.score[t] / w.rules.goal, color, t === 0)
       font(12, 600)
-      text(t === 0 ? 'SURVEY' : 'CUSTODIANS', x0, y + 18, DIM, t === 0 ? 'right' : 'left', 2)
+      text(t === 0 ? 'SURVEY' : 'CUSTODIANS', x0, y + 17, DIM, align, 2)
     }
     const boss = w.actors.find((a) => a.kind === 'warden' && a.alive)
     if (boss) {
-      const bw = 420
-      font(14, 700)
-      text('THE WARDEN', cx, 96, FOE, 'center', 4)
-      g.fillStyle = 'rgba(0,0,0,0.45)'
-      g.fillRect(cx - bw / 2, 104, bw, 7)
-      g.fillStyle = FOE
-      g.fillRect(cx - bw / 2, 104, (bw * boss.health) / boss.maxHealth, 7)
+      const bw = 320
+      font(12, 600)
+      text('THE WARDEN', cx, 84, FOE, 'center', 4)
+      bar(cx - bw / 2, 92, bw, 4, boss.health / boss.maxHealth, FOE)
       font(12, 500)
-      text('Shoot the coolant tanks on its back', cx, 130, DIM, 'center', 1)
-    } else {
-      font(12, 500)
-      text(`FIRST TO ${w.rules.goal}`, cx, 76, DIM, 'center', 2)
+      text('Shoot the coolant tanks on its back', cx, 114, DIM, 'center', 1)
+    } else if (w.clock < 12) {
+      g.globalAlpha = clamp((12 - w.clock) / 2, 0, 1)
+      font(11, 500)
+      text(`FIRST TO ${w.rules.goal}`, cx, 62, DIM, 'center', 2)
+      g.globalAlpha = 1
     }
   }
 
   function killFeed(w: World): void {
-    let y = 40
+    let y = 38
     for (const l of feed) {
       const k = l.kill
-      const a = clamp(Math.min(l.t * 6, (7 - l.t) * 2), 0, 1)
+      const a = clamp(Math.min(l.t * 6, (6 - l.t) * 2), 0, 1)
       const mine = k.by === w.player.id || k.victim === w.player.id
-      g.globalAlpha = a
-      font(16, 600)
-      const right = W - 36 + (1 - Math.min(1, l.t * 6)) * 30
+      g.globalAlpha = a * (mine ? 1 : 0.85)
+      font(15, 500)
+      const right = W - 40 + (1 - Math.min(1, l.t * 6)) * 16
       const vw = g.measureText(k.victimName).width
       const bw = g.measureText(k.byName).width
-      const extra = (k.head ? 22 : 0) + (k.distance >= 40 && k.cause !== 'blast' ? 44 : 0)
-      const width = vw + bw + 64 + extra + 28
-      g.fillStyle = mine ? 'rgba(30,48,60,0.7)' : 'rgba(10,12,14,0.5)'
-      g.fillRect(right - width, y - 18, width + 8, 27)
+      const far = k.distance >= 40 && k.cause !== 'blast'
+      const extra = (k.head ? 18 : 0) + (far ? 36 : 0)
+      const width = vw + bw + 56 + extra + 20
+      const shade = g.createLinearGradient(right - width - 30, 0, right + 10, 0)
+      shade.addColorStop(0, 'rgba(10,12,14,0)')
+      shade.addColorStop(0.35, mine ? 'rgba(10,14,18,0.55)' : 'rgba(10,12,14,0.35)')
+      shade.addColorStop(1, mine ? 'rgba(10,14,18,0.6)' : 'rgba(10,12,14,0.4)')
+      g.save()
+      g.shadowColor = 'transparent'
+      g.fillStyle = shade
+      g.fillRect(right - width - 30, y - 15, width + 40, 22)
+      g.restore()
       if (mine) {
         g.fillStyle = k.by === w.player.id ? FRIEND : FOE
-        g.fillRect(right + 6, y - 18, 3, 27)
+        g.fillRect(right + 8, y - 15, 2, 22)
       }
-      let x = right - 4
+      let x = right
       text(k.victimName, x, y + 1, k.victimTeam === 0 ? FRIEND : FOE, 'right')
-      x -= vw + 10
-      if (k.distance >= 40 && k.cause !== 'blast') {
-        font(13, 500)
+      x -= vw + 9
+      if (far) {
+        font(12, 500)
         text(`${k.distance}m`, x, y, DIM, 'right')
-        x -= 44
-        font(16, 600)
+        x -= 36
+        font(14, 500)
       }
       if (k.head) {
         g.strokeStyle = INK
-        skull(g, x - 8, y - 5, 5)
-        x -= 22
+        skull(g, x - 6, y - 4, 4)
+        x -= 18
       }
       g.fillStyle = k.slowed ? TIME : INK
-      icon(g, k.cause, x - 48, y - 11, 48)
-      x -= 58
+      icon(g, k.cause, x - 40, y - 9, 40)
+      x -= 49
       text(k.byName, x, y + 1, k.byTeam === 0 ? FRIEND : FOE, 'right')
-      y += 31
+      y += 25
     }
     g.globalAlpha = 1
   }
 
   function minimap(w: World): void {
     const p = w.player
-    const r = 92
+    const r = 80
     const cx = 40 + r
     const cy = H - 40 - r
-    const range = 55
+    const range = 50
     const k = r / range
     g.save()
+    g.shadowColor = 'transparent'
     g.beginPath()
     g.arc(cx, cy, r, 0, Math.PI * 2)
-    g.fillStyle = 'rgba(12,15,18,0.5)'
+    g.fillStyle = 'rgba(14,17,20,0.45)'
     g.fill()
     g.clip()
+    g.save()
     g.translate(cx, cy)
     g.rotate(p.yaw)
     const half = w.level.half
     g.drawImage(map, (-half - p.pos[0]) * k, (-half - p.pos[2]) * k, half * 2 * k, half * 2 * k)
+    g.restore()
+    const rim = g.createRadialGradient(cx, cy, r * 0.6, cx, cy, r)
+    rim.addColorStop(0, 'rgba(12,15,18,0)')
+    rim.addColorStop(1, 'rgba(12,15,18,0.55)')
+    g.fillStyle = rim
+    g.fillRect(cx - r, cy - r, r * 2, r * 2)
+    const cone = g.createRadialGradient(cx, cy, 0, cx, cy, r * 0.8)
+    cone.addColorStop(0, 'rgba(255,255,255,0.2)')
+    cone.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = cone
+    g.beginPath()
+    g.moveTo(cx, cy)
+    g.arc(cx, cy, r * 0.8, -Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6)
+    g.fill()
+    g.translate(cx, cy)
+    g.rotate(p.yaw)
     for (const a of w.actors) {
       if (!a.alive || a === p) continue
       const seen = a.team === p.team ? 1 : clamp(1 - (now - (pings.get(a.id) ?? -9) - 1.5), 0, 1)
@@ -253,66 +278,49 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       g.globalAlpha = a.kind === 'warden' ? 1 : seen
       g.fillStyle = a.team === p.team ? FRIEND : FOE
       g.beginPath()
-      g.arc((a.pos[0] - p.pos[0]) * k, (a.pos[2] - p.pos[2]) * k, a.kind === 'warden' ? 7 : 4, 0, Math.PI * 2)
+      g.arc((a.pos[0] - p.pos[0]) * k, (a.pos[2] - p.pos[2]) * k, a.kind === 'warden' ? 5.5 : 3.2, 0, Math.PI * 2)
       g.fill()
     }
-    g.globalAlpha = 1
     g.restore()
-    const cone = g.createRadialGradient(cx, cy, 0, cx, cy, r)
-    cone.addColorStop(0, 'rgba(255,255,255,0.28)')
-    cone.addColorStop(1, 'rgba(255,255,255,0)')
-    g.fillStyle = cone
-    g.beginPath()
-    g.moveTo(cx, cy)
-    g.arc(cx, cy, r, -Math.PI / 2 - 0.7, -Math.PI / 2 + 0.7)
-    g.fill()
     g.fillStyle = INK
     g.beginPath()
-    g.moveTo(cx, cy - 8)
-    g.lineTo(cx + 6, cy + 6)
-    g.lineTo(cx, cy + 3)
-    g.lineTo(cx - 6, cy + 6)
+    g.moveTo(cx, cy - 6.5)
+    g.lineTo(cx + 4.5, cy + 5)
+    g.lineTo(cx, cy + 2.5)
+    g.lineTo(cx - 4.5, cy + 5)
     g.fill()
-    g.strokeStyle = 'rgba(255,255,255,0.35)'
-    g.lineWidth = 1.5
+    g.strokeStyle = 'rgba(255,255,255,0.28)'
+    g.lineWidth = 1
     g.beginPath()
     g.arc(cx, cy, r, 0, Math.PI * 2)
     g.stroke()
-    font(13, 700)
-    text('N', cx + Math.sin(p.yaw) * (r - 12), cy - Math.cos(p.yaw) * (r - 12) + 5, INK, 'center')
+    font(11, 600)
+    text('N', cx + Math.sin(p.yaw) * (r - 10), cy - Math.cos(p.yaw) * (r - 10) + 4, DIM, 'center')
   }
 
   function vitals(w: World): void {
     const p = w.player
     const cx = W / 2
-    const y = H - 46
-    const bw = 260
-    g.fillStyle = 'rgba(0,0,0,0.4)'
-    g.fillRect(cx - bw / 2, y, bw, 5)
-    g.fillStyle = p.health < 40 ? FOE : INK
-    g.fillRect(cx - bw / 2, y, (bw * p.health) / p.maxHealth, 5)
-    font(18, 700)
-    text(String(Math.ceil(p.health)), cx - bw / 2 - 12, y + 8, INK, 'right')
+    const y = H - 40
+    const bw = 220
+    const hurt = p.health < 40
+    bar(cx - bw / 2, y, bw, 3, p.health / p.maxHealth, hurt ? FOE : INK)
+    font(15, 600)
+    text(String(Math.ceil(p.health)), cx - bw / 2 - 10, y + 6, hurt ? FOE : INK, 'right')
 
-    const segs = 10
+    const segs = 5
     const sw = bw / segs
     const ready = w.charge > 0.15
-    for (let i = 0; i < segs; i++) {
-      const f = clamp(w.charge * segs - i, 0, 1)
-      const x = cx - bw / 2 + i * sw
-      g.fillStyle = 'rgba(0,0,0,0.4)'
-      g.fillRect(x + 1, y - 12, sw - 2, 6)
-      g.fillStyle = w.slowing ? '#ffffff' : ready ? TIME : 'rgba(143,243,255,0.4)'
-      g.fillRect(x + 1, y - 12, (sw - 2) * f, 6)
-    }
-    font(12, 700)
-    text(w.slowing ? 'TIME HELD' : 'STILLFALL', cx, y - 20, ready ? TIME : DIM, 'center', 3)
+    const tone = w.slowing ? '#ffffff' : ready ? TIME : 'rgba(143,243,255,0.45)'
+    for (let i = 0; i < segs; i++) bar(cx - bw / 2 + i * sw + 1, y - 8, sw - 2, 3, w.charge * segs - i, tone)
+    font(12, 600)
+    text(w.slowing ? 'TIME HELD' : 'STILLFALL', cx - bw / 2 + 1, y - 15, ready ? TIME : DIM, 'left', 2.5)
     if (!w.slowing && ready) {
-      g.strokeStyle = TIME
-      g.lineWidth = 1.2
-      g.strokeRect(cx + bw / 2 + 10, y - 20, 20, 20)
-      font(13, 700)
-      text('Q', cx + bw / 2 + 20, y - 5, TIME, 'center')
+      g.strokeStyle = 'rgba(143,243,255,0.8)'
+      g.lineWidth = 1
+      g.strokeRect(cx + bw / 2 + 10, y - 12, 16, 16)
+      font(11, 600)
+      text('Q', cx + bw / 2 + 18, y, TIME, 'center')
     }
   }
 
@@ -321,42 +329,43 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     const gun = gunOf(p)
     const spec = WEAPONS[gun.id]
     const x = W - 44
-    const y = H - 48
+    const y = H - 40
     const low = gun.ammo <= Math.ceil(spec.mag * 0.25)
-    font(20, 500)
-    text(`/ ${gun.reserve}`, x, y, DIM, 'right')
-    font(46, 700)
-    text(String(gun.ammo), x - 62, y, low ? FOE : INK, 'right')
-    g.fillStyle = INK
-    icon(g, gun.id, x - 130, y - 92, 130)
-    font(14, 600)
-    text(spec.name.toUpperCase(), x, y - 48, DIM, 'right', 2)
-    const a = clamp(3 - swapT, 0.35, 1)
-    g.globalAlpha = a
-    p.guns.forEach((o, i) => {
-      const yy = y - 190 + i * 26
-      g.fillStyle = i === p.slot ? INK : 'rgba(255,255,255,0.4)'
-      icon(g, o.id, x - 90, yy, 64)
-      font(13, 600)
-      text(String(i + 1), x, yy + 12, i === p.slot ? INK : DIM, 'right')
-    })
-    g.globalAlpha = 1
+    veil(x - 60, y - 24, 150, 70, 0.25)
+    font(16, 500)
+    text(String(gun.reserve), x, y, DIM, 'right')
+    g.fillStyle = 'rgba(244,241,234,0.5)'
+    g.fillRect(x - 42, y - 20, 1, 22)
+    font(34, 600)
+    text(String(gun.ammo), x - 52, y, low ? FOE : INK, 'right')
+    font(13, 500)
+    text(spec.name.toUpperCase(), x, y - 36, DIM, 'right', 2)
+    g.fillStyle = 'rgba(244,241,234,0.9)'
+    icon(g, gun.id, x - 96, y - 74, 96)
+    const a = clamp(3 - swapT, 0, 1)
+    if (a > 0) {
+      g.globalAlpha = a
+      p.guns.forEach((o, i) => {
+        const yy = y - 150 + i * 22
+        g.fillStyle = i === p.slot ? INK : 'rgba(255,255,255,0.45)'
+        icon(g, o.id, x - 76, yy, 54)
+        font(12, 500)
+        text(String(i + 1), x, yy + 11, i === p.slot ? INK : DIM, 'right')
+      })
+      g.globalAlpha = 1
+    }
     if (p.reload >= 0) {
-      font(13, 600)
-      text('RELOADING', W / 2, H / 2 + 92, DIM, 'center', 3)
-      g.fillStyle = INK
-      g.fillRect(W / 2 - 40, H / 2 + 100, 80 * p.reload, 2)
+      font(12, 500)
+      text('RELOADING', W / 2, H / 2 - 70, DIM, 'center', 3)
+      bar(W / 2 - 32, H / 2 - 62, 64, 2, p.reload, INK)
     } else if (low && gun.reserve > 0) {
-      font(13, 600)
-      text('R  RELOAD', W / 2, H / 2 + 92, FOE, 'center', 3)
+      font(12, 600)
+      text('R  RELOAD', W / 2, H / 2 - 70, FOE, 'center', 3)
     }
     if (gun.id === 'sniper' && p.aim > 0.9) {
-      font(12, 600)
-      text('SHIFT  HOLD BREATH', W / 2, H - 100, DIM, 'center', 2)
-      g.fillStyle = 'rgba(255,255,255,0.2)'
-      g.fillRect(W / 2 - 60, H - 92, 120, 2)
-      g.fillStyle = INK
-      g.fillRect(W / 2 - 60, H - 92, 120 * w.breath, 2)
+      font(11, 500)
+      text('SHIFT  HOLD BREATH', W / 2, H - 88, DIM, 'center', 2)
+      bar(W / 2 - 50, H - 80, 100, 2, w.breath, INK)
     }
   }
 
@@ -371,23 +380,23 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       const pace = Math.hypot(p.vel[0], p.vel[2])
       const spread = spec.hip * (1 + pace * 0.12) + p.bloom
       const gap = clamp((Math.tan(spread) / Math.tan((cam.fov * Math.PI) / 360)) * (H / 2), 5, 60)
-      g.globalAlpha = show * 0.9
+      g.globalAlpha = show * 0.85
       g.fillStyle = INK
-      g.fillRect(cx - 1, cy - gap - 9, 2, 9)
-      g.fillRect(cx - 1, cy + gap, 2, 9)
-      g.fillRect(cx - gap - 9, cy - 1, 9, 2)
-      g.fillRect(cx + gap, cy - 1, 9, 2)
+      g.fillRect(cx - 0.8, cy - gap - 7, 1.6, 7)
+      g.fillRect(cx - 0.8, cy + gap, 1.6, 7)
+      g.fillRect(cx - gap - 7, cy - 0.8, 7, 1.6)
+      g.fillRect(cx + gap, cy - 0.8, 7, 1.6)
       g.fillRect(cx - 1, cy - 1, 2, 2)
       g.globalAlpha = 1
     }
     const life = markerKind === 2 ? 0.45 : 0.22
     if (marker < life) {
       const u = marker / life
-      const r0 = markerKind === 2 ? 8 + u * 6 : 6 + u * 3
-      const r1 = r0 + (markerKind === 2 ? 11 : 7)
+      const r0 = markerKind === 2 ? 7 + u * 4 : 5 + u * 2
+      const r1 = r0 + (markerKind === 2 ? 8 : 5)
       g.globalAlpha = 1 - u * u
-      g.strokeStyle = markerKind === 2 ? FOE : markerKind === 1 ? '#ffd36a' : INK
-      g.lineWidth = markerKind === 2 ? 3 : 2
+      g.strokeStyle = markerKind === 2 ? FOE : markerKind === 1 ? GOLD : INK
+      g.lineWidth = markerKind === 2 ? 2.2 : 1.6
       g.beginPath()
       for (const [sx, sy] of [
         [1, 1],
@@ -406,9 +415,9 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       const a = -Math.PI / 2 - rel
       g.globalAlpha = clamp(1.4 - m.t, 0, 1) * 0.85
       g.strokeStyle = FOE
-      g.lineWidth = 6
+      g.lineWidth = 3.5
       g.beginPath()
-      g.arc(cx, cy, 150, a - 0.22, a + 0.22)
+      g.arc(cx, cy, 140, a - 0.18, a + 0.18)
       g.stroke()
     }
     g.globalAlpha = 1
@@ -425,22 +434,22 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       if (!friend && !boss && !threat) continue
       if (!project([a.pos[0], a.pos[1] + (2.15 - a.crouch * 0.5) * sizeOf(a), a.pos[2]], cam)) continue
       if (friend) {
-        g.globalAlpha = clamp(1.2 - d / 80, 0.3, 0.9)
+        g.globalAlpha = clamp(1.1 - d / 80, 0.3, 0.8)
         g.fillStyle = FRIEND
         g.beginPath()
         g.moveTo(v.x, v.y)
-        g.lineTo(v.x - 6, v.y - 8)
-        g.lineTo(v.x + 6, v.y - 8)
+        g.lineTo(v.x - 4.5, v.y - 6)
+        g.lineTo(v.x + 4.5, v.y - 6)
         g.fill()
-        if (d < 18) {
-          font(12, 600)
-          text(a.name, v.x, v.y - 14, FRIEND, 'center', 1)
+        if (d < 14 && Math.abs(v.x - W / 2) < W * 0.2) {
+          font(11, 500)
+          text(a.name, v.x, v.y - 11, FRIEND, 'center', 1)
         }
       } else {
         g.globalAlpha = boss ? 0.95 : w.slow
         g.strokeStyle = FOE
-        g.lineWidth = 2
-        const r = boss ? 9 : 6
+        g.lineWidth = 1.6
+        const r = boss ? 8 : 5
         g.beginPath()
         g.moveTo(v.x, v.y - r)
         g.lineTo(v.x + r, v.y)
@@ -465,9 +474,9 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
         if (!project(b.pos, cam)) continue
         g.globalAlpha = w.slow * 0.8
         g.strokeStyle = FOE
-        g.lineWidth = 1.5
+        g.lineWidth = 1.2
         g.beginPath()
-        g.arc(v.x, v.y, clamp(160 / d, 5, 16), 0, Math.PI * 2)
+        g.arc(v.x, v.y, clamp(130 / d, 4, 12), 0, Math.PI * 2)
         g.stroke()
       }
       g.globalAlpha = 1
@@ -475,27 +484,29 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   }
 
   function rewards(): void {
-    const x = W / 2 + 70
-    let y = H / 2 + 40
-    if (totalT < 3) {
-      g.globalAlpha = clamp((3 - totalT) * 3, 0, 1)
-      font(26, 700)
-      text(String(total), x, y, INK)
-      y += 22
-      for (const q of pops) {
-        g.globalAlpha = clamp(Math.min(q.t * 8, (2.6 - q.t) * 3), 0, 1)
-        font(14, 600)
-        text(
-          `${q.text.toUpperCase()}  +${q.points}`,
-          x + (1 - Math.min(1, q.t * 8)) * 16,
-          y,
-          q.text === 'Kill' ? INK : '#ffd36a',
-          'left',
-          1.5,
-        )
-        y += 19
-      }
-    }
+    if (totalT >= 3) return
+    const x = W / 2 + 150
+    const y = H / 2 - 64
+    const a = clamp((3 - totalT) * 3, 0, 1)
+    g.globalAlpha = a
+    g.fillStyle = 'rgba(244,241,234,0.6)'
+    g.fillRect(x - 10, y - 15, 1.5, pops.length > 1 ? 55 : pops.length ? 37 : 18)
+    font(22, 600)
+    text(`+${total}`, x, y, INK)
+    const lead = pops.filter((q) => q.text !== 'Kill').sort((m, n) => n.points - m.points)
+    const shown = (lead.length ? lead : pops).slice(0, 2)
+    shown.forEach((q, i) => {
+      g.globalAlpha = a * clamp(Math.min(q.t * 8, (2.6 - q.t) * 3), 0, 1) * (i ? 0.8 : 1)
+      font(13, 600)
+      text(
+        q.text.toUpperCase(),
+        x + (1 - Math.min(1, q.t * 8)) * 8,
+        y + 18 + i * 17,
+        q.text === 'Kill' ? DIM : GOLD,
+        'left',
+        1.5,
+      )
+    })
     g.globalAlpha = 1
   }
 
@@ -504,20 +515,19 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       const b = banner
       const a = clamp(Math.min(b.t * 4, (b.life - b.t) * 2), 0, 1)
       g.globalAlpha = a
-      veil(W / 2, H * 0.27, 420, 80, 0.5)
-      font(40, 700)
-      text(b.title, W / 2, H * 0.27, b.color, 'center', mix(18, 10, Math.min(1, b.t * 2)))
-      font(16, 500)
-      text(b.note, W / 2, H * 0.27 + 32, INK, 'center', 2)
+      veil(W / 2, H * 0.24, 360, 64, 0.55)
+      font(28, 600)
+      text(b.title, W / 2, H * 0.24, b.color, 'center', mix(12, 8, Math.min(1, b.t * 2)))
+      font(14, 500)
+      text(b.note, W / 2, H * 0.24 + 26, INK, 'center', 1.5)
       g.globalAlpha = 1
     }
     if (tipT < 5 && tip) {
       g.globalAlpha = clamp(Math.min(tipT * 3, 5 - tipT), 0, 1)
-      font(16, 500)
+      font(14, 500)
       const tw = g.measureText(tip).width + 60
-      g.fillStyle = 'rgba(10,12,14,0.5)'
-      g.fillRect(W / 2 - tw / 2, H - 168, tw, 34)
-      text(tip, W / 2, H - 145, INK, 'center', 0.5)
+      veil(W / 2, 150, tw * 0.75, 26, 0.5)
+      text(tip, W / 2, 155, INK, 'center', 0.5)
       g.globalAlpha = 1
     }
   }
@@ -528,15 +538,15 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     const b = w.bullets.find((x) => x.id === c.bullet)
     const target = w.actors.find((a) => a.id === c.target)
     const y = H - H * 0.045
-    font(14, 600)
+    font(13, 500)
     if (c.phase === 'fly' && b) {
       text(`${b.travelled.toFixed(1)} M`, 60, y, INK, 'left', 3)
       text(`${Math.round(Math.hypot(b.vel[0], b.vel[1], b.vel[2]))} M/S`, W / 2, y, DIM, 'center', 3)
       text(`T+${(b.age * 1000).toFixed(1)} MS`, W - 60, y, INK, 'right', 3)
     } else if (target) {
-      font(22, 700)
-      text(target.name.toUpperCase(), W / 2, y + 4, FOE, 'center', 6)
-      font(14, 600)
+      font(18, 600)
+      text(target.name.toUpperCase(), W / 2, y + 3, FOE, 'center', 6)
+      font(13, 500)
       text(c.part === 'head' ? 'HEADSHOT' : 'CONFIRMED', 60, y, INK, 'left', 3)
       text(`${Math.round(c.length)} M`, W - 60, y, INK, 'right', 3)
     }
@@ -547,8 +557,8 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     g.globalAlpha = clamp(p.deadFor * 2, 0, 1)
     font(14, 600)
     text('KILLED BY', W / 2, H * 0.4, DIM, 'center', 4)
-    font(44, 700)
-    text((killer?.byName ?? '').toUpperCase(), W / 2, H * 0.4 + 50, FOE, 'center', 6)
+    font(34, 600)
+    text((killer?.byName ?? '').toUpperCase(), W / 2, H * 0.4 + 44, FOE, 'center', 6)
     if (killer) {
       font(16, 500)
       const how = killer.cause === 'blast' ? 'Explosion' : WEAPONS[killer.cause].name
@@ -596,7 +606,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     resize(width, height, ratio) {
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
-      S = (canvas.height / 1080) * 1.25
+      S = (canvas.height / 1080) * 1.2
       if (canvas.width / S < 1100) S = canvas.width / 1100
       W = canvas.width / S
       H = canvas.height / S
@@ -620,10 +630,10 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       switch (e.type) {
         case 'kill':
           feed.push({ kill: e.kill, t: 0 })
-          if (feed.length > 6) feed.shift()
+          if (feed.length > 4) feed.shift()
           if (e.kill.victim === me) killer = e.kill
           if (e.kill.by === me && w.player.streak > 0 && w.player.streak % 5 === 0)
-            say(`${w.player.streak} IN A ROW`, 'Without going down', '#ffd36a', 2.5)
+            say(`${w.player.streak} IN A ROW`, 'Without going down', GOLD, 2.5)
           break
         case 'hit':
           if (e.by === me) {
@@ -643,7 +653,11 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
           pings.set(e.id, now)
           break
         case 'score':
-          if (totalT > 3) total = 0
+          if (totalT > 3) {
+            total = 0
+            pops = []
+          }
+          pops = pops.filter((q) => q.text !== e.label && q.t < 1.2)
           total += e.points
           totalT = 0
           pops.unshift({ text: e.label, points: e.points, t: 0 })
@@ -671,7 +685,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       for (const l of feed) l.t += dt
       for (const q of pops) q.t += dt
       for (const m of marks) m.t += dt
-      feed = feed.filter((l) => l.t < 7)
+      feed = feed.filter((l) => l.t < 6)
       pops = pops.filter((q) => q.t < 2.6)
       marks = marks.filter((m) => m.t < 1.4)
       if (banner && (banner.t += dt) > banner.life) banner = null
@@ -683,8 +697,8 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       g.clearRect(0, 0, canvas.width, canvas.height)
       if (!hud.visible) return
       g.setTransform(S, 0, 0, S, 0, 0)
-      g.shadowColor = 'rgba(0,0,0,0.55)'
-      g.shadowBlur = 6 * S
+      g.shadowColor = 'rgba(0,0,0,0.5)'
+      g.shadowBlur = 4 * S
       g.shadowOffsetY = 1 * S
       g.textBaseline = 'alphabetic'
       if (w.cinema) {

@@ -30,7 +30,8 @@ const MARKS: [number, string][] = [
   [19.4, 'indoor'],
   [24.6, 'boss'],
   [29.4, 'cinema'],
-  [34, 'win'],
+  [31.4, 'pierce'],
+  [34.6, 'win'],
 ]
 
 async function render(s: Scene): Promise<Rendered> {
@@ -66,6 +67,7 @@ function problems(all: Rendered[]): string[] {
   if (far.onset < 0.25) out.push(`far shot not delayed (${far.onset})`)
   if (far.loud > near.loud - 6) out.push('far shot too loud')
   if (get('shot sniper').loud < near.loud) out.push('sniper quieter than carbine')
+  if (get('pierce slowed').loud < get('pierce').loud - 3) out.push('pierce is lost in bullet time')
   return out
 }
 

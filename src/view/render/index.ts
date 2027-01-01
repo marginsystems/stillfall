@@ -30,6 +30,7 @@ import { GRADE } from './grade-glsl.ts'
 import { makePass, makeScreen, makeTarget, mapSlot, screenGeometry, slot } from './pass.ts'
 import { makeSkyProbe } from './sky.ts'
 import { makeSplitter } from './split.ts'
+import { makeWarmth } from './warm.ts'
 import {
   cleanLook,
   cleanStep,
@@ -134,6 +135,7 @@ export const createStage: CreateStage = (canvas) => {
   const focus = makeFocus(screen, target.texture, view, layView)
   const sky = makeSkyProbe(screen)
   const splitter = makeSplitter(renderer, scene)
+  const warmth = makeWarmth(renderer, scene, target)
   const lead = new Mesh(screenGeometry(), air.lay)
   lead.frustumCulled = false
   lead.layers.enableAll()
@@ -286,6 +288,7 @@ export const createStage: CreateStage = (canvas) => {
       if (sky.stale(scene)) calibrate(world)
     }
     mark('prepare')
+    const cold = world !== null && warmth.before(arms?.root ?? null)
     cam.updateMatrixWorld()
     if (cam.parent) cam.matrixWorldInverse.copy(cam.matrixWorld).invert()
 
@@ -326,6 +329,9 @@ export const createStage: CreateStage = (canvas) => {
         focus.gather(now.focus, now.blur, anchor * 400)
         lay(focus.lay)
         mark('focus')
+      } else if (cold) {
+        focus.gather(10, 0, anchor * 400)
+        lay(focus.lay)
       }
       if (arms && arms.root.visible) {
         if (frames % 60 === 0) shareLights()
@@ -368,9 +374,10 @@ export const createStage: CreateStage = (canvas) => {
     } else pulse.set(0, 9)
     post.mood.value.set(now.slow, now.hurt, now.flash, now.scope)
     post.lensFx.value.set(now.cinema, now.shake, now.fade, clock)
-    post.film.value.set(now.exposure, on.bloom ? 0.07 : 0, 0.4, letterbox(target.width / target.height, now.cinema))
+    post.film.value.set(now.exposure, on.bloom ? 0.055 : 0, 0.22, letterbox(target.width / target.height, now.cinema))
     screen.draw(grade, null)
     mark('grade')
+    warmth.after()
 
     renderer.autoClear = true
     calls = renderer.info.render.calls
@@ -393,6 +400,7 @@ export const createStage: CreateStage = (canvas) => {
       shareLights()
       spots = outdoorSpots(w)
       calibrate(w)
+      warmth.reset()
       cut = true
     },
     draw,

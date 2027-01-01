@@ -1,5 +1,7 @@
 import { approach, clamp, damp, follow, followAngle, lerp, smooth, spring, wrap } from './ease.ts'
 import type { Spring } from './ease.ts'
+import { carryOver, makeInertia, settle } from './inertia.ts'
+import type { Inertia } from './inertia.ts'
 import { clipOf, makePose, mixPose, mixUpper, sample } from './motion.ts'
 import type { Clip, Motion, Pose } from './motion.ts'
 import { UPPER_END } from './skeleton.ts'
@@ -60,6 +62,12 @@ interface Turning {
   by: number
 }
 
+interface Eased {
+  move: Spring
+  run: Spring
+  sprint: Spring
+}
+
 export interface Gait {
   phase: number
   clock: number
@@ -79,6 +87,12 @@ export interface Gait {
   lastTurn: Turning | null
   scale: number
   pace: number
+  inertia: Inertia
+  ease: Eased
+  braking: boolean
+  top: number
+  shift: number
+  fresh: boolean
 }
 
 export function makeGait(seed: number, d: Drive, scale: number, pace: number): Gait {
@@ -102,6 +116,12 @@ export function makeGait(seed: number, d: Drive, scale: number, pace: number): G
     lastTurn: null,
     scale,
     pace,
+    inertia: makeInertia(),
+    ease: { move: spring(speed > 0.3 ? 1 : 0), run: spring(), sprint: spring(d.sprint && speed > 0.3 ? 1 : 0) },
+    braking: false,
+    top: speed,
+    shift: 0,
+    fresh: true,
   }
 }
 
@@ -194,38 +214,58 @@ function addRing(m: Motion, out: Pose, r: Ring, angle: number, u: number, w: num
   add(m, out, r.clips[j], u, w * t, true)
 }
 
+function glide(s: Spring, goal: number, half: number, dt: number): number {
+  const x = follow(s, goal, half, dt)
+  if (Math.abs(x - goal) < 0.004 && Math.abs(s.v) < 0.1) {
+    s.x = goal
+    s.v = 0
+  }
+  return clamp(s.x, 0, 1)
+}
+
 export function gait(g: Gait, set: Gaits, m: Motion, d: Drive, dt: number, out: Pose): void {
   const raw = Math.hypot(d.vx, d.vz)
-  const speed = follow(g.speed, raw, raw > g.speed.x ? 0.06 : 0.08, dt)
+  const speed = follow(g.speed, raw, raw > g.speed.x ? 0.07 : 0.09, dt)
+  let jump = false
   if (raw > 0.15) {
     const h = Math.atan2(-d.vx, -d.vz)
-    if (g.move < 0.05) {
+    const off = Math.abs(wrap(h - g.heading.x))
+    if (g.move < 0.05 || off > 1.9) {
+      jump = g.move >= 0.05
       g.heading.x = h
       g.heading.v = 0
-    } else followAngle(g.heading, h, 0.07, dt)
+      if (jump) g.octant = NaN
+    } else followAngle(g.heading, h, 0.09, dt)
   }
   const body = speed / g.scale
   const pace = speed / g.pace
-  const moving = raw > (g.move > 0.5 ? 0.2 : 0.35) * g.pace
-  g.crouch += (d.crouch - g.crouch) * damp(9, dt)
-  g.aim = approach(g.aim, d.sprint ? 0 : d.aim, dt / 0.22)
+  const moving = raw > (g.move > 0.5 ? 0.3 : 0.4) * g.pace
+  g.crouch += (d.crouch - g.crouch) * damp(8, dt)
+  g.aim = approach(g.aim, d.sprint ? 0 : d.aim, dt / 0.26)
   const walk = set.walk.speed
   const run = set.run.speed
   const felt = Math.max(body, pace * 0.85)
   const edge = lerp(walk, run, g.running ? 0.2 : 0.3)
-  if (moving) g.running = felt > edge
-  g.run = approach(g.run, g.running ? 1 : 0, dt / 0.25)
-  g.sprint = approach(g.sprint, d.sprint && moving && g.crouch < 0.5 ? 1 : 0, dt / 0.25)
+  g.top = Math.max(raw, g.top - dt * 3)
+  g.braking = g.top > 1.2 * g.pace && raw < g.top * 0.7 && g.move > 0.3
+  if (moving && !(g.braking && g.running && raw < 1.6 * g.pace)) g.running = felt > edge
+  const wasTurning = g.turning
+  if (g.fresh) g.ease.run.x = g.running ? 1 : 0
+  g.run = glide(g.ease.run, g.running ? 1 : 0, 0.07, dt)
+  g.sprint = glide(g.ease.sprint, d.sprint && moving && g.crouch < 0.5 ? 1 : 0, 0.08, dt)
   steer(g, set, d, dt, moving || g.move > 0.6)
+  if (wasTurning && !g.turning && moving) jump = true
   const nominal = lerp(walk, set.crouch.speed, g.crouch)
-  const goal = moving ? clamp(0.35 + body / (nominal * 0.7), 0, 1) : 0
-  g.move = approach(g.move, goal, dt / (goal > g.move ? 0.16 : 0.22))
+  const goal = moving ? clamp((g.braking ? 0.25 : 0.35) + body / (nominal * 0.7), 0, 1) : 0
+  if (moving && g.move < 0.05 && !g.fresh) g.phase = 0.22
+  g.move = glide(g.ease.move, goal, goal > g.move ? 0.055 : 0.08, dt)
+  g.shift = Math.max(Math.abs(goal - g.move) > 0.03 ? 1 : 0, g.shift - dt * 3)
 
   g.clock += dt
-  const mv = smooth(0, 1, g.move)
+  const mv = g.move
   const cr = smooth(0, 1, g.crouch)
   const am = smooth(0, 1, g.aim)
-  const sp = smooth(0, 1, g.sprint)
+  const sp = g.sprint
   const angle = wrap(g.heading.x - g.facing.x)
   const still = 1 - mv
   const iu = g.clock / set.idle.duration
@@ -244,7 +284,8 @@ export function gait(g: Gait, set: Gaits, m: Motion, d: Drive, dt: number, out: 
   if (loco > 1e-3) {
     const stride = mix.stride / loco
     const rate = body / Math.max(0.2, stride * Math.max(mv, 0.5))
-    g.phase = (g.phase + clamp(rate, moving ? 0.3 : 0.25, 3.2) * dt) % 1
+    const least = moving ? 0.3 : 0.2 + 0.5 * mv
+    g.phase = (g.phase + clamp(rate, least, 3.2) * dt) % 1
   }
 
   let tw = 0
@@ -262,4 +303,7 @@ export function gait(g: Gait, set: Gaits, m: Motion, d: Drive, dt: number, out: 
       mixUpper(out, other, up, UPPER_END, 0.6)
     }
   }
+  if (jump) carryOver(g.inertia, out)
+  settle(g.inertia, out, dt, 0.4)
+  g.fresh = false
 }

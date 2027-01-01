@@ -14,7 +14,9 @@
 | `rig.ts`, `skeleton.ts` | Forward kinematics and two-bone IK on the shared skeleton. |
 | `hold.ts`, `drop.ts` | Where the gun sits, both hands on it, and the gun falling on death. |
 | `react.ts` | Hit flinches and the choice of death. |
-| `feet.ts` | Holds feet still while standing and keeps soles above the floor. |
+| `feet.ts` | Holds feet still while standing and settling, steps them back under the body, keeps soles above the floor. |
+| `inertia.ts` | Carries the difference across a sudden change of state and eases it out. |
+| `poise.ts` | Lean into acceleration and turns, breathing, idle glances, the head leading turns. |
 | `ease.ts`, `measure.ts` | Smoothing helpers. Foot slip measurement shared by the lab and the tests. |
 
 ## Bodies
@@ -41,7 +43,7 @@ The gun leads and both arms follow with two-bone IK. Clips carry a gun transform
 
 `motion.bin`: `SFM1`, a uint32 header length, JSON, then three sections one after another, each holding every frame in turn: 6 float32 per frame (hips, gun position), then 23 x 4 int16 per frame (local rotations and gun rotation), then 3 int16 per frame (left and right foot contact, left hand hold). Keys are interpolated with Catmull-Rom splines, so slow motion stays smooth.
 
-`private/soldiers/motion.bin` (set A, Mixamo) is used when `hasLocal()` and the file exists. Otherwise `public/soldiers/motion.bin` (set B). Both have the same 47 clips:
+`private/soldiers/motion.bin` (set A, Mixamo with some Kimodo takes) is used when `hasLocal()` and the file exists. Otherwise `public/soldiers/motion.bin` (set B). Both have the same 47 required clips:
 
 - `idle`, `idle_aim`, `crouch_idle`, `crouch_aim`
 - `walk_*`, `run_*`, `crouch_*` for `f fl l bl b br r fr`, and `sprint_f`
@@ -51,51 +53,67 @@ The gun leads and both arms follow with two-bone IK. Clips carry a gun transform
 
 Names of hits and deaths say where the shot came from.
 
+Optional clips: `<name>@2`, `<name>@3` and so on are alternatives to a death or hit, and `hit_hard` is a heavier flinch for gut hits and hard chest hits. A death alternative is chosen by soldier id, a hit alternative in turn. A set without them plays the required clip. Set A has 63 clips in all and set B 60.
+
 ### Behaviour
 
 - Cycles are 32 frames with the left foot landing at phase 0.05. Playback rate is ground speed over the blended stride length.
 - The lower body picks the clip direction nearest a partial turn toward travel and then faces so that travel lies exactly on that clip. This avoids the sliding of half-blended directions. Walk and run switch with hysteresis.
 - The spine spreads the remaining yaw and most of the pitch over three bones. Standing soldiers turn in place past 0.8 rad.
-- Feet are pinned in world space only while standing. While moving, only floor clearance is enforced.
+- Starts, stops and gait changes ease in on critically damped springs. A start begins mid stance so that one foot swings at once. While braking the stride shortens early. A reversal of direction switches at once and eases the difference out over 0.4 s.
+- Feet are pinned in world space while standing and during the last slow steps of a stop or the first of a start. A pinned foot left more than 5 cm from its place steps back there. In steady travel only floor clearance is enforced.
+- The trunk leans into acceleration, braking and turns, up to 9 degrees (5 when aiming). The hips shift the other way so the head stays near its hit zone. Idle soldiers breathe and glance around, and the head leads a turn.
 - While aiming on the move, the aimed upper body is laid over the cycle and keeps part of the cycle's spine motion.
-- `fire` kicks the gun back and up. `hit` layers a directional additive clip and a short spring push that depend on the body part.
+- `fire` kicks the gun back and up. `hit` layers a directional additive clip, a fast spring push and twist, a small shove of the hips and a jolt of the gun, all depending on the body part.
 - `reload` lays the reload's upper body over whatever the legs do. The left hand leaves the fore-end where the clip says so.
-- `die` blends from the current pose over 0.16 s and lets the gun fall. Corpses are kept on the floor using surface probes stored in each body. The floor is assumed flat at the height of `pos`. When a wall or a drop lies in the way, another death or a turn of up to 63 degrees is tried, and failing that the travel is shortened. For the bullet camera (`brisk`) slow deaths skip up to 0.6 s of their lead-in and play up to 1.5 times faster.
+- `die` blends from the current pose over 0.2 s and lets the gun fall. An impact impulse throws the trunk, head and arms along the shot in the first third of a second. Corpses are kept on the floor using surface probes stored in each body. The floor is assumed flat at the height of `pos`. When a wall or a drop lies in the way, another death or a turn of up to 63 degrees is tried, and failing that the travel is shortened. For the bullet camera (`brisk`) slow deaths skip up to 0.7 s of their lead-in and play up to 1.5 times faster. A brisk headshot first holds the body still for 0.12 s of world time, with only a small snap of the head.
 - Everything advances on `frame.dt`.
 
 ## Measurements
 
-Stride speed in m/s and cycle length in seconds, measured on the 1.82 m body. Set A's eight directions share one speed and length. Set B's diagonals share those of the cycle they were turned from.
+Stride speed in m/s and cycle length in seconds, measured on the 1.82 m body. Set A's directions share one speed and length except `run_f`. Set B's diagonals share those of the cycle they were turned from.
 
 | Gait | Set A | Set B `f` | Set B `b` | Set B `l` | Set B `r` |
 | --- | --- | --- | --- | --- | --- |
 | `walk` | 1.82 m/s, 1.00 s | 1.70 m/s, 0.97 s | 1.50 m/s, 0.87 s | 1.87 m/s, 0.87 s | 1.74 m/s, 0.90 s |
-| `run` | 4.55 m/s, 0.50 s | 3.15 m/s, 0.73 s | 2.76 m/s, 0.53 s | 3.57 m/s, 0.67 s | 2.81 m/s, 0.77 s |
+| `run` | 4.10 m/s, 0.70 s forward, 4.55 m/s, 0.57 s otherwise | 3.90 m/s, 0.70 s | 2.76 m/s, 0.53 s | 3.57 m/s, 0.67 s | 2.81 m/s, 0.77 s |
 | `crouch` | 1.93 m/s, 1.00 s | 0.97 m/s, 1.17 s | 0.97 m/s, 1.17 s | 0.79 m/s, 1.40 s | 0.84 m/s, 1.30 s |
-| `sprint` | 6.82 m/s, 0.50 s | 3.96 m/s, 0.77 s | | | |
+| `sprint` | 5.30 m/s, 0.60 s | 5.20 m/s, 0.60 s | | | |
 
 Slip of the ball of each planted foot, measured in the runtime at 60 fps over 3 s of steady travel, with no foot pinning. Cells give mean slip in mm/s, 95th percentile in mm/s and the largest drift within one stance in mm. In set A's side walks, slip in mid stance is about 5 mm/s and the peaks come from heel strike and toe-off at the edges of the contact window.
 
 | Case | Set A | Set B |
 | --- | --- | --- |
-| rifleman walk 1.6 m/s | 16 / 83 / 5 | 33 / 111 / 21 |
-| rifleman walk 1.6 m/s, 23 degrees off | 16 / 84 / 5 | 33 / 111 / 21 |
-| rifleman walk left 1.6 m/s | 53 / 406 / 22 | 39 / 199 / 17 |
-| rifleman walk back 1.6 m/s | 22 / 110 / 5 | 7 / 38 / 1 |
-| rifleman strafe left 2.5 m/s | 71 / 593 / 30 | 8 / 29 / 1 |
-| rifleman strafe right 2.5 m/s | 12 / 71 / 2 | 13 / 58 / 3 |
-| rifleman run 4.2 m/s | 25 / 127 / 2 | 12 / 67 / 1 |
-| rifleman run back 4.2 m/s | 6 / 21 / 0 | 12 / 60 / 2 |
-| rifleman sprint 5.8 m/s | 29 / 83 / 2 | 27 / 97 / 7 |
+| rifleman walk 1.6 m/s | 17 / 83 / 5 | 33 / 111 / 21 |
+| rifleman walk 1.6 m/s, 23 degrees off | 17 / 83 / 5 | 33 / 111 / 21 |
+| rifleman walk left 1.6 m/s | 53 / 404 / 22 | 39 / 199 / 17 |
+| rifleman walk back 1.6 m/s | 21 / 104 / 5 | 7 / 38 / 1 |
+| rifleman strafe left 2.5 m/s | 71 / 590 / 30 | 7 / 27 / 1 |
+| rifleman strafe right 2.5 m/s | 12 / 70 / 2 | 13 / 70 / 3 |
+| rifleman run 4.2 m/s | 9 / 41 / 1 | 14 / 166 / 3 |
+| rifleman run back 4.2 m/s | 7 / 26 / 1 | 11 / 43 / 1 |
+| rifleman sprint 5.8 m/s | 7 / 49 / 2 | 5 / 33 / 1 |
 | rifleman crouch 1.4 m/s | 15 / 102 / 5 | 5 / 30 / 1 |
 | rifleman crouch left 1.4 m/s | 6 / 19 / 2 | 9 / 38 / 3 |
-| warden walk 0.96 m/s | 30 / 125 / 23 | 29 / 82 / 28 |
-| warden strafe left 1.5 m/s | 74 / 422 / 45 | 41 / 123 / 23 |
-| warden run 2.5 m/s | 95 / 296 / 24 | 71 / 204 / 23 |
+| warden walk 0.96 m/s | 32 / 104 / 28 | 29 / 82 / 28 |
+| warden strafe left 1.5 m/s | 76 / 417 / 43 | 60 / 244 / 17 |
+| warden run 2.5 m/s | 71 / 189 / 31 | 71 / 202 / 32 |
 
-In these cases both hands reached their grips (0 mm short) and soles went at most 5 mm below the floor. Corpses rest with the hips 0.13 to 0.26 m above the floor in set A and 0.13 to 0.23 m in set B.
+In these cases both hands reached their grips (0 mm short) and soles went at most 5 mm below the floor.
 
-File sizes: `public/soldiers/guns.glb` 5.12 MB, `public/soldiers/marksman.glb` 3.73 MB, `public/soldiers/marksman1.webp` 0.47 MB, `public/soldiers/motion.bin` 0.43 MB, `public/soldiers/rifleman.glb` 3.32 MB, `public/soldiers/rifleman1.webp` 0.50 MB, `public/soldiers/warden.glb` 4.22 MB, `private/soldiers/motion.bin` 0.43 MB. `public/soldiers` totals 17.8 MB.
+A 9 s course of starts, stops, a strafe reversal and two turns, driven with the acceleration the bots use. Before and after the second animation pass.
+
+| Measure | Set A before | Set A after | Set B before | Set B after |
+| --- | --- | --- | --- | --- |
+| mean joint acceleration, m/s2 | 19.9 | 15.2 | 15.9 | 13.5 |
+| peak joint acceleration, m/s2 | 371 | 418 | 462 | 289 |
+| travel of planted feet, mm | 4186 | 2910 | 4215 | 2650 |
+| largest head distance from its hit zone, mm | 118 | 115 | 89 | 91 |
+| head travel 0.11 s into a bullet camera headshot, mm | 193 | 13 | 107 | 13 |
+
+In steady poses and gaits the mean head position moved at most 38 mm in set A and 37 mm in set B.
+
+File sizes: `public/soldiers/guns.glb` 5.12 MB, `public/soldiers/marksman.glb` 3.73 MB, `public/soldiers/marksman1.webp` 0.47 MB, `public/soldiers/motion.bin` 0.59 MB, `public/soldiers/rifleman.glb` 3.32 MB, `public/soldiers/rifleman1.webp` 0.50 MB, `public/soldiers/warden.glb` 4.22 MB, `private/soldiers/motion.bin` 0.60 MB. `public/soldiers` totals 17.9 MB.
 
 ## Rebuilding
 
@@ -108,22 +126,22 @@ bash tools/soldiers/build.sh private
 
 Downloads go to `$SOLDIERS_CACHE` (default `/tmp/soldiers-cache`). `guns` reads `public/arms/carbine.glb` and `sniper.glb`, or the folder in `$ARMS_DIR`.
 
-`motion` needs `UAL1_Standard_RM.glb` and `UAL2_Standard_RM.glb` in `$SOLDIERS_CACHE/src` and the Kimodo takes named in `set_b.py` in `$SOLDIERS_CACHE/open/kimodo`, with `prompts.json` mapping each take to its prompt. The raw takes are not shipped; their prompts and seeds are in the header of `motion.bin`. `private` needs the Mixamo FBX files named in `set_a.py` in `$SOLDIERS_CACHE/fbx`: the Pro Rifle pack as `mx <name>.fbx`, the `mx4` takes and `rifle-hit-to-back.fbx`. Keep that cache outside the repository.
+`motion` needs `UAL1_Standard_RM.glb` and `UAL2_Standard_RM.glb` in `$SOLDIERS_CACHE/src` and the Kimodo takes named in `set_b.py` in `$SOLDIERS_CACHE/open/kimodo`, with `prompts.json` mapping each take to its prompt. The raw takes are not shipped; their prompts and seeds are in the header of `motion.bin`. `private` needs the Mixamo FBX files named in `set_a.py` and `extra.py` in `$SOLDIERS_CACHE/fbx`: the Pro Rifle pack as `mx <name>.fbx`, the `mx2` and `mx4` takes and `rifle-hit-to-back.fbx`. `extra.py` then folds the newer Kimodo takes it names into either set and skips any that are missing. Keep that cache outside the repository.
 
 `tools/soldiers/rest.json` is the reference skeleton written by `bodies.py`. Rebuild both motion sets if it changes.
 
 ## Checks
 
-`node tools/bench.ts soldiers [filter] 1280x720 ['&set=b']` captures lineups, grips, gait strips, aim, turns, reloads, hits and every death. The `measure` shot reports foot slip. `test/soldiers.test.ts` covers clip coverage, slip, aim and grip, joints, jumps between frames and deaths.
+`node tools/bench.ts soldiers [filter] 1280x720 ['&set=b']` captures lineups, grips, gait strips, aim, turns, reloads, hits and every death. The `go-*` shots show starts, stops, curves, reversals, impacts and a bullet camera headshot. The `measure` shot reports foot slip and `flow` reports smoothness and head placement. `test/soldiers.test.ts` covers clip coverage, slip, aim and grip, joints, jumps between frames and deaths.
 
 ## Known gaps
 
 - Set B has real cycles for four directions only. Diagonals are the forward or backward cycle turned 45 degrees and are marked `derived`; the runtime steers onto the four real ones, so the chest can twist up to 66 degrees against the hips.
-- Set B's upper body on the move is one rifle pose with part of the cycle's spine motion. Its run (about 3 m/s), sprint (4 m/s) and crouch (about 0.9 m/s) cycles are slower than gameplay speeds and play 1.2 to 1.8 times faster.
-- Set B's backward crouch is the forward cycle reversed, its running death is a standing fall with added travel, its crouched death is the tail of a standing fall, and its side and back hits are bent copies. Its reload borrows only timing and reach from the Mesh2Motion take. Its blast death is a short, stylised knockback.
+- Set B's upper body on the move is one rifle pose with part of the cycle's spine motion and added counter-rotation. Its sideways and backward runs (about 3 m/s) and crouch (about 0.9 m/s) cycles are slower than gameplay speeds and play 1.2 to 1.8 times faster.
+- Set B's backward crouch is the forward cycle reversed, its right hit mirrors the left and its back hit is a bent copy. Its reload borrows only timing and reach from the Mesh2Motion take. Its blast death is a short, stylised knockback.
 - Set A's left side walk slips most at toe-off. Its left death mirrors the right one.
-- Set A's Mixamo cycles are deeply crouched. Hips were raised and lean reduced, but knees stay bent about 45 degrees in stance. Its run cycle is 0.5 s long.
-- No start, stop or pivot clips, no ragdoll, no foot placement on stairs, no LOD. Dropped guns ignore walls, and a shortened fall slides the feet.
+- Set A's Mixamo cycles are deeply crouched. Hips were raised and lean reduced, but knees stay bent about 40 degrees in a walking stance. Only the forward run and the sprint are Kimodo takes. They keep the Mixamo carry and elbow directions, so `seat` in `tools/soldiers/takes.py` neither relaxes them nor applies the elbow hints of set B; the other run directions are Mixamo cycles stretched to 0.57 s.
+- Starts and stops are shaped in code, with no start, stop or pivot clips. There is no ragdoll, no foot placement on stairs, no LOD. Dropped guns ignore walls, and a shortened fall slides the feet.
 - Fingers hold one fixed grip per gun. Reloads do not move the magazine. The pistol has no clips of its own and reuses the rifle reload.
 - The warden's legs differ in proportion from the reference skeleton, so its feet drift 2 to 4 cm per stance.
 - The marksman is under 15k triangles.

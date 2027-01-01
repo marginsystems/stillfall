@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { TAKE_RULES, TAKES } from '../src/game/takes.ts'
-import type { Director } from '../src/game/takes.ts'
+import type { Director } from '../src/game/direct.ts'
 import type { Vec3 } from '../src/sim/level.ts'
 import { parseLevel } from '../src/sim/parse.ts'
 import { pilot } from '../src/sim/pilot.ts'

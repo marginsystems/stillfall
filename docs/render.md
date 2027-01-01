@@ -50,12 +50,16 @@ Deferred objects get no fog of their own. Inside the playable area fog is under 
 - A 64 x 64 centre weighted log luminance meter is reduced through its mip chain. Adaptation uses `frame.real`: about 90% in 1 s toward the dark and 0.7 s toward the light. The first 4 frames after `attach` snap.
 - Compensation is 60% of the difference, limited to -1.0 and +1.5 stops. Beyond 5 stops the excess is fully compensated so an unexpected light scale cannot leave the game black or white. `look.exposure` multiplies.
 - Bloom: 6 levels, 13 tap downsample, Karis average and a soft clamp on the first level, mostly thresholdless with extra weight on highlights.
-- AgX with a punchy look, cool shadows, warm highlights, gentle S curve, vignette, contrast limited sharpening, fine grain at 24 Hz and triangular dither.
+- AgX with a punchy look, cool shadows, warm highlights, an S curve that eases off in the highlights, vignette and triangular dither. Luminance above 0.9 is compressed before tone mapping so sunlit ground keeps detail. Sharpening is light, skips flat areas and hard edges, and pulls down isolated bright pixels. Grain is barely visible.
 - Depth of field: half resolution gather with 40 taps, separate near and far layers and tile dilation so foreground blur spreads over its silhouette. Largest radius is 1.6% of the image height. Suggested values: 0.2 to 0.3 while aiming, 0.7 to 1 for the bullet camera.
 
 ## Look controls
 
-`slow` cools and desaturates the periphery, keeps cyan, adds edge separation and sends one radial pulse out when it starts, followed by a slow breathing pulse. `hurt` drains the edges into dark red. `flash` adds warm light. `scope` opens a circular lens with a mil-dot reticle, rim distortion, dispersion and an eye box shadow that lags behind turning. `cinema` adds 2.39:1 bars and a stronger grade. `shake` offsets and smears the image. `fade` goes to black. Invalid values are clamped.
+`slow` cools and desaturates the periphery, keeps cyan and hot orange, lifts the shadows slightly, adds a trace of edge separation and sends one radial pulse out when it starts, followed by a faint breathing pulse. `hurt` drains the edges into dark red. `flash` adds warm light. `scope` opens a circular lens with a mil-dot reticle, rim distortion, dispersion and an eye box shadow that lags behind turning. `cinema` adds 2.39:1 bars and a stronger grade. `shake` offsets and smears the image. `fade` goes to black. Invalid values are clamped.
+
+## Warm up
+
+On the first frame after `attach`, every material in the scene, hidden ones included, is compiled with the HDR target bound, and the depth of field passes run once. Soldiers spawned later are compiled as soon as they appear, even off screen. Each compiled program is pinned (up to 400), so removing the lobby's soldiers does not discard shaders that deploying needs again. See `warm.ts`.
 
 ## Cost
 

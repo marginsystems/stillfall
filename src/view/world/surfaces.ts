@@ -153,13 +153,19 @@ export function probedMaterial(shared: Record<string, IUniform>, set: SurfaceSet
 }
 
 export const FAR_LIGHT = `
-uniform vec3 wCore;
+uniform vec3 wCore,wHaze;uniform float wInMirror;
 vec3 wFar(vec3 p,vec3 n,vec3 alb){
   float sun=max(dot(n,wToSun),0.);
   vec3 c=alb*(wOpen(n)*.85+wSunLight*sun/3.14159);
   vec3 toCore=vec3(wCore.x,clamp(p.y,60.,500.),wCore.z)-p;
   float d=length(toCore);
-  c+=alb*vec3(.45,.9,1.)*max(dot(n,toCore/d)*.8+.2,0.)*3./(1.+d*d/30000.);
+  c+=alb*vec3(.45,.9,1.)*max(dot(n,toCore/d)*.8+.2,0.)*2.2/(1.+d*d/30000.);
+  if(wInMirror>.5){
+    vec3 v=p-cameraPosition;float l=length(v);
+    float toward=pow(max(dot(v/l,wToSun),0.),4.);
+    float air=min(1.-exp(-max(l-80.,0.)*.0009),.7);
+    c=mix(c,wHaze*.65*(1.+toward*vec3(1.,.7,.35)),air);
+  }
   return c;
 }`
 
@@ -181,12 +187,12 @@ export function farMaterial(shared: Record<string, IUniform>, set: SurfaceSet): 
       vec2 broad=vec2(wPos.x+wPos.z,wPos.y);
       vec3 alb=wAlbedo(st,sdx,sdy)*vTint.rgb;
       float k=mix(1.,.08,smoothstep(200.,800.,far));
-      alb*=mix(.7,1.2,wFbm(broad*.15*k))*(.8+.35*wFbm(vec2(broad.x*.8,broad.y*.08)*k));
+      alb*=mix(.8,1.12,wFbm(broad*.15*k))*(.88+.22*wFbm(vec2(broad.x*.8,broad.y*.08)*k));
       float huge=smoothstep(500.,900.,length(wPos.xz));
       vec2 cellq=vec2(atan(wPos.z-wCore.z,wPos.x-wCore.x)*40.,wPos.y/14.);
       vec2 cf=abs(fract(cellq)-.5);
       float seam=smoothstep(.44,.5,max(cf.x,cf.y));
-      alb*=mix(1.,(.55+.35*wHash(floor(cellq)))*(1.-.4*seam)*(.6+.6*wFbm(vec2(cellq.x*3.,wPos.y*.01))),huge);
+      alb*=mix(1.,(.68+.1*wHash(floor(cellq)))*(1.-.15*seam)*(.82+.25*wNoise(vec2(cellq.x*.5,wPos.y*.008))),huge);
       alb*=mix(.7,1.,smoothstep(0.,6.,wPos.y));
       diffuseColor.rgb=alb;`,
       ],
@@ -207,7 +213,7 @@ export function glowMaterial(shared: Record<string, IUniform>): MeshBasicMateria
       .replace('#include <common>', '#include <common>\nattribute vec4 aTint;varying vec3 vGlow;')
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvec3 gc=aTint.rgb*2.;vGlow=gc.b>gc.r*1.5?vec3(.3,.85,1.)*aTint.a*2.6:gc*aTint.a*6.;',
+        '#include <begin_vertex>\nvec3 gc=aTint.rgb*2.;vGlow=gc.b>gc.r*1.5?vec3(.3,.85,1.)*aTint.a*1.8:gc*aTint.a*6.;',
       )
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGlow;')

@@ -26,6 +26,7 @@ export class Engine {
   private hands: Voice[] = []
   private held: Voice | null = null
   private pendingBolt = false
+  private piercedAt = -10
   private cinema: Voice | null = null
   private filming = false
   private filmSince = 0
@@ -48,7 +49,7 @@ export class Engine {
     this.started = true
     const m = this.mixer
     m.now = t
-    for (const name of ['rain', 'wind', 'roof', 'room', 'hum', 'music', 'slow.drone', 'cinema.hold'])
+    for (const name of ['rain', 'wind', 'storm', 'roof', 'room', 'hum', 'music', 'slow.drone', 'cinema.hold'])
       this.beds[name] = this.ambience || name.includes('.') ? m.bed(name) : null
     this.nextThunder = t + 6 + m.rand() * 8
     this.apply(true)
@@ -112,6 +113,7 @@ export class Engine {
     const outside = 1 - shelter
     m.fade(b.rain, outside * (1 - 0.4 * slow), tau)
     m.fade(b.wind, outside, tau)
+    m.fade(b.storm, 1 - 0.6 * shelter, tau)
     m.fade(b.roof, shelter, tau)
     m.fade(b.room, shelter, tau)
     m.fade(b.hum, 0.8 + 0.4 * shelter, tau)
@@ -150,7 +152,7 @@ export class Engine {
       this.cinema = m.play('cinema.on')
       if (bed) {
         bed.gain.gain.cancelScheduledValues(m.now)
-        bed.gain.gain.setTargetAtTime(bed.base, m.now + 3, 0.3)
+        bed.gain.gain.setTargetAtTime(bed.base, m.now + 1.2, 0.5)
         bed.level = 1
       }
       return
@@ -167,6 +169,24 @@ export class Engine {
       if (this.pendingBolt) this.sequence('sniper', BOLT, 1.05, 1)
     }
     this.pendingBolt = false
+  }
+
+  private pierce(at: Vec3): void {
+    const m = this.mixer
+    const pan = place(this.ear, at).pan * 0.4
+    if (!m.play('pierce', { pan })) return
+    this.piercedAt = m.now
+    m.hush(['head', 'kill', 'marker', 'impact'], 0.05)
+    m.duck(8, 1)
+    if (!this.filming) return
+    m.stop(this.cinema, 0.3)
+    this.cinema = null
+    const bed = this.beds['cinema.hold'] ?? null
+    if (bed) {
+      bed.gain.gain.cancelScheduledValues(m.now)
+      bed.gain.gain.setTargetAtTime(bed.base * 0.25, m.now, 0.15)
+      bed.level = 0.25
+    }
   }
 
   private shot(w: WeaponId, at: Vec3, own: boolean): void {
@@ -231,6 +251,7 @@ export class Engine {
         m.play(`dry.${this.weapon}`)
         break
       case 'impact':
+        if (cue.surface === 'flesh' && m.now - this.piercedAt < 0.1) break
         m.play(`impact.${cue.surface}`, { at: cue.at })
         break
       case 'whiz':
@@ -270,6 +291,7 @@ export class Engine {
         m.play('land', { more: db(0.3 + 0.7 * clamp(finite(cue.loud, 0.6), 0, 1.5)) })
         break
       case 'marker':
+        if (m.now - this.piercedAt < 0.1) break
         if (cue.head) m.play('head', { delay: 0.02 })
         else if (!cue.kill) m.play('marker', { delay: 0.02 })
         if (cue.kill) m.play('kill', { delay: cue.head ? 0.04 : 0.025 })
@@ -301,6 +323,9 @@ export class Engine {
         break
       case 'cinema':
         this.film(cue.on)
+        break
+      case 'pierce':
+        this.pierce(cue.at)
         break
       case 'clash':
         m.play('clash', { at: cue.at })

@@ -1,0 +1,611 @@
+{
+ "slow_on_1": {
+  "text": "Cinematic slow motion activation: a sudden deep inhale of air sucked inward, then a massive sub bass drop and a descending whoosh as time slows down, dark and weighty, trailer sound design",
+  "seconds": 2.5,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "fx"
+ },
+ "slow_on_2": {
+  "text": "Cinematic slow motion activation: a sudden deep inhale of air sucked inward, then a massive sub bass drop and a descending whoosh as time slows down, dark and weighty, trailer sound design",
+  "seconds": 2.5,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "fx"
+ },
+ "slow_off_1": {
+  "text": "Cinematic exit from slow motion: a fast rising rush of air that snaps back to full speed with a sharp punchy impact and a short airy release, trailer sound design",
+  "seconds": 1.5,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "fx"
+ },
+ "slow_off_2": {
+  "text": "Cinematic exit from slow motion: a fast rising rush of air that snaps back to full speed with a sharp punchy impact and a short airy release, trailer sound design",
+  "seconds": 1.5,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "fx"
+ },
+ "slow_drone": {
+  "text": "Deep muffled underwater sub bass drone, suspended time, slow breathing pressure rumble, dark and smooth, constant, no melody",
+  "seconds": 8,
+  "influence": 0.5,
+  "loop": true,
+  "kind": "loop"
+ },
+ "cine_launch_1": {
+  "text": "Cinematic bullet camera launch: a huge slowed down rifle blast stretching into a deep booming pressure wave and a rushing whoosh as the camera follows the bullet",
+  "seconds": 2.0,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "fx"
+ },
+ "cine_launch_2": {
+  "text": "Cinematic bullet camera launch: a huge slowed down rifle blast stretching into a deep booming pressure wave and a rushing whoosh as the camera follows the bullet",
+  "seconds": 2.0,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "fx"
+ },
+ "cine_fly_1": {
+  "text": "Slow motion bullet flying through the air, rising swirling wind whoosh, building pressure and a tense high ringing shimmer, cinematic sound design",
+  "seconds": 3.0,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "fx"
+ },
+ "cine_fly_2": {
+  "text": "Slow motion bullet flying through the air, rising swirling wind whoosh, building pressure and a tense high ringing shimmer, cinematic sound design",
+  "seconds": 3.0,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "fx"
+ },
+ "cine_hold": {
+  "text": "Sustained slow motion air rush of a spinning bullet in flight, steady swirling wind with low pressure rumble and a faint tense ring, constant",
+  "seconds": 6,
+  "influence": 0.5,
+  "loop": true,
+  "kind": "loop"
+ },
+ "cine_off_1": {
+  "text": "Cinematic transition back to real time: a quick reverse whoosh into a deep soft boom that fades out, trailer sound design",
+  "seconds": 1.8,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "fx"
+ },
+ "cine_off_2": {
+  "text": "Cinematic transition back to real time: a quick reverse whoosh into a deep soft boom that fades out, trailer sound design",
+  "seconds": 1.8,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "fx"
+ },
+ "marker_1": {
+  "text": "One single crisp dry hitmarker tick for a modern military shooter game, short tight percussive tick, clean, no reverb",
+  "seconds": 0.5,
+  "influence": 0.7,
+  "loop": false,
+  "kind": "hit"
+ },
+ "marker_2": {
+  "text": "One single crisp dry hitmarker tick for a modern military shooter game, short tight percussive tick, clean, no reverb",
+  "seconds": 0.5,
+  "influence": 0.7,
+  "loop": false,
+  "kind": "hit"
+ },
+ "marker_3": {
+  "text": "One single crisp dry hitmarker tick for a modern military shooter game, short tight percussive tick, clean, no reverb",
+  "seconds": 0.5,
+  "influence": 0.7,
+  "loop": false,
+  "kind": "hit"
+ },
+ "head_1": {
+  "text": "One single headshot confirmation sound for a modern military shooter game: sharp crunchy crack on a helmet with a short bright metallic ping, punchy and clean",
+  "seconds": 0.8,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "head_2": {
+  "text": "One single headshot confirmation sound for a modern military shooter game: sharp crunchy crack on a helmet with a short bright metallic ping, punchy and clean",
+  "seconds": 0.8,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "head_3": {
+  "text": "One single headshot confirmation sound for a modern military shooter game: sharp crunchy crack on a helmet with a short bright metallic ping, punchy and clean",
+  "seconds": 0.8,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "kill_1": {
+  "text": "One single kill confirmation sound for a modern military shooter game: deep punchy thump with a tight crunchy snap and a short low impact tail, satisfying",
+  "seconds": 1.0,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "kill_2": {
+  "text": "One single kill confirmation sound for a modern military shooter game: deep punchy thump with a tight crunchy snap and a short low impact tail, satisfying",
+  "seconds": 1.0,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "kill_3": {
+  "text": "One single kill confirmation sound for a modern military shooter game: deep punchy thump with a tight crunchy snap and a short low impact tail, satisfying",
+  "seconds": 1.0,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "clash_1": {
+  "text": "Two bullets collide in mid air in slow motion: one sharp bright metallic clang with sparks and a long ringing steel resonance, cinematic",
+  "seconds": 1.6,
+  "influence": 0.55,
+  "loop": false,
+  "kind": "hit"
+ },
+ "clash_2": {
+  "text": "Two bullets collide in mid air in slow motion: one sharp bright metallic clang with sparks and a long ringing steel resonance, cinematic",
+  "seconds": 1.6,
+  "influence": 0.55,
+  "loop": false,
+  "kind": "hit"
+ },
+ "clash_3": {
+  "text": "Two bullets collide in mid air in slow motion: one sharp bright metallic clang with sparks and a long ringing steel resonance, cinematic",
+  "seconds": 1.6,
+  "influence": 0.55,
+  "loop": false,
+  "kind": "hit"
+ },
+ "boss_1": {
+  "text": "Ominous arrival of a huge armoured enemy: a deep distorted industrial horn blast and an old mechanical air raid siren rising, with a heavy cinematic boom, dark and menacing",
+  "seconds": 6.0,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "fx"
+ },
+ "boss_2": {
+  "text": "Ominous arrival of a huge armoured enemy: a deep distorted industrial horn blast and an old mechanical air raid siren rising, with a heavy cinematic boom, dark and menacing",
+  "seconds": 6.0,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "fx"
+ },
+ "ui_start": {
+  "text": "Restrained cinematic menu start stinger: a heavy analogue switch clunk, a deep soft boom and a short dark low synth swell that fades, military game",
+  "seconds": 2.5,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "ui"
+ },
+ "ui_win": {
+  "text": "Restrained cinematic victory stinger: warm low strings and soft brass resolving to a hopeful major chord over a deep drum hit, serious modern military score, instrumental",
+  "seconds": 4.0,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "ui"
+ },
+ "ui_lose": {
+  "text": "Restrained cinematic defeat stinger: a low somber string chord descending over a muffled deep drum hit, fading into darkness, serious modern score, instrumental",
+  "seconds": 4.0,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "ui"
+ },
+ "ui_streak": {
+  "text": "Short restrained reward stinger for a kill streak in a modern military game: two quick rising muted metallic tones with a soft low pulse, tasteful",
+  "seconds": 1.5,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "ui"
+ },
+ "ui_click": {
+  "text": "One single soft tactile click of a vintage analogue toggle switch, short and clean, user interface",
+  "seconds": 0.5,
+  "influence": 0.7,
+  "loop": false,
+  "kind": "ui"
+ },
+ "heart": {
+  "text": "Slow heavy human heartbeat heard from inside the chest, deep thumping lub dub beats, close and dry, no music",
+  "seconds": 3.0,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "multi"
+ },
+ "pierce_1": {
+  "text": "Cinematic slow motion sniper bullet punching through a helmet: one massive deep bass thump with a sharp hard crack, then a short airy whoosh flying away, clean and powerful, dry, no gore",
+  "seconds": 2.0,
+  "influence": 0.55,
+  "loop": false,
+  "kind": "hit"
+ },
+ "pierce_2": {
+  "text": "Cinematic slow motion sniper bullet punching through a helmet: one massive deep bass thump with a sharp hard crack, then a short airy whoosh flying away, clean and powerful, dry, no gore",
+  "seconds": 2.0,
+  "influence": 0.55,
+  "loop": false,
+  "kind": "hit"
+ },
+ "pierce_3": {
+  "text": "Cinematic slow motion sniper bullet punching through a helmet: one massive deep bass thump with a sharp hard crack, then a short airy whoosh flying away, clean and powerful, dry, no gore",
+  "seconds": 2.0,
+  "influence": 0.55,
+  "loop": false,
+  "kind": "hit"
+ },
+ "visor_1": {
+  "text": "One single sharp crack of a thick glass visor and hard helmet shell being struck, crisp brittle snap with a few tiny fragments, close and dry",
+  "seconds": 1.0,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "visor_2": {
+  "text": "One single sharp crack of a thick glass visor and hard helmet shell being struck, crisp brittle snap with a few tiny fragments, close and dry",
+  "seconds": 1.0,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "boom": {
+  "text": "One single deep cinematic sub bass impact thump, heavy punchy trailer hit with a short rumbling decay",
+  "seconds": 1.8,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "exit": {
+  "text": "One short fast airy whoosh of a projectile flying away into the distance, clean air swish",
+  "seconds": 1.0,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "fx"
+ },
+ "sniper_body_1": {
+  "text": "One single massive heavy caliber sniper rifle shot, extremely punchy deep low end body and chest thump, close, dry, modern military game sound design",
+  "seconds": 1.5,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "sniper_body_2": {
+  "text": "One single massive heavy caliber sniper rifle shot, extremely punchy deep low end body and chest thump, close, dry, modern military game sound design",
+  "seconds": 1.5,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "sniper_tail_1": {
+  "text": "The long rolling echo tail of one heavy sniper rifle shot across a wide canyon and a town, booming reflections rolling away into the distance",
+  "seconds": 5.0,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "tail"
+ },
+ "sniper_tail_2": {
+  "text": "The long rolling echo tail of one heavy sniper rifle shot across a wide canyon and a town, booming reflections rolling away into the distance",
+  "seconds": 5.0,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "tail"
+ },
+ "carbine_body_1": {
+  "text": "One single assault rifle shot, tight punchy low mid body with crisp mechanical bolt action clack, close and dry, modern military game sound design",
+  "seconds": 0.8,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "carbine_body_2": {
+  "text": "One single assault rifle shot, tight punchy low mid body with crisp mechanical bolt action clack, close and dry, modern military game sound design",
+  "seconds": 0.8,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "carbine_body_3": {
+  "text": "One single assault rifle shot, tight punchy low mid body with crisp mechanical bolt action clack, close and dry, modern military game sound design",
+  "seconds": 0.8,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "carbine_tail_1": {
+  "text": "The outdoor echo tail of one rifle shot reflecting off concrete buildings in an empty town, natural decay",
+  "seconds": 2.5,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "tail"
+ },
+ "carbine_tail_2": {
+  "text": "The outdoor echo tail of one rifle shot reflecting off concrete buildings in an empty town, natural decay",
+  "seconds": 2.5,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "tail"
+ },
+ "pistol_body_1": {
+  "text": "One single pistol shot, punchy snappy body with a crisp metallic slide clack, close and dry, modern military game sound design",
+  "seconds": 0.7,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "pistol_body_2": {
+  "text": "One single pistol shot, punchy snappy body with a crisp metallic slide clack, close and dry, modern military game sound design",
+  "seconds": 0.7,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "pistol_body_3": {
+  "text": "One single pistol shot, punchy snappy body with a crisp metallic slide clack, close and dry, modern military game sound design",
+  "seconds": 0.7,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "pistol_tail": {
+  "text": "The short outdoor echo tail of one pistol shot bouncing off distant walls, natural decay",
+  "seconds": 2.0,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "tail"
+ },
+ "mech_1": {
+  "text": "One single crisp metallic clack of a rifle bolt cycling, close mechanical detail, dry",
+  "seconds": 0.6,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "mech_2": {
+  "text": "One single crisp metallic clack of a rifle bolt cycling, close mechanical detail, dry",
+  "seconds": 0.6,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "explode_1": {
+  "text": "One huge cinematic explosion of a fuel tank nearby: violent crack, massive deep boom, roaring fireball, falling metal and rubble debris, long rumbling tail",
+  "seconds": 5.0,
+  "influence": 0.55,
+  "loop": false,
+  "kind": "hit"
+ },
+ "explode_2": {
+  "text": "One huge cinematic explosion of a fuel tank nearby: violent crack, massive deep boom, roaring fireball, falling metal and rubble debris, long rumbling tail",
+  "seconds": 5.0,
+  "influence": 0.55,
+  "loop": false,
+  "kind": "hit"
+ },
+ "explode_3": {
+  "text": "One huge cinematic explosion of a fuel tank nearby: violent crack, massive deep boom, roaring fireball, falling metal and rubble debris, long rumbling tail",
+  "seconds": 5.0,
+  "influence": 0.55,
+  "loop": false,
+  "kind": "hit"
+ },
+ "whiz_1": {
+  "text": "One single supersonic bullet whizzing past very close to the ear: sharp crack and a fast zip by, realistic",
+  "seconds": 0.8,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "fx"
+ },
+ "whiz_2": {
+  "text": "One single supersonic bullet whizzing past very close to the ear: sharp crack and a fast zip by, realistic",
+  "seconds": 0.8,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "fx"
+ },
+ "whiz_3": {
+  "text": "One single supersonic bullet whizzing past very close to the ear: sharp crack and a fast zip by, realistic",
+  "seconds": 0.8,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "fx"
+ },
+ "whiz_4": {
+  "text": "One single supersonic bullet whizzing past very close to the ear: sharp crack and a fast zip by, realistic",
+  "seconds": 0.8,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "fx"
+ },
+ "glass_1": {
+  "text": "A large window pane shatters from a bullet: one sharp crash of breaking glass and shards raining onto concrete, realistic",
+  "seconds": 2.5,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "glass_2": {
+  "text": "A large window pane shatters from a bullet: one sharp crash of breaking glass and shards raining onto concrete, realistic",
+  "seconds": 2.5,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "glass_3": {
+  "text": "A large window pane shatters from a bullet: one sharp crash of breaking glass and shards raining onto concrete, realistic",
+  "seconds": 2.5,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "rain": {
+  "text": "Steady heavy rain falling on wet concrete and puddles in an empty town, rich detailed natural stereo field recording, constant, no thunder, no voices, no music",
+  "seconds": 16,
+  "influence": 0.5,
+  "loop": true,
+  "kind": "loop"
+ },
+ "roof": {
+  "text": "Heavy rain drumming on a roof heard from inside a concrete room, muffled steady patter and drips, constant, no thunder, no music",
+  "seconds": 12,
+  "influence": 0.5,
+  "loop": true,
+  "kind": "loop"
+ },
+ "storm": {
+  "text": "Distant thunderstorm rolling continuously on the horizon, low deep rumble and far away wind, steady, no rain, no voices, no music",
+  "seconds": 14,
+  "influence": 0.5,
+  "loop": true,
+  "kind": "loop"
+ },
+ "thunder_1": {
+  "text": "One long distant thunder roll rumbling slowly across the sky and fading away, deep and natural",
+  "seconds": 7,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "tail"
+ },
+ "thunder_2": {
+  "text": "One long distant thunder roll rumbling slowly across the sky and fading away, deep and natural",
+  "seconds": 7,
+  "influence": 0.5,
+  "loop": false,
+  "kind": "tail"
+ },
+ "hum": {
+  "text": "Eerie low electrical hum of a breached experimental reactor core far away, deep slowly pulsing drone with faint unstable resonance, ominous, constant, no melody, no beat",
+  "seconds": 14,
+  "influence": 0.5,
+  "loop": true,
+  "kind": "loop"
+ },
+ "slow_in_b_1": {
+  "text": "Time slowing down transition, a sharp intake of breath followed by a descending airy whoosh and a tape slowing to a stop",
+  "seconds": 2.0,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "fx"
+ },
+ "slow_in_b_2": {
+  "text": "Time slowing down transition, a sharp intake of breath followed by a descending airy whoosh and a tape slowing to a stop",
+  "seconds": 2.0,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "fx"
+ },
+ "slow_out_b_1": {
+  "text": "Fast reverse whoosh rushing upward and ending in a crisp snap, time speeding back up",
+  "seconds": 1.2,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "fx"
+ },
+ "slow_out_b_2": {
+  "text": "Fast reverse whoosh rushing upward and ending in a crisp snap, time speeding back up",
+  "seconds": 1.2,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "fx"
+ },
+ "fly_b": {
+  "text": "Long rising wind whoosh building in intensity, air rushing past a fast moving object, cinematic riser",
+  "seconds": 3.0,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "fx"
+ },
+ "win_b": {
+  "text": "Short orchestral victory fanfare sting, French horns and violins playing a resolved major chord, cinematic",
+  "seconds": 3,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "ui"
+ },
+ "lose_b": {
+  "text": "Short sad orchestral defeat sting, cellos and violins playing a slow descending minor phrase, cinematic",
+  "seconds": 3,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "ui"
+ },
+ "start_b": {
+  "text": "Cinematic menu confirm sting, a metallic switch click followed by a short swelling string chord",
+  "seconds": 2.0,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "ui"
+ },
+ "marker_b": {
+  "text": "Single short crisp wooden tick, video game hit marker sound",
+  "seconds": 0.5,
+  "influence": 0.7,
+  "loop": false,
+  "kind": "hit"
+ },
+ "pistol_b_1": {
+  "text": "Single loud 9mm handgun gunshot, close range, punchy",
+  "seconds": 0.8,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "pistol_b_2": {
+  "text": "Single loud 9mm handgun gunshot, close range, punchy",
+  "seconds": 0.8,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "sniper_b": {
+  "text": "Single powerful .50 caliber sniper rifle gunshot with a heavy punch, close range",
+  "seconds": 2.0,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "hum_b": {
+  "text": "Eerie sci-fi ambience of a large unstable energy field, humming electrical drone with slowly shifting overtones, steady",
+  "seconds": 9,
+  "influence": 0.6,
+  "loop": true,
+  "kind": "loop"
+ },
+ "storm_b": {
+  "text": "Continuous distant thunder rumbling in a stormy sky, steady ambience",
+  "seconds": 7,
+  "influence": 0.6,
+  "loop": true,
+  "kind": "loop"
+ },
+ "pierce_b_1": {
+  "text": "Slow motion bullet smashing through a motorcycle helmet visor, hard punch impact, glass cracking, debris flying",
+  "seconds": 1.5,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "pierce_b_2": {
+  "text": "Slow motion bullet smashing through a motorcycle helmet visor, hard punch impact, glass cracking, debris flying",
+  "seconds": 1.5,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "hit"
+ },
+ "swish_b": {
+  "text": "Quick airy swish of an arrow flying past",
+  "seconds": 1.0,
+  "influence": 0.6,
+  "loop": false,
+  "kind": "fx"
+ }
+}

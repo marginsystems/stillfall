@@ -3,7 +3,8 @@ from multiprocessing import Pool
 import numpy as np
 import dsp
 from dsp import *
-import air, feel, guns, hits as world
+import air, feel, guns, gen, hits as world
+from gen import or_else, count
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 OUT = os.path.join(ROOT, 'public/audio')
@@ -17,9 +18,9 @@ def job(bank, name, count, fn, *args, looped=False, crest=20):
 
 
 for w in guns.GUNS:
-    job('guns', f'shot.{w}', 5, guns.shot, w, crest=13)
+    job('guns', f'shot.{w}', 5, gen.shot, w, crest=13)
     job('guns', f'far.{w}', 3, guns.far, w, crest=15)
-    job('wide', f'tail.{w}', 3 if w != 'sniper' else 2, guns.tail, w)
+    job('wide', f'tail.{w}', 3 if w != 'sniper' else 2, gen.tail, w)
     job('guns', f'draw.{w}', 2, guns.draw, w)
     for p in guns.MECH[w]['parts']:
         if p == 'ready':
@@ -32,31 +33,37 @@ for s in world.SURFACES:
     job('world', f'impact.{s}', 4, world.impact, s, crest=18)
     job('world', f'step.{s}', 4, world.step, s, crest=20)
 job('world', 'wet', 3, world.wet)
-job('world', 'whiz', 5, world.whiz, crest=16)
-job('world', 'shatter', 3, world.shatter, crest=16)
-job('world', 'explode', 3, world.explode, crest=12)
+job('world', 'whiz', count('whiz', 5, 5), or_else('whiz', gen.whiz, world.whiz), crest=16)
+job('world', 'shatter', count('glass', 3, 3), or_else('glass', gen.shatter, world.shatter), crest=16)
+job('world', 'explode', count('explode', 3, 3), or_else('explode', gen.explode, world.explode), crest=12)
 job('world', 'land', 3, world.land)
 job('world', 'fall', 3, world.fall)
-job('world', 'clash', 3, world.clash, crest=16)
-job('world', 'marker', 3, feel.marker, crest=18)
-job('world', 'head', 3, feel.head, crest=18)
-job('world', 'kill', 3, feel.kill, crest=15)
+job('world', 'clash', count('clash', 3, 3), or_else('clash', gen.clash, world.clash), crest=16)
+job('world', 'marker', count(('marker', 'marker_b'), 3, 3), or_else(('marker', 'marker_b'), gen.marker, feel.marker), crest=18)
+job('world', 'head', count('head', 3, 3), or_else('head', gen.head, feel.head), crest=18)
+job('world', 'kill', count('kill', 3, 3), or_else('kill', gen.kill, feel.kill), crest=15)
+job('wide', 'pierce', 3, gen.pierce, crest=13)
 job('world', 'hurt', 4, feel.hurt, crest=15)
-job('world', 'heart', 1, feel.heart, crest=16)
+job('world', 'heart', 1, or_else('heart', gen.heart, feel.heart), crest=16)
 job('world', 'down', 1, feel.down, crest=15)
-job('world', 'boss', 1, feel.boss, crest=14)
-job('world', 'ui.click', 1, lambda r, i: feel.ui(r, 'click'), crest=22)
+job('world', 'boss', 1, or_else('boss', gen.boss, feel.boss), crest=14)
+job('world', 'ui.click', 1, gen.ui_job('click'), crest=22)
 for u in ('start', 'win', 'lose', 'streak'):
-    job('wide', f'ui.{u}', 1, lambda r, i, u=u: feel.ui(r, u))
-job('wide', 'slow.on', 1, feel.slow_on, crest=15)
-job('wide', 'slow.off', 1, feel.slow_off, crest=16)
-job('wide', 'cinema.on', 1, feel.cinema_on)
-job('wide', 'cinema.off', 1, feel.cinema_off)
-job('wide', 'thunder', 3, air.thunder, crest=16)
+    job('wide', f'ui.{u}', 1, gen.ui_job(u))
+ON, OFF = ('slow_in_b', 'slow_on'), ('slow_out_b', 'slow_off')
+job('wide', 'slow.on', count(ON, 2, 1), or_else(ON, gen.slow_on, feel.slow_on), crest=15)
+job('wide', 'slow.off', count(OFF, 2, 1), or_else(OFF, gen.slow_off, feel.slow_off), crest=16)
+job('wide', 'cinema.on', 1, or_else(('cine_launch', 'fly_b', 'cine_fly'), gen.cinema_on, feel.cinema_on))
+job('wide', 'cinema.off', count('cine_off', 2, 1), or_else('cine_off', gen.cinema_off, feel.cinema_off))
+job('wide', 'thunder', 3, or_else('thunder', gen.thunder, air.thunder), crest=16)
 job('air', 'slow.drone', 1, feel.drone, looped=True)
-job('air', 'cinema.hold', 1, feel.cinema_hold, looped=True)
-for nm in ('rain', 'roof', 'wind', 'room', 'hum', 'music'):
-    job('air', nm, 1, getattr(feel if nm == 'rain' else air, nm), looped=True)
+job('air', 'cinema.hold', 1, or_else('cine_hold', gen.cinema_hold, feel.cinema_hold), looped=True)
+job('air', 'rain', 1, or_else('rain', gen.rain, feel.rain), looped=True)
+job('air', 'roof', 1, or_else('roof', gen.roof, air.roof), looped=True)
+job('air', 'hum', 1, or_else(('hum_b', 'hum'), gen.hum, air.hum), looped=True)
+job('air', 'storm', 1, gen.storm, looped=True)
+for nm in ('wind', 'room', 'music'):
+    job('air', nm, 1, getattr(air, nm), looped=True)
 
 
 def tame(x, crest):

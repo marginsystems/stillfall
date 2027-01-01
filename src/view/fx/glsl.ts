@@ -100,10 +100,10 @@ vec4 droplet(vec2 q, vec3 right, vec3 up, vec3 eye, vec3 sun, vec3 amb, float sh
   float fres = pow(1. - z, 3.);
   vec3 body = lens * (1. - rim * .85) * .4;
   body += uSky * fres * (.1 + .35 * sat(q.y * .5 + .5)) * open;
-  body += sun * (spec * 12. + crescent * (.35 + 1.8 * sat(back * .5 + .5)) + pow(ts, 60.) * 5. + fwd * .1 * (.1 + rim * .5 + crescent * 1.5) * (.3 + .7 * glint));
+  body += sun * (spec * 8. + crescent * (.3 + 1.3 * sat(back * .5 + .5)) + pow(ts, 60.) * 2.5 + fwd * .1 * (.1 + rim * .5 + crescent * 1.5) * (.3 + .7 * glint));
   body *= mix(.75, 1.25, sat(glint * .4));
   float core = exp(-r2 * 3.);
-  vec3 far = (amb * .5 + uSky * .35) * core + sun * (fwd * .6 + .08) * glint * core;
+  vec3 far = (amb * .55 + uSky * .4) * core + sun * (min(fwd, 7.) * .55 + .08) * glint * core;
   vec3 c = mix(far, tame(body, 6. * uGain, 16. * uGain), sharp);
   float a = mix(.05, mix(.25, .7, rim), sharp);
   return vec4(c, a);

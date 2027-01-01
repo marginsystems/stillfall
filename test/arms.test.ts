@@ -40,8 +40,8 @@ test('full aim puts the sight line on the view axis', () => {
     const m = createMotion()
     m.sights[id] = { x: 0.001, y: 0.08, z: -0.18, tip: -0.005 }
     run(m, state(id, { aim: 1, speed: 0, crouch: 1 }), 1, 0.01)
-    assert.ok(Math.abs(m.at[0] + 0.001) < 1e-6)
-    assert.ok(Math.abs(m.at[1] + 0.08) < 1e-6)
+    assert.ok(Math.abs(m.at[0] + 0.001 * m.trim[0]) < 1e-6)
+    assert.ok(Math.abs(m.at[1] + 0.08 * m.trim[0]) < 1e-6)
     assert.ok(Math.abs(m.at[3] + 0.005) < 1e-6)
     assert.ok(Math.abs(m.at[4]) < 1e-6)
   }
@@ -188,17 +188,46 @@ interface Gltf {
 test('shipped models carry their parts and maps within budget', () => {
   let total = 0
   for (const f of readdirSync('public/arms')) total += statSync(`public/arms/${f}`).size
-  assert.ok(total < 31e6, `${total} bytes`)
+  assert.ok(total < 35e6, `${total} bytes`)
   for (const id of HELD) {
     const raw = readFileSync(`public/arms/${id}.glb`)
     const doc = JSON.parse(raw.subarray(20, 20 + raw.readUInt32LE(12)).toString()) as Gltf
     const names = new Set(doc.nodes.map((n) => n.name))
-    for (const n of ['gun', 'body', 'bolt', 'mag', 'sight', 'muzzle', 'eject']) assert.ok(names.has(n), `${id} ${n}`)
+    for (const n of ['gun', 'body', 'bolt', 'mag', 'ammo', 'trigger', 'sight', 'front', 'muzzle', 'eject'])
+      assert.ok(names.has(n), `${id} ${n}`)
     for (const side of ['left', 'right'] as const)
       for (const t of Object.values(GRIPS[id][side])) if (t.from) assert.ok(names.has(t.from), `${id} ${t.from}`)
-    for (const m of doc.materials.filter((x) => x.name !== 'irons'))
+    for (const m of doc.materials)
       assert.ok(
         m.normalTexture && m.pbrMetallicRoughness.baseColorTexture && m.pbrMetallicRoughness.metallicRoughnessTexture,
       )
   }
+})
+
+test('the aimed carbine is trimmed only while aimed', () => {
+  const m = createMotion()
+  run(m, state('carbine'), 0.2)
+  assert.deepEqual([...m.trim], [1, 1])
+  run(m, state('carbine', { aim: 1 }), 0.2)
+  assert.ok(m.trim[0] < 1 && m.trim[1] < 1)
+  run(m, state('carbine'), 0.2)
+  assert.deepEqual([...m.trim], [1, 1])
+})
+
+test('drill events keep the timings the audio expects', () => {
+  const p = createPose()
+  const at = (id: HeldId, share: number, cycle = false): typeof p => {
+    clearPose(p)
+    perform(cycle ? CYCLES[id]! : RELOADS[id], share, FEEL[id].hip, p)
+    return p
+  }
+  assert.equal(RELOADS.sniper.seconds, 2.6)
+  assert.equal(RELOADS.carbine.seconds, 2.1)
+  assert.equal(RELOADS.pistol.seconds, 1.5)
+  assert.ok(at('sniper', 0.5, true).slide > 0.99)
+  assert.ok(at('sniper', 0.8, true).lift < 0.01)
+  assert.ok(at('carbine', 0.81).slide > 0.9)
+  assert.ok(at('carbine', 0.87).slide < 0.01)
+  assert.ok(at('pistol', 0.76).slide > 1)
+  assert.ok(at('pistol', 0.81).slide < 0.01)
 })

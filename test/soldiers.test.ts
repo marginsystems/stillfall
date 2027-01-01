@@ -7,9 +7,10 @@ import { animate, jointOf, kill, makeAnimator, muzzleOf, shoot, strike } from '.
 import type { Animator, Build, Library } from '../src/view/soldiers/animator.ts'
 import { DIRS, makeGaits, pickOctant, ringWeights } from '../src/view/soldiers/gait.ts'
 import { gunSpec, makeHands } from '../src/view/soldiers/hold.ts'
-import { advance, measureSlide, stand, walk } from '../src/view/soldiers/measure.ts'
+import { advance, measureFlow, measureSlide, stand, walk } from '../src/view/soldiers/measure.ts'
 import { clipOf, makePose, parseMotion, sample } from '../src/view/soldiers/motion.ts'
 import { chooseDeath, DEATHS } from '../src/view/soldiers/react.ts'
+import type { DeathName } from '../src/view/soldiers/react.ts'
 import { B, BONES, COUNT } from '../src/view/soldiers/skeleton.ts'
 
 interface Node {
@@ -245,6 +246,41 @@ for (const lib of libs) {
       assert.ok(a.dropped, name)
       assert.ok(a.dropped.pos.y < 0.15, `${name} gun at ${a.dropped.pos.y}`)
     }
+  })
+
+  test(`${tag} every extra death ends on the floor`, () => {
+    for (const name of m.clips.keys()) {
+      if (!name.startsWith('die_') || !name.includes('@')) continue
+      const p = stand(5)
+      const a = soldier(lib, p)
+      kill(a, 'chest', [0, 0, 1], 1, name as DeathName)
+      p.alive = false
+      run(a, p, 4.5)
+      const y = a.rig.wp[B.hips].y
+      assert.ok(y > 0.03 && y < 0.45, `${name} hips at ${y}`)
+    }
+  })
+
+  test(`${tag} a bullet camera headshot holds the head before the fall`, () => {
+    const p = stand(7)
+    p.aim = 1
+    const a = soldier(lib, p)
+    run(a, p, 0.3)
+    const at = jointOf(a, 'head', new Vector3())
+    kill(a, 'head', [0, 0, 1], 2.5, undefined, undefined, true)
+    p.alive = false
+    for (let i = 0; i < 26; i++) animate(a, p, 1 / 240)
+    assert.ok(jointOf(a, 'head', new Vector3()).distanceTo(at) < 0.04)
+    run(a, p, 1.5)
+    assert.ok(jointOf(a, 'head', new Vector3()).y < at.y - 0.5)
+  })
+
+  test(`${tag} starts, stops and reversals keep the head near its hit zone`, () => {
+    const p = stand(1)
+    p.aim = 1
+    const f = measureFlow(soldier(lib, p), p)
+    assert.ok(f.off < 250, `head ${f.off} mm off`)
+    assert.ok(f.peak < 1500, `peak ${f.peak}`)
   })
 
   test(`${tag} slow motion moves smoothly between keys`, () => {

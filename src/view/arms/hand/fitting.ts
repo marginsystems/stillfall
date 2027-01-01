@@ -56,6 +56,7 @@ type Close = (
   trigger: Trigger | null,
   seated: boolean,
   wraps?: readonly number[],
+  thumb?: THREE.Vector3 | null,
 ) => Fitted
 
 export function createClose(cupAtRest: THREE.Quaternion, skin: Skin, finger: Finger): Close {
@@ -166,7 +167,21 @@ export function createClose(cupAtRest: THREE.Quaternion, skin: Skin, finger: Fin
     return best - PRESS
   }
 
-  return (pose, open, around, trigger, seated, wraps = []) => {
+  function point(pose: Pose, goal: THREE.Vector3): void {
+    const at = 13 * 4
+    for (const i of [4, 8])
+      q.fromArray(pose.q, at + i)
+        .slerp(p.identity(), 0.6)
+        .toArray(pose.q, at + i)
+    row.set(pose.q.subarray(at, at + 12))
+    finger.bend(4, pose.q)
+    const root = finger.carry(0, new THREE.Vector3()).clone(),
+      tip = finger.carry(2, new THREE.Vector3(0, length[14], 0)).clone()
+    q.setFromUnitVectors(tip.sub(root).normalize(), goal.clone().sub(root).normalize())
+    q.multiply(p.fromArray(pose.q, at)).normalize().toArray(pose.q, at)
+  }
+
+  return (pose, open, around, trigger, seated, wraps = [], thumb = null) => {
     clearance.around(around)
     const told: Fitted = {
       touches: [],
@@ -174,12 +189,21 @@ export function createClose(cupAtRest: THREE.Quaternion, skin: Skin, finger: Fin
       pull: null,
       seat: seated ? seatPalm(pose, around, trigger) : 0,
     }
+    if (thumb) point(pose, thumb.clone().setZ(thumb.z + told.seat))
     for (let f = 0; f < 5; f++) {
       const first = 1 + f * 3,
         whole = length[f * 3] + length[f * 3 + 1] + length[f * 3 + 2],
         more = f < 4 ? FURTHER : FURTHER_THUMB,
         curl: Curl = { f, first, more, open, pose, slant: 0, off: f === 4, least: 0 }
       clearance.pick(rests[first], whole + 0.012)
+      if (f === 4 && thumb) {
+        for (let i = 0; i < 3; i++) put(curl, i, 1)
+        const gap = clearance.ofFinger(f, pose.q, 1) - PRESS
+        told.touches.push(gap < 0.006)
+        told.gaps.push(gap)
+        pose.q.set(row, first * 4)
+        continue
+      }
       told.touches.push(lay(curl, whole, wraps.includes(f)))
       told.gaps.push(clearance.ofFinger(f, pose.q, curl.least) - PRESS)
       pose.q.set(row, first * 4)

@@ -25,6 +25,7 @@ export const idle = (yaw = 0, pitch = 0): Controls => ({
 const SLOW_SCALE = 0.16
 export const SLOW_SELF = 0.62
 export const AFTERMATH = 2.1
+export const LINGER = 1.6
 
 export function startReload(w: World, a: Actor): void {
   const g = gunOf(a)
@@ -119,9 +120,11 @@ export function stepTime(w: World, c: Controls, real: number): void {
     const pace = u >= 1 ? 30 : Math.max(1.5, (left - want) / real)
     w.scale = clamp(pace / speed, 0.0005, 1)
   } else {
-    const u = clamp((cin.t - 0.2) / 1.2, 0, 1)
+    const hold = cin.through ? LINGER : 0
+    const u = clamp((cin.t - hold - 0.2) / 1.2, 0, 1)
     w.scale = mix(0.25, 0.8, u * u * (3 - 2 * u))
-    if (cin.t > AFTERMATH) endCinema(w)
+    if (hold) w.scale = mix(0.06, w.scale, clamp((cin.t - hold + 0.15) / 0.45, 0, 1))
+    if (cin.t > AFTERMATH + hold) endCinema(w)
   }
 }
 

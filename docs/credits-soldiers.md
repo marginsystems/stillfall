@@ -21,10 +21,10 @@
 
 `public/soldiers/motion.bin`. Every clip names its source in the file header.
 
-**Generated motion.** The idles, the walk, run, crouch and sprint cycles and most deaths were generated with [NVIDIA Kimodo](https://github.com/nv-tlabs/kimodo) (Kimodo-SOMA-RP, [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)), then cut, smoothed, looped, mirrored in one case and fitted to our skeleton. Prompts, seeds and SHA-256 digests of the takes used are in the `kimodo` entry of the file header. NVIDIA does not endorse this product.
+**Generated motion.** The idles, the walk, run, crouch and sprint cycles, the side and heavy hits and most deaths were generated with [NVIDIA Kimodo](https://github.com/nv-tlabs/kimodo) (Kimodo-SOMA-RP, [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)), then cut, smoothed, looped, lengthened, mirrored in some cases and fitted to our skeleton. Prompts, seeds and SHA-256 digests of the takes used are in the `kimodo` entry of the file header. NVIDIA does not endorse this product.
 
-**Quaternius.** `Hit_Chest`, `Hit_Head` and `Hit_Knockback` from the [Universal Animation Library](https://quaternius.itch.io/universal-animation-library) and [Universal Animation Library 2](https://quaternius.itch.io/universal-animation-library-2) by Quaternius, CC0 1.0. Retargeted, retimed and, for the side and back hits, mirrored or bent.
+**Quaternius.** `Hit_Chest`, `Hit_Head` and `Hit_Knockback` from the [Universal Animation Library](https://quaternius.itch.io/universal-animation-library) and [Universal Animation Library 2](https://quaternius.itch.io/universal-animation-library-2) by Quaternius, CC0 1.0. Retargeted, retimed and, for the back hit, bent.
 
 **Mesh2Motion.** `rifle-reload`, `turn-left-90` and `turn-right-90` from [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) at commit `342da14`, CC0 1.0. Turns retargeted and retimed. The reload keeps only the timing and reach of the take; the gun and hand paths are made here.
 
-The optional motion in `private/soldiers/` comes from Adobe Mixamo. It is not part of the repository and may not be redistributed.
+The optional motion in `private/soldiers/` comes from Adobe Mixamo, with some clips generated with NVIDIA Kimodo. It is not part of the repository and may not be redistributed.

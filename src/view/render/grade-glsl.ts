@@ -92,21 +92,20 @@ void main() {
     if (lr > 1.02 && scope > 0.98) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
     rim = smoothstep(0.45, 1.0, lr) * scope;
     float k = lr * lr;
-    uv = 0.5 + (uv - 0.5) * (1.0 - scope * 0.06 * k * k + scope * 0.012);
-    split += scope * 0.006 * k * k;
+    uv = 0.5 + (uv - 0.5) * (1.0 - scope * 0.04 * k * k + scope * 0.008);
+    split += scope * 0.002 * k * k;
   }
 
   float wave = 0.0;
   if (slow > 0.0) {
     float ph = fract(pulse.x * 0.45);
     float front = 0.15 + ph * 1.2;
-    wave = exp(-sq((r - front) * 4.0)) * sin(ph * 3.14159) * 0.6;
+    wave = exp(-sq((r - front) * 4.0)) * sin(ph * 3.14159) * 0.35;
     float burst = exp(-sq((r - pulse.y * 1.6) * 5.0)) * max(1.0 - pulse.y, 0.0);
-    wave = (wave + burst * 1.6) * smoothstep(0.1, 0.5, r);
-    uv -= (vUv - 0.5) * wave * 0.008 * slow;
-    split += slow * 0.0025 * smoothstep(0.35, 1.0, r) + wave * 0.002 * slow;
+    wave = (wave + burst * 1.1) * smoothstep(0.1, 0.5, r);
+    uv -= (vUv - 0.5) * wave * 0.004 * slow;
+    split += slow * 0.0008 * smoothstep(0.5, 1.0, r) + burst * 0.0008 * slow;
   }
-  split += hurt * 0.002 * r * r;
 
   vec3 c = vec3(0.0);
   float crisp = film.z * (1.0 - shake) * (1.0 - rim);
@@ -125,8 +124,12 @@ void main() {
     vec3 e = squash(fetch(uv + vec2(texel.x, 0.0))), w = squash(fetch(uv - vec2(texel.x, 0.0)));
     vec3 lo = min(m, min(min(n, s), min(e, w))), hi = max(m, max(max(n, s), max(e, w)));
     vec3 avg = (n + s + e + w) * 0.25;
-    float room = 1.0 - clamp(luma(hi - lo) * 2.5, 0.0, 0.8);
-    c = unsquash(clamp(m + (m - avg) * crisp * room, lo, hi));
+    float range = luma(hi - lo);
+    float room = smoothstep(0.01, 0.05, range) * (1.0 - smoothstep(0.12, 0.4, range));
+    vec3 sharp = clamp(m + (m - avg) * crisp * room, lo, hi);
+    vec3 peak = max(max(n, s), max(e, w));
+    float spark = smoothstep(0.08, 0.3, luma(m - peak));
+    c = unsquash(mix(sharp, min(m, peak * 1.08), spark * 0.7));
   } else c = fetch(uv);
   if (split > 1e-5) {
     vec2 o = (uv - 0.5) * split * 2.0;
@@ -136,22 +139,22 @@ void main() {
   }
 
   vec3 glow = textureLod(bloomMap, uv, 0.0).rgb;
-  c = c * (1.0 - film.y * 0.35) + glow * film.y * (1.0 + slow * 0.25 + cinema * 0.3);
+  c = c * (1.0 - film.y * 0.35) + glow * film.y * (1.0 + slow * 0.1 + cinema * 0.15);
 
   float vig = smoothstep(0.35, 1.25, r);
-  c *= 1.0 - vig * (0.42 + cinema * 0.2);
+  c *= 1.0 - vig * (0.34 + cinema * 0.18);
 
   if (slow > 0.0) {
     float l = luma(c);
     float edge = smoothstep(0.2, 0.95, r);
     float keepCyan = clamp((min(c.g, c.b) - c.r) / max(l, 1e-3), 0.0, 1.0);
     float keepWarm = clamp((c.r - c.b * 2.2) / max(l, 1e-3) - 0.6, 0.0, 1.0) * smoothstep(0.3, 1.5, l);
-    c = mix(c, vec3(l), slow * (0.2 + 0.45 * edge) * (1.0 - keepCyan * 0.7) * (1.0 - keepWarm * 0.8));
-    c *= mix(vec3(1.0), mix(vec3(0.62, 0.95, 1.2), vec3(0.86, 1.0, 1.1), smoothstep(0.05, 1.0, l)), slow * (1.0 - keepWarm * 0.8));
-    c *= 1.0 - slow * 0.12;
+    c = mix(c, vec3(l), slow * (0.15 + 0.35 * edge) * (1.0 - keepCyan * 0.7) * (1.0 - keepWarm * 0.8));
+    c *= mix(vec3(1.0), mix(vec3(0.68, 1.0, 1.24), vec3(0.88, 1.01, 1.1), smoothstep(0.05, 1.0, l)), slow * (1.0 - keepWarm * 0.8));
+    c *= 1.0 + slow * (0.08 * (1.0 - smoothstep(0.02, 0.3, l)) - 0.05);
     float breath = 0.5 + 0.5 * sin(pulse.x * 2.8);
-    c *= 1.0 - slow * (0.28 + 0.08 * breath) * smoothstep(0.45, 1.1, r);
-    c += vec3(0.3, 0.8, 1.0) * wave * slow * (0.008 + l * 0.1);
+    c *= 1.0 - slow * (0.2 + 0.05 * breath) * smoothstep(0.5, 1.15, r);
+    c += vec3(0.3, 0.8, 1.0) * wave * slow * (0.004 + l * 0.07);
   }
 
   if (hurt > 0.0) {
@@ -173,7 +176,9 @@ void main() {
     c *= mix(vec3(1.0), vec3(0.97, 1.0, 1.02), scope);
   }
 
-  vec3 t = agx(c * 1.4, 1.42 + cinema * 0.08 + slow * 0.08, 1.4 + cinema * 0.05);
+  float hot = luma(c);
+  if (hot > 0.9) c *= (0.9 + (hot - 0.9) / (1.0 + (hot - 0.9) * 0.35)) / hot;
+  vec3 t = agx(c * 1.32, 1.42 + cinema * 0.08 + slow * 0.08, 1.36 + cinema * 0.05);
   float l = luma(t);
   float shadows = 1.0 - smoothstep(0.0, 0.22, l);
   float highs = smoothstep(0.18, 0.75, l);
@@ -181,7 +186,7 @@ void main() {
   t *= mix(vec3(1.0), vec3(0.93, 0.99, 1.08), shadows * toning * 0.9);
   t *= mix(vec3(1.0), vec3(1.045, 1.0, 0.94), highs * min(toning, 1.5));
   vec3 o = encode(clamp(t, 0.0, 1.0));
-  o = mix(o, o * o * (3.0 - 2.0 * o), 0.3 + cinema * 0.1 + scope * 0.15);
+  o = mix(o, o * o * (3.0 - 2.0 * o), (0.3 + cinema * 0.08 + scope * 0.12) * mix(1.0, 0.6, smoothstep(0.6, 1.0, luma(o))));
 
   if (scope > 0.0) {
     float px = texel.y / lensR;
@@ -200,7 +205,7 @@ void main() {
   float g1 = hash12(cellPx + jump), g2 = hash12(cellPx * 1.37 + jump.yx + 71.0);
   float grain = (g1 + g2 - 1.0);
   float ol = luma(o);
-  o += grain * (0.011 + cinema * 0.01 + slow * 0.005) * smoothstep(0.0, 0.15, ol) * (1.0 - 0.6 * ol);
+  o += grain * (0.004 + cinema * 0.003) * smoothstep(0.0, 0.15, ol) * (1.0 - 0.6 * ol);
 
   o *= 1.0 - fade;
   if (bar > 0.0) o *= clamp(min(vUv.y - bar, 1.0 - bar - vUv.y) / texel.y + 0.5, 0.0, 1.0);

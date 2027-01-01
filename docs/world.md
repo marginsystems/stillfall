@@ -73,7 +73,11 @@ Grid origin (-72, 0.6, -72), spacing (1.5, 1.15, 1.5), 97 x 7 x 97 probes. Six h
 
 All architecture shares one material per lighting mode through texture arrays, and props are merged per building. Interiors beyond 50 m are hidden, small and glass props beyond 22 m, and interiors beyond 15 m stop casting shadows. Distant rocks are split into eight sectors so that most are culled. Distant terrain, scenery and the core use an unshadowed analytic light.
 
-Puddles share one planar reflection at y = 0, full resolution, half float, 4x MSAA, with an oblique near plane. The pass is skipped when no puddle within 90 m is in view. Rain ripples follow `frame.time`. The ground, decals and foliage sit on `UNMIRRORED_LAYER`.
+Puddles share one planar reflection at y = 0, full resolution, half float, 4x MSAA, with an oblique near plane. The pass is skipped when no puddle within 90 m is in view. Rain ripples follow `frame.time`. The ground, decals, foliage and everything floating above the core sit on `UNMIRRORED_LAYER`. Distant scenery gets its own distance haze inside the reflection (`wInMirror`), because the stage's fog does not reach that pass.
+
+The puddle channel of the ground mask is blurred at load. Shores follow that field plus one slow wave and are antialiased with `fwidth`. Surface blends use a blurred mip of the albedo, never single texels. Asphalt has reduced relief and albedo contrast, a roughness floor that rises with distance and compressed direct specular, which removes sparkle.
+
+The broken rings above the core are cut from the `far` and `glow` index buffers at load (`core.ts`) and replaced by two gently tilted rings and 28 slabs in small clusters (`horizon.ts`). Nothing in `public/world` changed.
 
 `prepare` must run before the main pass. If a render target is bound, the reflection takes its size.
 

@@ -16,6 +16,7 @@ import { parseLevel } from '../../sim/parse.ts'
 import { UNMIRRORED_LAYER } from '../assets.ts'
 import type { LoadWorld } from '../contract.ts'
 import type { LightInfo, MeshInfo, PropLibrary, SceneInfo, SkyInfo, SurfaceInfo } from './format.ts'
+import { trimCrown } from './core.ts'
 import { createGround, groundMaps } from './ground.ts'
 import { createHorizon } from './horizon.ts'
 import { createLoader } from './load.ts'
@@ -105,6 +106,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
     wTime: time,
     wRange: { value: new Vector2(lightInfo.range, lightInfo.power) },
     wCore: { value: new Vector3(...info.core) },
+    wHaze: { value: new Color(...skyInfo.haze) },
   })
 
   const blank = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)
@@ -155,6 +157,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
   }
   for (const m of info.meshes) {
     const mesh = new Mesh(geometry(m, buf, set.remap), mats[m.kind])
+    if (m.kind === 'far' || m.kind === 'glow') trimCrown(mesh.geometry, info.core)
     mesh.name = `${m.kind}${m.group}`
     mesh.matrixAutoUpdate = false
     mesh.castShadow = m.kind === 'map' || (m.kind === 'probe' && m.group > -100)

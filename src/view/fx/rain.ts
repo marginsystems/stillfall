@@ -7,12 +7,12 @@ import type { FxMesh } from './pool.ts'
 import { Dice } from './util.ts'
 
 export const TUNNELS = 8
-const NEAR = 2800
-const MID = 8000
-const FAR = 7000
-const SHELL = 4800
-const CROWNS = 900
-const MOTES = 1400
+const NEAR = 1100
+const MID = 4800
+const FAR = 4200
+const SHELL = 2400
+const CROWNS = 500
+const MOTES = 700
 
 const VERT =
   COVER +
@@ -36,14 +36,14 @@ void main() {
   float kind = iSeed.w;
   float speed = mix(6.5, 9.5, h.x);
   vec3 vel = vec3(uWind.x * 1.4 + (h2.y - .5) * .5, -speed, uWind.z * 1.4 + (h2.z - .5) * .5);
-  float r = mix(.0012, .003, h.x * h.x) * mix(1., 2.6, uSlow);
+  float r = mix(.0011, .0026, h.x * h.x) * mix(1., 2., uSlow);
   float alpha = 1.;
-  float glint = mix(.3, 5., pow(h.y, 5.)) * (.65 + .35 * sin(uFall * 9. + h.z * 80.));
+  float glint = mix(.45, 3., pow(h.y, 5.)) * (.65 + .35 * sin(uFall * 9. + h.z * 80.));
   vec3 p;
   float pushed = 0.;
   if (kind > 2.5) {
     if (uTunnels == 0) { gl_Position = GONE; return; }
-    int k = gl_InstanceID % uTunnels;
+    int k = gl_InstanceID % max(uTunnels, 3);
     if (k >= uTunnels) { gl_Position = GONE; return; }
     vec4 A = uTunA[k], B = uTunB[k], C = uTunC[k];
     vec3 axis = B.xyz - A.xyz;
@@ -63,11 +63,11 @@ void main() {
     float rr = A.w * grow * mix(.2, .9 + .45 * iSeed.z * iSeed.z, open);
     p = B.xyz - d * along + rad * rr + d * (h.z - .5) * .05;
     p.y -= 4.9 * age * age;
-    r = mix(.0015, .0045, h.x * h.x) * mix(1., .6, step(.001, uFocus));
+    r = mix(.0013, .0034, h.x * h.x) * mix(1., .7, step(.001, uFocus));
     alpha = B.w * smoothstep(0., .05, along) * window_ * uSlow * (1. - smoothstep(10., 25., along));
-    alpha *= step(.45, h2.y) * (.4 + .6 * h2.z);
+    alpha *= step(.5, h2.y) * (.4 + .5 * h2.z);
     vel = rad * 2. + d * 2.;
-    glint = mix(.5, 2.5, h.y * h.y);
+    glint = mix(.6, 1.8, h.y * h.y);
     pushed = 1.;
   } else {
     vec3 box = kind < .5 ? vec3(4., 3., 4.) : kind < 1.5 ? vec3(13., 9., 13.) : vec3(44., 22., 44.);
@@ -81,7 +81,8 @@ void main() {
     vec3 e = abs(rel) / (box * .5);
     alpha = 1. - smoothstep(.7, 1., max(e.x, max(e.y, e.z)));
     if (kind < .5) alpha *= mix(.25, 1., uSlow);
-    if (kind > 1.5) { r *= 1.4; alpha *= .6; }
+    else alpha *= mix(1., smoothstep(.2, .3, h2.z), uSlow);
+    if (kind > 1.5) { r *= 1.3; alpha *= .5; }
     for (int i = 0; i < ${TUNNELS}; i++) {
       if (i >= uTunnels) break;
       vec4 A = uTunA[i], B = uTunB[i], C = uTunC[i];
@@ -119,12 +120,12 @@ void main() {
     alpha *= mix(1., kind > 2.5 ? .15 : step(.55, h2.y) * .4, hush);
   }
   blur = max(blur, (1. - smoothstep(.15, .6, depth)) * .7) * uSlow;
-  r = min(r, depth * .011);
+  r = min(r, depth * .0065);
   float rr = r * (1. + blur * 1.5);
-  float w = max(rr, px * mix(.8, 1.1, uSlow));
+  float w = max(rr, px * mix(.75, 1.05, uSlow));
   float cover = min(1., (rr * rr) / (w * w) * 2. + .3);
   vec3 v = (viewMatrix * vec4(vel, 0.)).xyz;
-  float open = .024 * uShut * mix(.5, 1.4, h.z) * (kind > 2.5 ? 0. : 1.) * (1. - smoothstep(.6, .95, uSlow));
+  float open = .018 * uShut * mix(.6, 1.25, h.z) * (kind > 2.5 ? 0. : 1.) * (1. - smoothstep(.6, .95, uSlow));
   vec2 way = v.xy * open * clamp(uPix / .0008, .25, 1.);
   float len = length(way);
   vec2 dir = len > 1e-5 ? way / len : vec2(0., -1.);
@@ -133,13 +134,13 @@ void main() {
   vec2 side = vec2(-dir.y, dir.x);
   vec2 off = side * position.x * w + dir * position.y * half_;
   mv.xy += off;
-  float nearFade = smoothstep(mix(.4, .1, uSlow), mix(1.6, .45, uSlow), depth);
+  float nearFade = smoothstep(mix(.6, .2, uSlow), mix(2., .7, uSlow), depth);
   float lit = sunAt(p, c);
   vSun = uSun * lit;
   vEye = normalize(cameraPosition - p);
   vExtra = tame(flashes(p), .5, 2.);
-  float energy = mix(min(1., r / w * 1.3 + .3) * (.2 + 1. * h2.x * h2.x + .1), cover, uSlow) / (1. + blur * 2.5);
-  vLook = vec4(alpha * nearFade * energy, streak, smoothstep(1.2, 3.5, rr / px) * (1. - blur * .7), glint * (1. + pushed));
+  float energy = mix(min(1., r / w * 1.3 + .3) * (.35 + .75 * h2.x * h2.x), cover, uSlow) / (1. + blur * 2.5);
+  vLook = vec4(alpha * nearFade * energy, streak, smoothstep(1.4, 3.8, rr / px) * .85 * (1. - blur * .7), glint * (1. + pushed * .4));
   vQ = vec2(position.x, -position.y);
   if (streak < .5) {
     mv.xy -= off;
@@ -164,16 +165,16 @@ void main() {
     float x = vQ.x, y = vQ.y * .5 + .5;
     float body = exp(-x * x * 3.) * max(sin(3.1416 * pow(sat(y), .7)), 0.);
     float back = dot(-eye, uToSun);
-    float fwd = min(phase(back, .72), 12.);
-    vec3 c = (uAmb * .6 + uSky * .4) * .4 + vSun * (fwd * .2 + .02) * (.3 + .7 * glint) + vExtra * .5;
+    float fwd = min(phase(back, .72), 8.);
+    vec3 c = (uAmb * .6 + uSky * .4) * .45 + vSun * (fwd * .18 + .02) * (.35 + .55 * glint) + vExtra * .4;
     float k = body * a;
-    finish(c * k * .4, k * .06);
+    finish(c * k * .38, k * .05);
     return;
   }
   float r = length(vQ);
   float aa = max(fwidth(r), .02);
   if (r > 1.) discard;
-  float mask = smoothstep(1., 1. - max(aa * 1.5, mix(.9, .08, sharp)), r);
+  float mask = smoothstep(1., 1. - max(aa * 1.5, mix(.9, .3, sharp)), r);
   vec3 right = vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x);
   vec3 up = vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y);
   vec4 d = droplet(vQ, right, up, eye, vSun, uAmb, sharp, glint);
@@ -183,11 +184,11 @@ void main() {
     vec2 uv = gl_FragCoord.xy * uGrab.xy;
     vec3 seen = min(behind(uv - vQ * vec2(.06, .1)), vec3(4. * uGain));
     float edge = smoothstep(.5, 1., r);
-    c = mix(c, c * .9 + seen * (.8 - edge * .7), sharp);
-    cover = mix(cover, mix(.6, .85, edge), sharp);
+    c = mix(c, c * .9 + seen * (.7 - edge * .5), sharp);
+    cover = mix(cover, mix(.5, .7, edge), sharp);
   }
   float k = mask * a;
-  c = tame(c, 8. * uGain, 20. * uGain);
+  c = tame(c, 4. * uGain, 10. * uGain);
   finish(c * k, cover * k);
 }`
 
@@ -274,7 +275,7 @@ void main() {
   }
   k = min(k, 1.5) * vLook.w;
   if (k < .005) discard;
-  finish(light * k * .7, k * .12);
+  finish(light * k * .45, k * .08);
 }`
 
 const MOTE_V =
@@ -299,7 +300,7 @@ void main() {
   vec3 eye = normalize(cameraPosition - p);
   float tw = pow(.5 + .5 * sin(uNow * (1. + h.z * 3.) + h.x * 50.), 6.);
   float fwd = phase(dot(-eye, uToSun), .55);
-  vCol = (uSun * iSeed.w * (min(fwd, 5.) * 1. + 1.) * (.5 + 3. * tw) + uAmb * .2 + flashes(p) * .3);
+  vCol = (uSun * iSeed.w * (min(fwd, 5.) * 1. + 1.) * (.5 + 1.5 * tw) + uAmb * .2 + flashes(p) * .3);
   vCol *= min(1., r / w * 4.) * smoothstep(.2, .8, depth) * (1. - smoothstep(10., 16., depth));
   gl_Position = projectionMatrix * mv;
 }`
@@ -405,7 +406,7 @@ export class Rain {
     crowns.geometry.instanceCount = CROWNS
     this.meshes.push(crowns)
 
-    const drips = air.ground.drips(600)
+    const drips = air.ground.drips(300)
     if (drips.length) {
       const m = instanced(base, overlay(uniforms, DRIP_V, FRAG), { name: 'drips', order: 41 })
       m.geometry.setAttribute(
@@ -436,7 +437,7 @@ export class Rain {
     const all = volume.reduce((a, b) => a + b, 0)
     const out: number[] = []
     if (all <= 0) return out
-    const budget = Math.min(MOTES * 3, Math.round(all * 6))
+    const budget = Math.min(MOTES * 3, Math.round(all * 3))
     rooms.forEach((r, i) => {
       const want = Math.max(20, Math.round((budget * volume[i]) / all))
       let made = 0

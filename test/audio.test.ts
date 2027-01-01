@@ -88,3 +88,9 @@ test('loadSound resolves to silence without Web Audio', async () => {
   s.listen(ear, 0.016)
   s.play({ type: 'bolt' })
 })
+
+test('the pierce impact bypasses bullet time', () => {
+  const spec = SPECS.get('pierce')
+  assert.equal(spec?.bus, 'self')
+  assert.ok(spec && spec.level > (SPECS.get('kill')?.level ?? 0))
+})

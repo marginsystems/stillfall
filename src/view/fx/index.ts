@@ -12,6 +12,7 @@ import { impact } from './impacts.ts'
 import type { Kit } from './kit.ts'
 import { Air } from './light.ts'
 import { Marks } from './marks.ts'
+import { pierce } from './pierce.ts'
 import { Rain } from './rain.ts'
 import { Rounds } from './rounds.ts'
 import { Sheets } from './sheets.ts'
@@ -94,6 +95,7 @@ export const loadEffects: LoadEffects = async (
     casing: (weapon, at, vel, floor) => kit.debris.casing(weapon, at[0], at[1], at[2], vel[0], vel[1], vel[2], floor),
     splash: (at, power) => footSplash(kit, at, power),
     clash: (at) => clash(kit, at),
+    pierce: (entry, exit, dir, held) => pierce(kit, entry, exit, dir, held),
     rounds(list, frame) {
       frame.camera.updateMatrixWorld()
       rounds.set(list, frame)

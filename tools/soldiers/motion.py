@@ -8,7 +8,7 @@ from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter1d, minimum_filter1d
 from scipy.spatial.transform import Rotation as R, RotationSpline
 
-from canon import T, align, arc, arcs, fk, frame, leg_pole, quats, thumb_dir, to_local, to_world, two_bone, unit, yaw
+from canon import T, align, arc, arcs, fk, frame, leg_pole, mats, quats, thumb_dir, to_local, to_world, two_bone, unit, yaw
 from rig import BONES, INDEX, NBODY, PARENTS, mirror
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -592,3 +592,31 @@ def pack(path, clips, meta):
         f.write(struct.pack('<4sI', b'SFM1', len(js)) + js)
         f.write(np.concatenate(pos).astype('<f4').tobytes() + q16 + w16)
     print(path, len(clips), 'clips', first, 'frames', os.path.getsize(path) // 1024, 'kB')
+
+
+def unpack(path):
+    """Read a packed motion file back into clips and its header."""
+    b = open(path, 'rb').read()
+    n = struct.unpack('<I', b[4:8])[0]
+    head = json.loads(b[8:8 + n])
+    F, o = head['frames'], 8 + n
+    pos = np.frombuffer(b, '<f4', F * 6, o).reshape(F, 6).astype(float)
+    q = np.frombuffer(b, '<i2', F * (NBODY + 1) * 4, o + F * 24).reshape(F, NBODY + 1, 4) / 32767.
+    w = np.frombuffer(b, '<i2', F * 3, o + F * (24 + (NBODY + 1) * 8)).reshape(F, 3) / 32767.
+    clips = {}
+    ch = I['Spine2']
+    for e in head['clips']:
+        s = slice(e['first'], e['first'] + e['frames'])
+        M = mats(q[s])
+        info = {k: v for k, v in e.items() if k not in ('name', 'first', 'frames', 'loop', 'duration', 'gun')}
+        c = Clip(to_world(M[:, :NBODY]), pos[s, :3].copy(), e['loop'], **info)
+        c.rate = (e['frames'] if e['loop'] else e['frames'] - 1) / e['duration']
+        c.down, c.hold = w[s, :2].copy(), w[s, 2].copy()
+        if 'speed' in e:
+            c.vel = np.array([np.sin(e['dir']), 0, np.cos(e['dir'])]) * e['speed']
+        if e['gun']:
+            P = c.pos()
+            c.gun = P[:, ch] + np.einsum('nij,nj->ni', c.W[:, ch], pos[s, 3:])
+            c.gunq = c.W[:, ch] @ M[:, NBODY]
+        clips[e['name']] = c
+    return clips, head

@@ -18,6 +18,18 @@ When the player fires, the path is traced ahead. If the round will kill and the 
 
 In flight the drawn round is eased from the capsule onto the rendered joint. After impact the world eases from 0.25 to 0.8 speed over 2.1 seconds, about 1.2 seconds of animation. An earlier version showed only 0.36 seconds and the target barely moved. The camera follows the rendered chest, since a falling body can travel two metres.
 
+### Through shots
+
+A sniper round from the player that kills with a headshot leaves a hole through the head. In the bullet camera a hit to the chest or gut does too, except on the Warden. The guided round counts as hitting the part it was aimed at, and `through` is cleared if it strikes anything else.
+
+After such a hit the world runs at 0.06 for 1.6 seconds (`LINGER`), about 0.1 seconds of animation, before the usual aftermath. The animator holds the head still for that long. Effects run at no less than 0.22 during the hold so that sparks have time to spread.
+
+The simulated round still stops at the target. The round seen leaving the far side is drawn by `src/game/present.ts` along the axis of the hole, which can lie several centimetres from the capsule.
+
+`src/view/soldiers/bore.ts` cuts the hole in the bind pose, so it follows the head. Rays through the triangles of that body part, lenses included, find where the surface lies at 16 points around the rim. The material discards fragments inside the cylinder or shades the inner wall found by intersecting the view ray with it. A matching depth material lets sunlight through. The inside is scorched and glows as it cools, and sparks and chips replace the blood.
+
+The camera takes its place beside the target before impact, on the side the face is turned to, then swings onto the axis to look through the hole.
+
 ## Collision and navigation
 
 The level is a list of boxes turned about y, bucketed in a 4 m grid. Navigation is a 0.5 m grid with up to four floors per cell, built at load. Only the largest connected area is used, and spawns and spots are snapped onto it.
@@ -30,7 +42,7 @@ Up to eight bodies stay on the ground for 30 seconds after their owner respawns.
 
 ## Staged takes
 
-`src/game/takes.ts` scripts short scenes for captures. `node tools/rehearse.ts` plays them without graphics and prints when each kill, blast and camera happens. Positions are chosen for this town and fall back to any clear line on another level.
+`src/game/takes.ts` and `src/game/scenes.ts` script short scenes for captures. A take may drive the free camera, and its frames then carry no overlay. `node tools/rehearse.ts` plays them without graphics and prints when each kill, blast and camera happens. Positions are chosen for this town and fall back to any clear line on another level.
 
 ## Performance
 

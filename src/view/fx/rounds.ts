@@ -52,7 +52,7 @@ interface Track {
 }
 
 const MAX = 48
-const LINGER = 0.6
+const LINGER = 0.35
 const Z = new Vector3(0, 0, 1)
 const COPPER: [number, number, number] = [0.96, 0.5, 0.3]
 
@@ -108,8 +108,8 @@ export class Rounds {
     })
     const shared = { ...air.u, tWisp: { value: books.solid }, tWispLit: { value: books.litA } }
     const wake = overlay(shared, WAKE_V, WAKE_F)
-    this.wakes = new Pool(10, 5, wakeShape(3, 48, 40), wake, { name: 'wakes', order: 25 })
-    this.heroWake = new Pool(1, 5, wakeShape(5, 200, 128), wake, { name: 'hero wake', order: 26 })
+    this.wakes = new Pool(10, 5, wakeShape(2, 24, 40), wake, { name: 'wakes', order: 25 })
+    this.heroWake = new Pool(1, 5, wakeShape(3, 100, 128), wake, { name: 'hero wake', order: 26 })
     const copper = metal(air.u, COPPER, 0)
     this.slugs = new Pool(MAX, 4, lathe(bulletRings(8), 16), copper, { name: 'rounds', order: 0 })
     this.heroSlug = new Pool(1, 4, lathe(bulletRings(40), 96), copper, { name: 'hero round', order: 0 })
@@ -192,7 +192,7 @@ export class Rounds {
     for (const t of this.tracks) {
       if (!t.live) {
         if (t.gone > LINGER) continue
-        t.gone += dt
+        t.gone += t.hero && this.heroOn ? dt * 8 : dt
         if (slowAll < 0.01) {
           t.gone = Infinity
           continue
@@ -218,15 +218,15 @@ export class Rounds {
         : c.size * clamp(1 + t.far * 0.05, 1, t.foe ? 2.4 : 1.8)
       if (room > 0.01) {
         const hotLen = Math.min(room, c.tracer)
-        const coldLen = Math.min(room, t.hero ? 6 : c.reach * (t.foe ? 1.3 : 1))
+        const coldLen = Math.min(room, t.hero ? 4 : c.reach * (t.foe ? 1 : 0.7))
         const len = hotLen + (coldLen - hotLen) * slow
         const P = this.trails
         const o = trails++ * 20
         const back = t.live ? size * 0.4 * slow : 0
         P.put(o, t.head.x - t.dir.x * back, t.head.y - t.dir.y * back, t.head.z - t.dir.z * back, t.flown)
         P.put(o + 4, t.dir.x, t.dir.y, t.dir.z, len)
-        P.put(o + 8, slow, t.foe, c.width, c.wake * (t.foe ? 1.1 : 0.9) * (t.hero ? 0.6 : 1))
-        const power = slow > 0.5 ? (t.hero ? 0.3 : c.power) : c.power * (t.own ? 0.7 : 1)
+        P.put(o + 8, slow, t.foe, c.width * 0.6, c.wake * (t.foe ? 0.6 : 0.45) * (t.hero ? 0.8 : 1))
+        const power = slow > 0.5 ? (t.hero ? 0.25 : c.power) : c.power * (t.own ? 0.6 : 0.8)
         P.put(o + 12, power, t.seed, t.lit, fade)
         P.put(o + 16, t.speed, t.live ? 0 : t.gone, t.hero ? 1 : 0, 0)
       }
@@ -252,12 +252,12 @@ export class Rounds {
         const W = t.hero ? this.heroWake : this.wakes
         const wo = t.hero ? 0 : wakes++ * 20
         if (t.hero) heroes = 1
-        const len = Math.max(0.01, Math.min(t.flown, t.hero ? 2.5 : 3 + c.reach * 0.2))
+        const len = Math.max(0.01, Math.min(t.flown, t.hero ? 1.8 : 1.5 + c.reach * 0.12))
         W.put(wo, t.head.x, t.head.y, t.head.z, size)
         W.put(wo + 4, t.dir.x, t.dir.y, t.dir.z, len)
         W.put(wo + 8, t.flown, t.spin, t.hero ? 0 : t.foe, t.seed)
-        W.put(wo + 12, t.lit, slow * (t.hero ? 1 : 1 - smooth(18, 30, t.far)), t.hero ? 1 : 0, t.hero ? 20 : 8)
-        W.put(wo + 16, t.speed, t.hero ? 0.06 : 0.25, -0.2, t.hero ? 10 : 6)
+        W.put(wo + 12, t.lit, slow * (t.hero ? 1 : 1 - smooth(18, 30, t.far)), t.hero ? 1 : 0, t.hero ? 20 : 6)
+        W.put(wo + 16, t.speed, t.hero ? 0.06 : 0.25, -0.2, t.hero ? 5 : 4)
       }
     }
     this.trails.show(trails)

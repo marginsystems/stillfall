@@ -51,13 +51,17 @@ test('hands stay locked to the weapon through sway and recoil', () => {
       [rig.reach.left, rig.reach.right].map((a) =>
         rig.shown.root.worldToLocal(a.bones.get('hand')!.getWorldPosition(new Vector3())),
       )
-    const rest = local()
+    let rest = local()
     let worst = 0
     for (let i = 0; i < 90; i++) {
       if (i % 30 === 0) rig.motion.fire(id)
       state.turnX = 0.03 * Math.sin(i / 10)
       state.aim = i > 45 ? 0.6 : 0
       rig.update(state, 1 / 60, eye)
+      if (i === 46 && rig.motion.trim[0] !== 1) {
+        local().forEach((v, k) => assert.ok(v.distanceTo(rest[k]) < 0.04, `${id} hand ${k} follows the trim`))
+        rest = local()
+      }
       local().forEach((v, k) => (worst = Math.max(worst, v.distanceTo(rest[k]))))
     }
     console.log(`${id}: worst wrist drift ${(worst * 1000).toFixed(3)} mm over 90 frames`)
@@ -82,4 +86,15 @@ test('hidden and scoped states hide the root', () => {
   assert.equal(rig.root.visible, false)
   rig.update(holding('sniper'), 0.016, eye)
   assert.equal(rig.root.visible, true)
+})
+
+test('aimed sights of the shipped models sit on screen centre', () => {
+  const p = new Vector3()
+  for (const id of ['carbine', 'pistol'] as const) {
+    hold(rig, holding(id, { aim: 1 }))
+    for (const name of ['sight', 'front'] as const) {
+      p.copy(rig.shown.mark(name)).applyMatrix4(rig.shown.root.matrix).project(rig.camera)
+      assert.ok(Math.hypot(p.x, p.y) < 1e-3, `${id} ${name} at ${p.x}, ${p.y}`)
+    }
+  }
 })
