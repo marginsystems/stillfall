@@ -28,9 +28,9 @@ To rebuild on a Linux machine: `bash tools/audio/setup.sh && /tmp/audio-env/bin/
 
 ## Generated takes
 
-`tools/audio/generate.py` reads `ELEVENLABS_API_KEY` from the environment, writes to `GEN_OUT` or `gen/`, skips takes that already exist and stops at 250 s. Raw takes stay outside the repository. The baker looks for them in `GEN_DIR` or `gen/`. Without them it falls back to the synthesised recipes, so a rebake from a clean checkout loses the generated layers.
+`tools/audio/generate.py` reads `ELEVENLABS_API_KEY` from the environment, writes to `GEN_OUT`, `GEN_DIR` or `gen/` at the repository root, skips takes that already exist and stops at 250 s. Raw takes stay outside the repository. The baker looks for them in `GEN_DIR` or `gen/`. Without them it falls back to the synthesised recipes, so a rebake from a clean checkout loses the generated layers.
 
-`screen.py` rejects takes that are near silent (peak under -24 dBFS or RMS under -45), clipped (over 0.6 percent of samples), late, slow to attack where a hit is needed, dominated by one pure tone, uneven as a loop, or in the wrong part of the spectrum. Of 87 takes (248.5 s), 20 were rejected (8 silent, 5 only sub bass, 3 uneven loop, 2 clipped, 1 slow attack, 1 too bright) and 64 are in the bank.
+`screen.py` rejects takes that are near silent (peak under -24 dBFS or RMS under -45), clipped (over 0.6 percent of samples), late, slow to attack where a hit is needed, dominated by one pure tone, uneven as a loop, or in the wrong part of the spectrum. Of 87 takes (248.5 s), 20 were rejected (8 silent, 5 only sub bass, 3 uneven loop, 2 clipped, 1 slow attack, 1 too bright). Of the 67 that passed, 64 are in the bank and 3 were spares no recipe needed. `ui_click` is screened as a `hit` on purpose: a click needs the same fast attack, while `ui` is meant for longer stingers.
 
 Many generated impacts and transitions carry over 90 percent of their energy below 120 Hz. `balance` in `gen.py` splits a take into four bands and resets their relative loudness, with at most 18 dB of lift. Most sounds keep a quieter synthesised or recorded layer underneath for consistency. Gun bodies enter 2 ms after the recorded transient with a 4 ms fade in, so the real attack stays in front.
 

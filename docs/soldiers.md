@@ -140,7 +140,7 @@ Downloads go to `$SOLDIERS_CACHE` (default `/tmp/soldiers-cache`). `guns` reads 
 - Set B's upper body on the move is one rifle pose with part of the cycle's spine motion and added counter-rotation. Its sideways and backward runs (about 3 m/s) and crouch (about 0.9 m/s) cycles are slower than gameplay speeds and play 1.2 to 1.8 times faster.
 - Set B's backward crouch is the forward cycle reversed, its right hit mirrors the left and its back hit is a bent copy. Its reload borrows only timing and reach from the Mesh2Motion take. Its blast death is a short, stylised knockback.
 - Set A's left side walk slips most at toe-off. Its left death mirrors the right one.
-- Set A's Mixamo cycles are deeply crouched. Hips were raised and lean reduced, but knees stay bent about 40 degrees in a walking stance. Only the forward run and the sprint are Kimodo takes; the other run directions are Mixamo cycles stretched to 0.57 s.
+- Set A's Mixamo cycles are deeply crouched. Hips were raised and lean reduced, but knees stay bent about 40 degrees in a walking stance. Only the forward run and the sprint are Kimodo takes. They keep the Mixamo carry and elbow directions, so `seat` in `tools/soldiers/takes.py` neither relaxes them nor applies the elbow hints of set B; the other run directions are Mixamo cycles stretched to 0.57 s.
 - Starts and stops are shaped in code, with no start, stop or pivot clips. There is no ragdoll, no foot placement on stairs, no LOD. Dropped guns ignore walls, and a shortened fall slides the feet.
 - Fingers hold one fixed grip per gun. Reloads do not move the magazine. The pistol has no clips of its own and reuses the rifle reload.
 - The warden's legs differ in proportion from the reference skeleton, so its feet drift 2 to 4 cm per stance.

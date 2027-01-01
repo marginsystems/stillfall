@@ -60,7 +60,7 @@ def armed(c, like, keep=.8, lean=0., life=1.):
     top = old[like]
     graft(c, top, None, lean, keep)
     enliven(c, life)
-    seat(c, top, 1.2, 0. if A else .5)
+    seat(c, top, 1.2, 0. if A else .5, poles=not A)
     return anchor_head(c, top, .5 if like == 'sprint_f' else .8)
 
 

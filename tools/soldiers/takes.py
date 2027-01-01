@@ -159,7 +159,7 @@ def graft(c, top, blade=None, lean=0., keep=.6):
     return c
 
 
-def seat(c, top, mode_bob=1., calm=.7):
+def seat(c, top, mode_bob=1., calm=.7, poles=True):
     """Carry the gun as `top` carries it, relative to the chest, with a little lag behind the stride."""
     if calm:
         relax(c, calm)
@@ -173,7 +173,7 @@ def seat(c, top, mode_bob=1., calm=.7):
     c.gunq = gun_frame(aim_dir(yw + lag[:, 0] * 2., pt + lag[:, 1] * 1.6))
     c.gun = P[:, CHEST] + c.W[:, CHEST] @ rel + (lag - sway) * .6
     level_head(c, -.08)
-    return hold_gun(c, POLES if calm else None)
+    return hold_gun(c, POLES if poles else None)
 
 
 def enliven(c, amount=1.):

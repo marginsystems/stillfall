@@ -20,6 +20,7 @@ export type Cue =
   | { type: 'slow'; on: boolean }
   | { type: 'cinema'; on: boolean }
   | { type: 'clash'; at: Vec3 }
+  | { type: 'pierce'; at: Vec3 }
   | { type: 'boss'; at: Vec3 }
   | { type: 'ui'; name: 'start' | 'click' | 'win' | 'lose' | 'streak' }
 

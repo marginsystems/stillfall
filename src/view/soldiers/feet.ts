@@ -65,7 +65,7 @@ export function plantFeet(
   easing = false,
 ): void {
   inv.copy(world).invert()
-  const most = (easing ? 0.12 : 0.12) * rig.scale
+  const most = 0.12 * rig.scale
   for (let k = 0; k < 2; k++) {
     const foot = f.feet[k]
     const other = f.feet[1 - k]

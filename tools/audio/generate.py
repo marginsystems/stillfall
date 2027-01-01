@@ -2,7 +2,8 @@ import json, os, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.expanduser(os.environ.get('GEN_OUT', 'gen'))
+ROOT = os.path.abspath(os.path.join(HERE, '../..'))
+OUT = os.path.expanduser(os.environ.get('GEN_OUT') or os.environ.get('GEN_DIR') or os.path.join(ROOT, 'gen'))
 BUDGET = 250
 API = 'https://api.elevenlabs.io/v1/'
 
