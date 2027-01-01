@@ -17,8 +17,10 @@ const GUNS: Record<WeaponId, Gun> = {
   sniper: [0.22, 0.55, 22, 1.8, 0.07],
   heavy: [0.24, 0.55, 22, 1.2, 0.07],
 }
+const CANNON: Gun = [0.2, 0.5, 26, 2, 0.085]
 
 const FIRE: Rgb = [1, 0.9, 0.8]
+const BLAZE: Rgb = [1, 0.62, 0.28]
 const GUNSMOKE: Rgb = [0.7, 0.72, 0.76]
 const SOOT: Rgb = [0.045, 0.043, 0.042]
 const ASH: Rgb = [0.09, 0.085, 0.08]
@@ -199,21 +201,23 @@ function sideways(): void {
 }
 
 export function muzzle(k: Kit, weapon: WeaponId, pos: Vec3, travel: Vec3, own: boolean): void {
-  const [flash, reach0, light, smoke, life0] = GUNS[weapon]
+  const cannon = own && weapon === 'pistol'
+  const [flash, reach0, light, smoke, life0] = cannon ? CANNON : GUNS[weapon]
   const d = k.dice
   at.set(pos[0], pos[1], pos[2])
   dir.set(travel[0], travel[1], travel[2]).normalize()
   const slow = k.air.slow
-  const scale = (own ? 0.75 : 1.15 - slow * 0.4) * d.range(0.8, 1.2)
-  const power = own ? 0.9 : 1.5
+  const scale = (cannon ? 0.9 : own ? 0.75 : 1.15 - slow * 0.4) * d.range(0.8, 1.2)
+  const power = cannon ? 0.7 : own ? 0.9 : 1.5
+  const flame = cannon ? BLAZE : FIRE
   const life = life0 * d.range(0.85, 1.2) * (1 - 0.6 * slow)
   const size = flash * scale
   const reach = reach0 * scale * d.range(0.8, 1.25)
   const near = own ? 0.05 : 0.3
   const tongue = (w: Vector3, len: number, wide: number, gain: number): void =>
-    k.flashes.add(TONGUE, at.x, at.y, at.z, w.x * len, w.y * len, w.z * len, life, wide, wide * 1.25, gain, FIRE, near)
+    k.flashes.add(TONGUE, at.x, at.y, at.z, w.x * len, w.y * len, w.z * len, life, wide, wide * 1.25, gain, flame, near)
   o.copy(at).addScaledVector(dir, size * 0.3)
-  k.flashes.add(STAR, o.x, o.y, o.z, dir.x, dir.y, dir.z, life, size, size * 1.2, power, FIRE, near)
+  k.flashes.add(STAR, o.x, o.y, o.z, dir.x, dir.y, dir.z, life, size, size * 1.2, power, flame, near)
   tongue(dir, reach, size * 0.6, power)
   sideways()
   if (weapon === 'sniper' || weapon === 'heavy')
@@ -224,9 +228,22 @@ export function muzzle(k: Kit, weapon: WeaponId, pos: Vec3, travel: Vec3, own: b
         size * 0.4,
         power * 0.8,
       )
+  if (cannon) {
+    other.crossVectors(side, dir)
+    for (const sgn of [-1, 1])
+      tongue(
+        v.copy(side).multiplyScalar(sgn).addScaledVector(other, 0.7).addScaledVector(dir, 0.6).normalize(),
+        reach * 0.4,
+        size * 0.35,
+        power * 0.7,
+      )
+    k.flashes.add(CORE, o.x, o.y, o.z, 0, 1, 0, life * 0.8, size * 0.28, size * 0.4, power * 0.45, BLAZE, near)
+    k.flashes.add(HALO, o.x, o.y, o.z, 0, 1, 0, life * 1.3, size * 1.8, size * 2.4, 0.22, BLAZE, near)
+  }
   if (!own) k.flashes.add(HALO, o.x, o.y, o.z, 0, 1, 0, life * 1.3, size * 2.5, size * 3, 0.25, WARM, 0.3)
   o.copy(at).addScaledVector(dir, 0.35)
-  k.air.flash(o.x, o.y + 0.05, o.z, 1, 0.6, 0.3, light * (own ? 0.45 : 1), 10 + light * 0.3, 45 + slow * 40)
+  const fade = (cannon ? 28 : 45) + slow * 40
+  k.air.flash(o.x, o.y + 0.05, o.z, 1, 0.6, 0.3, light * (own ? 0.45 : 1), 10 + light * 0.3, fade)
 
   const floor = k.air.ground.floor(at.x, at.y, at.z)
   k.bits.floor = floor
@@ -235,20 +252,28 @@ export function muzzle(k: Kit, weapon: WeaponId, pos: Vec3, travel: Vec3, own: b
 
   const S = k.smoke
   S.site(at.x, at.y, at.z, floor)
-  const m = (0.5 + smoke * 0.5) * (own ? 0.7 : 1)
-  const thick = 0.6 * (1 - slow * 0.5)
-  if (weapon !== 'sniper' && d.next() < 0.5) return
-  cloud(k, S, GUNJET, at, dir, m).solid *= thick
+  const m = (0.5 + smoke * 0.5) * (cannon ? 0.85 : own ? 0.7 : 1)
+  const thick = (cannon ? 1.8 : 0.6) * (1 - slow * 0.5)
+  if (weapon !== 'sniper' && !cannon && d.next() < 0.5) return
+  const jet = cloud(k, S, GUNJET, cannon ? o.copy(at).addScaledVector(dir, 0.25) : at, dir, m)
+  jet.solid *= thick
+  if (cannon) jet.life *= 1.4
   S.emit()
   const count = 1 + Math.round(smoke)
   for (let i = 0; i < count; i++) {
-    o.copy(at).addScaledVector(dir, 0.05 + (i / count) * 0.6 * m)
-    v.copy(dir).addScaledVector(side, d.signed() * 0.4)
-    v.y += d.range(0, 0.5)
-    cloud(k, S, GUNWISP, o, v.normalize(), m, i * 0.03).solid *= thick
+    o.copy(at).addScaledVector(dir, (cannon ? 0.2 : 0.05) + (i / count) * 0.6 * m)
+    v.copy(dir).addScaledVector(side, d.signed() * (cannon ? 0.7 : 0.4))
+    v.y += d.range(cannon ? 0.3 : 0, cannon ? 0.8 : 0.5)
+    const wisp = cloud(k, S, GUNWISP, o, v.normalize(), m, i * 0.03)
+    wisp.solid *= thick
+    if (cannon) {
+      wisp.lift = 0.7
+      wisp.life *= 1.2
+      wisp.solid *= 1.2
+    }
     S.emit()
   }
-  for (let i = 0; i < 1; i++) {
+  for (let i = 0; i < (cannon ? 2 : 1); i++) {
     v.copy(dir).multiplyScalar(1.2 * m)
     k.curls.add(
       at.x,
@@ -259,7 +284,7 @@ export function muzzle(k: Kit, weapon: WeaponId, pos: Vec3, travel: Vec3, own: b
       v.z + d.signed() * 0.2,
       d.range(1, 1.6),
       m,
-      0.5 * thick,
+      0.5 * Math.min(thick, 1.2),
     )
   }
 }

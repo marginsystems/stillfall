@@ -45,9 +45,9 @@ GUNS = {
     'carbine': dict(near=['D_31', 'D_32'], back='D_27', mid='D_24', far='D_25', under='C_25', k=0.97,
                     body=(0.24, 190, 6500, 500), push=(165, 64, 0.2, 0.035, 2.2), w=(1.5, 1.0, 0.32), tail=2.0,
                     action=('D_13', 0.045, 1.1, 0.16), drive=2.4),
-    'pistol': dict(near=['A_41', 'A_42'], back='A_36', mid='A_34', far='A_39', under=None, k=0.95,
-                   body=(0.2, 230, 5000, 420), push=(190, 80, 0.16, 0.025, 2.4), w=(1.5, 1.0, 0.3), tail=1.5,
-                   action=('A_17', 0.04, 1.15, 0.2), drive=2.3),
+    'pistol': dict(near=['A_41', 'A_42'], back='A_36', mid='A_34', far='A_39', under='K_20', k=0.84,
+                   body=(0.42, 125, 5200, 280), push=(150, 46, 0.45, 0.07, 3.0), w=(1.25, 1.15, 0.7), tail=3.2,
+                   action=('A_17', 0.05, 0.9, 0.26), drive=2.8),
     'heavy': dict(near=['B_24', 'B_23'], back='B_18', mid='B_16', far='B_21', under='K_20', k=0.76,
                   body=(0.34, 105, 3600, 260), push=(120, 48, 0.3, 0.045, 3.0), w=(1.3, 1.0, 0.6), tail=2.4,
                   action=('C_13', 0.05, 0.8, 0.2), drive=2.8),
@@ -83,6 +83,11 @@ def shot(r, w, i):
     push = lp(thump(r.about(a, 0.06), r.about(b, 0.06), d, drop, gr, hold=d * 0.15), 600)
     wc, wb, wp = g['w']
     parts = [(crack, wc), (body, wb, 0.001), (push, wp, 0.002), (tick(r, 2500, 0.04), 0.5)]
+    if w == 'pistol':
+        boom = env(rec(['bang/cannon_02', 'bang/bang_07', 'bang/bang_09'][i % 3], r.about(0.95, 0.05), 0.7, b=0.3), 0.001, 0.6, 0.05)
+        parts.append((norm(lp(boom, 1800)), 0.55, 0.002))
+        roar = norm(drive(norm(env(sweep(r.pink(0.6), glide(0.6, 2400, 180, 0.4)), 0.002, 0.5, 0.03)), 3))
+        parts.append((roar, 0.4, 0.004))
     if g['under']:
         u = pitch(lift(cut(g['under'], i, 0.12), 0.6, 0.005), k * 0.85)
         parts.append((norm(env(lp(u, 2500), 0.0002, 0.2, 0.01)), 0.45 if w != 'carbine' else 0.25, 0.001))
@@ -123,6 +128,9 @@ def tail(r, w, i):
         if w == 'sniper':
             ech = [(0.18, 3500, 1.0, 0.5), (0.42, 2600, 0.9, 0.7), (0.85, 1800, 0.9, 1.1), (1.5, 1300, 0.75, 1.5),
                    (2.3, 900, 0.6, 1.8), (3.2, 650, 0.4, 1.8)]
+        elif w == 'pistol':
+            ech = [(0.12, 3200, 1.0, 0.45), (0.3, 2400, 0.9, 0.6), (0.62, 1700, 0.75, 0.9), (1.1, 1200, 0.6, 1.1),
+                   (1.7, 850, 0.4, 1.2)]
         else:
             ech = [(0.13, 3500, 1.0, 0.35), (0.27, 2400, 0.7, 0.5), (0.55, 1500, 0.55, 0.8), (0.95, 1000, 0.35, 0.9)]
         ech = [(a * r.about(1, 0.1) * (1 + side * 0.04), f, v * r.u(0.7, 1.2), d) for a, f, v, d in ech]
@@ -130,9 +138,9 @@ def tail(r, w, i):
         y = norm(y)
         rr = env(lp(real, 3000), 0.05, sec * 0.6)
         add(y, norm(rr), 0.5, 0.03 + (0.011 if side > 0 else 0))
-        if w == 'sniper':
+        if w in ('sniper', 'pistol'):
             rum = lp(r.brown(sec), 220) * r.wander(sec, 3, 0.3, 1)
-            add(y, norm(env(rum, 0.3, sec)), 0.35, 0.1)
+            add(y, norm(env(rum, 0.3 if w == 'sniper' else 0.08, sec)), 0.35, 0.1 if w == 'sniper' else 0.03)
         chans.append(y * np.exp(-2.0 * t_(sec) / sec))
     return seal(stereo(*chans), 0.004, sec * 0.3, 60)
 
@@ -194,7 +202,7 @@ MECH = {
     'carbine': dict(k=1.0, blow=165, wt=0.6, parts={'off': ('D_3', 0.08, 0.28), 'on': ('D_4', 0.25, 0.15),
                     'back': ('D_6', 0.2, 0.12), 'home': ('D_13', 0.05, 0.16), 'dry': ('D_16', 0.02, 0.1),
                     'ready': ('D_20', 0.03, 0.1)}),
-    'pistol': dict(k=1.0, blow=210, wt=0.45, parts={'off': ('A_3', 0.05, 0.28), 'on': ('A_4', 0.14, 0.14),
+    'pistol': dict(k=0.88, blow=150, wt=0.8, parts={'off': ('A_3', 0.05, 0.28), 'on': ('A_4', 0.14, 0.14),
                    'home': ('A_17', 0.04, 0.14), 'dry': ('A_19', 0.02, 0.1),
                    'ready': ('A_31', 0.03, 0.1)}),
     'heavy': dict(k=0.78, blow=95, wt=1.1, parts={'off': ('C_11', 0.17, 0.25), 'on': ('C_10', 0.12, 0.15),
@@ -220,7 +228,7 @@ def cloth(r, i, dur=0.4):
 
 
 def draw(r, w, i):
-    k = {'sniper': 0.85, 'carbine': 0.95, 'pistol': 1.15, 'heavy': 0.7}[w]
+    k = {'sniper': 0.85, 'carbine': 0.95, 'pistol': 0.95, 'heavy': 0.7}[w]
     when = {'sniper': 0.26, 'carbine': 0.22, 'pistol': 0.16, 'heavy': 0.28}[w]
     what = 'ready' if 'ready' in MECH[w]['parts'] else 'dry'
     x, lead = mech(r, w, what, i)

@@ -8,11 +8,22 @@ import {
   Vector3,
   ZeroFactor,
 } from 'three'
-import type { BufferGeometry, Camera, Material, Mesh, Object3D, Scene, WebGLRenderer } from 'three'
+import type { BufferGeometry, Camera, Material, Mesh, Object3D, Scene } from 'three'
 import { UNMIRRORED_LAYER } from '../assets.ts'
 
-type RenderList = ReturnType<WebGLRenderer['renderLists']['get']>
-type Item = RenderList['opaque'][number]
+interface Item {
+  object: Object3D
+  geometry: BufferGeometry | null
+  material: Material
+  groupOrder: number
+}
+
+interface RenderList {
+  opaque: Item[]
+  transparent: Item[]
+  transmissive: Item[]
+  finish(): void
+}
 
 export interface Surface {
   transparent: boolean
@@ -59,14 +70,23 @@ interface Flags {
 
 interface Splitter {
   held: number
+  whole(camera: Camera): void
   early(camera: Camera): void
   late(camera: Camera, lead: Mesh | null): void
 }
 
+type Mode = 'off' | 'whole' | 'early' | 'late'
+
 const ONLY_UNMIRRORED = 1 << UNMIRRORED_LAYER
 
-export function makeSplitter(renderer: WebGLRenderer, scene: Scene): Splitter {
-  let mode: 'off' | 'early' | 'late' = 'off'
+interface Lister {
+  renderLists: { get(scene: Scene, depth: number): RenderList }
+  sortObjects: boolean
+  render(scene: Scene, camera: Camera): void
+}
+
+export function makeSplitter(renderer: Lister, scene: Scene): Splitter {
+  let mode: Mode = 'off'
   let lead: Mesh | null = null
   let hooked: RenderList | null = null
   const eye = new Vector3()
@@ -98,7 +118,9 @@ export function makeSplitter(renderer: WebGLRenderer, scene: Scene): Splitter {
     let n = 0
     for (let i = 0; i < items.length; i++) {
       const item = items[i]
-      if (item.object === lead) {
+      if (item.object.userData.ghost === true) continue
+      if (mode === 'whole') items[n++] = item
+      else if (item.object === lead) {
         item.groupOrder = -1e30
         items[n++] = item
       } else if (late(item) === want) items[n++] = item
@@ -108,7 +130,10 @@ export function makeSplitter(renderer: WebGLRenderer, scene: Scene): Splitter {
   }
 
   const filter = (list: RenderList): void => {
-    if (mode === 'early') {
+    if (mode === 'whole') {
+      keep(list.opaque, false)
+      keep(list.transparent, false)
+    } else if (mode === 'early') {
       keep(list.opaque, false)
       keep(list.transparent, false)
     } else if (mode === 'late') {
@@ -132,7 +157,7 @@ export function makeSplitter(renderer: WebGLRenderer, scene: Scene): Splitter {
     eye.setFromMatrixPosition(camera.matrixWorld)
   }
 
-  const run = (next: 'early' | 'late', camera: Camera): void => {
+  const run = (next: Mode, camera: Camera): void => {
     arm(camera)
     mode = next
     const first = lead
@@ -151,6 +176,10 @@ export function makeSplitter(renderer: WebGLRenderer, scene: Scene): Splitter {
 
   const splitter: Splitter = {
     held: 0,
+    whole(camera) {
+      splitter.held = 0
+      run('whole', camera)
+    },
     early(camera) {
       splitter.held = 0
       run('early', camera)

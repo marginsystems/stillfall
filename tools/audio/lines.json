@@ -1,0 +1,335 @@
+{
+ "voice": "YOq2y2Up4RgXP2HyXjE5",
+ "name": "Xavier - Dominating, Metalic Announcer",
+ "styles": {
+  "a": {
+   "model": "eleven_multilingual_v2",
+   "settings": {
+    "stability": 0.3,
+    "similarity_boost": 0.8,
+    "style": 0.75,
+    "use_speaker_boost": true
+   }
+  },
+  "b": {
+   "model": "eleven_multilingual_v2",
+   "settings": {
+    "stability": 0.4,
+    "similarity_boost": 0.8,
+    "style": 0.6,
+    "use_speaker_boost": true
+   }
+  },
+  "c": {
+   "model": "eleven_v3",
+   "settings": {
+    "stability": 0.5
+   }
+  },
+  "d": {
+   "model": "eleven_v4",
+   "settings": {
+    "stability": 0.5
+   }
+  }
+ },
+ "lines": {
+  "chain2": {
+   "takes": [
+    "Double kill!",
+    "DOUBLE KILL!",
+    "Double kill!!"
+   ],
+   "keep": [
+    1,
+    2,
+    3
+   ]
+  },
+  "chain3": {
+   "takes": [
+    "Triple kill!",
+    "TRIPLE KILL!",
+    "Triple kill!!"
+   ],
+   "keep": [
+    1,
+    2,
+    3
+   ]
+  },
+  "chain4": {
+   "takes": [
+    "Quad kill!",
+    "QUAD KILL!",
+    "Quad kill!!"
+   ],
+   "keep": [
+    1,
+    2,
+    3
+   ]
+  },
+  "chain5": {
+   "takes": [
+    "Rampage!",
+    "RAMPAGE!",
+    "Rampage!!"
+   ],
+   "keep": [
+    1,
+    2,
+    3
+   ]
+  },
+  "chain6": {
+   "takes": [
+    "Unstoppable!",
+    "UNSTOPPABLE!",
+    "Unstoppable!!"
+   ],
+   "keep": [
+    1,
+    2,
+    3
+   ]
+  },
+  "first": {
+   "takes": [
+    "First blood!",
+    "FIRST BLOOD!",
+    "First blood!!",
+    "First, blood!",
+    "First Blood!",
+    "FIRST... BLOOD!",
+    "First bludd!",
+    "First blood.",
+    "First Blood!!",
+    "First bludd!!",
+    "FIRST BLUDD!",
+    "First blud!",
+    "First bloodd!",
+    "First bluhd!",
+    "First, bludd!",
+    "First blood!",
+    "[excited] First blood!",
+    "First blood!",
+    "[shouting] First blood!"
+   ],
+   "keep": [
+    16,
+    17
+   ],
+   "style": {
+    "16": "c",
+    "17": "c",
+    "18": "d",
+    "19": "d"
+   }
+  },
+  "head": {
+   "takes": [
+    "Headshot!",
+    "HEADSHOT!",
+    "Headshot!!"
+   ],
+   "keep": [
+    1,
+    2,
+    3
+   ]
+  },
+  "long": {
+   "takes": [
+    "Long shot!",
+    "LONG SHOT!"
+   ],
+   "keep": [
+    1,
+    2
+   ]
+  },
+  "glass": {
+   "takes": [
+    "Through the glass!",
+    "Through the GLASS!"
+   ],
+   "keep": [
+    1,
+    2
+   ]
+  },
+  "slowed": {
+   "takes": [
+    "Time's up!",
+    "Frozen!",
+    "TIME'S UP!",
+    "FROZEN!"
+   ],
+   "keep": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "blast": {
+   "takes": [
+    "Blown away!",
+    "BLOWN AWAY!"
+   ],
+   "keep": [
+    1,
+    2
+   ]
+  },
+  "saw": {
+   "takes": [
+    "Sliced!",
+    "Buzzkill!",
+    "SLICED!",
+    "Buzz kill!",
+    "Buzz, kill!",
+    "Buzz kill!!"
+   ],
+   "keep": [
+    1,
+    4,
+    3,
+    6
+   ]
+  },
+  "tools": {
+   "takes": [
+    "Bonk!",
+    "Handyman!",
+    "Nailed it!",
+    "Fixer upper!",
+    "BONK!",
+    "Tool time!",
+    "Bonk!!",
+    "Bonk! Bonk!",
+    "Handy man!",
+    "Home improvement!",
+    "Some assembly required!"
+   ],
+   "keep": [
+    5,
+    2,
+    3,
+    6,
+    7,
+    10
+   ]
+  },
+  "bank": {
+   "takes": [
+    "Bank shot!",
+    "BANK SHOT!",
+    "Bank shot!!",
+    "Bank, shot!"
+   ],
+   "keep": [
+    2
+   ]
+  },
+  "boss": {
+   "takes": [
+    "Warden down!",
+    "WARDEN DOWN!",
+    "Warden down!!"
+   ],
+   "keep": [
+    1,
+    2
+   ]
+  },
+  "clash": {
+   "takes": [
+    "Denied!",
+    "Bullet clash!",
+    "DENIED!",
+    "Bullet clash!!",
+    "Denied!!",
+    "Denied."
+   ],
+   "keep": [
+    3,
+    2,
+    6,
+    4
+   ]
+  },
+  "streak5": {
+   "takes": [
+    "Killing spree!",
+    "KILLING SPREE!",
+    "Killing spree!!"
+   ],
+   "keep": [
+    1,
+    2
+   ]
+  },
+  "streak10": {
+   "takes": [
+    "Godlike!",
+    "GODLIKE!",
+    "Godlike!!"
+   ],
+   "keep": [
+    1,
+    2,
+    3
+   ]
+  },
+  "start": {
+   "takes": [
+    "Fight!",
+    "Prepare to fight!",
+    "FIGHT!",
+    "Prepare to fight!!",
+    "Let the hunt begin!"
+   ],
+   "keep": [
+    1,
+    4
+   ]
+  },
+  "win": {
+   "takes": [
+    "Victory!",
+    "VICTORY!"
+   ],
+   "keep": [
+    1,
+    2
+   ]
+  },
+  "lose": {
+   "takes": [
+    "Defeat.",
+    "You lose.",
+    "Defeat!"
+   ],
+   "keep": [
+    1,
+    2
+   ]
+  },
+  "warn": {
+   "takes": [
+    "Warning! The Warden is here!",
+    "The Warden approaches!",
+    "Warning! The Warden is here!",
+    "Warden incoming!",
+    "Here comes the Warden!"
+   ],
+   "keep": [
+    2,
+    4,
+    5
+   ]
+  }
+ }
+}

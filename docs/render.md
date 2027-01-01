@@ -1,6 +1,6 @@
 # Render
 
-`createStage` in `src/view/render/index.ts` owns the WebGLRenderer, the scene, the main camera and every post pass. All tuning constants live in `tune.ts`, `calibrate.ts` (`GAINS`) and `air.ts` (`AIR_MIX`).
+`createStage` in `src/view/render/index.ts` owns the WebGLRenderer, the scene, the main camera and every post pass. All tuning constants live in `tune.ts`, `film.ts` (`FILM`, `RANGE`, `CHROMA`), `calibrate.ts` (`GAINS`, `STEEL`) and `air.ts` (`AIR_MIX`).
 
 ## Frame order
 
@@ -12,13 +12,15 @@
 6. Depth of field, only while `look.blur > 0`, blended into the same target.
 7. Depth is cleared and `ARMS_LAYER` is drawn with `arms.camera`. The resolved world depth is kept (`resolveDepthBuffer = false`).
 8. Exposure meter and adaptation, then the bloom chain.
-9. One final pass to the canvas: lens effects, sharpening, bloom, exposure, AgX, grade, overlays, grain, dither.
+9. One final pass to the canvas: lens effects, sharpening, bloom, exposure, colour balance, contrast, overlays, filmic curve, split toning, grain, dither.
 
 Fog, occlusion, shafts and depth of field are all finished before the arms are drawn, so no mask is needed and arms materials of any kind stay clean.
 
 ## Transparent effects
 
 `split.ts` filters the render list three.js builds for the main scene (`renderer.renderLists.get(scene, 0).finish`). Nothing in the scene graph is hidden or moved, so shadow casters, sorting, `onBeforeRender` hooks and multi material meshes behave as usual. The second call reuses the same camera object, which matters to effects that grab the frame in `onBeforeRender`. Shadow updates, the background and matrix updates are held off during that call. If nothing was deferred the second call is skipped.
+
+Objects with `userData.ghost === true` are dropped from the main camera's lists in every mode, also when `on.split` is false or no world is attached. They stay in the scene graph, so they still cast shadows and still show in reflections. Transmissive materials are not filtered.
 
 Drawn after the atmosphere:
 
@@ -38,8 +40,8 @@ Deferred objects get no fog of their own. Inside the playable area fog is under 
 ## Atmosphere
 
 - Calibration happens in `attach`. The exposure anchor and all scattering colours are derived from `world.sun` intensity, `world.ambient` at outdoor spots and a one time capture of `scene.background` into a 32 x 4 table of horizon colour. The look therefore follows whatever light scale the world uses.
-- Fog has two exponential height layers (scale heights 260 m and 18 m), a soft start and a soft ceiling. Opacity along the ground: 2.5% at 50 m, 7% at 100 m, 16% at 200 m, 40% at 500 m, 63% at 1 km, 71% at 1.5 km. It never exceeds about 74%, which keeps the core on the horizon readable.
-- Fog colour mixes `world.skyColor` with the captured horizon. Sun inscattering uses two Henyey-Greenstein lobes tinted by `world.sunColor`. On sky pixels only a thin band at the horizon is applied.
+- Fog has two exponential height layers (scale heights 260 m and 18 m), a soft start and a soft ceiling. Opacity along the ground: 2% at 50 m, 6% at 100 m, 14% at 200 m, 37% at 500 m, 61% at 1 km, 70% at 1.5 km. The game applies 70% of that. It never exceeds about 74%, which keeps the core on the horizon readable.
+- Fog colour is a fixed steel blue (`STEEL`) with a trace of `world.skyColor`. The captured horizon mostly sets its brightness per direction, at 60% of the measured level, so distance reads blue grey from every side. The tint is stronger than it looks on screen because the grade reduces saturation. Sun inscattering uses two Henyey-Greenstein lobes tinted by a paled `world.sunColor`. On sky pixels only a thin band at the horizon is applied.
 - Outdoor shafts march 28 steps up to 80 m through `world.sun.shadow.map`. Density is raised where a 64 x 64 summary of the shadow map shows nearby tall occluders, so beams between buildings read while open ground stays clear.
 - Indoor dust marches 24 steps inside the nearest `level.rooms` (up to 6 candidates, 4 per ray, 40 m). Streaks are fixed in world space along the sun direction. Without rooms, `world.shelter` drives a fallback.
 - Jitter is a generated blue noise tile advanced per frame, resolved over time. History resets on cuts and resizes.
@@ -47,15 +49,45 @@ Deferred objects get no fog of their own. Inside the playable area fog is under 
 
 ## Exposure and finish
 
-- A 64 x 64 centre weighted log luminance meter is reduced through its mip chain. Adaptation uses `frame.real`: about 90% in 1 s toward the dark and 0.7 s toward the light. The first 4 frames after `attach` snap.
+- A 64 x 64 centre weighted log luminance meter is reduced through its mip chain. It also measures the spread of the frame in stops. Adaptation uses `frame.real`: about 90% in 1 s toward the dark and 0.7 s toward the light. The first 4 frames after `attach` snap.
 - Compensation is 60% of the difference, limited to -1.0 and +1.5 stops. Beyond 5 stops the excess is fully compensated so an unexpected light scale cannot leave the game black or white. `look.exposure` multiplies.
-- Bloom: 6 levels, 13 tap downsample, Karis average and a soft clamp on the first level, mostly thresholdless with extra weight on highlights.
-- AgX with a punchy look, cool shadows, warm highlights, an S curve that eases off in the highlights, vignette and triangular dither. Luminance above 0.9 is compressed before tone mapping so sunlit ground keeps detail. Sharpening is light, skips flat areas and hard edges, and pulls down isolated bright pixels. Grain is barely visible.
+- Bloom: 6 levels, 13 tap downsample, Karis average and a soft clamp on the first level. A tenth of the light below the threshold bleeds and highlights above 1.2 carry most of it. Mixed in at 4%.
+- Sharpening is light, skips flat areas and hard edges, and pulls down isolated bright pixels. Grain is barely visible. Triangular dither ends the pass.
 - Depth of field: half resolution gather with 40 taps, separate near and far layers and tile dilation so foreground blur spreads over its silhouette. Largest radius is 1.6% of the image height. Suggested values: 0.2 to 0.3 while aiming, 0.7 to 1 for the bullet camera.
+
+## Grade
+
+The look leans toward `cover.jpg` while keeping natural colour: steel blue shadows, deep blacks, firmer contrast and warm sunlight. Before this the whole frame carried the orange of the sun (1, 0.66, 0.38) and of the red steppe, AgX plus a compression above 0.9 held highlights near 220, and views with the sun behind the camera had a spread of only 1.1 to 1.5 stops against 1.8 toward the sun. A first pass that left earth tones 18% of their saturation and picked out fire with a narrow mask looked close to monochrome and cut hard edged patches into firelit walls.
+
+1. A gentle cool white balance. Earth tones keep 47% of their saturation, 70% in sunlight, and other colours 75%. `CHROMA.makeup` scales warm colours by 1.3 because the new curve is less saturated than the old punchy AgX.
+2. Strongly saturated warm colours such as fire, tracers and red paint fade out of the grade over a wide range (blue/red 0.05 to 0.3, green/red 0.35 to 0.6) and are tone mapped with the earlier AgX path, which keeps fire smooth.
+3. Contrast follows the metered spread. Frames narrower than 1.75 stops are stretched around their mean, up to 1.45 times and by at most 0.8 stops down and 1 stop up. Views toward the sun are already wide and stay untouched. The stretch adapts at the pace of the exposure.
+4. A filmic S curve `top * z / (z + k)` with `z = (x / 0.18) ^ 1.55`, middle grey at 0.125 and a ceiling of 0.88. Half of it runs per channel and half on luminance, which keeps hues steady and lets highlights roll off toward white.
+5. Split toning by display brightness: teal blue shadows, nearly neutral midtones with a slight cool lean, warm highlights.
+6. Scenery beyond 120 m, fully from 600 m, loses some more colour and takes a light blue grey tint. The atmosphere pass stores its transmittance in the alpha of the HDR target, capped at 0.99 beyond 120 m. Opaque arms overwrite it with 1, so they are left alone.
+7. Indoors (`world.shelter`, eased) earth tones keep 80% and other colours 90%, the white balance is off, toning drops to a fifth, exposure rises 10% and the stretch stops at 1.25.
+
+Measured on 960 x 540 frames without the overlay. Tints are mean RGB divided by luminance for the darkest quarter, the middle half and the brightest quarter. Chroma is max minus min channel. In colour balance the base look sits between halfway and two thirds of the way from the original to the first pass.
+
+| Frame | Mean RGB | Saturation | Chroma | Luminance p5 / 25 / 50 / 75 / 95 | Shadows | Midtones | Highlights |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Cover | 109 / 111 / 108 | 0.27 | 0.106 | 18 / 56 / 101 / 167 / 212 | 0.75 / 1.05 / 1.24 | 0.98 / 1.01 / 0.97 | 1.02 / 1.00 / 0.94 |
+| open 0.5 before | 133 / 117 / 102 | 0.31 | 0.132 | 23 / 59 / 111 / 192 / 215 | 1.29 / 0.94 / 0.70 | 1.15 / 0.97 / 0.81 | 1.04 / 0.99 / 0.92 |
+| open 0.5 after | 116 / 116 / 113 | 0.20 | 0.076 | 21 / 51 / 102 / 194 / 221 | 0.80 / 1.04 / 1.20 | 0.99 / 1.00 / 0.99 | 1.04 / 0.99 / 0.92 |
+| weave 0.5 before | 132 / 107 / 90 | 0.49 | 0.261 | 40 / 75 / 110 / 152 / 178 | 1.47 / 0.91 / 0.54 | 1.19 / 0.96 / 0.82 | 1.09 / 0.98 / 0.88 |
+| weave 0.5 after | 107 / 105 / 104 | 0.21 | 0.101 | 21 / 53 / 95 / 161 / 203 | 0.92 / 1.02 / 1.06 | 1.00 / 1.00 / 1.02 | 1.05 / 0.99 / 0.94 |
+| blast 1.68 (base look) before | 147 / 117 / 91 | 0.44 | 0.228 | 24 / 69 / 117 / 180 / 210 | 1.55 / 0.89 / 0.48 | 1.28 / 0.95 / 0.68 | 1.07 / 0.99 / 0.88 |
+| blast 1.68 (base look) after | 128 / 116 / 103 | 0.25 | 0.133 | 17 / 59 / 110 / 183 / 220 | 0.95 / 1.01 / 1.03 | 1.13 / 0.98 / 0.83 | 1.07 / 0.99 / 0.88 |
+| blast 1.68 (stopped) before | 118 / 114 / 105 | 0.23 | 0.106 | 20 / 62 / 107 / 172 / 207 | 0.97 / 1.01 / 1.01 | 1.05 / 1.00 / 0.90 | 1.04 / 1.00 / 0.92 |
+| blast 1.68 (stopped) after | 116 / 113 / 105 | 0.24 | 0.113 | 19 / 61 / 105 / 173 / 207 | 0.96 / 1.01 / 1.02 | 1.03 / 1.00 / 0.92 | 1.04 / 1.00 / 0.92 |
+| close 2 (stopped) before | 106 / 114 / 115 | 0.24 | 0.075 | 10 / 42 / 107 / 188 / 205 | 0.72 / 1.05 / 1.28 | 0.91 / 1.02 / 1.05 | 1.00 / 1.00 / 0.97 |
+| close 2 (stopped) after | 104 / 113 / 117 | 0.28 | 0.089 | 9 / 40 / 106 / 189 / 206 | 0.69 / 1.06 / 1.34 | 0.89 / 1.02 / 1.09 | 1.00 / 1.00 / 0.97 |
+| inside 0.5 before | 103 / 91 / 77 | 0.28 | 0.110 | 40 / 73 / 93 / 112 / 144 | 1.17 / 0.97 / 0.76 | 1.11 / 0.98 / 0.84 | 1.09 / 0.99 / 0.85 |
+| inside 0.5 after | 95 / 89 / 79 | 0.19 | 0.070 | 31 / 64 / 88 / 113 / 157 | 1.06 / 0.99 / 0.86 | 1.06 / 0.99 / 0.88 | 1.06 / 0.99 / 0.89 |
 
 ## Look controls
 
-`slow` cools and desaturates the periphery, keeps cyan and hot orange, lifts the shadows slightly, adds a trace of edge separation and sends one radial pulse out when it starts, followed by a faint breathing pulse. `hurt` drains the edges into dark red. `flash` adds warm light. `scope` opens a circular lens with a mil-dot reticle, rim distortion, dispersion and an eye box shadow that lags behind turning. `cinema` adds 2.39:1 bars and a stronger grade. `shake` offsets and smears the image. `fade` goes to black. Invalid values are clamped.
+`slow` crossfades to the earlier stopped time look, which the owner liked: it cools and desaturates the periphery, keeps cyan and hot orange, lifts the shadows slightly, uses AgX with a punchy look, adds a trace of edge separation and sends one radial pulse out when it starts, followed by a faint breathing pulse. `hurt` drains the edges and lays dark red over them after toning. `flash` adds warm light after the colour steps. `scope` opens a circular lens with a mil-dot reticle, rim distortion, dispersion and an eye box shadow that lags behind turning. `cinema` adds 2.39:1 bars and a stronger grade. `shake` offsets and smears the image. `fade` goes to black. Invalid values are clamped.
 
 ## Warm up
 
@@ -91,4 +123,6 @@ That is about 1.1 ms per frame, 1.7 ms with depth of field. The whole frame with
 - Occlusion and fog share one scalar transmittance, so fog extinction is not coloured.
 - Shafts end at the edge of the sun shadow frustum.
 - Transparent effects are blurred by the depth behind them.
+- The cost table above predates the current grade.
+- While `slow` fades in or out both grades run, which costs one extra tone mapping per pixel.
 - Not measured on Apple hardware. The fallback without 4x MSAA is untested.

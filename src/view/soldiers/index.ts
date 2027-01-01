@@ -10,6 +10,7 @@ import type { Animator, Library, Room } from './animator.ts'
 import { age, drill, follow } from './bore.ts'
 import type { Tunnel } from './bore.ts'
 import { makeGaits } from './gait.ts'
+import { watchMirror } from './ghost.ts'
 import { gunSpec, makeHands } from './hold.ts'
 import type { GunSpec, Hands } from './hold.ts'
 import { makeBlob, makeFigure, readBody } from './looks.ts'
@@ -39,6 +40,7 @@ interface Soldier {
   seen: number
   loose: number
   glow: number[]
+  ghost: boolean
   tunnel?: Tunnel | null
 }
 
@@ -100,6 +102,7 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
   layer.name = 'soldiers'
   scene.add(layer)
   const live = new Map<number, Soldier>()
+  const mirror = watchMirror(scene)
   let tick = 0
   let field: Field | null = null
   const room: Room = (at, dx, dz, max) => {
@@ -157,11 +160,13 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
       team: p.team,
       seen: tick,
       loose: 0,
+      ghost: false,
       glow: figure.glow.map((m) => m.emissiveIntensity),
     }
   }
 
   function remove(s: Soldier): void {
+    if (mirror.holder === s.holder) mirror.holder = null
     layer.remove(s.holder, s.blob)
     s.figure.skeleton.dispose()
     s.holder.traverse((o) => {
@@ -217,6 +222,16 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
           live.set(p.id, s)
         }
         s.seen = tick
+        const ghost = p.ghost === true
+        if (ghost !== s.ghost) {
+          s.ghost = ghost
+          s.holder.traverse((o) => (o.userData.ghost = ghost))
+          s.blob.visible = !ghost
+        }
+        if (ghost) {
+          mirror.holder = s.holder
+          mirror.floor = p.pos[1]
+        } else if (mirror.holder === s.holder) mirror.holder = null
         animate(s.anim, p, frame.dt)
         show(s, frame.time)
         if (s.tunnel) age(s.tunnel, frame.real)

@@ -11,9 +11,12 @@ import {
   Vector4,
 } from 'three'
 import type { Color, IUniform } from 'three'
+import type { Vec3 } from '../../sim/level.ts'
 import type { LightInfo, Zone } from './format.ts'
 
 const MAX_ZONES = 32
+const ROW = 6
+const SLICES = 8
 
 interface Probes {
   uniforms: Record<string, IUniform>
@@ -21,19 +24,29 @@ interface Probes {
   average(x: number, y: number, z: number, out: Color): Color
 }
 
+interface Cell {
+  origin: Vec3
+  spacing: Vec3
+  counts: Vec3
+  at: Vec3
+}
+
 export const PROBE_GLSL = `
 uniform highp sampler3D wProbes;
 uniform highp sampler2D wZones;
-uniform vec3 wOrigin, wSpacing, wCounts;
+uniform vec3 wOrigin, wSpacing, wCounts, wVolume;
 uniform vec4 wGain;
 uniform int wZoneCount;
+vec3 wKey=vec3(0.,1.,0.);
+vec3 wKeyLight=vec3(0.);
+float wKeyShare=0.;
 vec3 wCell(vec3 p, int zone){
-  vec3 c=(p-wOrigin)/wSpacing;
   if(zone>=0){
-    vec3 lo=texelFetch(wZones,ivec2(2,zone),0).xyz, hi=texelFetch(wZones,ivec2(3,zone),0).xyz;
-    return clamp(c,lo,hi);
+    vec3 o=texelFetch(wZones,ivec2(2,zone),0).xyz, s=texelFetch(wZones,ivec2(3,zone),0).xyz;
+    vec3 n=texelFetch(wZones,ivec2(4,zone),0).xyz, a=texelFetch(wZones,ivec2(5,zone),0).xyz;
+    return a+clamp((p-o)/s,vec3(0.),n-1.);
   }
-  return clamp(c,vec3(0.),wCounts-1.);
+  return clamp((p-wOrigin)/wSpacing,vec3(0.),wCounts-1.);
 }
 int wFind(vec3 p){
   for(int i=0;i<${MAX_ZONES};i++){
@@ -44,71 +57,89 @@ int wFind(vec3 p){
   return -1;
 }
 vec4 wFetch(vec3 c,float inside,float k){
-  vec3 t=(c+.5)/wCounts;
-  t.z=(t.z+inside+k*2.)/6.;
+  vec3 t=(c+.5)/wVolume;
+  t.z=(t.z+k)/${SLICES}.;
   return textureLod(wProbes,t,0.);
 }
-vec3 wMean(vec3 c,float inside){return wFetch(c,inside,0.).rgb;}
+vec3 wMean(vec3 c,float inside){return wFetch(c,inside,7.).rgb;}
 vec3 wIrradiance(vec3 c,float inside,vec3 n){
-  vec4 a=wFetch(c,inside,0.),b=wFetch(c,inside,1.),d=wFetch(c,inside,2.);
-  vec3 x=vec3(a.w,b.xy),y=vec3(b.zw,d.x),z=d.yzw;
-  return max(a.rgb+x*n.x+y*n.y+z*n.z,a.rgb*.15);
+  vec3 w=n*n;
+  vec3 e=w.x*wFetch(c,inside,n.x>0.?0.:1.).rgb+w.y*wFetch(c,inside,n.y>0.?2.:3.).rgb+w.z*wFetch(c,inside,n.z>0.?4.:5.).rgb;
+  if(inside>.5){
+    vec4 k=wFetch(c,inside,6.);
+    float l=length(k.xyz);
+    wKey=l>1e-3?k.xyz/l:vec3(0.,1.,0.);
+    wKeyShare=clamp(l,0.,1.);
+    vec4 m=wFetch(c,inside,7.);
+    float f=dot(n,wKey);
+    float lambert=clamp(f*.8+.2,0.,1.);
+    vec3 keyed=m.rgb*(.45+1.9*lambert*lambert*(1.5-.5*lambert));
+    e=mix(e,keyed,.4*wKeyShare);
+    wKeyLight=m.rgb*wKeyShare*1.6;
+  }
+  return e;
 }`
 
+const lum = (r: number, g: number, b: number): number => r * 0.2126 + g * 0.7152 + b * 0.0722
+
 export function createProbes(info: LightInfo, raw: ArrayBuffer, zones: Zone[]): Probes {
-  const [nx, ny, nz] = info.counts
+  const [nx, ny, nz] = info.volume
   const bytes = new Uint8Array(raw)
-  const voxels = nx * ny * nz * 2
-  if (bytes.length !== voxels * 12) throw Error('probes.bin has the wrong size')
+  const voxels = nx * ny * nz
+  if (bytes.length !== voxels * 18) throw Error('probes.bin has the wrong size')
   const lut = new Float32Array(256).map((_, i) => Math.pow(i / 255, info.power) * info.scale)
-  const lin = new Float32Array(voxels * 12)
-  const half = new Uint16Array(voxels * 12)
-  const rel = (v: number): number => (v / 255) * 2 - 1
-  for (let i = 0; i < voxels; i++) {
-    const o = i * 4
-    const p = o + voxels * 4
-    const q = o + voxels * 8
-    const r = lut[bytes[o]]
-    const g = lut[bytes[o + 1]]
-    const b = lut[bytes[o + 2]]
-    const v = [
-      r,
-      g,
-      b,
-      rel(bytes[o + 3]) * r,
-      rel(bytes[p]) * g,
-      rel(bytes[p + 1]) * b,
-      rel(bytes[p + 2]) * r,
-      rel(bytes[p + 3]) * g,
-      rel(bytes[q]) * b,
-      rel(bytes[q + 1]) * r,
-      rel(bytes[q + 2]) * g,
-      rel(bytes[q + 3]) * b,
-    ]
-    lin.set(v, i * 12)
-    for (let k = 0; k < 4; k++) {
-      half[o + k] = DataUtils.toHalfFloat(v[k])
-      half[p + k] = DataUtils.toHalfFloat(v[4 + k])
-      half[q + k] = DataUtils.toHalfFloat(v[8 + k])
-    }
+  const code = Uint16Array.from(lut, (v) => DataUtils.toHalfFloat(v))
+  const half = new Uint16Array(voxels * SLICES * 4)
+  const mean = new Float32Array(voxels * 3)
+  const first = info.counts[2] * nx * ny
+  const face = new Float32Array(6)
+  const put = (slice: number, i: number, v: number[]): void => {
+    for (let k = 0; k < 4; k++) half[(slice * voxels + i) * 4 + k] = DataUtils.toHalfFloat(v[k])
   }
-  const tex = new Data3DTexture(half, nx, ny, nz * 6)
+  for (let i = 0; i < voxels; i++) {
+    let r = 0
+    let g = 0
+    let b = 0
+    for (let f = 0; f < 6; f++) {
+      const s = (f * voxels + i) * 3
+      const o = (f * voxels + i) * 4
+      half[o] = code[bytes[s]]
+      half[o + 1] = code[bytes[s + 1]]
+      half[o + 2] = code[bytes[s + 2]]
+      const fr = lut[bytes[s]]
+      const fg = lut[bytes[s + 1]]
+      const fb = lut[bytes[s + 2]]
+      r += fr / 6
+      g += fg / 6
+      b += fb / 6
+      face[f] = lum(fr, fg, fb)
+    }
+    mean[i * 3] = r
+    mean[i * 3 + 1] = g
+    mean[i * 3 + 2] = b
+    if (i < first) continue
+    const d = [face[0] - face[1], face[2] - face[3], face[4] - face[5]]
+    const l = Math.hypot(d[0], d[1], d[2])
+    const share = Math.min(1, l / Math.max(1e-5, lum(r, g, b) * 1.6))
+    const k = l > 1e-6 ? share / l : 0
+    put(6, i, [d[0] * k, d[1] * k, d[2] * k, share])
+    put(7, i, [r, g, b, 1])
+  }
+  const tex = new Data3DTexture(half, nx, ny, nz * SLICES)
   tex.format = RGBAFormat
   tex.type = HalfFloatType
   tex.minFilter = tex.magFilter = LinearFilter
   tex.needsUpdate = true
 
-  const table = new Float32Array(4 * 4 * MAX_ZONES)
+  const table = new Float32Array(ROW * 4 * MAX_ZONES)
   const list = zones.slice(0, MAX_ZONES)
-  const ranges = list.map((z, i) => {
-    const lo = [0, 1, 2].map((k) => Math.ceil((z.box[k] - info.origin[k]) / info.spacing[k] + 1e-6))
-    const hi = [0, 1, 2].map((k) => Math.floor((z.box[k + 3] - info.origin[k]) / info.spacing[k] - 1e-6))
-    for (let k = 0; k < 3; k++)
-      if (hi[k] < lo[k]) lo[k] = hi[k] = Math.round(((z.box[k] + z.box[k + 3]) / 2 - info.origin[k]) / info.spacing[k])
-    table.set([...z.box.slice(0, 3), 0, ...z.box.slice(3), 0, ...lo, 0, ...hi, 0], i * 16)
-    return { lo, hi }
+  const open: Cell = { origin: info.origin, spacing: info.spacing, counts: info.counts, at: [0, 0, 0] }
+  list.forEach((z, i) => {
+    const c = info.rooms[i] ?? open
+    const rows = [z.box.slice(0, 3), z.box.slice(3), c.origin, c.spacing, c.counts, c.at]
+    rows.forEach((v, k) => table.set(v, (i * ROW + k) * 4))
   })
-  const zt = new DataTexture(table, 4, MAX_ZONES, RGBAFormat, FloatType)
+  const zt = new DataTexture(table, ROW, MAX_ZONES, RGBAFormat, FloatType)
   zt.minFilter = zt.magFilter = NearestFilter
   zt.needsUpdate = true
 
@@ -123,26 +154,25 @@ export function createProbes(info: LightInfo, raw: ArrayBuffer, zones: Zone[]): 
       wOrigin: { value: new Vector3(...info.origin) },
       wSpacing: { value: new Vector3(...info.spacing) },
       wCounts: { value: new Vector3(...info.counts) },
+      wVolume: { value: new Vector3(...info.volume) },
       wZoneCount: { value: list.length },
       wGain: { value: new Vector4(1, 1, info.open, 1) },
     },
     average(x, y, z, out) {
       const zone = zoneAt(x, y, z)
-      const c = [x, y, z].map((v, k) => {
-        const f = (v - info.origin[k]) / info.spacing[k]
-        const lo = zone >= 0 ? ranges[zone].lo[k] : 0
-        const hi = zone >= 0 ? ranges[zone].hi[k] : info.counts[k] - 1
-        return Math.min(hi, Math.max(lo, f))
-      })
-      const i0 = c.map((v, k) => Math.min(info.counts[k] - 1, Math.floor(v)))
+      const cell: Cell = (zone >= 0 ? info.rooms[zone] : undefined) ?? open
+      const c = [x, y, z].map((v, k) =>
+        Math.min(cell.counts[k] - 1, Math.max(0, (v - cell.origin[k]) / cell.spacing[k])),
+      )
+      const i0 = c.map((v) => Math.floor(v))
       const f = c.map((v, k) => v - i0[k])
       const acc = [0, 0, 0]
       for (let n = 0; n < 8; n++) {
         const d = [n & 1, (n >> 1) & 1, (n >> 2) & 1]
         const w = d.reduce((s, e, k) => s * (e ? f[k] : 1 - f[k]), 1)
-        const [a, b, e] = d.map((o, k) => Math.min(info.counts[k] - 1, i0[k] + o))
-        const at = ((e + (zone >= 0 ? nz : 0)) * ny + b) * nx + a
-        for (let k = 0; k < 3; k++) acc[k] += lin[at * 12 + k] * w
+        const [a, b, e] = d.map((o, k) => Math.min(cell.counts[k] - 1, i0[k] + o) + cell.at[k])
+        const at = (e * ny + b) * nx + a
+        for (let k = 0; k < 3; k++) acc[k] += mean[at * 3 + k] * w
       }
       return out.setRGB(acc[0], acc[1], acc[2])
     },

@@ -28,22 +28,24 @@ const blend = (a: Rgb, b: Rgb, t: number): Rgb => [
 ]
 const rgb = (c: Color): Rgb => [finite(c.r), finite(c.g), finite(c.b)]
 
-const GAINS = { sky: 2.6, sun: 0.05, shaft: 0.09, dust: 0.14 }
+const GAINS = { sky: 2.6, sun: 0.04, shaft: 0.07, dust: 0.14 }
+const STEEL: Rgb = hue([0.55, 1, 1.6])
+export const HAZE_LEVEL = 0.6
 
 export function balance(r: Reading): Balance {
   const white = Math.max(0, r.sunPower) / Math.PI
   const ambient = r.ambient > 1e-5 ? r.ambient : white * 0.25
   const anchor = anchorLuminance({ sun: r.sunPower, ambient, sky: r.skySeen })
   const given = r.skyGiven > 1e-5 ? clamp(r.skyGiven, anchor * 1.2, anchor * 5) : anchor * GAINS.sky
-  const skyLevel = r.skySeen > 0 ? r.skySeen * 0.68 : given
+  const skyLevel = r.skySeen > 0 ? r.skySeen * HAZE_LEVEL : given
   const sunLevel = white > 1e-5 ? clamp(white, anchor * 1.5, anchor * 12) : anchor * 4
-  const grey: Rgb = [1, 1, 1]
-  const rich = hue([r.sunHue[0] ** 1.4, r.sunHue[1] ** 1.4, r.sunHue[2] ** 1.4])
+  const pale = hue(blend(r.sunHue, [1, 1, 1], 0.45))
+  const rich = hue([r.sunHue[0] ** 1.2, r.sunHue[1] ** 1.2, r.sunHue[2] ** 1.2])
   return {
     anchor,
-    sky: scale(blend(r.skyHue, grey, 0.15), skyLevel),
-    sun: scale(r.sunHue, sunLevel * GAINS.sun * (r.skySeen > 0 ? 0.35 : 1)),
-    shaft: scale(r.sunHue, sunLevel * GAINS.shaft),
+    sky: scale(hue(blend(r.skyHue, STEEL, 0.85)), skyLevel),
+    sun: scale(pale, sunLevel * GAINS.sun * (r.skySeen > 0 ? 0.35 : 1)),
+    shaft: scale(hue(blend(r.sunHue, [1, 1, 1], 0.6)), sunLevel * GAINS.shaft),
     dust: scale(rich, sunLevel * GAINS.dust),
   }
 }

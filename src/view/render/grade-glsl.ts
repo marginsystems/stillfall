@@ -1,5 +1,12 @@
-export const GRADE = `
-uniform sampler2D sceneMap;
+import { CHROMA, FILM, RANGE } from './film.ts'
+import { glf as f } from './pass.ts'
+import { VIEW } from './glsl.ts'
+import { AIR } from './tune.ts'
+import type { Rgb } from './tune.ts'
+
+const v3 = (c: Rgb): string => `vec3(${c.map(f).join(', ')})`
+
+export const GRADE = `${VIEW}uniform sampler2D sceneMap;
 uniform sampler2D bloomMap;
 uniform sampler2D eyeMap;
 uniform vec2 texel;
@@ -9,6 +16,19 @@ uniform vec4 jolt;
 uniform vec4 film;
 uniform vec2 drift;
 uniform vec2 pulse;
+uniform vec2 place;
+
+const float PIVOT = ${f(FILM.pivot)};
+const float TOP = ${f(FILM.top)};
+const float BEND = ${f(FILM.top / FILM.mid - 1)};
+
+vec3 curve(vec3 x, float slope) {
+  vec3 z = pow(clamp(x, 0.0, 4000.0) / PIVOT, vec3(slope));
+  return TOP * z / (z + BEND);
+}
+
+float peak(vec3 c) { return max(c.r, max(c.g, c.b)); }
+float below(float lo, float hi, float x) { return 1.0 - smoothstep(lo, hi, x); }
 
 const mat3 TO_2020 = mat3(vec3(0.6274, 0.0691, 0.0164), vec3(0.3293, 0.9195, 0.0880), vec3(0.0433, 0.0113, 0.8956));
 const mat3 FROM_2020 = mat3(vec3(1.6605, -0.1246, -0.0182), vec3(-0.5876, 1.1329, -0.1006), vec3(-0.0728, -0.0083, 1.1187));
@@ -31,6 +51,33 @@ vec3 agx(vec3 c, float punch, float sat) {
   c = pow(max(c, 0.0), vec3(2.2));
   return clamp(FROM_2020 * c, 0.0, 1.0);
 }
+
+float ember(vec3 c) {
+  float g = c.g / max(c.r, 1e-5), b = c.b / max(c.r, 1e-5);
+  return below(0.05, 0.3, b) * below(0.35, 0.6, g) * step(1e-4, c.r);
+}
+
+vec3 gentle(vec3 c, float slow, float cinema) {
+  float hot = luma(c);
+  if (hot > 0.9) c *= (0.9 + (hot - 0.9) / (1.0 + (hot - 0.9) * 0.35)) / hot;
+  vec3 t = agx(c * 1.32, 1.42 + cinema * 0.08 + slow * 0.08, 1.36 + cinema * 0.05);
+  float l = luma(t);
+  float toning = 1.0 + cinema * 0.8;
+  t *= mix(vec3(1.0), vec3(0.93, 0.99, 1.08), (1.0 - smoothstep(0.0, 0.22, l)) * toning * 0.9);
+  t *= mix(vec3(1.0), vec3(1.045, 1.0, 0.94), smoothstep(0.18, 0.75, l) * min(toning, 1.5));
+  return clamp(t, 0.0, 1.0);
+}
+
+vec3 filmic(vec3 c, float slope, float channel) {
+  float l = luma(c);
+  float tl = curve(vec3(l), slope).x;
+  vec3 t = mix(c * (tl / max(l, 1e-6)), curve(c, slope), channel);
+  float mx = peak(t);
+  if (mx > 1.0) t = mix(t, vec3(tl), clamp((mx - 1.0) / max(mx - tl, 1e-4), 0.0, 1.0));
+  return clamp(t, 0.0, 1.0);
+}
+
+vec3 relight(vec3 c, float l) { return c * (l / max(luma(c), 1e-6)); }
 
 vec3 encode(vec3 c) {
   return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
@@ -78,7 +125,8 @@ void main() {
   float bar = film.w;
   if (vUv.y < bar - texel.y || vUv.y > 1.0 - bar + texel.y) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
 
-  gain = textureLod(eyeMap, vec2(0.5), 0.0).g * film.x;
+  vec4 adapted = textureLod(eyeMap, vec2(0.5), 0.0);
+  gain = adapted.g * film.x;
   if (endless(gain)) gain = 1.0;
 
   vec2 uv = 0.5 + (vUv - 0.5) * (1.0 - shake * 0.03) + jolt.xy;
@@ -139,54 +187,94 @@ void main() {
   }
 
   vec3 glow = textureLod(bloomMap, uv, 0.0).rgb;
-  c = c * (1.0 - film.y * 0.35) + glow * film.y * (1.0 + slow * 0.1 + cinema * 0.15);
-
-  float vig = smoothstep(0.35, 1.25, r);
-  c *= 1.0 - vig * (0.34 + cinema * 0.18);
-
+  vec3 held = vec3(0.0);
   if (slow > 0.0) {
-    float l = luma(c);
+    held = c * (1.0 - film.y * 0.48) + glow * film.y * 1.375 * (1.0 + slow * 0.1 + cinema * 0.15);
+    held *= 1.0 - smoothstep(0.35, 1.25, r) * (0.34 + cinema * 0.18);
+    float hl = luma(held);
     float edge = smoothstep(0.2, 0.95, r);
-    float keepCyan = clamp((min(c.g, c.b) - c.r) / max(l, 1e-3), 0.0, 1.0);
-    float keepWarm = clamp((c.r - c.b * 2.2) / max(l, 1e-3) - 0.6, 0.0, 1.0) * smoothstep(0.3, 1.5, l);
-    c = mix(c, vec3(l), slow * (0.15 + 0.35 * edge) * (1.0 - keepCyan * 0.7) * (1.0 - keepWarm * 0.8));
-    c *= mix(vec3(1.0), mix(vec3(0.68, 1.0, 1.24), vec3(0.88, 1.01, 1.1), smoothstep(0.05, 1.0, l)), slow * (1.0 - keepWarm * 0.8));
-    c *= 1.0 + slow * (0.08 * (1.0 - smoothstep(0.02, 0.3, l)) - 0.05);
+    float keepCyan = clamp((min(held.g, held.b) - held.r) / max(hl, 1e-3), 0.0, 1.0);
+    float keepWarm = clamp((held.r - held.b * 2.2) / max(hl, 1e-3) - 0.6, 0.0, 1.0) * smoothstep(0.3, 1.5, hl);
+    held = mix(held, vec3(hl), slow * (0.15 + 0.35 * edge) * (1.0 - keepCyan * 0.7) * (1.0 - keepWarm * 0.8));
+    held *= mix(vec3(1.0), mix(${v3(CHROMA.still)}, ${v3(CHROMA.stillLight)}, smoothstep(0.05, 1.0, hl)), slow * (1.0 - keepWarm * 0.8));
+    held *= 1.0 + slow * (0.08 * (1.0 - smoothstep(0.02, 0.3, hl)) - 0.05);
     float breath = 0.5 + 0.5 * sin(pulse.x * 2.8);
-    c *= 1.0 - slow * (0.2 + 0.05 * breath) * smoothstep(0.5, 1.15, r);
-    c += vec3(0.3, 0.8, 1.0) * wave * slow * (0.004 + l * 0.07);
+    held *= 1.0 - slow * (0.2 + 0.05 * breath) * smoothstep(0.5, 1.15, r);
+    held += vec3(0.3, 0.8, 1.0) * wave * slow * (0.004 + hl * 0.07);
   }
+  c = c * (1.0 - film.y * 0.35) + glow * film.y * (1.0 + cinema * 0.15);
 
+  float vig = smoothstep(0.3, 1.2, r);
+  c *= 1.0 - vig * (${f(FILM.vignette)} + cinema * 0.15);
+
+  float indoors = place.x;
+  float far = 0.0;
+  if (place.y > 0.0 && textureLod(sceneMap, uv, 0.0).a < 0.995) {
+    float z = depthAt(ivec2(uv * fullSize)) * length(viewRay(uv));
+    far = smoothstep(${f(AIR.farFrom)}, ${f(AIR.farTo)}, z) * (1.0 - smoothstep(2500.0, 2950.0, z));
+  }
+  float l = luma(c);
+  float warm = ember(c);
+
+  float most = mix(${f(RANGE.most)}, ${f(RANGE.mostInside)}, indoors);
+  float stretch = endless(adapted.b) ? 1.0 : clamp(${f(RANGE.spread)} / max(adapted.b, 0.3), 1.0, most);
+  float around = endless(adapted.a) ? ${f(RANGE.high)} : adapted.a;
+  float push = clamp((log2(max(l, 1e-5)) - around) * (stretch - 1.0), -${f(RANGE.down)}, ${f(RANGE.up)});
+  push = exp2(push * (1.0 - warm * 0.7)) * (1.0 + indoors * ${f(CHROMA.liftInside)});
+
+  float earth = smoothstep(-0.05, 0.25, (c.r - c.b) / max(l, 1e-4));
+  c = relight(c * mix(vec3(1.0), ${v3(CHROMA.balance)}, (1.0 - warm) * (1.0 - indoors)), l);
+  float soil = mix(mix(${f(CHROMA.earth)}, ${f(CHROMA.sunlit)}, smoothstep(0.25, 0.9, l)), ${f(CHROMA.earthInside)}, indoors);
+  float rest = mix(${f(CHROMA.other)}, ${f(CHROMA.otherInside)}, indoors);
+  float chroma = mix(mix(rest, soil, earth) * (1.0 - far * 0.35), 1.0, warm);
+  chroma *= mix(1.0, ${f(CHROMA.makeup)}, max(earth, indoors));
+  c = max(mix(vec3(l), c, chroma), 0.0) * push;
+
+  float spare = warm * 0.8;
+  float wound = 0.0;
   if (hurt > 0.0) {
-    float l = luma(c);
     float edge = smoothstep(0.25 - hurt * 0.12, 0.95, r);
-    c = mix(c, vec3(l), hurt * (0.15 + 0.75 * edge));
-    float red = smoothstep(0.45 - hurt * 0.2, 1.05, r) * hurt;
-    c = mix(c, vec3(0.11, 0.004, 0.003) * (0.4 + min(l, 1.0) * 0.8), red * 0.88);
+    float drain = hurt * (0.15 + 0.75 * edge);
+    c = mix(c, vec3(luma(c)), drain);
+    held = mix(held, vec3(luma(held)), drain);
+    wound = smoothstep(0.45 - hurt * 0.2, 1.05, r) * hurt * 0.88;
   }
 
-  c = c * mix(vec3(1.0), vec3(2.4, 1.9, 1.4), flash) + glow * flash * 1.2 + vec3(1.0, 0.62, 0.32) * (flash * flash * 0.45 + flash * 0.03) * (1.25 - 0.6 * r);
+  vec3 burstGain = mix(vec3(1.0), vec3(2.4, 1.9, 1.4), flash);
+  vec3 burstLight = glow * flash * 1.2 + vec3(1.0, 0.62, 0.32) * (flash * flash * 0.45 + flash * 0.03) * (1.25 - 0.6 * r);
+  c = c * burstGain + burstLight;
+  held = held * burstGain + burstLight;
+  spare = max(spare, clamp(flash * 2.0, 0.0, 1.0));
 
   if (scope > 0.0) {
     vec2 eyeOff = q - drift;
     float box = length(eyeOff);
     float shadow = smoothstep(0.78, 1.06, box);
     float tunnel = smoothstep(0.55, 1.0, lr);
-    c *= mix(1.0, (1.0 - shadow * 0.85) * (1.0 - tunnel * tunnel * 0.4), scope);
-    c *= mix(vec3(1.0), vec3(0.97, 1.0, 1.02), scope);
+    vec3 glass = mix(1.0, (1.0 - shadow * 0.85) * (1.0 - tunnel * tunnel * 0.4), scope) * mix(vec3(1.0), vec3(0.97, 1.0, 1.02), scope);
+    c *= glass;
+    held *= glass;
   }
 
-  float hot = luma(c);
-  if (hot > 0.9) c *= (0.9 + (hot - 0.9) / (1.0 + (hot - 0.9) * 0.35)) / hot;
-  vec3 t = agx(c * 1.32, 1.42 + cinema * 0.08 + slow * 0.08, 1.36 + cinema * 0.05);
-  float l = luma(t);
-  float shadows = 1.0 - smoothstep(0.0, 0.22, l);
-  float highs = smoothstep(0.18, 0.75, l);
-  float toning = 1.0 + cinema * 0.8;
-  t *= mix(vec3(1.0), vec3(0.93, 0.99, 1.08), shadows * toning * 0.9);
-  t *= mix(vec3(1.0), vec3(1.045, 1.0, 0.94), highs * min(toning, 1.5));
-  vec3 o = encode(clamp(t, 0.0, 1.0));
-  o = mix(o, o * o * (3.0 - 2.0 * o), (0.3 + cinema * 0.08 + scope * 0.12) * mix(1.0, 0.6, smoothstep(0.6, 1.0, luma(o))));
+  vec3 blood = vec3(0.1, 0.0015, 0.001) * (0.4 + min(l, 1.0) * 0.8);
+  vec3 o = vec3(0.0);
+  if (slow < 1.0) {
+    float slope = ${f(FILM.slope)} + cinema * 0.08 + scope * 0.06 - indoors * 0.08;
+    vec3 t = filmic(c, slope, ${f(FILM.channel)});
+    if (warm > 0.0) t = mix(t, gentle(c, 0.0, cinema), warm);
+    float tl = luma(t);
+    float level = luma(encode(t));
+    vec3 tint = mix(${v3(CHROMA.shadow)}, ${v3(CHROMA.middle)}, smoothstep(0.1, 0.4, level));
+    tint = mix(tint, ${v3(CHROMA.light)}, smoothstep(0.5, 0.85, level));
+    t *= mix(vec3(1.0), tint, (1.0 - spare) * mix(1.0, ${f(CHROMA.tintInside)}, indoors) * (1.0 + cinema * 0.25));
+    t *= mix(vec3(1.0), ${v3(CHROMA.far)}, far * (1.0 - spare));
+    o = encode(clamp(mix(relight(t, tl), blood, wound), 0.0, 1.0));
+  }
+  if (slow > 0.0) {
+    vec3 h = encode(clamp(mix(gentle(held, slow, cinema), blood, wound), 0.0, 1.0));
+    h = mix(h, h * h * (3.0 - 2.0 * h), (0.3 + cinema * 0.08 + scope * 0.12) * mix(1.0, 0.6, smoothstep(0.6, 1.0, luma(h))));
+    o = mix(o, h, slow);
+  }
 
   if (scope > 0.0) {
     float px = texel.y / lensR;

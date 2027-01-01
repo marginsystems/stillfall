@@ -84,3 +84,15 @@ test('saved bindings drop reserved and repeated keys', () => {
   assert.equal(keyName('KeyV'), 'V')
   assert.equal(bindable('KeyP'), false)
 })
+
+test('keys 4 and 5 pick the new weapons, also with older saved binds', () => {
+  const k = createInput()
+  k.press('Digit4')
+  assert.equal(k.read().slot, 3)
+  k.press('Digit5')
+  assert.equal(k.read().slot, 4)
+  const old = readBinds({ reload: ['Digit4', ''] })
+  assert.deepEqual(old.reload, ['Digit4', ''])
+  assert.deepEqual(old.slot4, ['', ''])
+  assert.deepEqual(old.slot5, ['Digit5', ''])
+})

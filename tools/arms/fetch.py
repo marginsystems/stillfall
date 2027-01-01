@@ -8,6 +8,7 @@ from kit import fetch
 
 CACHE = os.environ.get('ARMS_CACHE', '/tmp/arms-cache')
 CARBINE = 'https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-065/4e9ee694cce444848572446bbafa0e4a.glb'
+PISTOL = 'https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-155/cabde59f5cf24effaf80536e35d04e95.glb'
 DROWNED = 'https://raw.githubusercontent.com/marginsystems/drowned-shift/4463f564735ec50eb9d4a357cc4258814a437878/public/weapons/'
 
 
@@ -30,6 +31,10 @@ def channel(asset, name, size):
 
 def carbine():
     return fetch(CARBINE, f'{CACHE}/carbine.glb')
+
+
+def pistol():
+    return fetch(PISTOL, f'{CACHE}/pistol.glb')
 
 
 def drowned(name):

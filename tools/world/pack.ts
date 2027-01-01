@@ -5,7 +5,7 @@ import type { V } from './math.ts'
 import type { Batch, Chart } from './mesh.ts'
 import type { Decal, Leaf } from './site.ts'
 
-export const PAD = 3
+export const PAD = 4
 export type Slot = [x: number, y: number, w: number, h: number]
 
 function tryPack(charts: Chart[], k: number, size: number): Slot[] | null {

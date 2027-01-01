@@ -14,7 +14,9 @@ import type { Batch } from './mesh.ts'
 import { Blob, decalBatch, leafBatch, lightUv, packAtlas, split, writeMesh } from './pack.ts'
 import { shots } from './shots.ts'
 
-const ATLAS = Number(process.argv[2] ?? 2048)
+const ATLAS = Number(process.argv[2] ?? 4096)
+const INDOOR = 36
+const OUTDOOR = 14
 const MASK = 1024
 
 function groundMask(w: World): Uint8Array {
@@ -64,11 +66,18 @@ shots(w)
 beyond(w.site)
 const { site } = w
 const surfaces = readJson<Record<string, SurfaceInfo>>(`${OUT}/surfaces.json`)
-let atlas = ATLAS
-let packed = packAtlas(site.g.charts, atlas, 16)
-if (packed.density < 12) {
-  atlas = 4096
-  packed = packAtlas(site.g.charts, atlas, 16)
+const atlas = ATLAS
+const charts = site.g.charts
+const outer = charts.map((c) => c.density)
+let outside = OUTDOOR / 0.45
+let packed = packAtlas(charts, atlas, INDOOR)
+for (let i = 0; i < 12; i++) {
+  charts.forEach((c, k) => {
+    if (c.room < 0) c.density = (Math.min(outer[k], 0.6) * outside) / INDOOR
+  })
+  packed = packAtlas(charts, atlas, INDOOR)
+  if (packed.density >= INDOOR - 0.01) break
+  outside *= 0.9
 }
 const { slots, density } = packed
 const B = site.g.batches
@@ -161,6 +170,12 @@ const head = {
   atlas,
   density,
   slots,
+  rooms: charts.map((c) => c.room),
+  outdoor: (outside * 0.45 * density) / INDOOR,
+  moods: site.moods,
+  portals: site.portals,
+  buildings: site.buildings.map((b) => ({ name: b.name, box: b.box })),
+  furniture: site.things.filter((t) => (t.family === 'furniture' || t.family === 'prop') && t.blocks).map((t) => t.box),
   ground: GROUND_HALF,
   map: part(B.map, B.map.index, lm),
   cast: part(B.probe, castIdx, null),
@@ -179,6 +194,7 @@ console.log(
   JSON.stringify({
     stamp,
     density: scene.density,
+    outdoor: +head.outdoor.toFixed(1),
     charts: slots.length,
     meshes: meshes.length,
     tris,

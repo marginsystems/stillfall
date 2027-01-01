@@ -204,14 +204,36 @@ test('shipped models carry their parts and maps within budget', () => {
   }
 })
 
-test('the aimed carbine is trimmed only while aimed', () => {
+test('aiming keeps every weapon at full size', () => {
+  for (const id of HELD) {
+    const m = createMotion()
+    run(m, state(id, { aim: 1 }), 0.2)
+    assert.deepEqual([...m.trim], [1, 1])
+    assert.ok(FEEL[id].zoom <= 1.05, `${id} aimed field of view`)
+  }
+})
+
+test('the hand cannon flips hard and recovers before the next shot', () => {
   const m = createMotion()
-  run(m, state('carbine'), 0.2)
-  assert.deepEqual([...m.trim], [1, 1])
-  run(m, state('carbine', { aim: 1 }), 0.2)
-  assert.ok(m.trim[0] < 1 && m.trim[1] < 1)
-  run(m, state('carbine'), 0.2)
-  assert.deepEqual([...m.trim], [1, 1])
+  const s = state('pistol')
+  run(m, s, 0.5)
+  const rest = [...m.at]
+  assert.equal(FEEL.pistol.interval, 0.26)
+  for (let shot = 0; shot < 3; shot++) {
+    m.fire('pistol')
+    let flip = 0,
+      kick = 0
+    for (let i = 0; i < 26; i++) {
+      run(m, s, 0.01, 0, 0.01)
+      flip = Math.max(flip, m.at[3] - rest[3])
+      kick = Math.max(kick, m.kick.pitch)
+    }
+    assert.ok(flip > 0.32, `flip ${flip}`)
+    assert.ok(kick > 0.02, `kick ${kick}`)
+    assert.ok(Math.abs(m.at[3] - rest[3]) < flip * 0.08, `left ${m.at[3] - rest[3]}`)
+    assert.ok(Math.abs(m.at[2] - rest[2]) < 0.005)
+    assert.ok(m.kick.pitch < kick * 0.08)
+  }
 })
 
 test('drill events keep the timings the audio expects', () => {

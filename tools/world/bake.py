@@ -1,4 +1,4 @@
-"""Bakes sky light, sun bounce and practical lamps with Cycles. Direct sun is left to the game.
+"""Bakes sky light, sun bounce, practical lamps, window daylight and ambient occlusion with Cycles. Direct sun is left to the game.
 
 /tmp/bake/bin/python tools/world/bake.py [--samples 128] [--budget 600] [--draft]
 Reads work/bake/scene.{json,bin} written by tools/world/build.ts.
@@ -8,6 +8,7 @@ from pathlib import Path
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 from PIL import Image
 from scipy import ndimage as nd
 
@@ -15,13 +16,15 @@ ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / 'work/bake'
 OUT = ROOT / 'public/world'
 Y = np.array([.2126, .7152, .0722], 'f4')
-POWER = 2.4
-WATTS = 110.0
+POWER = 2.6
+WATTS = 120.0
+DAYLIGHT = 9.0
+TARGET = 0.14
 T0 = time.time()
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--samples', type=int, default=256)
-ap.add_argument('--budget', type=float, default=540)
+ap.add_argument('--samples', type=int, default=128)
+ap.add_argument('--budget', type=float, default=560)
 ap.add_argument('--draft', action='store_true')
 args = ap.parse_args()
 
@@ -52,8 +55,8 @@ scene.render.engine = 'CYCLES'
 cy = scene.cycles
 cy.device = 'CPU'
 cy.use_adaptive_sampling = False
-cy.max_bounces = 6
-cy.diffuse_bounces = 5
+cy.max_bounces = 4
+cy.diffuse_bounces = 4
 cy.glossy_bounces = 0
 cy.transmission_bounces = 0
 cy.transparent_max_bounces = 4
@@ -130,28 +133,73 @@ sun.data.color = sky['sunColor']
 sun.data.angle = 0.03
 sun.rotation_euler = Vector(B(np.array(sky['sun'])).tolist()).to_track_quat('Z', 'Y').to_euler()
 
+lamps, skyfill, owner_room = [], [], [-1]
+
+
+def lamp(name, kind, at, watts, color, size=0.1, aim=None):
+    d = bpy.data.lights.new(name, kind)
+    d.energy = watts
+    d.color = color
+    if kind != 'AREA':
+        d.shadow_soft_size = size
+    o = bpy.data.objects.new(name, d)
+    o.location = B(np.array(at)).tolist()
+    if aim is not None:
+        o.rotation_euler = Vector(B(np.array(aim, float)).tolist()).to_track_quat('-Z', 'Y').to_euler()
+    scene.collection.objects.link(o)
+    (skyfill if kind == 'AREA' else lamps).append(o)
+    o['room'] = owner_room[0]
+    return d
+
+
+def show(group, on):
+    for o in group:
+        o.hide_render = not on
+
+
 for i, l in enumerate(head['lamps']):
     kind = l['kind']
+    owner_room[0] = l['room']
     watts = WATTS * l['power']
-    parts = {'hang': [('SPOT', 0.85), ('POINT', 0.15)], 'tube': [('SPOT', 0.8), ('POINT', 0.2)], 'wall': [('POINT', 0.8)],
-             'desk': [('POINT', 1.0)], 'glow': [('POINT', 1.0)]}[kind]
-    for k, share in parts:
-        d = bpy.data.lights.new(f'l{i}{k}', k)
-        d.energy = watts * share
-        d.color = l['color']
-        d.shadow_soft_size = 0.25 if kind == 'tube' else 0.12
-        if k == 'SPOT':
-            d.spot_size = math.radians(150 if kind == 'tube' else 125)
-            d.spot_blend = 0.8
-        o = bpy.data.objects.new(d.name, d)
-        o.location = B(np.array(l['at'])).tolist()
-        scene.collection.objects.link(o)
+    at, c = l['at'], l['color']
+    if kind == 'hang':
+        d = lamp(f'l{i}s', 'SPOT', at, watts * 1.5, c, 0.08)
+        d.spot_size, d.spot_blend = math.radians(100), 0.7
+        lamp(f'l{i}p', 'POINT', at, watts * 0.06, c, 0.1)
+    elif kind == 'tube':
+        d = lamp(f'l{i}s', 'SPOT', at, watts * 1.5, c, 0.16)
+        d.spot_size, d.spot_blend = math.radians(105), 0.65
+        lamp(f'l{i}p', 'POINT', at, watts * 0.08, c, 0.15)
+    elif kind == 'wall':
+        lamp(f'l{i}p', 'POINT', at, watts * (0.7 if l['room'] >= 0 else 0.6), c, 0.08)
+    elif kind == 'desk':
+        d = lamp(f'l{i}s', 'SPOT', at, watts * 1.8, c, 0.06)
+        d.spot_size, d.spot_blend = math.radians(140), 0.7
+    else:
+        lamp(f'l{i}p', 'POINT', at, watts * 0.8, c, 0.15)
 
-scale = 1
+glazing = {}
+for p in head['portals']:
+    glazing[p['room']] = glazing.get(p['room'], 0) + p['w'] * p['h']
+for i, p in enumerate(head['portals']):
+    area = p['w'] * p['h']
+    owner_room[0] = p['room']
+    z = head['zones'][p['room']]['box']
+    floor = (z[3] - z[0]) * (z[5] - z[2])
+    share = min(1.5, 0.12 * floor / glazing[p['room']])
+    s = min(1.0, p['sun'] * 1.6)
+    c = [0.7 + 0.3 * s, 0.83, 1.0 - 0.36 * s]
+    d = lamp(f'w{i}', 'AREA', p['at'], DAYLIGHT * area * share * (1 + 0.6 * s), c, aim=p['dir'])
+    d.shape = 'RECTANGLE'
+    d.size, d.size_y = p['w'] * 0.95, p['h'] * 0.95
+    d.spread = math.radians(130)
+
+scale = 2 if args.draft else 1
 N = head['atlas'] // scale
 atlas = bpy.data.images.new('atlas', N, N, alpha=True, float_buffer=True, is_data=True)
 pos, tri, col, uv = load(head['map'])
-shell = mesh('shell', pos, tri, diffuse('shell', image=atlas)[0], uv, col)
+shellmat, shelltex = diffuse('shell', image=atlas)
+shell = mesh('shell', pos, tri, shellmat, uv, col)
 cpos, ctri, ccol, _ = load(head['cast'])
 mesh('cast', cpos, ctri, diffuse('cast')[0], col=ccol)
 
@@ -159,7 +207,7 @@ cache = {}
 P, T, C, base = [], [], [], 0
 for p in head['props']:
     info = lib[p['prop']]
-    if max(info['size']) * p['scale'] < 0.45:
+    if max(info['size']) * p['scale'] < (0.3 if p['room'] >= 0 else 0.45):
         continue
     if p['prop'] not in cache:
         vs, ts, o = [], [], 0
@@ -187,13 +235,13 @@ mesh('ground', quad, np.array([[0, 1, 2], [0, 2, 3]]), gmat)
 say('scene', len(tri), len(ctri), sum(len(t) for t in T), 'triangles,', len(head['lamps']), 'lamps')
 
 
-def run(ob, img, samples, passes):
+def run(ob, img, samples, passes, kind='DIFFUSE'):
     cy.samples = samples
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
-    if 'FINISHED' not in bpy.ops.object.bake(type='DIFFUSE', pass_filter=set(passes), margin=0, use_clear=True):
+    if 'FINISHED' not in bpy.ops.object.bake(type=kind, pass_filter=set(passes), margin=0, use_clear=True):
         raise RuntimeError('bake failed')
     w, h = img.size
     a = np.empty(w * h * 4, 'f4')
@@ -201,15 +249,19 @@ def run(ob, img, samples, passes):
     return np.nan_to_num(a.reshape(h, w, 4))
 
 
-def capture(ob, img, samples):
+def both(ob, img, samples, direct=None):
     sun.hide_render = False
     ind = run(ob, img, samples, ['INDIRECT'])
     sun.hide_render = True
-    d = run(ob, img, max(8, samples // 2), ['DIRECT'])
+    d = run(ob, img, direct or max(8, samples // 2), ['DIRECT'])
     sun.hide_render = False
-    out = d.copy()
-    out[..., :3] += ind[..., :3]
-    return out
+    return d, ind
+
+
+def capture(ob, img, samples):
+    d, ind = both(ob, img, samples)
+    d[..., :3] += ind[..., :3]
+    return d
 
 
 def receiver(name, pos, tri, uv, w, h):
@@ -288,77 +340,236 @@ def despeckle(a):
 
 
 def soften(a, sigma):
-    return nd.gaussian_filter(a, (sigma, sigma, 0), mode='nearest')
+    return nd.gaussian_filter(a, (sigma, sigma, 0) if a.ndim == 3 else sigma, mode='nearest')
 
 
 probe_test = points(np.array([[0, 30., 0], [0, 30., 0], [-60, 0.05, 0]]), np.array([[0, 1., 0], [0, -1., 0], [0, 1., 0]]), 64, 2)
 say('open sky up/down/ground', probe_test.round(3).tolist(), 'expected up', sky['skyRadiance'])
 
-samples = 24 if args.draft else args.samples
-if not args.draft:
-    tex = next(n for n in shell.data.materials[0].node_tree.nodes if n.type == 'TEX_IMAGE')
-    small = bpy.data.images.new('timing', 256, 256, alpha=True, float_buffer=True, is_data=True)
-    tex.image = small
-    t = time.time(); run(shell, small, 4, ['INDIRECT']); t1 = time.time(); run(shell, small, 68, ['INDIRECT'])
-    per = max((time.time() - t1) - (t1 - t), 0.02) / 64 * (N / 256) ** 2
-    samples = int(np.clip(args.budget * 0.55 / per, 48, args.samples))
-    tex.image = atlas
-    say(f'{per:.2f}s per sample, using {samples}')
+HALF = 2
+M = N // HALF
+low = bpy.data.images.new('low', M, M, alpha=True, float_buffer=True, is_data=True)
 
-raw = capture(shell, atlas, samples)
-say('atlas baked, mean', raw[..., :3][raw[..., 3] > 0.5].mean(0))
 
-rects = []
-for x, y, w, h in head['slots']:
-    x0, y0 = int(x // scale), int(y // scale)
-    x1, y1 = max(x0 + 1, int(math.ceil((x + w) / scale))), max(y0 + 1, int(math.ceil((y + h) / scale)))
-    rects.append((x0, y0, x1, y1))
-pad = max(1, 3 // scale)
-filled = np.zeros((N, N, 3), 'f4')
-cover = np.zeros((N, N), bool)
-valid_all = np.zeros((N, N), bool)
-for x0, y0, x1, y1 in rects:
-    c = raw[y0:y1, x0:x1, :3]
-    m = raw[y0:y1, x0:x1, 3] > 0.5
-    lum = c @ Y
-    if m.any():
-        good = m & (lum > 1e-5)
-        if not args.draft:
-            good &= lum > 0.1 * nd.uniform_filter(lum, 15, mode='nearest')
-        if good.sum() > m.sum() * 0.3:
-            m = good
-        valid_all[y0:y1, x0:x1] = m
+def timing(img, passes, kind='DIFFUSE'):
+    t = time.time(); run(shell, img, 2, passes, kind); t1 = time.time(); run(shell, img, 18, passes, kind)
+    return max((time.time() - t1) - (t1 - t), 0.02) / 16 * (N / img.size[0]) ** 2
+
+
+def sky_on(on):
+    bg.inputs[1].default_value = 1.0 if on else 0.0
+    show(skyfill, on)
+
+
+def lamp_pass(img, n):
+    sun.hide_render = True
+    sky_on(False)
+    out = run(shell, img, n, ['DIRECT'])
+    sky_on(True)
+    sun.hide_render = False
+    return out
+
+
+def day_pass(img, n):
+    sun.hide_render = True
+    show(lamps, False)
+    out = run(shell, img, n, ['DIRECT'])
+    show(lamps, True)
+    sun.hide_render = False
+    return out
+
+
+small = bpy.data.images.new('timing', 512, 512, alpha=True, float_buffer=True, is_data=True)
+shelltex.image = small
+if args.draft:
+    samples, dsamples, aosamples, lsamples = 24, 16, 12, 12
+else:
+    per_i = timing(small, ['INDIRECT']) / HALF ** 2
+    per_d = timing(small, ['DIRECT'])
+    per_i *= 1.4
+    per_d *= 1.4
+    samples = int(np.clip(args.budget * 0.28 / per_i, 24, args.samples * 2))
+    dsamples = int(np.clip(args.budget * 0.1 / (per_d / HALF ** 2), 20, 96))
+    lsamples = int(np.clip(args.budget * 0.14 / (per_d * 0.7), 12, 48))
+    aosamples = int(np.clip(args.budget * 0.1 / (per_d * 0.6), 12, 32))
+    say(f'indirect {per_i:.2f}s/sample x{samples}, day x{dsamples}, lamps {per_d:.2f}s/sample x{lsamples}, ao x{aosamples}')
+
+shelltex.image = low
+sun.hide_render = False
+ind = run(shell, low, samples, ['INDIRECT'])
+say('indirect baked')
+day = day_pass(low, dsamples)
+say('daylight baked')
+shelltex.image = atlas
+raw = lamp_pass(atlas, lsamples)
+say('lamps baked')
+world.light_settings.distance = 1.4
+ao = run(shell, atlas, aosamples, [], 'AO')[..., 0].copy()
+say('ao baked', float(ao[raw[..., 3] > 0.5].mean()))
+
+rooms = head['rooms']
+nzones = len(head['zones'])
+
+
+def rect(s, k):
+    x, y, w, h = s
+    x0, y0 = int(x // k), int(y // k)
+    return x0, y0, max(x0 + 1, int(math.ceil((x + w) / k))), max(y0 + 1, int(math.ceil((y + h) / k)))
+
+
+rects = [rect(s, scale) for s in head['slots']]
+pad = max(1, 4 // scale)
+
+
+def grow(img, r, c, p):
+    x0, y0, x1, y1 = r
+    img[y0 - p:y1 + p, x0 - p:x1 + p] = np.pad(c, ((p, p), (p, p)) + ((0, 0),) * (c.ndim - 2), mode='edge')
+
+
+def despeckle2(a, k=2.5):
+    lum = a @ Y
+    cap = np.percentile(lum, 95) * 1.5 + 0.01
+    mean = nd.uniform_filter(np.minimum(lum, cap), 7, mode='nearest')
+    return a * np.minimum(1, (mean * k + 0.01) / np.maximum(lum, 1e-6))[..., None]
+
+
+lp = max(1, 4 // (scale * HALF))
+lrects = [rect(s, scale * HALF) for s in head['slots']]
+
+
+def along(c, sigma):
+    h, w = c.shape[:2]
+    if min(h, w) * 6 < max(h, w) and min(h, w) < 24:
+        k = (sigma * 4, sigma) if h > w else (sigma, sigma * 4)
+        return nd.gaussian_filter(c, k + ((0,) if c.ndim == 3 else ()), mode='nearest')
+    return soften(c, sigma)
+
+
+def lowpass(img, sigma):
+    fill_ = np.zeros((M, M, 3), 'f4')
+    cov = np.zeros((M, M), bool)
+    for r in lrects:
+        x0, y0, x1, y1 = r
+        c = img[y0:y1, x0:x1, :3]
+        m = (img[y0:y1, x0:x1, 3] > 0.5) & ((c @ Y) > 1e-5)
+        if not m.any():
+            continue
         c = spread(c, m)
-        if min(c.shape[:2]) >= 8:
-            c = despeckle(c)
-            dark = float(np.clip(1 - (c @ Y).mean() / 0.25, 0, 1))
-            c = soften(c, 0.8 + 1.4 * dark)
-        else:
-            c = nd.uniform_filter(c, (min(5, c.shape[0]), min(5, c.shape[1]), 1), mode='nearest')
-    else:
-        c = np.full_like(c, 0.05)
-    filled[y0 - pad:y1 + pad, x0 - pad:x1 + pad] = np.pad(c, ((pad, pad), (pad, pad), (0, 0)), mode='edge')
+        c = along(despeckle2(c), sigma) if min(c.shape[:2]) >= 3 else c
+        grow(fill_, r, c, lp)
+        cov[y0 - lp:y1 + lp, x0 - lp:x1 + lp] = True
+    fill_ = spread(fill_, cov)
+    clean = oidn(fill_)
+    for r in lrects:
+        x0, y0, x1, y1 = r
+        c = clean[y0:y1, x0:x1] if min(y1 - y0, x1 - x0) >= 6 else fill_[y0:y1, x0:x1]
+        grow(clean, r, along(c, sigma), lp)
+    return nd.uniform_filter(np.repeat(np.repeat(clean, HALF, 0), HALF, 1), (3, 3, 1))
+
+
+I = lowpass(ind, 1.0)
+del ind
+S = lowpass(day, 0.8)
+del day
+
+D = np.zeros((N, N, 3), 'f4')
+A = np.ones((N, N), 'f4')
+cover = np.zeros((N, N), bool)
+valid = np.zeros((N, N), bool)
+seen = np.zeros((N, N), bool)
+owner = np.full((N, N), -1, 'i2')
+for r, zi in zip(rects, rooms):
+    x0, y0, x1, y1 = r
+    c = raw[y0:y1, x0:x1, :3]
+    o = ao[y0:y1, x0:x1]
+    m = raw[y0:y1, x0:x1, 3] > 0.5
+    owner[y0 - pad:y1 + pad, x0 - pad:x1 + pad] = zi
+    seen[y0:y1, x0:x1] = m
+    if not m.any():
+        continue
+    good = m & (o > 0.02)
+    if good.sum() < max(1, m.sum() * 0.05):
+        good = m
+    valid[y0:y1, x0:x1] = good
+    c = spread(c, good)
+    o = spread(o, good)
+    if min(c.shape[:2]) >= 4:
+        c = along(c, 0.8 if not args.draft else 1.0)
+        o = along(o, 0.9 if not args.draft else 1.0)
+    grow(D, r, c, pad)
+    grow(A, r, o, pad)
     cover[y0 - pad:y1 + pad, x0 - pad:x1 + pad] = True
-filled = spread(filled, cover)
-clean = oidn(filled)
-light = clean.copy()
-for x0, y0, x1, y1 in rects:
-    c = clean[y0:y1, x0:x1]
-    f = filled[y0:y1, x0:x1]
-    if min(c.shape[:2]) < 8:
-        c = f
-    else:
-        near = soften(f, 3.0)
-        c = np.clip(c, near * 0.6, near * 1.6 + 1e-3)
-        dark = float(np.clip(1 - (f @ Y).mean() / 0.25, 0, 1))
-        c = soften(c * (1 - 0.5 * dark) + near * 0.5 * dark, 0.7 + dark)
-    light[y0 - pad:y1 + pad, x0 - pad:x1 + pad] = np.pad(c, ((pad, pad), (pad, pad), (0, 0)), mode='edge')
+del raw, ao
+
+light = np.zeros((N, N, 3), 'f4')
+mixes = np.ones((nzones, 3), 'f4')
+wl = np.zeros((N, N), 'f4'); wd = np.zeros((N, N), 'f4'); wi = np.zeros((N, N), 'f4')
+for zi in range(nzones):
+    m = (owner == zi) & valid
+    if not m.any():
+        continue
+    t = TARGET * head['moods'][zi]
+    l90 = float(np.percentile(D[m] @ Y, 92))
+    d90 = float(np.percentile(S[m] @ Y, 92))
+    imed = float(np.median(I[m] @ Y))
+    mixes[zi] = [np.clip(t * 3.6 / max(l90, 1e-4), 0.2, 8), np.clip(t * 1.7 / max(d90, 1e-4), 0.2, 3), np.clip(t * 0.5 / max(imed, 1e-4), 0.2, 4)]
+    wl[owner == zi], wd[owner == zi], wi[owner == zi] = mixes[zi]
+    say('room', head['zones'][zi]['name'], 'lamp/day/bounce', mixes[zi].round(2).tolist())
+inside_px = owner >= 0
+occ_in = 0.2 + 0.8 * np.clip(A, 0, 1) ** 1.4
+occ_out = 0.3 + 0.7 * np.clip(A / 0.85, 0, 1) ** 1.6
+for ch in range(3):
+    li = D[..., ch] * wl * (0.5 + 0.5 * occ_in) + (S[..., ch] * wd + I[..., ch] * wi) * occ_in
+    lo = (D[..., ch] + S[..., ch] + I[..., ch]) * occ_out
+    light[..., ch] = np.where(inside_px, li, lo)
+del li, lo, occ_in, occ_out, D, I, S, wl, wd, wi
+
+gains = np.ones(nzones, 'f4')
+lum_all = light @ Y
+
+
+def tone(v, zi):
+    v = v * gains[zi]
+    l = np.maximum(v @ Y, 1e-5)
+    t = TARGET * head['moods'][zi]
+    l2 = t * (l / t) ** 1.1
+    l2 = l2 / (1 + (l2 / 1.2) ** 2) ** 0.5
+    l2 = np.sqrt(l2 ** 2 + 0.025 ** 2)
+    return v * (l2 / l)[..., None]
+
+
+boxes = nd.find_objects(owner.astype('i4') + 1, nzones)
+for zi in range(nzones):
+    sl = boxes[zi]
+    if sl is None:
+        continue
+    m = (owner[sl] == zi) & valid[sl]
+    if not m.any():
+        continue
+    med = float(np.median(lum_all[sl][m]))
+    gains[zi] = np.clip((TARGET * head['moods'][zi] / max(med, 1e-4)) ** 0.7, 0.6, 1.6)
+
+for r, zi in zip(rects, rooms):
+    x0, y0, x1, y1 = r
+    c = light[y0:y1, x0:x1]
+    if zi >= 0:
+        c = tone(c, zi)
+    if min(c.shape[:2]) >= 6:
+        c = soften(c, 0.6)
+    grow(light, r, c, pad)
+del lum_all
+idx = nd.distance_transform_edt(~cover, return_distances=False, return_indices=True)
+light = light[idx[0], idx[1]]
+del idx
+say('atlas composed')
 
 GN = 512 if args.draft else 1024
 gq = np.array([[-G, 0.03, G], [G, 0.03, G], [G, 0.03, -G], [-G, 0.03, -G]], 'f4')
 guv = np.array([[0, 1], [1, 1], [1, 0], [0, 0]], 'f4')
 gob, gimg = receiver('groundlight', gq, np.array([[0, 1, 2], [0, 2, 3]]), guv, GN, GN)
-gl = capture(gob, gimg, max(16, samples // 2))[..., :3]
+gl = capture(gob, gimg, 16 if args.draft else 32)[..., :3]
+world.light_settings.distance = 3.0
+gao = run(gob, gimg, 16 if args.draft else 24, [], 'AO')[..., 0].copy()
 bpy.data.objects.remove(gob)
 xs = (np.arange(GN) + 0.5) / GN * 2 * G - G
 X, Z = np.meshgrid(xs, xs)
@@ -366,36 +577,11 @@ under = np.zeros((GN, GN), bool)
 for b in head['blockers']:
     if b[1] < 0.2 and b[4] > 0.2:
         under |= (X > b[0] - 0.05) & (X < b[3] + 0.05) & (Z > b[2] - 0.05) & (Z < b[5] + 0.05)
-glum = gl @ Y
-ok = ~under & (glum > 0.02)
+ok = ~under & ((gl @ Y) > 0.02)
 gl = oidn(soften(despeckle(spread(gl, ok)), 0.8))
+gao = soften(spread(gao, ~under), 1.0)
+gl = gl * (0.45 + 0.55 * np.clip(gao, 0, 1) ** 1.3)[..., None]
 say('ground baked, mean', gl.mean((0, 1)))
-
-step = 3.0 if args.draft else 1.5
-origin = np.array([-72.0, 0.6, -72.0])
-spacing = np.array([step, 1.15, step])
-counts = np.array([int(144 / step) + 1, 7, int(144 / step) + 1])
-nx, ny, nz = counts
-kk, jj, ii = np.meshgrid(np.arange(nz), np.arange(ny), np.arange(nx), indexing='ij')
-cent = origin + np.stack([ii, jj, kk], -1).reshape(-1, 3) * spacing
-zone = np.full(len(cent), -1)
-zones = np.array([z['box'] for z in head['zones']])
-for zi, z in enumerate(zones):
-    zone[((cent > z[:3]) & (cent < z[3:])).all(1)] = zi
-inside = np.zeros(len(cent), bool)
-for b in head['blockers']:
-    inside |= ((cent > np.array(b[:3]) - 0.08) & (cent < np.array(b[3:]) + 0.08)).all(1)
-six = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)], float)
-todo = np.where(~inside)[0]
-ps = 8 if args.draft else 32
-props.hide_render = True
-vals = np.zeros((len(cent), 6, 3), 'f4')
-vals[todo] = points(np.repeat(cent[todo], 6, 0), np.tile(six, (len(todo), 1)), ps, 2).reshape(-1, 6, 3)
-props.hide_render = False
-say('probes baked', len(todo))
-bad = inside | (vals.max((1, 2)) < 1e-4)
-
-
 def fill(vol, ok):
     vol = vol.copy(); ok = ok.copy()
     if not ok.any():
@@ -413,68 +599,195 @@ def fill(vol, ok):
     return flat.reshape(vol.shape)
 
 
+six = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)], float)
+zones = np.array([z['box'] for z in head['zones']])
+blockers = np.array(head['blockers'])
+
+
+def within(p, boxes, m):
+    hit = np.zeros(len(p), bool)
+    for b in boxes:
+        hit |= ((p > np.asarray(b[:3]) - m) & (p < np.asarray(b[3:]) + m)).all(1)
+    return hit
+
+
+def grid(origin, spacing, counts):
+    kk, jj, ii = np.meshgrid(np.arange(counts[2]), np.arange(counts[1]), np.arange(counts[0]), indexing='ij')
+    return np.asarray(origin) + np.stack([ii, jj, kk], -1).reshape(-1, 3) * np.asarray(spacing)
+
+
+def sample(p, ps):
+    if not len(p):
+        return np.zeros((0, 6, 3), 'f4')
+    return points(np.repeat(p, 6, 0), np.tile(six, (len(p), 1)), ps, 2).reshape(-1, 6, 3)
+
+
+step = 3.0 if args.draft else 1.5
+origin = np.array([-72.0, 0.6, -72.0])
+spacing = np.array([step, 1.15, step])
+counts = np.array([int(144 / step) + 1, 7, int(144 / step) + 1])
+nx, ny, nz = counts
+cent = grid(origin, spacing, counts)
+blds = np.array([b['box'] for b in head['buildings']])
+out_in = within(cent, blds, 0.1) | within(cent, blockers, 0.08)
+todo = np.where(~out_in)[0]
+ps = 6 if args.draft else 16
+props.hide_render = True
+vals = np.zeros((len(cent), 6, 3), 'f4')
+vals[todo] = sample(cent[todo], ps)
+props.hide_render = False
+bad = out_in | (vals.max((1, 2)) < 1e-4)
 shape = (nz, ny, nx)
-vol = vals.reshape(*shape, 6, 3)
-zv = zone.reshape(shape)
-bv = bad.reshape(shape)
-outdoor = fill(vol, (zv < 0) & ~bv)
-sm = nd.uniform_filter(outdoor, (3, 1, 3, 1, 1), mode='nearest')
-outdoor = outdoor * 0.5 + sm * 0.5
-indoor = np.zeros_like(vol)
-have = np.zeros(shape, bool)
-for zi in range(len(zones)):
-    inz = zv == zi
-    if not inz.any():
-        say('zone without probes', head['zones'][zi]['name'])
-        continue
-    idx = np.argwhere(inz)
-    lo, hi = idx.min(0), idx.max(0) + 1
-    sl = tuple(slice(a, b) for a, b in zip(lo, hi))
-    good = (zv[sl] == zi) & ~bv[sl]
-    if not good.any():
-        good = zv[sl] == zi
-    sub = fill(vol[sl], good)
-    sub = sub * 0.6 + nd.uniform_filter(sub, (3, 1, 3, 1, 1), mode='nearest') * 0.4
-    indoor[sl][inz[sl]] = sub[inz[sl]]
-    have[sl] |= inz[sl]
-idx = nd.distance_transform_edt(~have, return_distances=False, return_indices=True)
-indoor = indoor[idx[0], idx[1], idx[2]]
+outdoor = fill(vals.reshape(*shape, 6, 3), ~bad.reshape(shape))
+outdoor = outdoor * 0.6 + nd.uniform_filter(outdoor, (3, 1, 3, 1, 1), mode='nearest') * 0.4
+say('outdoor probes baked', len(todo))
+
+allv = np.concatenate([pos, cpos])
+allt = np.concatenate([tri, ctri + len(pos)])
+bvh = BVHTree.FromPolygons(allv.tolist(), allt.tolist())
+rays = [Vector(v) for v in six.tolist()] + [Vector((a, b, c)).normalized() for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)]
 
 
-def sh(v):
-    Pp, M = v[..., 0::2, :], v[..., 1::2, :]
-    mean = ((Pp + M) / 2).mean(-2)
-    d = (Pp - M) / 2
-    return np.concatenate([mean, d[..., 0, :], d[..., 1, :], d[..., 2, :]], -1)
+def buried(p):
+    back = near = 0
+    q = Vector(p.tolist())
+    for r in rays:
+        loc, n, _, dist = bvh.ray_cast(q, r, 6.0)
+        if loc is None:
+            continue
+        if n.dot(r) > 0.1:
+            back += 1
+        if dist < 0.12:
+            near += 1
+    return back >= 4 or near >= 3
 
 
-both = np.concatenate([sh(outdoor), sh(indoor)], 0)
-pscale = float(np.percentile(both[..., :3].max(-1), 99.9)) * 1.1
-enc = np.empty_like(both)
-enc[..., :3] = np.clip(both[..., :3] / pscale, 0, 1) ** (1 / POWER)
-rel = both[..., 3:] / np.maximum(np.tile(both[..., :3], 3), 1e-5)
-enc[..., 3:] = np.clip(rel, -1, 1) * 0.5 + 0.5
-packed = np.concatenate([enc[..., 0:4], enc[..., 4:8], enc[..., 8:12]], 0)
+fine = 1.2 if args.draft else 0.75
+furn = np.array(head['furniture']).reshape(-1, 6)
+cells = []
+for zi, z in enumerate(zones):
+    size = z[3:] - z[:3]
+    lo = z[:3] + [0.35, 0.3, 0.35]
+    hi = z[3:] - [0.35, 0.45, 0.35]
+    n = np.maximum(2, np.round((hi - lo) / [fine, fine * 1.05, fine]).astype(int) + 1)
+    n[1] = min(n[1], 6)
+    sp = (hi - lo) / (n - 1)
+    p = grid(lo, sp, n)
+    mine = furn[((furn[:, :3] < z[3:]) & (furn[:, 3:] > z[:3])).all(1)] if len(furn) else furn
+    rej = within(p, blockers[((blockers[:, :3] < z[3:]) & (blockers[:, 3:] > z[:3])).all(1)], 0.05)
+    rej |= within(p, mine, -0.05)
+    for k in np.where(~rej)[0]:
+        rej[k] = buried(p[k])
+    cells.append({'o': lo, 's': sp, 'n': n, 'p': p, 'rej': rej})
+ips = 12 if args.draft else 24
+for group, k in ((lamps, 0), (skyfill, 1)):
+    for o in group:
+        if o['room'] >= 0:
+            o.data.energy *= float(mixes[o['room']][k])
+allp = np.concatenate([c['p'][~c['rej']] for c in cells])
+got = sample(allp, ips)
+say('indoor probes baked', len(allp))
+
+W = int(nx)
+x = row = depth = 0
+for c in sorted(cells, key=lambda c: -c['n'][2]):
+    if x + c['n'][0] > W:
+        depth += row; x = row = 0
+    c['at'] = [x, 0, int(nz) + depth]
+    x += int(c['n'][0]); row = max(row, int(c['n'][2]))
+depth += row
+vol = np.zeros((int(nz) + depth, int(ny), W, 6, 3), 'f4')
+vol[:nz] = outdoor
+
+
+def sharpen(v):
+    l = v @ Y
+    mean = l.mean(-1, keepdims=True)
+    P, Mi = l[..., 0::2], l[..., 1::2]
+    d = P - Mi
+    s = np.linalg.norm(d, axis=-1, keepdims=True)
+    key = d / np.maximum(s, 1e-6)
+    strength = np.clip(s / np.maximum(mean * 2, 1e-5), 0, 1)
+    face = np.einsum('...k,fk->...f', key, six)
+    want = 0.35 + 1.5 * np.clip(face * 0.6 + 0.4, 0, 1) ** 1.5
+    have = np.maximum(l, 1e-5) / np.maximum(mean, 1e-5)
+    mixk = 0.5 * np.maximum(strength, 0.4)
+    goal = have * (1 - mixk) + want * mixk
+    goal = np.maximum(goal, 0.3)
+    goal = goal / goal.mean(-1, keepdims=True)
+    return v * (goal / have)[..., None]
+
+
+off = 0
+report = []
+lum_all = light @ Y
+for zi, c in enumerate(cells):
+    n = int((~c['rej']).sum())
+    v = np.zeros((len(c['p']), 6, 3), 'f4')
+    v[~c['rej']] = got[off:off + n]
+    off += n
+    good = ~c['rej'] & (v.max((1, 2)) > 1e-4)
+    if good.sum() < 4:
+        raise RuntimeError(f'room {head["zones"][zi]["name"]} has no valid probes')
+    sh3 = (int(c['n'][2]), int(c['n'][1]), int(c['n'][0]))
+    sub = fill(v.reshape(*sh3, 6, 3), good.reshape(sh3))
+    sub = sub * 0.7 + nd.uniform_filter(sub, (3, 1, 3, 1, 1), mode='nearest') * 0.3
+    pm = float(np.median(v[good].mean(1) @ Y))
+    sub = sub * (TARGET * head['moods'][zi] * 1.15 / max(pm * gains[zi], 1e-4))
+    sub = sharpen(tone(sub, zi))
+    ax, ay, az = c['at']
+    vol[az:az + sh3[0], :sh3[1], ax:ax + sh3[2]] = sub
+    vol[az:az + sh3[0], sh3[1]:, ax:ax + sh3[2]] = sub[:, -1:]
+    c['v'] = sub[good.reshape(sh3)]
+    z = zones[zi]
+    mid = (z[:3] + z[3:]) / 2
+    bname = next((b['name'] for b in head['buildings'] if b['box'][0] < mid[0] < b['box'][3] and b['box'][2] < mid[2] < b['box'][5]), '')
+    m = (owner == zi) & valid
+    L_ = lum_all[m]
+    report.append({
+        'name': head['zones'][zi]['name'], 'building': bname,
+        'origin': [round(float(q), 4) for q in c['o']], 'spacing': [round(float(q), 5) for q in c['s']],
+        'counts': [int(q) for q in c['n']], 'at': c['at'],
+        'probes': int(good.sum()), 'rejected': int((~good).sum()),
+        'texels': int(m.sum()), 'coverage': round(float(m.sum() / max(1, ((owner == zi) & seen).sum())), 3),
+        'occlusion': round(float(A[m].mean()), 3) if m.any() else 0,
+        'p10': round(float(np.percentile(L_, 10)), 4), 'median': round(float(np.median(L_)), 4), 'p90': round(float(np.percentile(L_, 90)), 4),
+        'gain': round(float(gains[zi]), 2),
+        'lamps': sum(1 for l in head['lamps'] if l['room'] == zi), 'windows': sum(1 for p in head['portals'] if p['room'] == zi),
+    })
+    r = report[-1]
+    say('cover', r['name'], {k: r[k] for k in ('probes', 'rejected', 'texels', 'coverage', 'occlusion', 'p10', 'median', 'p90', 'lamps', 'windows')})
+
+pscale = float(np.percentile(vol.max((-1, -2)), 99.8)) * 1.1
+enc = np.clip(vol / pscale, 0, 1) ** (1 / POWER)
+packed = np.concatenate([enc[..., k, :] for k in range(6)], 0)
 (OUT / 'probes.bin').write_bytes(zlib.compress(np.round(packed * 255).astype('u1').tobytes(), 9))
 
-peak = max(np.percentile(light[valid_all].max(-1), 99.7), np.percentile(gl.max(-1), 99.7))
+peak = max(np.percentile(light[valid].max(-1), 99.8), np.percentile(gl.max(-1), 99.7))
 rng_ = float(math.ceil(peak * 10) / 10)
 
 
 def save(a, name):
     code = np.clip(a / rng_, 0, 1) ** (1 / POWER)
-    Image.fromarray(np.round(code * 255).astype('u1')).save(OUT / name, quality=94, method=5)
+    Image.fromarray(np.round(code * 255).astype('u1')).save(OUT / name, quality=92, method=4)
 
 
 save(light, 'light.webp')
 save(gl, 'groundlight.webp')
-inl = (vals[(zone >= 0) & ~bad].mean(1) @ Y)
-outl = (vals[(zone < 0) & ~bad].mean(1) @ Y)
-stats = {'atlasMedian': float(np.median(light[valid_all] @ Y)), 'atlasP95': float(np.percentile(light[valid_all] @ Y, 95)),
-         'coverage': float(valid_all.mean()), 'groundMedian': float(np.median(gl @ Y)),
+invals = np.concatenate([c['v'] for c in cells])
+inl = invals.mean(1) @ Y
+fl = invals @ Y
+ratio = (fl.max(1) / np.maximum(fl.min(1), 1e-4))
+outl = (vals[~bad].mean(1) @ Y)
+stats = {'atlasMedian': float(np.median(lum_all[valid])), 'atlasP95': float(np.percentile(lum_all[valid], 95)),
+         'coverage': float(valid.mean()), 'groundMedian': float(np.median(gl @ Y)),
          'indoorMedian': float(np.median(inl)), 'indoorP90': float(np.percentile(inl, 90)), 'outdoorMedian': float(np.median(outl)),
-         'probes': int(len(todo)), 'texelsPerMetre': head['density'] / scale}
+         'indoorContrast': float(np.median(ratio)), 'indoorProbes': int(len(invals)),
+         'probes': int(len(todo) + len(invals)), 'texelsPerMetre': head['density'] / scale,
+         'outdoorTexelsPerMetre': head['outdoor'] / scale, 'directSamples': dsamples, 'lampSamples': lsamples, 'aoSamples': aosamples,
+         'indoorSpacing': fine}
 json.dump({'stamp': head['stamp'], 'range': rng_, 'power': POWER, 'origin': origin.tolist(), 'spacing': spacing.tolist(),
-           'counts': counts.tolist(), 'scale': pscale, 'open': float(probe_test[0] @ Y), 'samples': samples, 'probeSamples': ps * 4,
+           'counts': counts.tolist(), 'volume': [W, int(ny), int(vol.shape[0])], 'rooms': report,
+           'scale': pscale, 'open': float(probe_test[0] @ Y), 'samples': samples, 'probeSamples': ips * 4,
            'seconds': round(time.time() - T0), 'stats': {k: round(v, 4) for k, v in stats.items()}}, open(OUT / 'light.json', 'w'), indent=1)
 say(json.dumps(stats), 'range', rng_)

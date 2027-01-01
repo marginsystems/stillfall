@@ -113,6 +113,26 @@ export interface SceneInfo {
   shots: Shot[]
 }
 
+export interface RoomLight {
+  name: string
+  building: string
+  origin: Vec3
+  spacing: Vec3
+  counts: Vec3
+  at: Vec3
+  probes: number
+  rejected: number
+  texels: number
+  coverage: number
+  occlusion: number
+  p10: number
+  median: number
+  p90: number
+  gain: number
+  lamps: number
+  windows: number
+}
+
 export interface LightInfo {
   stamp: string
   range: number
@@ -120,6 +140,8 @@ export interface LightInfo {
   origin: Vec3
   spacing: Vec3
   counts: Vec3
+  volume: Vec3
+  rooms: RoomLight[]
   scale: number
   open: number
   samples: number

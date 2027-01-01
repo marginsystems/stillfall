@@ -77,19 +77,19 @@ export const GRIPS: Record<HeldId, Takes> = {
   },
   pistol: {
     right: {
-      gun: { pose: 'pistol', at: [0.0005, -0.0307, 0.0072], turn: [-8.1, 11, -7.8], trigger: [0, -0.019, -0.0422] },
+      gun: { pose: 'pistol', at: [0.0035, -0.0307, 0.0072], turn: [-8.1, 11, -7.8], trigger: [0, -0.0147, -0.043] },
     },
     left: {
       gun: {
         pose: 'support',
-        at: [0.01, -0.026, 0.008],
+        at: [0.006, -0.02, -0.004],
         turn: [-0.5, -4, -1.5],
         solid: ['body', 'hand'],
-        thumb: [-0.026, -0.016, -0.04],
+        thumb: [-0.025, -0.01, -0.07],
       },
       mag: {
         pose: 'foreend',
-        at: [-0.0218, -0.0833, 0.026],
+        at: [-0.0228, -0.0833, 0.01],
         turn: [-5.4, 22, 3],
         tuck: [0.49, -0.23, -0.23, -0.52],
         on: 'mag',
@@ -98,7 +98,7 @@ export const GRIPS: Record<HeldId, Takes> = {
       },
       rack: {
         pose: 'bolt',
-        at: [-0.014, 0.024, 0.009],
+        at: [-0.021, 0.038, 0],
         turn: [-109, -73, -114],
         on: 'bolt',
         solid: ['bolt'],

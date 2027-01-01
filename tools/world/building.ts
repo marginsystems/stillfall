@@ -84,6 +84,7 @@ export interface Shell {
   roofGaps?: Partial<Record<Face, [number, number][]>>
   pitch?: number
   roofLook?: Look
+  eave?: number
 }
 
 export interface Built {
@@ -330,7 +331,7 @@ export function build(site: Site, sh: Shell): Built {
         for (const sp of mine) {
           g.with({ mode: 'map', density: 1, room: sp.zone, grime: 0.6 }, () => {
             for (const r of minus(sp.rect, s.well)) up(site, sp.floor, r, y0 + (k === 0 ? 0.004 : 0))
-            g.with({ grime: 0.2, density: 0.8 }, () => {
+            g.with({ grime: 0.2, density: 0.9 }, () => {
               for (const r of minus(sp.rect, next?.well)) down(site, st.ceiling, r, y0 + s.h)
             })
           })
@@ -340,7 +341,7 @@ export function build(site: Site, sh: Shell): Built {
             const wide = x1 - x0 > z1 - z0
             const span = wide ? x1 - x0 : z1 - z0
             const n = Math.floor(span / 3)
-            g.with({ mode: 'probe', cast: false, room: sp.zone, grime: 0.2 }, () => {
+            g.with({ mode: 'probe', cast: true, room: sp.zone, grime: 0.2 }, () => {
               for (let i = 1; i < n + 1 && n > 0; i++) {
                 const c = (wide ? x0 : z0) + (span * i) / (n + 1)
                 const r: Rect = wide ? [c - 0.12, z0, c + 0.12, z1] : [x0, c - 0.12, x1, c + 0.12]
@@ -371,7 +372,7 @@ export function build(site: Site, sh: Shell): Built {
       for (const r of minus(outer, next?.well)) site.solid([r[0], ys, r[1]], [r[2], ys + SLAB, r[3]], 'concrete')
       if (next?.well) {
         const [x0, z0, x1, z1] = next.well
-        g.with({ mode: 'probe', cast: false, room: first, base: y0 }, () => {
+        g.with({ mode: 'probe', cast: true, room: first, base: y0 }, () => {
           g.face(st.reveal, [x0, ys, z0], [x1 - x0, 0, 0], [0, SLAB, 0])
           g.face(st.reveal, [x1, ys, z1], [x0 - x1, 0, 0], [0, SLAB, 0])
           g.face(st.reveal, [x0, ys, z1], [0, 0, z0 - z1], [0, SLAB, 0])
@@ -380,16 +381,9 @@ export function build(site: Site, sh: Shell): Built {
       }
       for (const face of FACES)
         side(face, ys, (length) => {
-          g.with({ mode: 'map', density: 0.5, base: 0, grime: 0.3 }, () =>
+          g.with({ mode: 'map', density: 0.3, base: 0, grime: 0.3 }, () =>
             g.face(st.outer[st.outer.length - 1].look, [0, 0, 0], [length, 0, 0], [0, SLAB, 0]),
           )
-          g.with({ mode: 'probe', cast: false, base: 0 }, () => {
-            const big = next ? 0.06 : 0.16
-            g.soft(st.trim, [-big, next ? 0.05 : -0.05, -0.02], [length + big, SLAB - (next ? 0.05 : 0), big], 0.02, [
-              'nz',
-            ])
-            if (!next) g.soft(st.trim, [-0.08, -0.16, -0.02], [length + 0.08, -0.05, 0.08], 0.015, ['nz'])
-          })
         })
     })
     roof(site, sh, top, side)
@@ -410,7 +404,7 @@ function roof(
   const wallLook = st.outer[st.outer.length - 1].look
   if (sh.roof === 'flat' || sh.roof === 'deck') {
     const ph = sh.parapet ?? (sh.roof === 'deck' ? 1.05 : 0.6)
-    g.with({ mode: 'map', density: sh.roof === 'deck' ? 0.6 : 0.3, base: top, grime: 0.5 }, () =>
+    g.with({ mode: 'map', density: sh.roof === 'deck' ? 0.4 : 0.15, base: top, grime: 0.5 }, () =>
       up(site, sh.roofLook ?? L.tar, [-w + 0.25, -d + 0.25, w - 0.25, d - 0.25], top),
     )
     for (const face of FACES)
@@ -424,11 +418,11 @@ function roof(
         }))
         const trimEnds = face === 'e' || face === 'w' ? 0.25 : 0
         for (const [a, b] of spans(length, cuts, 0, 1, trimEnds, length - trimEnds)) {
-          g.with({ mode: 'map', density: 0.5, base: top, grime: 0.5 }, () =>
+          g.with({ mode: 'map', density: 0.35, base: top, grime: 0.5 }, () =>
             g.box(wallLook, [a, 0, -0.25], [b, ph, 0], ['ny', 'py']),
           )
-          g.with({ mode: 'probe', cast: false, base: top }, () =>
-            g.soft(st.trim, [a - 0.04, ph, -0.3], [b + 0.04, ph + 0.08, 0.05], 0.015),
+          g.with({ mode: 'probe', cast: true, base: top }, () =>
+            g.soft(st.trim, [a - 0.04, ph, -0.32], [b + 0.04, ph + 0.1, 0.1], 0.015),
           )
           site.solid([a, 0, -0.25], [b, ph + 0.08, 0], wallLook.surface)
         }
@@ -440,10 +434,12 @@ function roof(
   const half = ridgeX ? d : w
   const long = ridgeX ? w : d
   const rise = sh.pitch ?? half * 0.4
-  const over = 0.45
+  const over = sh.eave ?? 1.1
+  const verge = over * 0.8
   g.at([0, top, 0], ridgeX ? 0 : Math.PI / 2, () => {
     const shed = sh.roof === 'shed'
     const yAt = (z: number): number => (shed ? (rise * (half - z)) / (2 * half) : rise * (1 - Math.abs(z) / half))
+    const L2 = long + verge
     const slopes: [number, number][] = shed
       ? [[half + over, -half - over]]
       : [
@@ -451,31 +447,46 @@ function roof(
           [0, -half - over],
         ]
     for (const [za, zb] of slopes) {
-      const A: V = [-long - over, yAt(za), za]
-      const du: V = [2 * (long + over), 0, 0]
+      const A: V = [-L2, yAt(za), za]
+      const du: V = [2 * L2, 0, 0]
       const dv: V = [0, yAt(zb) - yAt(za), zb - za]
-      g.with({ mode: 'map', density: 0.35, base: top, grime: 0.4 }, () => g.face(cover, A, du, dv))
+      g.with({ mode: 'map', density: 0.18, base: top, grime: 0.4 }, () => g.face(cover, A, du, dv))
+      g.with({ mode: 'map', density: 0.25, base: top, grime: 0.3 }, () =>
+        g.face(L.planks, [A[0] + du[0], A[1] - 0.1, A[2]], [-du[0], 0, 0], dv),
+      )
       g.with({ mode: 'probe', cast: true, base: top }, () => {
-        g.face(L.planks, [A[0] + du[0], A[1] - 0.1, A[2]], [-du[0], 0, 0], dv)
-        for (const x of [-long - over, long + over])
-          g.beam(L.woodDark, [x, yAt(za) - 0.06, za], [x, yAt(zb) - 0.06, zb], 0.06, 0.18)
+        for (const x of [-L2, L2]) g.beam(L.woodDark, [x, yAt(za) - 0.1, za], [x, yAt(zb) - 0.1, zb], 0.08, 0.28)
+        const n = Math.round((2 * long) / 0.9)
+        for (const z of [za, zb]) {
+          if (Math.abs(z) < half) continue
+          const inner = Math.sign(z) * (half - 0.05)
+          for (let i = 0; i <= n; i++) {
+            const x = -long + 0.2 + ((2 * long - 0.4) * i) / n
+            g.beam(L.woodDark, [x, yAt(inner) - 0.17, inner], [x, yAt(z) - 0.17, z], 0.08, 0.16)
+          }
+        }
+        for (const s of [-1, 1])
+          for (const k of [0.3, 0.75]) {
+            const z = za + (zb - za) * k
+            g.beam(L.woodDark, [s * long, yAt(z) - 0.2, z], [s * L2, yAt(z) - 0.2, z], 0.12, 0.2)
+          }
       })
     }
-    g.with({ mode: 'probe', cast: false, base: top }, () => {
+    g.with({ mode: 'probe', cast: true, base: top }, () => {
       for (const z of [half + over, -half - over]) {
-        g.box(L.woodDark, [-long - over, yAt(z) - 0.18, z - 0.03], [long + over, yAt(z) + 0.01, z + 0.03])
+        g.box(L.woodDark, [-L2, yAt(z) - 0.26, z - 0.04], [L2, yAt(z) + 0.02, z + 0.04])
         g.cyl(
           L.steel,
-          [-long - over, yAt(z) - 0.08, z + Math.sign(z) * 0.1],
-          [long + over, yAt(z) - 0.08, z + Math.sign(z) * 0.1],
+          [-L2, yAt(z) - 0.08, z + Math.sign(z) * 0.1],
+          [L2, yAt(z) - 0.08, z + Math.sign(z) * 0.1],
           0.07,
           0.07,
           8,
         )
       }
-      if (!shed) g.cyl(cover, [-long - over, rise + 0.02, 0], [long + over, rise + 0.02, 0], 0.12, 0.12, 8)
+      if (!shed) g.cyl(cover, [-L2, rise + 0.02, 0], [L2, rise + 0.02, 0], 0.12, 0.12, 8)
     })
-    g.with({ mode: 'map', density: 0.5, base: 0, grime: 0.5 }, () => {
+    g.with({ mode: 'map', density: 0.4, base: 0, grime: 0.5 }, () => {
       const prof: [number, number][] = shed
         ? [
             [-half, 0],

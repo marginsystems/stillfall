@@ -38,6 +38,8 @@ LIMITS = {
     'tail': dict(onset=2.0, rise=9, tone=0.6),
     'loop': dict(onset=9, rise=99, tone=0.75),
     'multi': dict(onset=1.5, rise=9, tone=0.8),
+    'strike': dict(onset=0.8, rise=0.6, tone=0.95, clip=2.0),
+    'swell': dict(onset=1.5, rise=9, tone=0.95, clip=2.0),
 }
 
 
@@ -81,7 +83,7 @@ def judge(name, m):
     why = []
     if m['peak'] < -24 or m['rms'] < -45:
         why.append('silent')
-    if m['clip'] > 0.6:
+    if m['clip'] > lim.get('clip', 0.6):
         why.append('clipped')
     if m['onset'] > lim['onset']:
         why.append('late onset')
@@ -101,7 +103,13 @@ def judge(name, m):
         why.append('too bright')
     if name.startswith(('explode', 'sniper_body', 'pierce')) and m['cent'] > 4000:
         why.append('too thin')
-    if kind == 'hit' and m['end'] - m['onset'] < 0.02:
+    if name.startswith(('crisp', 'whoosh', 'hammer_b', 'blade_b')) and m['cent'] < 250:
+        why.append('too dull')
+    if kind in ('strike', 'swell') and m['cent'] > 7500:
+        why.append('too bright')
+    if name.startswith(('braam', 'cannon')) and m['rise'] > 0.5:
+        why.append('slow attack')
+    if kind in ('hit', 'strike') and m['end'] - m['onset'] < 0.02:
         why.append('too short')
     return why
 

@@ -307,6 +307,7 @@ const hits = (a: Box, b: Box, m = 0): boolean =>
 class Dresser {
   site: Site
   taken: Box[] = []
+  isles: Box[] = []
   constructor(site: Site) {
     this.site = site
   }
@@ -345,7 +346,7 @@ class Dresser {
         const cw = c === '#papers' ? 0.6 : 0.4
         if (x + cw > end) break
         const at: V = [x + cw / 2, y, z]
-        s.g.with({ mode: 'probe', cast: false, grime: 0 }, () => {
+        s.g.with({ mode: 'probe', cast: true, grime: 0 }, () => {
           if (c === '#stack') stack(s, at)
           else if (c === '#books') bookRow(s, at, 0.38)
           else if (c === '#dishes') dishes(s, [at[0] - 0.08, y, z])
@@ -474,7 +475,7 @@ class Dresser {
               s.dice.chance(0.45) &&
               !e.holes.some((h) => Math.abs(h.at - cx) < h.w / 2 + 0.7)
             )
-              s.g.with({ cast: false, grime: 0.1 }, () =>
+              s.g.with({ cast: true, grime: 0.1 }, () =>
                 wallShelf(s, cx, Math.max(1.75, tall + 0.4), -e.depth, Math.min(1.4, it.w)),
               )
             x += it.w + s.dice.range(0.06, 0.3)
@@ -604,7 +605,9 @@ class Dresser {
     if (!r) throw Error(`unknown room kind ${sp.kind}`)
     const cursor: Cursor = { i: s.dice.int(Math.max(1, r.items.length)), used: {} }
     const island = r.island
+    const from = this.taken.length
     if (island) s.g.with({ room: sp.zone, base: sp.y, mode: 'probe' }, () => this.island(sp, island))
+    this.isles = this.taken.slice(from)
     for (const e of [...sp.edges].sort((a, b) => Number(a.outer) - Number(b.outer))) this.edge(sp, e, r, cursor)
     const [x0, z0, x1, z1] = sp.rect
     const w = x1 - x0
@@ -618,12 +621,28 @@ class Dresser {
           if (r.light === 'none') continue
           const fa = (i + 0.5) / n
           const fc = (j + 0.5) / m
-          const x = x0 + w * (wide ? fa : fc) + 0.37
-          const z = z0 + d * (wide ? fc : fa) + 0.21
+          let x = x0 + w * (wide ? fa : fc) + 0.37
+          let z = z0 + d * (wide ? fc : fa) + 0.21
           if ((i + j) % 3 === 2 && n * m >= 4) continue
+          const o = s.g.world([0, 0, 0])
+          let best = 2.6
+          let over: Box | undefined
+          for (const t of this.isles) {
+            const gapTo = Math.hypot((t[0] + t[3]) / 2 - o[0] - x, (t[2] + t[5]) / 2 - o[2] - z)
+            if (gapTo < best && t[4] - t[1] < 1.3 && t[3] - t[0] > 0.7) {
+              best = gapTo
+              over = t
+            }
+          }
+          if (over) {
+            const pick = over
+            x = (pick[0] + pick[3]) / 2 - o[0]
+            z = (pick[2] + pick[5]) / 2 - o[2]
+            this.isles = this.isles.filter((t) => t !== pick)
+          }
           const power = r.power ?? 1
           if (r.light === 'tube') tubeLight(s, x, sp.y + sp.h, z, power, wide ? 0 : Math.PI / 2)
-          else pendant(s, x, sp.y + sp.h, z, power, sp.h > 4 ? 1.3 : 0.65, s.dice.pick([L.teal, L.enamel, L.olive]))
+          else pendant(s, x, sp.y + sp.h, z, power, sp.h > 4 ? 1.5 : 0.8, s.dice.pick([L.teal, L.enamel, L.olive]))
         }
       for (let k = 0; k < (w * d) / 14; k++) {
         const x = s.dice.range(x0 + 1, x1 - 1)

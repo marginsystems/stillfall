@@ -1,5 +1,5 @@
 import type { Color, DirectionalLight, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
-import type { HeldId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
+import type { GadgetId, HeldId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
 import type { Level, Surface, Team, Vec3 } from '../sim/level.ts'
 
 export interface Frame {
@@ -42,6 +42,7 @@ export interface SoldierPose {
   sprint: boolean
   reload: number
   alive: boolean
+  ghost?: boolean
 }
 
 export interface Bore {
@@ -91,6 +92,36 @@ export interface Arms {
 }
 
 export type LoadArms = (scene: Scene, world: WorldView) => Promise<Arms>
+
+export interface GadgetState extends Omit<ArmsState, 'weapon'> {
+  weapon: GadgetId | null
+  variant: number
+}
+
+export interface Flyer {
+  id: number
+  kind: GadgetId
+  variant: number
+  pos: Vec3
+  vel: Vec3
+  age: number
+  live: boolean
+  rest: number
+}
+
+export interface Gadgets {
+  root: Object3D
+  camera: PerspectiveCamera
+  hold(state: GadgetState, frame: Frame): void
+  fire(kind: GadgetId, variant: number, at: Vec3, dir: Vec3): void
+  kick(out: Vector3): Vector3
+  muzzle(out: Vector3): Vector3
+  clank(kind: GadgetId, variant: number, at: Vec3, normal: Vec3, dir: Vec3, surface: Surface, power: number): void
+  fly(list: readonly Flyer[], frame: Frame): void
+  clear(): void
+}
+
+export type LoadGadgets = (scene: Scene, world: WorldView) => Promise<Gadgets>
 
 export interface Round {
   id: number

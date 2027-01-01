@@ -132,7 +132,7 @@ if(wMirrorOn>.5){
   }
   float facing=clamp(mix(V.y,dot(wN,V),pool),0.,1.);
   float fres=.02+.98*pow(1.-facing,5.);
-  fres=mix(min(fres,.5),clamp(fres,.1,.8),pool);
+  fres=mix(min(fres,.5),clamp(fres,.28,.8),pool);
   refl=gloss*fres;
   radiance*=1.-gloss;
 }

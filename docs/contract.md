@@ -29,6 +29,7 @@ Metres, y up. The outdoor ground of the playable area is flat at y = 0. `level.h
 | `src/view/world/index.ts` | `loadWorld` | `LoadWorld` |
 | `src/view/soldiers/index.ts` | `loadSoldiers` | `LoadSoldiers` |
 | `src/view/arms/index.ts` | `loadArms` | `LoadArms` |
+| `src/view/gadgets/index.ts` | `loadGadgets` | `LoadGadgets` |
 | `src/view/fx/index.ts` | `loadEffects` | `LoadEffects` |
 | `src/view/render/index.ts` | `createStage` | `CreateStage` |
 | `src/audio/index.ts` | `loadSound`, `renderTape` | `LoadSound`, `RenderTape` |
@@ -45,13 +46,17 @@ Metres, y up. The outdoor ground of the playable area is flat at y = 0. `level.h
 
 ## Soldiers
 
-`update` gets every soldier that should be visible. Unknown ids appear, missing ids disappear. `pos` is at the feet. `vel` is in world m/s. `crouch` and `aim` run 0..1. `reload` is -1 when not reloading, else 0..1. `die` is called once before the pose reports `alive: false`. `force` is about 1 for a carbine round, 2.5 for a sniper round, 5 for a blast. `dir` is the travel direction of the round. `brisk` asks for a fall that reads within about a second, for the bullet camera. `joint` gives a world position for effects and the bullet camera. `bore`, called before `die`, opens a hole through that body part and returns where it enters and leaves; `bored` then gives its centre and direction as the body moves.
+`update` gets every soldier that should be visible. Unknown ids appear, missing ids disappear. `pos` is at the feet. `vel` is in world m/s. `crouch` and `aim` run 0..1. `reload` is -1 when not reloading, else 0..1. `die` is called once before the pose reports `alive: false`. `force` is about 1 for a carbine round, 2.5 for a sniper round, 5 for a blast. `dir` is the travel direction of the round. `brisk` asks for a fall that reads within about a second, for the bullet camera. `joint` gives a world position for effects and the bullet camera. `bore`, called before `die`, opens a hole through that body part and returns where it enters and leaves; `bored` then gives its centre and direction as the body moves. A pose marked `ghost` is the player's own body, seen only in shadows and reflections.
 
 ## Arms
 
 `root` is in the main scene with every mesh on `ARMS_LAYER`. `camera` is the camera the arms are drawn with; the stage clears depth and draws `ARMS_LAYER` with it after the world. `Arms.update` places `root` and `camera` from `frame.camera`.
 
 `aim`, `sprint`, `crouch` run 0..1. `speed` is m/s. `turnX`, `turnY` are look deltas in radians this frame. `reload` and `cycle` (working the bolt) are -1 when idle, else 0..1. `draw` runs 0..1 while raising a weapon and is 1 when ready. `kick` returns the view kick in radians (x pitch up, y yaw, z roll) for the game to add to the camera. `muzzle` and `eject` return world positions that line up on screen with the drawn weapon as seen by `frame.camera`.
+
+## Gadgets
+
+`Gadgets` draws the saw launcher and the thrown tools. `hold` places the first-person view like `Arms.update`, with `weapon` null while a gun is held. `variant` is the tool that leaves next. `fly` gets every projectile in the air or on the ground; `rest` counts seconds since it stopped. `bothHands` in `src/game/carry.ts` puts both roots under one parent and hands the stage whichever camera is in use.
 
 ## Effects
 

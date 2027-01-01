@@ -2,8 +2,11 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { inflateSync } from 'node:zlib'
+import { Color } from 'three'
 import type { Level } from '../src/sim/level.ts'
 import type { LightInfo, SceneInfo } from '../src/view/world/format.ts'
+import { createProbes } from '../src/view/world/probes.ts'
 import { levelProblems, sightline, worldProblems } from '../tools/world/checks.ts'
 import { LANE } from '../tools/world/grounds.ts'
 import { compose } from '../tools/world/level.ts'
@@ -64,4 +67,74 @@ test('the baked light belongs to the shipped scene and files fit the budget', ()
     total += s.size
   }
   assert.ok(total < 120e6)
+})
+
+const buffer = (name: string): ArrayBuffer => {
+  const b = inflateSync(readFileSync(`public/world/${name}`))
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)
+}
+
+test('every room has valid directional probes, lamps and lightmap coverage', () => {
+  const light = read<LightInfo>('light.json')
+  const scene = read<SceneInfo>('scene.json')
+  assert.equal(light.rooms.length, level.rooms.length)
+  assert.ok(scene.density >= 32 && scene.atlas >= 4096)
+  assert.ok(light.stats.indoorSpacing <= 1.2)
+  const probes = createProbes(light, buffer('probes.bin'), scene.zones)
+  const geo = buffer('scene.bin')
+  const area = new Float64Array(level.rooms.length)
+  for (const m of scene.meshes) {
+    if (m.kind !== 'map') continue
+    const pos = new Float32Array(geo, m.pos, m.vertices * 3)
+    const info = new Uint8Array(geo, m.info, m.vertices * 4)
+    const lm = new Uint16Array(geo, m.lm, m.vertices * 2)
+    const idx = m.vertices < 65536 ? new Uint16Array(geo, m.idx, m.count) : new Uint32Array(geo, m.idx, m.count)
+    for (let t = 0; t < idx.length; t += 3) {
+      const [a, b, c] = [idx[t], idx[t + 1], idx[t + 2]]
+      const room = info[a * 4 + 1] - 1
+      if (room < 0) continue
+      const u = [0, 1, 2].map((k) => pos[b * 3 + k] - pos[a * 3 + k])
+      const v = [0, 1, 2].map((k) => pos[c * 3 + k] - pos[a * 3 + k])
+      const size = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2
+      const texels =
+        (Math.abs(
+          (lm[b * 2] - lm[a * 2]) * (lm[c * 2 + 1] - lm[a * 2 + 1]) -
+            (lm[c * 2] - lm[a * 2]) * (lm[b * 2 + 1] - lm[a * 2 + 1]),
+        ) /
+          2 /
+          65535 ** 2) *
+        scene.atlas ** 2
+      if (size > 1) assert.ok(Math.sqrt(texels / size) > 14, `${level.rooms[room].name} has a sparse lightmap face`)
+      area[room] += size
+    }
+  }
+  const c = new Color()
+  level.rooms.forEach((r, i) => {
+    const l = light.rooms[i]
+    const [w, h, d] = [0, 1, 2].map((k) => r.max[k] - r.min[k])
+    assert.equal(l.name, r.name)
+    assert.ok(l.building.length > 0, r.name)
+    assert.ok(area[i] > 2 * w * d + (w + d) * h, `${r.name} lacks lightmapped surfaces`)
+    assert.ok(l.texels > area[i] * 100 && l.coverage > 0.5, `${r.name} lacks lightmap coverage`)
+    assert.ok(l.lamps >= 1, `${r.name} has no lamp`)
+    assert.ok(l.median > 0.05 && l.median < 0.3, `${r.name} median ${l.median}`)
+    assert.ok(l.p90 > l.p10 * 2.5, `${r.name} is flatly lit`)
+    assert.ok(l.probes >= 8, `${r.name} has ${l.probes} probes`)
+    for (const k of [0, 1, 2]) {
+      assert.ok(l.spacing[k] <= light.stats.indoorSpacing * 1.5, `${r.name} probes are sparse`)
+      assert.ok(l.origin[k] > r.min[k] && l.origin[k] + l.spacing[k] * (l.counts[k] - 1) < r.max[k], r.name)
+    }
+    for (const [fx, fz] of [
+      [0.2, 0.2],
+      [0.5, 0.5],
+      [0.8, 0.7],
+    ]) {
+      const at: [number, number, number] = [r.min[0] + w * fx, r.min[1] + 1.5, r.min[2] + d * fz]
+      assert.equal(probes.zoneAt(...at), i)
+      probes.average(...at, c)
+      const v = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
+      assert.ok(Number.isFinite(v) && v > 0.01 && v < 1.5, `${r.name} probe reads ${v}`)
+    }
+  })
+  assert.ok(light.stats.indoorContrast > 2.5)
 })

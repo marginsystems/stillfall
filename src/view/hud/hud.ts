@@ -1,6 +1,8 @@
 import { Vector3 } from 'three'
 import type { PerspectiveCamera } from 'three'
 import { gunOf, sizeOf } from '../../sim/body.ts'
+import { CHAIN, CHAINS, chainName } from '../../sim/combat.ts'
+import { isGadget } from '../../sim/kinds.ts'
 import type { Level, Vec3 } from '../../sim/level.ts'
 import type { Kill, SimEvent, World } from '../../sim/types.ts'
 import { clamp, dist, mix, sub, wrap, yawOf } from '../../sim/vec.ts'
@@ -105,6 +107,8 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   let tipT = 9
   let swapT = 9
   let now = 0
+  let chain = 0
+  let chainT = 9
   const pings = new Map<number, number>()
   const v = new Vector3()
 
@@ -348,7 +352,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     if (a > 0) {
       g.globalAlpha = a
       p.guns.forEach((o, i) => {
-        const yy = y - 150 + i * 22
+        const yy = y - 84 - (p.guns.length - i) * 22
         g.fillStyle = i === p.slot ? INK : 'rgba(255,255,255,0.45)'
         icon(g, o.id, x - 76, yy, 54)
         font(12, 500)
@@ -358,7 +362,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     }
     if (p.reload >= 0) {
       font(12, 500)
-      text('RELOADING', W / 2, H / 2 - 70, DIM, 'center', 3)
+      text(gun.id === 'tools' ? 'GRABBING TOOLS' : 'RELOADING', W / 2, H / 2 - 70, DIM, 'center', 3)
       bar(W / 2 - 32, H / 2 - 62, 64, 2, p.reload, INK)
     } else if (low && gun.reserve > 0) {
       font(12, 600)
@@ -378,7 +382,22 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     const gun = gunOf(p)
     const spec = WEAPONS[gun.id]
     const show = (1 - p.aim) * (1 - p.sprint)
-    if (show > 0.02) {
+    if (isGadget(gun.id)) {
+      const r = mix(13, 9, p.aim)
+      g.globalAlpha = (1 - p.sprint) * 0.9
+      g.strokeStyle = gun.id === 'saw' ? GOLD : INK
+      g.lineWidth = 1.8
+      g.beginPath()
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3 + (gun.id === 'saw' ? now * 3 : -Math.PI / 2)
+        g.moveTo(cx + Math.cos(a - 0.55) * r, cy + Math.sin(a - 0.55) * r)
+        g.arc(cx, cy, r, a - 0.55, a + 0.55)
+      }
+      g.stroke()
+      g.fillStyle = INK
+      g.fillRect(cx - 1.2, cy - 1.2, 2.4, 2.4)
+      g.globalAlpha = 1
+    } else if (show > 0.02) {
       const pace = Math.hypot(p.vel[0], p.vel[2])
       const spread = spec.hip * (1 + pace * 0.12) + p.bloom
       const gap = clamp((Math.tan(spread) / Math.tan((cam.fov * Math.PI) / 360)) * (H / 2), 5, 60)
@@ -391,14 +410,23 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       g.fillRect(cx - 1, cy - 1, 2, 2)
       g.globalAlpha = 1
     }
-    const life = markerKind === 2 ? 0.45 : 0.22
+    const life = markerKind === 2 ? 0.6 : 0.22
     if (marker < life) {
       const u = marker / life
-      const r0 = markerKind === 2 ? 7 + u * 4 : 5 + u * 2
-      const r1 = r0 + (markerKind === 2 ? 8 : 5)
+      const r0 = markerKind === 2 ? 8 + u * 7 : 5 + u * 2
+      const r1 = r0 + (markerKind === 2 ? 13 : 5)
       g.globalAlpha = 1 - u * u
       g.strokeStyle = markerKind === 2 ? FOE : markerKind === 1 ? GOLD : INK
-      g.lineWidth = markerKind === 2 ? 2.2 : 1.6
+      g.lineWidth = markerKind === 2 ? 3.4 : 1.6
+      if (markerKind === 2) {
+        g.lineWidth = 1.6
+        g.globalAlpha = (1 - u) * 0.6
+        g.beginPath()
+        g.arc(cx, cy, 14 + (1 - (1 - u) ** 3) * 26, 0, Math.PI * 2)
+        g.stroke()
+        g.globalAlpha = 1 - u * u
+        g.lineWidth = 3
+      }
       g.beginPath()
       for (const [sx, sy] of [
         [1, 1],
@@ -508,8 +536,8 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     g.fillRect(x - 10, y - 15, 1.5, pops.length > 1 ? 55 : pops.length ? 37 : 18)
     font(22, 600)
     text(`+${total}`, x, y, INK)
-    const lead = pops.filter((q) => q.text !== 'Kill').sort((m, n) => n.points - m.points)
-    const shown = (lead.length ? lead : pops).slice(0, 2)
+    const lead = pops.filter((q) => q.text !== 'Kill' && !CHAINS.includes(q.text)).sort((m, n) => n.points - m.points)
+    const shown = (lead.length ? lead : pops.filter((q) => q.text === 'Kill')).slice(0, 2)
     shown.forEach((q, i) => {
       g.globalAlpha = a * clamp(Math.min(q.t * 8, (2.6 - q.t) * 3), 0, 1) * (i ? 0.8 : 1)
       font(13, 600)
@@ -522,6 +550,29 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
         1.5,
       )
     })
+    g.globalAlpha = 1
+  }
+
+  function streak(w: World): void {
+    const left = 1 - (w.real - w.chainAt) / CHAIN
+    if (w.chain < 1 || left <= 0) return
+    const hot = chain >= 4 ? FOE : chain >= 3 ? GOLD : TIME
+    const cx = W / 2
+    if (w.chain >= 2) {
+      bar(cx - 110, H - 30, 220, 2, left, hot)
+      font(12, 700)
+      text(`CHAIN ×${w.chain}`, cx - 132, H - 55, hot, 'right', 2)
+    }
+    if (chain < 2 || chainT > 1.8) return
+    const pop = 1 + 0.7 * Math.max(0, 1 - chainT / 0.16) ** 2
+    g.save()
+    g.globalAlpha = clamp((1.8 - chainT) * 3, 0, 1)
+    g.translate(cx, H * 0.68)
+    g.scale(pop, pop)
+    veil(0, -10, 240, 46, 0.4)
+    font(30 + Math.min(chain, 6) * 4, 700)
+    text(chainName(chain).toUpperCase(), 0, 0, hot, 'center', 5)
+    g.restore()
     g.globalAlpha = 1
   }
 
@@ -633,7 +684,8 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       marks = []
       banner = null
       total = 0
-      totalT = marker = tipT = swapT = 9
+      totalT = marker = tipT = swapT = chainT = 9
+      chain = 0
       killer = null
       pings.clear()
     },
@@ -650,6 +702,10 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
           if (e.kill.victim === me) killer = e.kill
           if (e.kill.by === me && w.player.streak > 0 && w.player.streak % 5 === 0)
             say(`${w.player.streak} IN A ROW`, 'Without going down', GOLD, 2.5)
+          break
+        case 'chain':
+          chain = e.count
+          chainT = 0
           break
         case 'hit':
           if (e.by === me) {
@@ -709,6 +765,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       marker += dt
       tipT += dt
       swapT += dt
+      chainT += dt
       g.setTransform(1, 0, 0, 1, 0, 0)
       g.clearRect(0, 0, canvas.width, canvas.height)
       if (!hud.visible) return
@@ -731,6 +788,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
         vitals(w)
         ammo(w)
         rewards()
+        streak(w)
       } else if (p.life > 0) death(w)
       announce()
       if (showBoard) board(w)

@@ -36,13 +36,20 @@ import {
   probedMaterial,
 } from './surfaces.ts'
 
-const LOOK = { outdoor: 1.0, indoor: 1.5, floor: 0.01 }
+const LOOK = { outdoor: 1.0, indoor: 1.1, floor: 0.004 }
 const BODY = `{
   vec3 bv=normalize(vViewPosition);
   float rim=pow(1.-clamp(dot(normal,bv),0.,1.),3.);
   float top=wN.y*.5+.5;
-  vec3 fill=max(irradiance,wOpen(vec3(0.,1.,0.))*PI*mix(.55,.22,inside));
-  irradiance=fill*1.35+wSky*PI*rim*(.5+top)*mix(1.6,.7,inside);
+  if(inside>.5){
+    float l=max(wLum(irradiance),1e-4);
+    vec3 tint=mix(vec3(1.),irradiance/l,.8);
+    float lifted=l*1.6+.3*(.3+.7*top);
+    irradiance=tint*lifted+wKeyLight*PI*rim*1.4*clamp(dot(wN,wKey)*.6+.5,0.,1.);
+  }else{
+    vec3 fill=max(irradiance,wOpen(vec3(0.,1.,0.))*PI*.55);
+    irradiance=fill*1.35+wSky*PI*rim*(.5+top)*1.6;
+  }
 }`
 
 function geometry(info: MeshInfo, buf: ArrayBuffer, remap: Uint8Array): BufferGeometry {
@@ -201,7 +208,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
           vec3 wG=inverseTransformDirection(nonPerturbedNormal,viewMatrix);
           int zone=wFind(wPos+wG*.15);
           float inside=zone>=0?1.:0.;
-          vec3 baked=wIrradiance(wCell(wPos+wG*.3,zone),inside,wN);
+          vec3 baked=wIrradiance(wCell(wPos+wG*mix(.3,.15,inside),zone),inside,wN);
           ${APPLY('baked', 'inside', 'wSwitch.y')}
           ${body ? BODY : ''}`,
         ],
@@ -234,9 +241,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
       probes.average(at.x, at.y, at.z, out)
       const inside = probes.zoneAt(at.x, at.y, at.z) >= 0
       if (!inside) return out.multiplyScalar(gain.x)
-      const l = Math.max(1e-4, out.r * 0.2126 + out.g * 0.7152 + out.b * 0.0722)
-      const t = Math.min(1, Math.max(0, (l - 0.05) / 0.45))
-      out.multiplyScalar(1 + (gain.y - 1) * (1 - t * t * (3 - 2 * t)))
+      out.multiplyScalar(gain.y)
       out.r += gain.w
       out.g += gain.w * 0.93
       out.b += gain.w * 0.85

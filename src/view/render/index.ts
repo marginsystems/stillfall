@@ -24,6 +24,7 @@ import type { Arms, CreateStage, Frame, Stage, WorldView } from '../contract.ts'
 import { makeAir } from './air.ts'
 import type { AirSwitches, ViewSlots } from './air.ts'
 import { balance, outdoorSpots, readWorld } from './calibrate.ts'
+import { FILM } from './film.ts'
 import { makeFocus } from './focus.ts'
 import { makeGlow } from './glow.ts'
 import { GRADE } from './grade-glsl.ts'
@@ -141,6 +142,7 @@ export const createStage: CreateStage = (canvas) => {
   lead.layers.enableAll()
 
   const post = {
+    ...layView,
     sceneMap: mapSlot(target.texture),
     bloomMap: mapSlot(glow.bloom),
     eyeMap: glow.eye,
@@ -148,9 +150,10 @@ export const createStage: CreateStage = (canvas) => {
     mood: slot(new Vector4()),
     lensFx: slot(new Vector4()),
     jolt: slot(new Vector4()),
-    film: slot(new Vector4(1, 0.06, 0.35, 0)),
+    film: slot(new Vector4(1, FILM.bloom, FILM.sharpen, 0)),
     drift: slot(new Vector2()),
     pulse: slot(new Vector2(0, 9)),
+    place: slot(new Vector2()),
   }
   const grade = makePass(GRADE, post)
 
@@ -304,10 +307,7 @@ export const createStage: CreateStage = (canvas) => {
     renderer.autoClear = true
     renderer.setRenderTarget(target)
     if (world && on.split) splitter.early(cam)
-    else {
-      splitter.held = 0
-      renderer.render(scene, cam)
-    }
+    else splitter.whole(cam)
     mark('opaque')
     renderer.autoClear = false
     const release = hold()
@@ -374,7 +374,13 @@ export const createStage: CreateStage = (canvas) => {
     } else pulse.set(0, 9)
     post.mood.value.set(now.slow, now.hurt, now.flash, now.scope)
     post.lensFx.value.set(now.cinema, now.shake, now.fade, clock)
-    post.film.value.set(now.exposure, on.bloom ? 0.055 : 0, 0.22, letterbox(target.width / target.height, now.cinema))
+    post.place.value.set(world ? shelter : 0, world && on.fog ? 1 : 0)
+    post.film.value.set(
+      now.exposure,
+      on.bloom ? FILM.bloom : 0,
+      FILM.sharpen,
+      letterbox(target.width / target.height, now.cinema),
+    )
     screen.draw(grade, null)
     mark('grade')
     warmth.after()

@@ -59,16 +59,26 @@ export async function loadSurfaces(
 
 export const STATIC_VHEAD = `
 attribute vec4 aTint;attribute vec4 aInfo;attribute vec2 aLm;
-varying vec4 vTint;varying vec2 vTex;varying vec2 vLm;varying vec4 vCell;flat varying vec3 vInfo;
+varying vec4 vTint;varying vec2 vTex;varying vec2 vLm;varying vec4 vCell;flat varying vec3 vInfo;varying float vNear;
 ${PROBE_GLSL}`
 
 export const STATIC_VERT = `
 vTint=vec4(aTint.rgb*2.,aTint.a);vTex=uv;vLm=aLm;
 int zone=int(aInfo.y+.5)-1;
 vInfo=vec3(aInfo.x,zone>=0?1.:0.,aInfo.z/20.);
-vCell=vec4(wCell(wPos+normalize(mat3(modelMatrix)*objectNormal)*.35+vec3(0.,.1,0.),zone),zone>=0?1.:0.);`
+vec3 wOut=normalize(mat3(modelMatrix)*objectNormal);
+vCell=vec4(wCell(wPos+wOut*(zone>=0?.2:.35)+vec3(0.,.1,0.),zone),zone>=0?1.:0.);
+vNear=1.;
+if(zone>=0){
+  vec3 lo=texelFetch(wZones,ivec2(0,zone),0).xyz, hi=texelFetch(wZones,ivec2(1,zone),0).xyz;
+  vec3 q=wPos+wOut*.12;
+  vec2 gap=min(q.xz-lo.xz,hi.xz-q.xz);
+  float up=wPos.y-lo.y;
+  float wallGap=min(gap.x,gap.y);
+  vNear=mix(.5,1.,smoothstep(0.,.7,up+max(wOut.y,0.)*.25))*mix(.62,1.,smoothstep(.05,.7,wallGap))*mix(.85,1.,smoothstep(0.,.3,hi.y-wPos.y));
+}`
 
-export const STATIC_FHEAD = `varying vec4 vTint;varying vec2 vTex;varying vec2 vLm;varying vec4 vCell;flat varying vec3 vInfo;`
+export const STATIC_FHEAD = `varying vec4 vTint;varying vec2 vTex;varying vec2 vLm;varying vec4 vCell;flat varying vec3 vInfo;varying float vNear;`
 
 const ARRAYS = `
 uniform highp sampler2DArray wBigC,wBigD,wSmallC,wSmallD;
@@ -127,7 +137,15 @@ export function mappedMaterial(shared: Record<string, IUniform>, set: SurfaceSet
       ...ROUGH,
       [
         '#include <lights_fragment_maps>',
-        `${NORMAL_W}\nvec3 baked=wDecode(texture2D(wLight,vLm).rgb)*(1.+(dot(wN,gN)-1.)*.8+ (wN.y-gN.y)*.35);\n${APPLY('max(baked,0.)', 'vInfo.y', 'wSwitch.x')}`,
+        `${NORMAL_W}
+        vec3 baked=wDecode(texture2D(wLight,vLm).rgb);
+        float relief=1.+(dot(wN,gN)-1.)*.8+(wN.y-gN.y)*.35;
+        if(vInfo.y>.5){
+          wIrradiance(vCell.xyz,1.,wN);
+          relief=1.+clamp(dot(wN-normalize(gN),wKey)*2.5*wKeyShare,-.35,.35)+(dot(wN,gN)-1.)*.6;
+        }
+        baked*=relief;
+        ${APPLY('max(baked,0.)', 'vInfo.y', 'wSwitch.x')}`,
       ],
     ],
   })
@@ -139,6 +157,11 @@ export const PROBED: [string, string] = [
   `${NORMAL_W}\nvec3 baked=wIrradiance(vCell.xyz,vCell.w,wN);\n${APPLY('baked', 'vCell.w', 'wSwitch.y')}`,
 ]
 
+const GROUNDED: [string, string] = [
+  '#include <lights_fragment_maps>',
+  `${NORMAL_W}\nvec3 baked=wIrradiance(vCell.xyz,vCell.w,wN)*vNear;\n${APPLY('baked', 'vCell.w', 'wSwitch.y')}`,
+]
+
 export function probedMaterial(shared: Record<string, IUniform>, set: SurfaceSet): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 1 })
   patch(m, shared, {
@@ -147,7 +170,7 @@ export function probedMaterial(shared: Record<string, IUniform>, set: SurfaceSet
     vhead: STATIC_VHEAD,
     vert: STATIC_VERT,
     fhead: STATIC_FHEAD + ARRAYS,
-    swap: [...ROUGH, PROBED],
+    swap: [...ROUGH, GROUNDED],
   })
   return m
 }

@@ -1,7 +1,9 @@
 import { Vector3 } from 'three'
 import type { Cue, Ear, Sound } from '../audio/contract.ts'
-import { gunOf, partAt } from '../sim/body.ts'
+import { eyeOf, gunOf, partAt } from '../sim/body.ts'
 import { cast } from '../sim/collide.ts'
+import { nextTool } from '../sim/gadgets.ts'
+import { isGadget } from '../sim/kinds.ts'
 import type { HeldId, Part, WeaponId } from '../sim/kinds.ts'
 import type { Vec3 } from '../sim/level.ts'
 import { LINGER, SLOW_SELF } from '../sim/player.ts'
@@ -9,14 +11,28 @@ import type { Actor, SimEvent, World } from '../sim/types.ts'
 import { add, clamp, damp, dist, heading, lerp3, mix, norm, rightOf, sub, wrap, yawOf } from '../sim/vec.ts'
 import { createRig } from '../view/camera.ts'
 import type { Rig } from '../view/camera.ts'
-import type { Arms, Effects, Frame, Round, SoldierPose, Soldiers, Stage, WorldView } from '../view/contract.ts'
+import type {
+  Arms,
+  ArmsState,
+  Effects,
+  Flyer,
+  Frame,
+  Gadgets,
+  Round,
+  SoldierPose,
+  Soldiers,
+  Stage,
+  WorldView,
+} from '../view/contract.ts'
 import type { Hud } from '../view/hud/hud.ts'
+import { callouts, gunFor } from './carry.ts'
 
 export interface Parts {
   stage: Stage
   world: WorldView
   soldiers: Soldiers
   arms: Arms
+  gadgets?: Gadgets
   fx: Effects
   hud: Hud
   sound: Sound
@@ -69,7 +85,7 @@ const poseOf = (a: Actor, alpha: number): SoldierPose => ({
   id: a.id,
   team: a.team,
   kind: a.kind,
-  weapon: gunOf(a).id,
+  weapon: gunFor(gunOf(a).id),
   pos: lerp3(a.prev, a.pos, alpha),
   vel: a.vel,
   yaw: a.prevYaw + wrap(a.yaw - a.prevYaw) * alpha,
@@ -82,7 +98,9 @@ const poseOf = (a: Actor, alpha: number): SoldierPose => ({
 })
 
 export function createPresenter(parts: Parts): Presenter {
-  const { stage, world, soldiers, arms, fx, hud } = parts
+  const { stage, world, soldiers, arms, gadgets, fx, hud } = parts
+  let carrying = false
+  let lastHeld: HeldId = 'carbine'
   const rig = createRig()
   const bone = new Vector3()
   rig.joint = (id: number, part: Part): Vec3 | null => (soldiers.joint(id, part, bone) ? arr(bone) : null)
@@ -130,7 +148,8 @@ export function createPresenter(parts: Parts): Presenter {
     const p = w.player
     const cam = arr(stage.camera.position)
     hud.handle(e, w)
-    if (e.type !== 'impact' && e.type !== 'death' && e.type !== 'kill' && e.type !== 'score') struck = null
+    if (e.type !== 'impact' && e.type !== 'death' && e.type !== 'kill' && e.type !== 'score' && e.type !== 'chain')
+      struck = null
     switch (e.type) {
       case 'shot': {
         const own = e.id === p.id
@@ -140,8 +159,8 @@ export function createPresenter(parts: Parts): Presenter {
           at = arr(arms.muzzle(v))
           const b = w.bullets.find((x) => x.id === e.bullet)
           if (b && !b.hero) offsets.set(b.id, sub(at, add(b.pos, norm(b.vel), -b.travelled)))
-          rig.punch = e.weapon === 'sniper' ? 2.5 : e.weapon === 'pistol' ? 0.6 : 0.5
-          rig.trauma = Math.min(1, rig.trauma + (e.weapon === 'sniper' ? 0.35 : 0.08))
+          rig.punch = e.weapon === 'sniper' ? 2.5 : e.weapon === 'pistol' ? 2 : 0.5
+          rig.trauma = Math.min(1, rig.trauma + (e.weapon === 'sniper' ? 0.35 : e.weapon === 'pistol' ? 0.26 : 0.08))
           if (e.weapon === 'sniper') later.push({ t: 0.48, run: () => casing(w, 'sniper') })
           else casing(w, e.weapon)
         } else {
@@ -156,6 +175,36 @@ export function createPresenter(parts: Parts): Presenter {
         cue({ type: 'shot', weapon: e.weapon, at, own })
         break
       }
+      case 'throw':
+        if (e.id === p.id) {
+          if (gadgets) {
+            const at = arr(gadgets.muzzle(v))
+            gadgets.fire(e.kind, e.variant, at, e.dir)
+            offsets.set(e.thrown, sub(at, eyeOf(p)))
+          }
+          rig.punch = e.kind === 'saw' ? 1.8 : 1.1
+          rig.trauma = Math.min(1, rig.trauma + (e.kind === 'saw' ? 0.22 : 0.1))
+          cue({ type: 'gadget', kind: e.kind, what: 'fire', variant: e.variant, seconds: 0 })
+        }
+        break
+      case 'clank':
+        if (dist(e.at, cam) < 120) {
+          gadgets?.clank(e.kind, e.variant, e.at, e.normal, e.dir, e.surface, e.power)
+          if (e.surface === 'flesh' || e.surface === 'armor' || (e.kind === 'saw' && e.power > 0.5))
+            fx.impact(struck ?? e.at, e.normal, e.dir, e.surface, e.power)
+        }
+        struck = null
+        if (dist(e.at, cam) < 50)
+          cue({ type: 'clank', kind: e.kind, variant: e.variant, at: e.at, surface: e.surface, power: e.power })
+        break
+      case 'chain':
+        cue({
+          type: 'kill',
+          chain: e.count,
+          streak: e.streak,
+          calls: callouts(e.kill, e.boss, e.first, e.bank),
+        })
+        break
       case 'impact': {
         const at = struck && (e.surface === 'flesh' || e.surface === 'armor') ? struck : e.at
         struck = null
@@ -221,9 +270,6 @@ export function createPresenter(parts: Parts): Presenter {
         if (a) cue({ type: 'death', at: a.pos, own: e.id === p.id })
         break
       }
-      case 'kill':
-        if (e.kill.by === p.id && w.multi >= 2) cue({ type: 'ui', name: 'streak' })
-        break
       case 'shatter':
         world.setPane(e.pane, false)
         fx.shatter(e.pane, e.at, e.dir)
@@ -245,6 +291,7 @@ export function createPresenter(parts: Parts): Presenter {
       case 'clash':
         fx.clash(e.at)
         cue({ type: 'clash', at: e.at })
+        cue({ type: 'kill', chain: 0, streak: p.streak, calls: ['clash'] })
         break
       case 'whiz':
         cue({ type: 'whiz', at: e.at })
@@ -262,13 +309,16 @@ export function createPresenter(parts: Parts): Presenter {
         }
         break
       case 'reload':
-        if (e.id === p.id) cue({ type: 'reload', weapon: e.weapon, seconds: e.seconds })
+        if (e.id !== p.id) break
+        if (isGadget(e.weapon)) cue({ type: 'gadget', kind: e.weapon, what: 'reload', variant: 0, seconds: e.seconds })
+        else cue({ type: 'reload', weapon: e.weapon, seconds: e.seconds })
         break
       case 'cycle':
         if (e.id === p.id) cue({ type: 'bolt' })
         break
       case 'draw':
-        cue({ type: 'draw', weapon: e.weapon })
+        if (isGadget(e.weapon)) cue({ type: 'gadget', kind: e.weapon, what: 'draw', variant: nextTool(w), seconds: 0 })
+        else cue({ type: 'draw', weapon: e.weapon })
         break
       case 'empty':
         cue({ type: 'empty' })
@@ -296,6 +346,7 @@ export function createPresenter(parts: Parts): Presenter {
       case 'over':
         cue({ type: 'ui', name: e.won ? 'win' : 'lose' })
         break
+      case 'kill':
       case 'score':
         break
     }
@@ -317,6 +368,8 @@ export function createPresenter(parts: Parts): Presenter {
       exit = null
       pierced = false
       fx.clear()
+      gadgets?.clear()
+      carrying = false
       hud.reset()
       offsets.clear()
       later = []
@@ -351,10 +404,19 @@ export function createPresenter(parts: Parts): Presenter {
       if (fallen.length && fallen[0].age > 30) fallen = fallen.filter((f) => f.age <= 30)
       const poses: SoldierPose[] = []
       for (const a of w.actors) if (!a.human && a.life > 0 && a.alive) poses.push(poseOf(a, alpha))
+      if (p.alive && p.life > 0 && p.guns.length) {
+        const body = poseOf(p, alpha)
+        body.ghost = true
+        body.yaw = view.yaw
+        body.pitch = clamp(view.pitch, -0.35, 0.5)
+        body.aim = Math.max(0.6, p.aim) * (1 - p.sprint)
+        poses.push(body)
+      }
       for (const f of fallen) poses.push(f.pose)
       soldiers.update(poses, frame)
 
-      arms.kick(kick)
+      if (carrying && gadgets) gadgets.kick(kick)
+      else arms.kick(kick)
       rig.update(w, cam, alpha, dt, view.yaw, view.pitch, kick, view.steady)
       if (view.free) {
         cam.position.set(...view.free.pos)
@@ -366,25 +428,30 @@ export function createPresenter(parts: Parts): Presenter {
 
       const g = p.guns.length ? gunOf(p) : null
       const hidden = !g || !p.alive || !!w.cinema || !!view.free
-      arms.root.visible = !hidden
-      arms.update(
-        {
-          weapon: held(g?.id ?? 'carbine'),
-          aim: p.aim,
-          speed: Math.hypot(p.vel[0], p.vel[2]),
-          sprint: p.sprint,
-          crouch: p.crouch,
-          grounded: p.grounded,
-          turnX: view.turnX - rig.jolt.yaw * 0.6,
-          turnY: view.turnY + rig.jolt.pitch * 0.6,
-          reload: p.reload,
-          cycle: p.cycle,
-          draw: p.draw,
-          ammo: g?.ammo ?? 0,
-          hidden,
-        },
-        self,
-      )
+      const gadget = g && isGadget(g.id) ? g.id : null
+      carrying = gadget !== null
+      if (g && !isGadget(g.id)) lastHeld = held(g.id)
+      const state: ArmsState = {
+        weapon: lastHeld,
+        aim: p.aim,
+        speed: Math.hypot(p.vel[0], p.vel[2]),
+        sprint: p.sprint,
+        crouch: p.crouch,
+        grounded: p.grounded,
+        turnX: view.turnX - rig.jolt.yaw * 0.6,
+        turnY: view.turnY + rig.jolt.pitch * 0.6,
+        reload: p.reload,
+        cycle: p.cycle,
+        draw: p.draw,
+        ammo: g?.ammo ?? 0,
+        hidden: hidden || carrying,
+      }
+      arms.root.visible = !state.hidden
+      arms.update(state, self)
+      if (gadgets) {
+        gadgets.hold({ ...state, weapon: gadget, variant: nextTool(w), hidden: hidden || !carrying }, self)
+        gadgets.root.visible = !hidden && carrying
+      }
 
       const rounds: Round[] = w.bullets.map((b) => {
         let pos = lerp3(b.prev, b.pos, alpha)
@@ -410,11 +477,21 @@ export function createPresenter(parts: Parts): Presenter {
           })
       }
       if (offsets.size > 64)
-        for (const id of offsets.keys()) if (!w.bullets.some((b) => b.id === id)) offsets.delete(id)
+        for (const id of offsets.keys())
+          if (!w.bullets.some((b) => b.id === id) && !w.thrown.some((b) => b.id === id)) offsets.delete(id)
       air.dt = w.cinema?.through && w.cinema.phase === 'after' ? Math.max(wdt, dt * 0.22) : wdt
       air.real = dt
       air.time += air.dt
       air.slow = frame.slow
+      if (gadgets) {
+        const flyers: Flyer[] = w.thrown.map((t) => {
+          let pos = lerp3(t.prev, t.pos, alpha)
+          const off = offsets.get(t.id)
+          if (off && t.live && t.bounces === 0) pos = add(pos, off, clamp(1 - t.age / 0.18, 0, 1))
+          return { id: t.id, kind: t.kind, variant: t.variant, pos, vel: t.vel, age: t.age, live: t.live, rest: t.rest }
+        })
+        gadgets.fly(flyers, air)
+      }
       fx.rounds(rounds, air)
       fx.update(air)
 

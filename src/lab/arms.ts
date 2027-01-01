@@ -29,6 +29,7 @@ interface Shot {
   shade?: boolean
   turn?: number
   land?: boolean
+  bare?: boolean
 }
 
 function sky(toSun: Vector3): DataTexture {
@@ -91,6 +92,17 @@ SHOTS.set('sniper-close', { weapon: 'sniper', view: [-1, 0.5, 0.8, 0.3] })
 SHOTS.set('carbine-close', { weapon: 'carbine', view: [-1, 0.5, 0.6, 0.4] })
 SHOTS.set('sniper-scoped', { weapon: 'sniper', set: { aim: 1 } })
 SHOTS.set('pistol-empty', { weapon: 'pistol', set: { ammo: 0 } })
+SHOTS.set('pistol-settle', { weapon: 'pistol', fire: 0.12 })
+SHOTS.set('pistol-adsfire', { weapon: 'pistol', set: { aim: 1 }, fire: 0.04 })
+SHOTS.set('pistol-shade', { weapon: 'pistol', shade: true })
+SHOTS.set('pistol-side-open', { weapon: 'pistol', view: [-1, 0.4, 0.3, 0.6], set: { ammo: 0 }, bare: true })
+SHOTS.set('pistol-side-rack', { weapon: 'pistol', view: [-1, 0.4, 0.5, 0.6], set: { reload: 0.74 } })
+SHOTS.set('pistol-side-mag', { weapon: 'pistol', view: [-1, 0.1, 0.3, 0.7], set: { reload: 0.2 } })
+for (const weapon of HELD) {
+  const d = weapon === 'pistol' ? 0.6 : weapon === 'sniper' ? 1.15 : 0.85
+  SHOTS.set(`${weapon}-bare`, { weapon, view: [-1, 0.25, 0.35, d], bare: true })
+  SHOTS.set(`${weapon}-bare-r`, { weapon, view: [1, 0.3, -0.4, d], bare: true })
+}
 SHOTS.set('carbine-burst', { weapon: 'carbine', fire: 0.03, shots: 6 })
 SHOTS.set('carbine-adsfire', { weapon: 'carbine', set: { aim: 1 }, fire: 0.03 })
 SHOTS.set('carbine-walk', { weapon: 'carbine', set: { speed: 4 } })
@@ -181,7 +193,8 @@ runBench(async (canvas) => {
     const cam = arms.camera
     if (shot.view) {
       const model = rig.models.get(shot.weapon)!
-      focus.set(0, 0, shot.weapon === 'pistol' ? -0.03 : -0.13)
+      if (shot.bare) focus.set(0, 0, shot.weapon === 'pistol' ? -0.07 : shot.weapon === 'sniper' ? -0.31 : -0.17)
+      else focus.set(0, 0, shot.weapon === 'pistol' ? -0.04 : -0.13)
       model.root.localToWorld(focus)
       const [x, y, z, d] = shot.view
       cam.position
@@ -195,7 +208,9 @@ runBench(async (canvas) => {
       renderer.clear()
     }
     cam.layers.set(ARMS_LAYER)
+    rig.reach.root.visible = !shot.bare
     renderer.render(scene, cam)
+    rig.reach.root.visible = true
     scene.background = back
     renderer.shadowMap.autoUpdate = true
   }

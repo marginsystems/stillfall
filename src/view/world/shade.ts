@@ -36,9 +36,7 @@ uniform float wTime;
 ${NOISE}
 vec3 wOpen(vec3 n){return mix(wGroundLight,wSky,n.y*.5+.5);}
 vec3 wLift(vec3 c,float inside){
-  float l=max(wLum(c),1e-4);
-  float g=mix(wGain.x,1.+(wGain.y-1.)*(1.-smoothstep(.05,.5,l)),inside);
-  return c*g+inside*wGain.w*vec3(1.,.93,.85);
+  return c*mix(wGain.x,wGain.y,inside)+inside*wGain.w*vec3(1.,.93,.85);
 }
 float wSeen(vec3 c){return clamp(wLum(c)/wGain.z,0.,1.);}`
 
@@ -54,6 +52,12 @@ export const APPLY = (baked: string, inside: string, on: string): string => `
   iblIrradiance=vec3(0.);
   float occ=mix(1.,clamp(ws*1.15,.04,1.),${on});
   radiance=mix(wl*(.6+.8*ws),radiance*occ,mix(.35,1.,ws*(1.-wi)));
+  if(wi>.5&&wKeyShare>0.){
+    vec3 R=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+    float sharp=mix(48.,3.,material.roughness);
+    float lobe=pow(max(dot(R,wKey),0.),sharp)*(sharp+2.)/8.;
+    radiance=mix(radiance,wl*.7+wKeyLight*wGain.y*lobe*.6,${on});
+  }
   #ifdef USE_CLEARCOAT
   clearcoatRadiance*=occ;
   #endif

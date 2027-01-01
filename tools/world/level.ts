@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs'
 import type { Level, Spawn, Spot } from '../../src/sim/level.ts'
 import type { PropLibrary, SkyInfo } from '../../src/view/world/format.ts'
 import type { Built } from './building.ts'
+import { facades } from './facade.ts'
 import { grounds, LANE, MAST } from './grounds.ts'
+import { lightRooms } from './lighting.ts'
 import { round, roundV, yawTo } from './math.ts'
 import type { V } from './math.ts'
 import { navigate } from './nav.ts'
@@ -66,6 +68,8 @@ export function compose(): World {
   const site = new Site(library.props)
   const built = town(site)
   grounds(site)
+  facades(site, built)
+  lightRooms(site, built, sky.sun)
   for (const r of site.rooms) {
     const c: V = [(r.min[0] + r.max[0]) / 2, r.min[1], (r.min[2] + r.max[2]) / 2]
     site.spot('roam', c, [c[0] + 1, c[1], c[2] - 1])

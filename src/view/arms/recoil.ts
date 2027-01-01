@@ -1,4 +1,4 @@
-import { Spring, lerp } from './spring.ts'
+import { Spring, clamp, lerp, smooth } from './spring.ts'
 
 interface Push {
   back: number
@@ -7,6 +7,14 @@ interface Push {
   roll: number
   hz: number
   lag: number
+}
+
+interface Flip {
+  up: number
+  back: number
+  lift: number
+  rise: number
+  fall: number
 }
 
 export interface Chain {
@@ -22,6 +30,7 @@ export interface Chain {
   shoulder: Push
 
   butt: number
+  flip?: Flip
 }
 
 interface Recoil {
@@ -39,6 +48,14 @@ interface Recoil {
 
 const FINE = 1 / 240
 
+function arc(t: number, f: Flip): number {
+  if (t <= 0) return 0
+  if (t < f.rise) return 1 - (1 - t / f.rise) ** 3
+  const u = (t - f.rise) / f.fall
+  if (u < 1) return 1 - smooth(u) - 0.06 * smooth((u - 0.6) / 0.4)
+  return -0.06 * (1 - smooth((u - 1) / 0.6))
+}
+
 const VARY = [1, 0.8, 1.12, 0.9, 1.06, 0.78, 0.97, 1.15, 0.85] as const
 
 export function createRecoil(): Recoil {
@@ -51,6 +68,9 @@ export function createRecoil(): Recoil {
   const springs = [back, climb, twist, side, push, heel] as const
 
   const wait = { climb: 0, twist: 0, push: 0, heel: 0 }
+  let since = 9,
+    swing = 0,
+    shove = 0
   let lag = 0.02,
     slow = 0.05,
     gain = 1,
@@ -76,10 +96,13 @@ export function createRecoil(): Recoil {
   function step(dt: number) {
     const parts = Math.max(1, Math.ceil(dt / FINE - 1e-6))
     for (let i = 0; i < parts; i++) fine(dt / parts)
+    since += dt
   }
   function rest() {
     for (const s of springs) s.rest()
     wait.climb = wait.twist = wait.push = wait.heel = 0
+    since = 9
+    swing = shove = 0
   }
 
   const me: Recoil = {
@@ -115,6 +138,12 @@ export function createRecoil(): Recoil {
       const v = VARY[n++ % VARY.length],
         up = k.up * 17 * rise,
         roll = k.roll * 24 * (yaw >= 0 ? 1 : -1) * give * v
+      if (k.flip) {
+        const left = clamp(arc(since, k.flip), 0, 1) * swing
+        swing = Math.min(1.3, rise * (0.92 + 0.08 * v) + left * 0.5)
+        shove = give
+        since = 0.008
+      }
       back.x += k.back * 0.5 * give
       back.v += k.back * 20 * give
       climb.x += k.up * 0.35 * rise
@@ -144,6 +173,12 @@ export function createRecoil(): Recoil {
       this.ry = side.x
       this.rz = twist.x + s.roll * heel.x * free
       this.y = (this.rx * k.butt + s.lift * p) * free
+      const f = k.flip
+      if (!f) return
+      const a = arc(since, f)
+      this.rx += f.up * a * swing
+      this.z += f.back * arc(since * 1.25, f) * shove
+      this.y += f.lift * a * swing * free
     },
   }
   return me

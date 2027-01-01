@@ -46,18 +46,36 @@ const row = (at: number[], fills: string, w = 1.5, y0 = 1.0, y1 = 2.5, bars = 1)
     win(a, ({ g: 'glass', o: 'open', b: 'board' } as Record<string, Fill>)[fills[i % fills.length]], w, y0, y1, bars),
   )
 
-function sign(site: Site, b: Built, face: Face, c: number, y: number, name: string, w: number, plate = true): void {
+function sign(
+  site: Site,
+  b: Built,
+  face: Face,
+  c: number,
+  y: number,
+  name: string,
+  w: number,
+  plate = true,
+  out = 0,
+): void {
   const sh = b.shell
   b.side(face, 0, () => {
     const x = along(face, sh.w, sh.d, c)
     const h = w * aspect(name)
+    if (!out)
+      site.fixtures.push(
+        site.bounds([x - w / 2 - 0.05, y - h / 2 - 0.05, -0.1], [x + w / 2 + 0.05, y + h / 2 + 0.05, 0.3]),
+      )
     if (plate)
       site.g.with({ mode: 'probe', cast: false }, () =>
-        site.g.soft(L.dark, [x - w / 2 - 0.04, y - h / 2 - 0.04, 0], [x + w / 2 + 0.04, y + h / 2 + 0.04, 0.05], 0.01, [
-          'nz',
-        ]),
+        site.g.soft(
+          L.dark,
+          [x - w / 2 - 0.04, y - h / 2 - 0.04, out],
+          [x + w / 2 + 0.04, y + h / 2 + 0.04, out + 0.05],
+          0.01,
+          out ? [] : ['nz'],
+        ),
       )
-    site.decal(cell(name), [x, y, plate ? 0.056 : 0.01], [1, 0, 0], w, h, plate ? 1 : 0.85)
+    site.decal(cell(name), [x, y, out + (plate ? 0.056 : 0.01)], [1, 0, 0], w, h, plate ? 1 : 0.85)
   })
 }
 
@@ -202,6 +220,7 @@ function dorm(site: Site): Built {
     d,
     roof: 'gable',
     pitch: 2.6,
+    eave: 1.2,
     roofLook: L.ironRust,
     style: style({
       outer: one(L.ochre),
@@ -338,12 +357,6 @@ function admin(site: Site): Built {
     site.spot('perch', [w / 2 + 1.5, by0, -2.5], [40, by0, -30])
     site.spot('perch', [w / 2 + 1.5, by0, 3], [40, by0, 30])
     site.spot('roam', [w / 2 + 1.2, by0, 0.2], [40, by0, 0])
-    g.with({ mode: 'probe', cast: false }, () => {
-      for (const z of [-9.6, -6.5, 6.5, 9.6])
-        g.soft(L.trimLight, [w / 2 - 0.02, 0.7, z - 0.2], [w / 2 + 0.12, b.top - 0.4, z + 0.2], 0.02, ['nx'])
-      for (const x of [-6.6, -2.4, 2.2, 6.6])
-        g.soft(L.trimLight, [x - 0.2, 0.7, d / 2 - 0.02], [x + 0.2, b.top - 0.4, d / 2 + 0.12], 0.02, ['nz'])
-    })
     g.with({ mode: 'map', density: 0.4 }, () => g.box(L.concreteWarm, [-5, b.top, -3], [-1, b.top + 2.8, 3], ['ny']))
     g.with({ mode: 'probe' }, () => {
       g.soft(L.trimLight, [-5.15, b.top + 2.8, -3.15], [-0.85, b.top + 3.0, 3.15], 0.03)
@@ -373,7 +386,7 @@ function admin(site: Site): Built {
     })
     vent(site, 5, b.top, 0)
     vent(site, -4, b.top, 7)
-    site.decal(cell('meridian'), [0, b.top + 0.45, d / 2 + 0.012], [1, 0, 0], 4.4, 0.82, 0.9)
+    site.decal(cell('meridian'), [0, b.top + 0.52, d / 2 + 0.012], [1, 0, 0], 3.8, 0.7, 0.9)
   })
   perchAt(site, b, 'e', -8, 1)
   perchAt(site, b, 'e', 8, 1)
@@ -507,10 +520,11 @@ function lab(site: Site): Built {
   sign(site, b, 'w', -3, top + 0.55, 'lab', 3.2)
   sign(site, b, 'w', 0.6, top + 0.55, 'contain', 2.4, false)
   onFace(site, b, 'w', 0, () =>
-    site.g.with({ mode: 'probe', cast: false }, () => {
+    site.g.with({ mode: 'map', density: 0.3 }, () => {
       for (const c of [-9.8, -4.75, -1.2, 2.4, 5.6, 9.8]) {
         const x = along('w', w, d, c)
-        site.g.soft(L.concreteWarm, [x - 0.15, 0, -0.02], [x + 0.15, top + 1.1, 0.35], 0.02, ['nz', 'ny'])
+        site.g.box(L.concreteWarm, [x - 0.15, 0, -0.02], [x + 0.15, top + 1.1, 0.35], ['nz', 'ny'])
+        site.fixtures.push(site.bounds([x - 0.15, 0, -0.1], [x + 0.15, top + 1.1, 0.35]))
       }
     }),
   )
@@ -529,6 +543,7 @@ function canteen(site: Site): Built {
     d,
     roof: 'shed',
     pitch: 1.8,
+    eave: 1.3,
     roofLook: L.iron,
     style: style({
       outer: dado(L.brick, L.wornWarm, 1.0),
@@ -561,8 +576,8 @@ function canteen(site: Site): Built {
   onFace(site, b, 'w', -3.4, (x) => awning(site, x, 3.2, 5.8, 1.6, L.tarp))
   onFace(site, b, 'w', 1.6, (x) => awning(site, x, 3.0, 2.8, 1.4, L.tarp))
   onFace(site, b, 's', -2, (x) => awning(site, x, 3.2, 6.4, 1.4, L.tarp))
-  sign(site, b, 'w', 5, 3.15, 'canteen', 2.6)
-  sign(site, b, 's', 4.5, 2.95, 'canteen', 2.4)
+  sign(site, b, 'w', 1.6, 4.6, 'canteen', 3.6)
+  sign(site, b, 's', 2.2, 1.9, 'canteen', 1.8)
   b.run(() => {
     chimney(site, 5, b.top, -2, 4.5, 0.3)
     chimney(site, 5, b.top, 3, 3.8, 0.22)
@@ -582,6 +597,7 @@ function works(site: Site): Built {
     d,
     roof: 'gable',
     pitch: 2.4,
+    eave: 1.5,
     roofLook: L.iron,
     style: style({
       outer: dado(L.board, L.brick, 1.2),
@@ -608,8 +624,8 @@ function works(site: Site): Built {
       },
     ],
   })
-  sign(site, b, 'w', -3, 4.1, 'works', 3.4)
-  sign(site, b, 's', 2.5, 4.0, 'works', 3.2)
+  sign(site, b, 'w', -3, 4.15, 'works', 3.4, true, 2.2)
+  sign(site, b, 's', 2.5, 4.15, 'works', 3.2, true, 2.2)
   sign(site, b, 's', -4, 1.5, 'b4', 2.4, false)
   b.run(() => {
     const sp = b.spaces[0]
@@ -641,6 +657,7 @@ function radio(site: Site): Built {
     d,
     roof: 'gable',
     pitch: 1.6,
+    eave: 1.0,
     roofLook: L.ironRust,
     style: style({
       outer: one(L.siding),
@@ -764,7 +781,7 @@ function bunker(site: Site): Built {
     site.spot('perch', [w / 2 - 1.1, top, 2], [40, top, 30])
     site.spot('roam', [-3, top, 1], [0, top, 10])
   })
-  sign(site, b, 'e', -2.5, 2.85, 'bunker', 2.4)
+  sign(site, b, 'e', -0.2, 2.0, 'bunker', 1.8)
   sign(site, b, 's', 0.3, top + 0.5, 'sector', 2.4, false)
   perchAt(site, b, 's', 0.3)
   return finish(site, b)

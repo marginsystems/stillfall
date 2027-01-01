@@ -1,5 +1,5 @@
 import type { Field } from './collide.ts'
-import type { HeldId, Part, SoldierKind, WeaponId } from './kinds.ts'
+import type { ArmId, CarryId, GadgetId, Part, SoldierKind, WeaponId } from './kinds.ts'
 import type { Level, Surface, Team, Vec3 } from './level.ts'
 import type { Nav } from './nav.ts'
 
@@ -21,7 +21,7 @@ export interface Controls {
 }
 
 export interface Gun {
-  id: WeaponId
+  id: ArmId
   ammo: number
   reserve: number
 }
@@ -142,7 +142,27 @@ export interface HazardState {
   back: number
 }
 
-export type Cause = WeaponId | 'blast'
+export interface Thrown {
+  id: number
+  kind: GadgetId
+  variant: number
+  owner: number
+  team: Team
+  pos: Vec3
+  prev: Vec3
+  vel: Vec3
+  from: Vec3
+  age: number
+  bounces: number
+  pierce: number
+  struck: number[]
+  live: boolean
+  rest: number
+  slowed: boolean
+  glass: boolean
+}
+
+export type Cause = ArmId | 'blast'
 
 export interface Kill {
   by: number
@@ -171,9 +191,21 @@ export type SimEvent =
   | { type: 'whiz'; at: Vec3 }
   | { type: 'step'; id: number; at: Vec3; surface: Surface; loud: number }
   | { type: 'land'; id: number; loud: number }
-  | { type: 'reload'; id: number; weapon: WeaponId; seconds: number }
+  | { type: 'reload'; id: number; weapon: ArmId; seconds: number }
   | { type: 'cycle'; id: number }
-  | { type: 'draw'; id: number; weapon: HeldId }
+  | { type: 'draw'; id: number; weapon: CarryId }
+  | { type: 'throw'; id: number; kind: GadgetId; variant: number; at: Vec3; dir: Vec3; thrown: number }
+  | {
+      type: 'clank'
+      kind: GadgetId
+      variant: number
+      at: Vec3
+      normal: Vec3
+      dir: Vec3
+      surface: Surface
+      power: number
+    }
+  | { type: 'chain'; count: number; streak: number; kill: Kill; boss: boolean; first: boolean; bank: boolean }
   | { type: 'empty' }
   | { type: 'slow'; on: boolean }
   | { type: 'cinema'; on: boolean }
@@ -216,6 +248,8 @@ export interface World {
   actors: Actor[]
   player: Actor
   bullets: Bullet[]
+  thrown: Thrown[]
+  tosses: number
   events: SimEvent[]
   nextId: number
   panes: number[]
@@ -237,5 +271,7 @@ export interface World {
   stats: Stats
   multi: number
   multiAt: number
+  chain: number
+  chainAt: number
   feed: Kill[]
 }

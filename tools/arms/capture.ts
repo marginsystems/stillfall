@@ -42,7 +42,7 @@ try {
       a.c.aim = ${!!v.aim}
       g.driver = () => { const c = { ...a.c }; a.c.fire = false; return c }
       g.held = a.c
-      g.parts.arms.root.userData.rig.reset()
+      g.parts.arms.root.getObjectByName('arms').userData.rig.reset()
       g.advance(0.8, false)
     `)
     if (v.fire) await kit.run(`g.held.fire = true; g.advance(${v.fire}, false)`)

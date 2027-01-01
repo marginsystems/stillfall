@@ -162,7 +162,7 @@ export const SCENES: Record<string, Take> = {
           if (done < 0) done = t
           a.c.aim = false
           a.at(w, up(l.to, 1.5), 2.5, STEP)
-          if (t > done + 0.35 && w.player.reload < 0 && w.player.guns[2].ammo < 12) a.c.reload = true
+          if (t > done + 0.35 && w.player.reload < 0 && w.player.guns[2].ammo < 8) a.c.reload = true
           return
         }
         a.c.aim = f === them[1]

@@ -9,6 +9,7 @@ export interface Chart {
   w: number
   h: number
   density: number
+  room: number
 }
 
 export interface Plane {
@@ -122,7 +123,10 @@ export class Geo {
   }
 
   chart(w: number, h: number, k = 1): number {
-    return this.charts.push({ w: Math.max(w, 0.04), h: Math.max(h, 0.04), density: this.s.density * k }) - 1
+    return (
+      this.charts.push({ w: Math.max(w, 0.04), h: Math.max(h, 0.04), density: this.s.density * k, room: this.s.room }) -
+      1
+    )
   }
 
   plane(origin: V, u: V, v: V, w: number, h: number, k = 1): Plane {

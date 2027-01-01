@@ -1,5 +1,5 @@
 import { cell } from './decals.ts'
-import { bigCrate, pallet } from './furniture.ts'
+import { pallet } from './furniture.ts'
 import { L } from './looks.ts'
 import type { Look } from './looks.ts'
 import { fbm, noise } from './math.ts'
@@ -7,37 +7,28 @@ import type { V } from './math.ts'
 import { cable } from './parts.ts'
 import { offset } from './site.ts'
 import type { Site } from './site.ts'
+import { lorry } from './vehicle.ts'
+import { crate, mast, sack } from './vehicle-yard.ts'
 
-function bag(site: Site, c: V, yaw: number, l = 0.66, w = 0.4, h = 0.2): void {
+function bag(site: Site, c: V, yaw: number, load: number, l = 0.66, w = 0.4, h = 0.2): void {
   const g = site.g
   const d = site.dice
   const seed = d.range(0, 50)
-  const sq = (t: number, e: number): number => Math.sign(t) * Math.pow(Math.abs(t), e)
   g.with({ shade: d.range(0.7, 1.1) * (0.75 + 0.25 * Math.min(1, c[1] / 0.8)) }, () =>
-    g.at(
-      c,
-      yaw,
-      () =>
-        g.grid(
-          L.sack,
-          10,
-          6,
-          (u, v) => {
-            const a = -u * Math.PI * 2
-            const b = (v - 0.5) * Math.PI
-            const r = sq(Math.cos(b), 0.6)
-            const k = 1 + (noise(Math.cos(a) * 2 + seed, Math.sin(a) * 2 + v * 3) - 0.5) * 0.22
-            const x = sq(Math.cos(a), 0.45) * r
-            const pinch = 1 - 0.25 * Math.pow(Math.abs(x), 4)
-            const y = sq(Math.sin(b), 0.7) * pinch - 0.12 * (1 - Math.abs(x)) * (b > 0 ? 1 : 0)
-            return [(x * l * k) / 2, (y * h) / 2 + h / 2, (sq(Math.sin(a), 0.5) * r * w * k) / 2]
-          },
-          [1.6, 0.5],
-        ),
-      d.range(-0.05, 0.05),
-      d.range(-0.06, 0.06),
-    ),
+    g.at(c, yaw, () => sack(g, seed, l, w, h, load), d.range(-0.05, 0.05), d.range(-0.06, 0.06)),
   )
+}
+
+function stack(site: Site, w: number, h: number, d: number): void {
+  const shade = site.dice.range(0.8, 1.2)
+  const at = site.g.world([0, 0, 0])
+  const seed = Math.round(Math.abs(at[0] * 977 + at[1] * 313 + at[2] * 571)) + 3
+  site.g.with({ shade }, () => {
+    const military = crate(site.g, w, h, d, seed)
+    if (!military) return
+    for (const s of [-1, 1])
+      site.decal(cell('b4'), [0, h * 0.32, s * (d / 2 - 0.02)], [s, 0, 0], w * 0.42, w * 0.18, 0.8)
+  })
 }
 
 export function coverSpots(site: Site, at: V, yaw: number, depth: number, both = true): void {
@@ -67,11 +58,16 @@ export function sandbags(site: Site, x: number, z: number, yaw: number, n = 5, r
               const t = (i + 0.5 + (r % 2 ? 0.25 : -0.1)) / count - 0.5
               const px = t * (count * 0.58) + site.dice.range(-0.03, 0.03)
               const pz = o * (1 - r * 0.04) + bend * (t * t * 4) + site.dice.range(-0.03, 0.03)
-              bag(site, [px, r * 0.155 - 0.02, pz], -t * bend * 1.2 + site.dice.range(-0.12, 0.12))
+              bag(
+                site,
+                [px, r * 0.155 - 0.02, pz],
+                -t * bend * 1.2 + site.dice.range(-0.12, 0.12),
+                r < rows - 1 ? 1 : 0,
+              )
             }
         }
         site.g.with({ shade: 0.4 }, () =>
-          site.g.box(L.sack, [-l / 2 + 0.15, 0, -0.15], [l / 2 - 0.15, h - 0.4, 0.2], ['ny']),
+          site.g.box(L.sack, [-l / 2 + 0.4, 0, -0.1], [l / 2 - 0.4, h - 0.45, 0.15], ['ny']),
         )
         site.solid([-l / 2, 0, -0.33], [l / 2, h, 0.33 + bend * 0.5], 'sand')
       }),
@@ -177,8 +173,8 @@ export function crates(site: Site, x: number, z: number, yaw: number, tall = fal
     () =>
       site.g.with({ mode: 'probe', cast: true, grime: 0.3 }, () => {
         site.g.at([-0.65, 0, 0], d.range(-0.08, 0.08), () => {
-          bigCrate(site, 1.2, 1.1, 1.2)
-          if (tall) site.g.at([0.05, 1.1, 0], d.range(-0.3, 0.3), () => bigCrate(site, 0.95, 0.95, 0.95))
+          stack(site, 1.2, 1.1, 1.2)
+          if (tall) site.g.at([0.05, 1.1, 0], d.range(-0.3, 0.3), () => stack(site, 0.95, 0.95, 0.95))
         })
         site.solid([-1.25, 0, -0.6], [-0.05, tall ? 2.05 : 1.1, 0.6], 'wood')
         site.g.at([0.65, 0, 0.05], 0, () => pallet(site, 1.2, 1.1))
@@ -232,81 +228,10 @@ export function truck(site: Site, x: number, z: number, yaw: number, paint: Look
     yaw,
     [2.5, 2.9, 7.2],
     () => {
-      const g = site.g
-      g.with({ mode: 'probe', cast: true, grime: 0.8, base: 0 }, () => {
-        for (const s of [-1, 1]) g.box(L.dark, [s * 0.5 - 0.06, 0.6, -3.4], [s * 0.5 + 0.06, 0.85, 3.4])
-        for (const wz of [-2.4, 1.3, 2.5])
-          for (const s of [-1, 1]) {
-            const flat = wz === 2.5 && s > 0
-            g.cyl(
-              L.black,
-              [s * 0.85, flat ? 0.42 : 0.52, wz],
-              [s * 1.2, flat ? 0.42 : 0.52, wz],
-              flat ? 0.42 : 0.52,
-              flat ? 0.42 : 0.52,
-              16,
-            )
-            g.cyl(L.rust, [s * 1.2, flat ? 0.42 : 0.52, wz], [s * 1.22, flat ? 0.42 : 0.52, wz], 0.28, 0.26, 10)
-          }
-        g.at(
-          [0, 0, 0],
-          0,
-          () => {
-            g.soft(paint, [-1.15, 0.9, -2.9], [1.15, 1.75, -1.2], 0.06)
-            g.soft(paint, [-0.75, 0.95, -3.6], [0.75, 1.6, -2.9], 0.08)
-            g.box(L.dark, [-0.6, 1.0, -3.63], [0.6, 1.5, -3.6])
-            for (let i = 0; i < 6; i++) g.box(L.steel, [-0.55, 1.05 + i * 0.08, -3.65], [0.55, 1.08 + i * 0.08, -3.62])
-            g.soft(L.rust, [-1.2, 0.6, -3.75], [1.2, 0.82, -3.55], 0.03)
-            for (const s of [-1, 1]) {
-              g.soft(paint, [s > 0 ? 0.75 : -1.25, 1.1, -3.2], [s > 0 ? 1.25 : -0.75, 1.22, -1.9], 0.04)
-              g.cyl(L.enamel, [s * 0.95, 1.35, -3.15], [s * 0.95, 1.35, -3.25], 0.11, 0.11, 10)
-              g.beam(paint, [s * 1.1, 1.75, -2.85], [s * 1.05, 2.5, -2.6], 0.08)
-              g.box(paint, [s * 1.1 - 0.04, 1.75, -1.9], [s * 1.1 + 0.04, 2.5, -1.82])
-              g.box(L.dark, [s * 1.15 - 0.01, 1.0, -2.3], [s * 1.15 + 0.01, 1.7, -2.28])
-            }
-            g.box(paint, [-1.12, 1.75, -1.3], [1.12, 2.5, -1.22])
-            g.soft(paint, [-1.15, 2.48, -2.7], [1.15, 2.6, -1.18], 0.05)
-            g.box(L.dark, [-0.9, 1.75, -1.9], [0.9, 2.1, -1.4])
-            g.box(L.planks, [-1.22, 1.1, -1.0], [1.22, 1.22, 3.6])
-            for (const s of [-1, 1]) {
-              g.box(L.dark, [s * 0.8 - 0.08, 0.85, -1.0], [s * 0.8 + 0.08, 1.1, 3.5])
-              for (let i = 0; i < 3; i++)
-                g.with({ shade: 0.8 + i * 0.1, swap: true }, () =>
-                  g.box(paint, [s * 1.2 - 0.03, 1.24 + i * 0.2, -1.0], [s * 1.2 + 0.03, 1.42 + i * 0.2, 3.6]),
-                )
-              for (let i = 0; i < 5; i++)
-                g.box(L.dark, [s * 1.24 - 0.03, 1.1, -1.0 + i * 1.13], [s * 1.24 + 0.03, 1.85, -0.93 + i * 1.13])
-            }
-            g.box(paint, [-1.2, 1.22, -1.03], [1.2, 1.85, -0.97])
-            const hoop = (hz: number): V[] => [
-              [-1.18, 1.8, hz],
-              [-1.18, 2.5, hz],
-              [-0.9, 2.85, hz],
-              [0.9, 2.85, hz],
-              [1.18, 2.5, hz],
-              [1.18, 1.8, hz],
-            ]
-            for (let i = 0; i < 5; i++) g.tube(L.dark, hoop(-0.95 + i * 1.12), 0.025, 5)
-            const prof = hoop(0)
-            const along = (u: number, v: number, inset: number): V => {
-              const f = u * 5
-              const i = Math.min(4, Math.floor(f))
-              const t = f - i
-              const px = prof[i][0] + (prof[i + 1][0] - prof[i][0]) * t
-              const py = prof[i][1] + (prof[i + 1][1] - prof[i][1]) * t
-              const sag = Math.sin(v * Math.PI * 2) ** 2 * 0.08 + (noise(u * 9, v * 7) - 0.5) * 0.05
-              const k = 1.03 - inset - sag * 0.5
-              return [px * k, 1.8 + (py - 1.8) * k, -0.98 + v * 2.3 + (v > 0.9 ? noise(u * 12, 3) * 0.4 : 0)]
-            }
-            g.grid(L.canvas, 15, 8, (u, v) => along(u, 1 - v, 0), [4, 2.3])
-            g.grid(L.canvas, 15, 8, (u, v) => along(u, v, 0.02), [4, 2.3])
-            g.at([0.3, 1.22, 2.4], 0.2, () => bigCrate(site, 1, 0.8, 1))
-            g.cyl(L.rust, [0.9, 0.7, -0.6], [0.9, 0.7, 0.4], 0.25, 0.25, 10)
-          },
-          0,
-          0.025,
-        )
-      })
+      site.dice.range(0.8, 1.2)
+      site.g.with({ mode: 'probe', cast: true, grime: 0.35, base: 0 }, () =>
+        lorry(site.g, paint, Math.round(Math.abs(x * 131 + z * 71)) + 7),
+      )
       site.solid([-1.2, 0.3, -3.7], [1.2, 1.75, 3.6], 'metal')
       site.solid([-1.1, 1.75, -2.8], [1.1, 2.6, -1.2], 'metal')
       site.solid([-1.2, 0, -3.0], [1.2, 0.3, 3.0], 'metal', 'move')
@@ -403,26 +328,7 @@ export function pole(site: Site, x: number, z: number, yaw: number, lamp = false
     () => {
       const g = site.g
       g.with({ mode: 'probe', cast: true, grime: 0.5 }, () => {
-        g.cyl(L.planks, [0, 0, 0], [0, h, 0], 0.15, 0.1, 8)
-        g.box(L.woodDark, [-1.0, h - 0.6, -0.05], [1.0, h - 0.48, 0.05])
-        g.box(L.woodDark, [-0.7, h - 1.3, -0.05], [0.7, h - 1.2, 0.05])
-        for (const s of [-1, 1]) g.beam(L.dark, [0, h - 1.0, 0.06], [s * 0.5, h - 0.6, 0.06], 0.03)
-        for (const o of [-0.85, -0.35, 0.35, 0.85]) g.cyl(L.enamel, [o, h - 0.48, 0], [o, h - 0.32, 0], 0.04, 0.03, 6)
-        if (lamp) {
-          g.tube(
-            L.steel,
-            [
-              [0, 5.2, 0],
-              [0.6, 5.7, 0],
-              [1.6, 5.8, 0],
-            ],
-            0.035,
-            6,
-          )
-          g.soft(L.grey, [1.4, 5.72, -0.14], [2.0, 5.86, 0.14], 0.04)
-          g.box(L.bulb, [1.5, 5.7, -0.09], [1.9, 5.72, 0.09])
-        }
-        if (site.dice.chance(0.4)) g.cyl(L.grey, [0.35, 4.6, 0], [0.35, 5.4, 0], 0.25, 0.25, 10)
+        mast(g, h, lamp, site.dice.chance(0.4), Math.round(Math.abs(x * 613 + z * 271)) + 5)
       })
       site.solid([-0.14, 0, -0.14], [0.14, h, 0.14], 'wood')
       if (lamp) site.lamp('hang', [1.7, 5.5, 0], 1.5, [1, 0.68, 0.38], [0, -1, 0], 12)

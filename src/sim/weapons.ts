@@ -1,4 +1,4 @@
-import type { HeldId, Part, WeaponId } from './kinds.ts'
+import type { ArmId, CarryId, Part } from './kinds.ts'
 
 interface Weapon {
   name: string
@@ -20,7 +20,7 @@ interface Weapon {
   move: number
 }
 
-export const WEAPONS: Record<WeaponId, Weapon> = {
+export const WEAPONS: Record<ArmId, Weapon> = {
   sniper: {
     name: 'K-62 Longwatch',
     auto: false,
@@ -60,23 +60,23 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     move: 1,
   },
   pistol: {
-    name: 'P-9 Wicket',
+    name: 'H-50 Maul',
     auto: false,
-    damage: 34,
-    speed: 340,
-    interval: 0.14,
+    damage: 55,
+    speed: 420,
+    interval: 0.26,
     cycle: 0,
-    mag: 12,
-    reserve: 72,
+    mag: 8,
+    reserve: 64,
     reload: 1.5,
-    hip: 0.016,
-    aimed: 0.005,
-    climb: 0.018,
-    zoom: 1.2,
-    aimTime: 0.14,
-    force: 1,
-    pierce: 0,
-    move: 1.06,
+    hip: 0.014,
+    aimed: 0.003,
+    climb: 0.04,
+    zoom: 1.25,
+    aimTime: 0.16,
+    force: 2.4,
+    pierce: 1,
+    move: 1.04,
   },
   heavy: {
     name: 'Warden gun',
@@ -97,8 +97,46 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
     pierce: 0,
     move: 1,
   },
+  saw: {
+    name: 'D-9 Ripper',
+    auto: false,
+    damage: 140,
+    speed: 62,
+    interval: 0.55,
+    cycle: 0,
+    mag: 6,
+    reserve: 36,
+    reload: 2.2,
+    hip: 0.004,
+    aimed: 0,
+    climb: 0.035,
+    zoom: 1.3,
+    aimTime: 0.18,
+    force: 3,
+    pierce: 4,
+    move: 0.97,
+  },
+  tools: {
+    name: 'Toolbox',
+    auto: false,
+    damage: 120,
+    speed: 40,
+    interval: 0.5,
+    cycle: 0,
+    mag: 8,
+    reserve: 40,
+    reload: 1.4,
+    hip: 0.006,
+    aimed: 0,
+    climb: 0.01,
+    zoom: 1.15,
+    aimTime: 0.15,
+    force: 4.5,
+    pierce: 0,
+    move: 1.08,
+  },
 }
 
-export const LOADOUT: HeldId[] = ['sniper', 'carbine', 'pistol']
+export const LOADOUT: CarryId[] = ['sniper', 'carbine', 'pistol', 'saw', 'tools']
 
 export const PART_SCALE: Record<Part, number> = { head: 2.6, chest: 1, gut: 0.9, arm: 0.75, leg: 0.7, pack: 3 }

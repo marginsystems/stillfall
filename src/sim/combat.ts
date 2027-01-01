@@ -1,15 +1,16 @@
 import { eyeOf, GRAVITY, gunOf, muzzleOf, partAt, rayBody } from './body.ts'
 import { cast, clear, rayCylinder, rayPane } from './collide.ts'
-import type { Part, WeaponId } from './kinds.ts'
+import { isGadget } from './kinds.ts'
+import type { ArmId, Part } from './kinds.ts'
 import type { Vec3 } from './level.ts'
 import { between, rand } from './random.ts'
-import type { Actor, Bullet, Cause, Kill, World } from './types.ts'
+import type { Actor, Bullet, Cause, Kill, Thrown, World } from './types.ts'
 import { add, clamp, copy, dist, dot, heading, len, norm, scale, sub, up } from './vec.ts'
 import { PART_SCALE, WEAPONS } from './weapons.ts'
 
 export const actorById = (w: World, id: number): Actor | undefined => w.actors.find((a) => a.id === id)
 
-function award(w: World, points: number, label: string): void {
+export function award(w: World, points: number, label: string): void {
   w.points += points
   w.events.push({ type: 'score', points, label })
 }
@@ -29,7 +30,7 @@ export function damageOf(w: World, b: Bullet, by: Actor | undefined, victim: Act
   return b.weapon === 'sniper' ? 80 : b.weapon === 'heavy' ? 14 : 22 * Math.min(1.5, PART_SCALE[part])
 }
 
-function scatter(w: World, dir: Vec3, spread: number): Vec3 {
+export function scatter(w: World, dir: Vec3, spread: number): Vec3 {
   if (spread <= 0) return dir
   const a = rand(w) * Math.PI * 2
   const r = Math.sqrt(rand(w)) * spread
@@ -44,6 +45,7 @@ function scatter(w: World, dir: Vec3, spread: number): Vec3 {
 
 export function launch(w: World, a: Actor, dir: Vec3, spread: number): Bullet {
   const gun = gunOf(a)
+  if (isGadget(gun.id)) throw Error(`${gun.id} fires no rounds`)
   const spec = WEAPONS[gun.id]
   const d = scatter(w, dir, spread)
   const eye = eyeOf(a)
@@ -80,7 +82,7 @@ export function launch(w: World, a: Actor, dir: Vec3, spread: number): Bullet {
   return b
 }
 
-function hear(w: World, a: Actor): void {
+export function hear(w: World, a: Actor): void {
   for (const o of w.actors) {
     if (o.human || !o.alive || o.team === a.team || o.brain.target >= 0) continue
     if (dist(o.pos, a.pos) < 35 && rand(w) < 0.5) alert(o, a)
@@ -181,7 +183,7 @@ export function hurt(
   at: Vec3,
   dir: Vec3,
   cause: Cause,
-  b?: Bullet,
+  b?: Bullet | Thrown,
 ): void {
   if (!v.alive || v.shield > 0) return
   if (v.human && (w.rules.god || w.cinema)) dmg = w.rules.god ? Math.min(dmg, Math.max(0, v.health - 35)) : 0
@@ -221,6 +223,7 @@ export function hurt(
   v.cycle = -1
   const force = cause === 'blast' ? 5 : WEAPONS[cause].force
   w.events.push({ type: 'death', id: v.id, part, dir, force, cause })
+  if (v.human) w.chain = 0
   if (v.human && w.slowing) {
     w.slowing = false
     w.events.push({ type: 'slow', on: false })
@@ -251,10 +254,14 @@ export function hurt(
     w.boss = 'down'
     award(w, 1500, 'Warden down')
   }
-  if (killer.human && v !== killer) reward(w, kill, v)
+  if (killer.human && v !== killer) reward(w, kill, v, !!b && 'bounces' in b && b.bounces > 0)
 }
 
-function reward(w: World, k: Kill, v: Actor): void {
+export const CHAIN = 12
+export const CHAINS = ['Double kill', 'Triple kill', 'Quad kill', 'Rampage', 'Unstoppable']
+export const chainName = (n: number): string => CHAINS[Math.min(n, CHAINS.length + 1) - 2] ?? 'Kill'
+
+function reward(w: World, k: Kill, v: Actor, bank: boolean): void {
   const p = w.player
   w.charge = Math.min(1, w.charge + (k.head ? 0.4 : 0.28))
   for (const g of p.guns) g.reserve = Math.min(WEAPONS[g.id].reserve, g.reserve + Math.ceil(WEAPONS[g.id].mag * 0.4))
@@ -268,12 +275,21 @@ function reward(w: World, k: Kill, v: Actor): void {
   if (k.glass) award(w, 50, 'Through glass')
   if (k.slowed) award(w, 50, 'In stopped time')
   if (k.cause === 'blast') award(w, 75, 'Blown away')
-  if (w.multi === 2) award(w, 100, 'Double kill')
-  if (w.multi === 3) award(w, 150, 'Triple kill')
-  if (w.multi >= 4) award(w, 200, 'Rampage')
+  w.chain = w.real - w.chainAt < CHAIN ? w.chain + 1 : 1
+  w.chainAt = w.real
+  if (w.chain >= 2) award(w, Math.min(300, 50 * w.chain), chainName(w.chain))
+  w.events.push({
+    type: 'chain',
+    count: w.chain,
+    streak: p.streak,
+    kill: k,
+    boss: v.kind === 'warden',
+    bank,
+    first: w.feed.length === 1 && w.score[0] + w.score[1] <= (v.kind === 'warden' ? 5 : 1),
+  })
 }
 
-function breakPane(w: World, i: number, at: Vec3, dir: Vec3): void {
+export function breakPane(w: World, i: number, at: Vec3, dir: Vec3): void {
   if (w.panes[i] !== 0) return
   w.panes[i] = 75
   w.events.push({ type: 'shatter', pane: i, at, dir })
@@ -507,11 +523,11 @@ export function aimDir(a: Actor): Vec3 {
   return heading(a.yaw, a.pitch + a.recoil)
 }
 
-export function lead(from: Vec3, target: Actor, part: Part, weapon: WeaponId): Vec3 {
+export function lead(from: Vec3, target: Actor, part: Part, weapon: ArmId): Vec3 {
   const speed = WEAPONS[weapon].speed
   let to = partAt(target, part)
   const t = dist(from, to) / speed
   to = add(to, [target.vel[0], 0, target.vel[2]], t)
-  to[1] += 0.5 * GRAVITY * t * t
+  if (!isGadget(weapon)) to[1] += 0.5 * GRAVITY * t * t
   return norm(sub(to, from))
 }

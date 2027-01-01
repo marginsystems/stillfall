@@ -2,7 +2,7 @@ import { Color, DirectionalLight, EquirectangularReflectionMapping, PMREMGenerat
 import type { DataTexture, Scene, Texture, WebGLRenderer } from 'three'
 import type { SkyInfo } from './format.ts'
 
-const SHADOW_SPAN = 36
+const SHADOW_SPAN = 40
 const SHADOW_SIZE = 4096
 
 interface Sky {
@@ -32,12 +32,12 @@ export function createSky(renderer: WebGLRenderer, scene: Scene, info: SkyInfo, 
   const cam = sun.shadow.camera
   cam.left = cam.bottom = -SHADOW_SPAN
   cam.right = cam.top = SHADOW_SPAN
-  cam.near = 1
-  cam.far = 320
+  cam.near = 20
+  cam.far = 300
   cam.updateProjectionMatrix()
-  sun.shadow.bias = -0.0004
-  sun.shadow.normalBias = 0.035
-  sun.shadow.radius = 2
+  sun.shadow.bias = -0.00012
+  sun.shadow.normalBias = 0.025
+  sun.shadow.radius = 1.5
   scene.add(sun, sun.target)
 
   const right = new Vector3().crossVectors(new Vector3(0, 1, 0), toSun).normalize()
@@ -46,7 +46,7 @@ export function createSky(renderer: WebGLRenderer, scene: Scene, info: SkyInfo, 
   const c = new Vector3()
   const follow = (eye: Vector3, ahead: Vector3): void => {
     c.set(ahead.x, 0, ahead.z)
-    if (c.lengthSq() > 1e-6) c.normalize().multiplyScalar(SHADOW_SPAN * 0.45)
+    if (c.lengthSq() > 1e-6) c.normalize().multiplyScalar(SHADOW_SPAN * 0.6)
     c.add(eye)
     const a = Math.round(c.dot(right) / texel) * texel
     const b = Math.round(c.dot(up) / texel) * texel

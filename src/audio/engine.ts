@@ -1,12 +1,14 @@
-import type { WeaponId } from '../sim/kinds.ts'
+import type { GadgetId, WeaponId } from '../sim/kinds.ts'
 import type { Surface, Vec3 } from '../sim/level.ts'
 import type { Bank } from './bank.ts'
 import type { Cue, Ear } from './contract.ts'
+import { fireName, isKnown, reloadRate, strikes } from './gadgets.ts'
 import { BOLT, GUNS, partName, SPECS } from './mix.ts'
 import type { Stage } from './mix.ts'
 import { Mixer } from './mixer.ts'
 import type { Bed, Voice } from './mixer.ts'
-import { airCut, clamp, cleanEar, finite, mix, place, seeded, smooth, travel } from './space.ts'
+import { Spree } from './spree.ts'
+import { airCut, clamp, cleanEar, finite, mix, place, seeded, slowRate, smooth, travel } from './space.ts'
 
 export interface EngineOptions {
   seed?: number
@@ -38,10 +40,14 @@ export class Engine {
   private shockAt = 0
   private foot = 1
   private ambience: boolean
+  private spree: Spree
+  private loading: Voice | null = null
+  private gadget: GadgetId | null = null
 
   constructor(ctx: BaseAudioContext, bank: Bank, options: EngineOptions = {}) {
     this.mixer = new Mixer(ctx, bank, seeded(options.seed ?? 1977))
     this.ambience = options.ambience ?? true
+    this.spree = new Spree(this.mixer, options.seed ?? 1977)
   }
 
   start(t: number): void {
@@ -51,6 +57,7 @@ export class Engine {
     m.now = t
     for (const name of ['rain', 'wind', 'storm', 'roof', 'room', 'hum', 'music', 'slow.drone', 'cinema.hold'])
       this.beds[name] = this.ambience || name.includes('.') ? m.bed(name) : null
+    this.spree.start()
     this.nextThunder = t + 6 + m.rand() * 8
     this.apply(true)
   }
@@ -90,6 +97,7 @@ export class Engine {
   rest(t: number): void {
     this.advance(t)
     this.dropHands()
+    this.spree.rest()
     this.shock = 0
     if (this.filming) this.film(false, true)
     this.mixer.ear = { ...this.ear, slow: 0, health: 1 }
@@ -124,6 +132,28 @@ export class Engine {
   private dropHands(): void {
     for (const v of this.hands) if (v.start > this.mixer.now) this.mixer.stop(v)
     this.hands = []
+    this.mixer.stop(this.loading, 0.08)
+    this.loading = null
+  }
+
+  private handle(kind: GadgetId, what: 'fire' | 'draw' | 'reload', variant: number, seconds: number): void {
+    if (!isKnown(kind)) return
+    const m = this.mixer
+    this.dropHands()
+    this.gadget = kind
+    if (what === 'fire') {
+      m.play(fireName(kind, variant))
+      if (kind === 'saw') m.duck(4, 0.3)
+    } else if (what === 'draw') m.play(`${kind}.draw`)
+    else {
+      const stretch = Math.pow(slowRate(this.ear.slow), 0.35) / mix(1, HANDS_SLOW, this.ear.slow)
+      this.loading = m.play(`${kind}.reload`, { rate: reloadRate(kind, seconds, stretch) })
+    }
+  }
+
+  private clank(kind: GadgetId, variant: number, at: Vec3, surface: Surface, power: number): void {
+    if (!isKnown(kind)) return
+    for (const s of strikes(kind, variant, surface, power)) this.mixer.play(s.name, { at, more: s.more, rate: s.rate })
   }
 
   private sequence(w: WeaponId, stages: readonly Stage[], seconds: number, more = 0): void {
@@ -176,7 +206,8 @@ export class Engine {
     const pan = place(this.ear, at).pan * 0.4
     if (!m.play('pierce', { pan })) return
     this.piercedAt = m.now
-    m.hush(['head', 'kill', 'marker', 'impact'], 0.05)
+    m.hush(['head', 'marker', 'impact'], 0.05)
+    this.spree.pierce()
     m.duck(8, 1)
     if (!this.filming) return
     m.stop(this.cinema, 0.3)
@@ -197,16 +228,18 @@ export class Engine {
     const room = g.room - (SPECS.get('tail.room')?.level ?? -24)
     if (own) {
       this.weapon = w
+      this.gadget = null
       this.dropHands()
-      this.burst = m.now - this.lastShot < 0.2 ? Math.min(1, this.burst + 0.25) : 0
+      this.burst = m.now - this.lastShot < (w === 'pistol' ? 0.45 : 0.2) ? Math.min(1, this.burst + 0.25) : 0
       this.lastShot = m.now
       const ease = -2.5 * this.burst
       m.play(`shot.${w}`, { more: ease })
       const tail = ease - 4 * this.burst
-      if (inside < 0.95) m.play(`tail.${w}`, { more: tail + db(1 - inside * (w === 'sniper' ? 0.7 : 1)) })
-      else if (w === 'sniper') m.play(`tail.${w}`, { more: -10 })
+      const big = w === 'sniper' || w === 'pistol'
+      if (inside < 0.95) m.play(`tail.${w}`, { more: tail + db(1 - inside * (big ? 0.7 : 1)) })
+      else if (big) m.play(`tail.${w}`, { more: -10 })
       if (inside > 0.05) m.play('tail.room', { more: room + tail + db(inside) })
-      m.duck(g.duck, w === 'sniper' ? 0.6 : 0.25)
+      m.duck(g.duck, w === 'sniper' ? 0.6 : w === 'pistol' ? 0.45 : 0.25)
       return
     }
     const d = place(this.ear, at).distance
@@ -239,16 +272,19 @@ export class Engine {
       case 'reload':
         if (!GUNS[cue.weapon]) break
         this.weapon = cue.weapon
+        this.gadget = null
         this.sequence(cue.weapon, GUNS[cue.weapon].reload, clamp(finite(cue.seconds, 2), 0.3, 10))
         break
       case 'draw':
         if (!GUNS[cue.weapon]) break
         this.weapon = cue.weapon
+        this.gadget = null
         this.dropHands()
         m.play(`draw.${cue.weapon}`)
         break
       case 'empty':
-        m.play(`dry.${this.weapon}`)
+        if (this.gadget === 'tools') m.play('tools.draw', { more: -6 })
+        else m.play(this.gadget ? 'dry.heavy' : `dry.${this.weapon}`)
         break
       case 'impact':
         if (cue.surface === 'flesh' && m.now - this.piercedAt < 0.1) break
@@ -258,7 +294,7 @@ export class Engine {
         m.play('whiz', { at: cue.at })
         break
       case 'casing':
-        m.play('casing', { at: cue.at, rate: this.weapon === 'sniper' ? 0.82 : this.weapon === 'pistol' ? 1.12 : 1 })
+        m.play('casing', { at: cue.at, rate: this.weapon === 'sniper' ? 0.82 : this.weapon === 'pistol' ? 0.9 : 1 })
         break
       case 'shatter':
         m.play('shatter', { at: cue.at })
@@ -294,7 +330,7 @@ export class Engine {
         if (m.now - this.piercedAt < 0.1) break
         if (cue.head) m.play('head', { delay: 0.02 })
         else if (!cue.kill) m.play('marker', { delay: 0.02 })
-        if (cue.kill) m.play('kill', { delay: cue.head ? 0.04 : 0.025 })
+        if (cue.kill) this.spree.mark(cue.head ? 0.04 : 0.025)
         break
       case 'hurt': {
         const a = clamp(finite(cue.amount, 0.5), 0, 1.5)
@@ -304,6 +340,7 @@ export class Engine {
       case 'death':
         if (cue.own) {
           this.dropHands()
+          this.spree.die()
           m.play('down')
           m.duck(8, 1.5)
           this.shock = 0.8
@@ -324,6 +361,15 @@ export class Engine {
       case 'cinema':
         this.film(cue.on)
         break
+      case 'kill':
+        this.spree.kill(cue.chain, cue.streak, cue.calls, m.now - this.piercedAt < 0.1)
+        break
+      case 'gadget':
+        this.handle(cue.kind, cue.what, cue.variant, cue.seconds)
+        break
+      case 'clank':
+        this.clank(cue.kind, cue.variant, cue.at, cue.surface, cue.power)
+        break
       case 'pierce':
         this.pierce(cue.at)
         break
@@ -333,9 +379,14 @@ export class Engine {
       case 'boss':
         m.play('boss', { at: cue.at })
         m.duck(5, 3)
+        this.spree.say(['warn'], 0.9)
         break
       case 'ui':
-        if (cue.name === 'start') this.rest(m.now)
+        if (cue.name === 'start') {
+          this.rest(m.now)
+          this.spree.reset()
+          this.spree.say(['start'], 0.45)
+        } else if (cue.name === 'win' || cue.name === 'lose') this.spree.end(cue.name)
         m.play(`ui.${cue.name}`, { delay: cue.name === 'streak' ? 0.15 : 0 })
         break
     }

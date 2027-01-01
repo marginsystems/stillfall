@@ -1,10 +1,20 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { AdditiveBlending, CustomBlending, NoBlending, NormalBlending } from 'three'
+import {
+  AdditiveBlending,
+  CustomBlending,
+  MeshBasicMaterial,
+  NoBlending,
+  NormalBlending,
+  Object3D,
+  PerspectiveCamera,
+  Scene,
+} from 'three'
+import type { Material } from 'three'
 import { nearestRooms } from '../src/view/render/air.ts'
 import { balance } from '../src/view/render/calibrate.ts'
 import { blueNoise } from '../src/view/render/noise.ts'
-import { drawsLate } from '../src/view/render/split.ts'
+import { drawsLate, makeSplitter } from '../src/view/render/split.ts'
 import type { Placement, Surface } from '../src/view/render/split.ts'
 import {
   adaptRate,
@@ -159,4 +169,44 @@ test('blue noise is even and repeatable', () => {
   assert.deepEqual(a, blueNoise(16, 3))
   const mean = a.reduce((s, v) => s + v, 0) / a.length
   assert.ok(Math.abs(mean - 0.5) < 1e-3)
+})
+
+test('ghost objects are hidden from the main camera with and without the split', () => {
+  const scene = new Scene()
+  const camera = new PerspectiveCamera()
+  const solid = new MeshBasicMaterial()
+  const mist = new MeshBasicMaterial({ transparent: true, depthWrite: false })
+  const item = (material: Material, ghost: boolean) => {
+    const object = new Object3D()
+    object.userData.ghost = ghost
+    return { object, geometry: null, material, groupOrder: 0 }
+  }
+  const body = item(solid, true)
+  const veil = item(mist, true)
+  const wall = item(solid, false)
+  const puff = item(mist, false)
+  const list = { opaque: [body], transparent: [veil], transmissive: [body].slice(1), finish: () => undefined }
+  const seen: Object3D[] = []
+  const splitter = makeSplitter(
+    {
+      renderLists: { get: () => list },
+      sortObjects: true,
+      render: () => {
+        list.opaque = [body, wall]
+        list.transparent = [veil, puff]
+        list.finish()
+        seen.push(...[...list.opaque, ...list.transparent].map((i) => i.object))
+      },
+    },
+    scene,
+  )
+  splitter.whole(camera)
+  assert.deepEqual(seen, [wall.object, puff.object])
+  assert.equal(splitter.held, 0)
+  seen.length = 0
+  splitter.early(camera)
+  assert.deepEqual(seen, [wall.object])
+  assert.equal(splitter.held, 1)
+  splitter.late(camera, null)
+  assert.deepEqual(seen, [wall.object, puff.object])
 })

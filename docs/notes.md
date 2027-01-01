@@ -12,6 +12,20 @@ Real bullet speeds are useless for dodging even at 0.16, so in stopped time enem
 
 Every round is a projectile with gravity, swept each step against boxes, bodies, panes and tanks. The player's rounds start at the eye so that they land under the crosshair; the view blends them in from the muzzle over the first 25 m. Bodies are seven capsules, fitted to the joints measured on the animated soldiers in both motion sets. The head sits at 1.61 m standing and 1.07 m crouched, and sinks 6 cm at a run. The player's rounds get 15% larger targets. Each kill returns 40% of a magazine to every reserve. Impacts on the head and torso are drawn at the rendered joint.
 
+The hand cannon (`pistol`) deals 55 damage and its round passes through one body it kills.
+
+## Saw blades and thrown tools
+
+`src/sim/gadgets.ts` moves the two weapons that fire no bullets. Only the player carries them. They are kept apart from `WeaponId` so that effects, arms and soldiers need no new cases.
+
+- A saw blade flies level at 62 m/s, bends gently toward a foe within 10 degrees, passes through up to four kills and bounces off walls three times. After a bounce it seeks foes in a much wider cone.
+- A thrown tool leaves at 40 m/s under gravity. Its launch is lifted by exactly the drop over the distance to the foe nearest the crosshair, up to 40 m away, so it lands where it was aimed. With no foe there, the distance to the wall ahead is used, held between 8 and 30 m. `lead` therefore adds no drop for either weapon. Spent blades and tools lie on the ground for 6 seconds.
+- Both get 60 to 70 percent larger targets and run 2.6 times faster than the world in stopped time.
+
+## Kill chains
+
+Kills less than 12 seconds apart form a chain, which ends when the player dies. The window is long on purpose, so that the rising pitch of the kill sound and the announcer carry across a lull. Each kill sends a `chain` event with the count.
+
 ## Bullet camera
 
 When the player fires, the path is traced ahead. If the round will kill and the shot is notable, the round is guided to its target and time is scaled so the flight takes 1.5 to 2.6 seconds. At most one every 22 seconds.
@@ -36,6 +50,12 @@ The camera takes its place beside the target before impact, on the side the face
 
 A hit on the player adds 1.6 to 4.5 m/s along the shot (6 for a blast), which carries about 0.2 to 0.5 m. `src/view/jolt.ts` throws the view on a spring away from the hit and settles in under half a second. The jolt is only drawn and does not move the aim.
 
+## The player's own body
+
+The player has a soldier body that the main camera never draws. Its meshes carry `userData.ghost`, and `src/view/render/split.ts` drops them from the main render list after the shadow map has taken them. The puddle reflection draws them as usual.
+
+A true reflection of one's own body in a floor lies almost straight below the eye. `src/view/soldiers/ghost.ts` therefore leans the reflected body forward, more as the view rises, so that it shows when looking down at the water. The shadow keeps the true pose.
+
 ## Collision and navigation
 
 The level is a list of boxes turned about y, bucketed in a 4 m grid. Navigation is a 0.5 m grid with up to four floors per cell, built at load. Only the largest connected area is used, and spawns and spots are snapped onto it.
@@ -48,7 +68,7 @@ Up to eight bodies stay on the ground for 30 seconds after their owner respawns.
 
 ## Staged takes
 
-`src/game/takes.ts` and `src/game/scenes.ts` script short scenes for captures. A take may drive the free camera, and its frames then carry no overlay. `node tools/rehearse.ts` plays them without graphics and prints when each kill, blast and camera happens. Positions are chosen for this town and fall back to any clear line on another level.
+`src/game/takes.ts`, `src/game/scenes.ts` and `src/game/showcase.ts` script short scenes for captures. A take may drive the free camera, and its frames then carry no overlay. `node tools/rehearse.ts` plays them without graphics and prints when each kill, blast and camera happens. Positions are chosen for this town and fall back to any clear line on another level.
 
 ## Performance
 

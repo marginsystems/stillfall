@@ -180,14 +180,6 @@ def head(r, i):
     return seal(mix((L(lp(x, 10000)), 1), (L(feel.head(r, i), -7), 1)), 0.0002, 0.06, 200)
 
 
-def kill(r, i):
-    p = good('kill')
-    x = balance(cutl(before_peak(take(p[i % len(p)]), 0.008), 0.6, 0.2), -4, -2, -1, -8)
-    y = balance(cutl(before_peak(take(p[(i + 1) % len(p)]), 0.008), 0.5, 0.2), -4, -2, -1, -8)
-    x, y = env(x, 0.001, 0.4, 0.1), env(y, 0.001, 0.35, 0.08)
-    return seal(mix((L(x), 1), (L(y, -5), 1), (L(feel.kill(r, i), -6), 1)), 0.0003, 0.08, 40)
-
-
 def clash(r, i):
     x = cutl(before_peak(take(one('clash', i)), 0.004), 1.5, 0.3)
     tailv = verb(r, x, 1.2, (7000, 2000), 600)
@@ -273,7 +265,7 @@ def pierce(r, i):
 
 
 BODY = {'sniper': (('sniper_b', 'sniper_body'), 0.9, -3, 0.6), 'carbine': (('carbine_body',), 0.3, -4, 0.22),
-        'pistol': (('pistol_b', 'pistol_body'), 0.25, -4, 0.18)}
+        'pistol': (('cannon', 'cannon_b', 'pistol_b', 'pistol_body'), 0.8, -1, 0.45)}
 
 
 def shot(r, w, i):
@@ -285,22 +277,26 @@ def shot(r, w, i):
     if not t:
         return base
     x = before_peak(pitch(take(t), r.about(1, 0.03)), 0.002, 0.5)
-    x = balance(cutl(x, dur, dur / 3), -4, 0, -2, -10)
+    x = balance(cutl(x, dur, dur / 3), -1 if w == 'pistol' else -4, 0, -2, -10)
     x = env(x, 0.004, d * 1.5, d * 0.3)
     parts = [(L(base), 1), (L(x, g), 1, 0.002)]
+    c = one('cannon_b', i) if w == 'pistol' else None
+    if c and c != t:
+        y = balance(cutl(before_peak(take(c), 0.002, 0.5), 0.6, 0.2), -6, 0, -1, -10)
+        parts.append((L(env(y, 0.004, 0.5, 0.08), -6), 1, 0.002))
     m = one('mech', i)
     if m and w != 'sniper':
-        parts.append((L(lp(cutl(before_peak(pitch(take(m), 1.1 if w == 'pistol' else 0.95), 0.01), 0.12, 0.05), 8000), -14), 1, 0.035))
+        parts.append((L(lp(cutl(before_peak(pitch(take(m), 0.85 if w == 'pistol' else 0.95), 0.01), 0.12, 0.05), 8000), -14), 1, 0.035))
     return seal(norm(drive(norm(mix(*parts)), 1.3)), 0.0001, 0.05)
 
 
 def tail(r, w, i):
     base = guns.tail(r, w, i)
-    t = one(f'{w}_tail', i)
+    t = one(('cannon_tail', 'pistol_tail') if w == 'pistol' else f'{w}_tail', i)
     if not t:
         return base
     x = before_peak(take(t, 2), 0.01, 0.5)
-    x = balance(x, -8, 0, -1, -12)
+    x = balance(x, -5 if w == 'pistol' else -8, 0, -1, -12)
     x = fade(x, 0.03, 0.4)
     if np.corrcoef(x[:, 0], x[:, 1])[0, 1] > 0.9:
         x = widen(r, x[:, 0], 0.5, 1.5 if w == 'sniper' else 0.8)

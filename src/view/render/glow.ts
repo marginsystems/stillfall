@@ -1,5 +1,6 @@
 import { LinearMipmapLinearFilter, Vector2, Vector4 } from 'three'
 import type { Texture, WebGLRenderTarget } from 'three'
+import { RANGE } from './film.ts'
 import { glf, makePass, makeTarget, mapSlot, slot } from './pass.ts'
 import type { MapSlot, Screen, Slot } from './pass.ts'
 import { adaptRate, EYE } from './tune.ts'
@@ -19,7 +20,8 @@ void main() {
   float w = 0.15 + exp(-dot(p, p) * 7.0);
   w *= mix(1.0, 0.3, smoothstep(0.5, 0.65, vUv.x) * (1.0 - smoothstep(0.25, 0.45, vUv.y)));
   float l = (stops(vec2(-1.0, -1.0)) + stops(vec2(1.0, -1.0)) + stops(vec2(-1.0, 1.0)) + stops(vec2(1.0, 1.0))) * 0.25;
-  gl_FragColor = vec4((l - anchor) * w, w, 0.0, 1.0);
+  float q = clamp(l - anchor, ${glf(RANGE.floor)}, ${glf(RANGE.ceiling)});
+  gl_FragColor = vec4((l - anchor) * w, w, q * w, q * q * w);
 }`
 
 const ADAPT = `
@@ -27,17 +29,22 @@ uniform sampler2D meter;
 uniform sampler2D past;
 uniform vec4 pace;
 void main() {
-  vec2 m = textureLod(meter, vec2(0.5), 6.0).rg;
-  float now = m.r / max(m.g, 1e-4);
+  vec4 m = textureLod(meter, vec2(0.5), 6.0);
+  vec3 mean = m.rba / max(m.g, 1e-4);
+  float now = mean.x;
   if (endless(now)) now = 0.0;
-  float was = textureLod(past, vec2(0.5), 0.0).r;
+  float wide = sqrt(max(mean.z - mean.y * mean.y, 0.0));
+  if (endless(wide)) wide = ${glf(RANGE.spread)};
+  vec4 held = textureLod(past, vec2(0.5), 0.0);
+  float was = held.r;
   float k = now > was ? pace.x : pace.y;
-  if (endless(was) || pace.z > 0.5) { was = now; k = 1.0; }
+  if (endless(was) || endless(held.b) || pace.z > 0.5) { was = now; held.b = wide; k = 1.0; }
   float seen = mix(was, now, k);
   float gap = -seen;
   float excess = sign(gap) * max(abs(gap) - ${glf(EYE.rescue)}, 0.0);
   float stops = clamp((gap - excess) * ${glf(EYE.share)}, ${glf(EYE.darker)}, ${glf(EYE.brighter)}) + excess;
-  gl_FragColor = vec4(seen, exp2(stops) * pace.w, now, 1.0);
+  float pivot = clamp(seen + stops + ${glf(Math.log2(EYE.key))}, ${glf(RANGE.low)}, ${glf(RANGE.high)});
+  gl_FragColor = vec4(seen, exp2(stops) * pace.w, mix(held.b, wide, k), pivot);
 }`
 
 const DOWN = `
@@ -76,7 +83,7 @@ void main() {
   float soft = clamp(l - 0.6, 0.0, 1.2);
   soft = soft * soft / 2.4;
   float hot = max(soft, l - 1.2) / max(l, 1e-4);
-  o *= 0.2 + 0.65 * hot * 2.0;
+  o *= 0.1 + 0.65 * hot * 2.0;
 #else
   vec3 o = g0 * 0.5 + (g1 + g2 + g3 + g4) * 0.125;
 #endif

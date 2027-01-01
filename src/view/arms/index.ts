@@ -32,7 +32,12 @@ export const loadArms: LoadArms = async (scene, world) => {
   setLayer(root, ARMS_LAYER)
   world.light(root)
   for (const model of rig.models.values())
-    look.dress(model.root, { scale: FEEL[model.id].grain, detail: 1, gloss: 1, contact: true })
+    look.dress(model.root, {
+      scale: FEEL[model.id].grain,
+      detail: 1,
+      gloss: model.id === 'pistol' ? 0.85 : 1,
+      contact: true,
+    })
   look.dress(rig.reach.root, { scale: 1, detail: 0, gloss: 0.7, contact: false })
   root.traverse((o) => {
     o.castShadow = false
@@ -71,7 +76,7 @@ export const loadArms: LoadArms = async (scene, world) => {
     },
     fire(weapon) {
       motion.fire(weapon)
-      look.flash.value = weapon === 'sniper' ? 1.5 : 1
+      look.flash.value = weapon === 'sniper' || weapon === 'pistol' ? 1.5 : 1
     },
     kick: (out) => out.set(motion.kick.pitch, motion.kick.yaw, motion.kick.roll),
     muzzle: (out) => rig.spot('muzzle', out),

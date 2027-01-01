@@ -15,7 +15,7 @@ import { createReach } from './reach.ts'
 import type { Baked, Reach } from './reach.ts'
 import { clamp, lerp } from './spring.ts'
 
-const ARMS_FOV = 52
+const ARMS_FOV = 46
 
 export interface Rig {
   root: Group

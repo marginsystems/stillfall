@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { build, preview } from 'vite'
 import { launch, sheet } from '../bench.ts'
@@ -36,6 +37,11 @@ try {
   if (smoke) failed = true
   const wav = await page.evaluate(() => window.audioLab?.wav('demo') ?? '')
   writeFileSync(`${out}/demo.wav`, Buffer.from(wav, 'base64'))
+  const chain = Buffer.from(await page.evaluate(() => window.audioLab?.wav('chain') ?? ''), 'base64')
+  const mp3 = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', '-', '-b:a', '192k', `${out}/chain.mp3`], {
+    input: chain,
+  })
+  if (mp3.status !== 0) writeFileSync(`${out}/chain.wav`, chain)
   const shots: [string, Buffer][] = []
   for (const name of await page.evaluate(() => window.bench?.shots ?? [])) {
     await page.evaluate((s) => window.bench?.show(s), name)

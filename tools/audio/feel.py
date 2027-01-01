@@ -24,16 +24,6 @@ def head(r, i):
     return seal(lp(drive(norm(x), 1.4), 8500), 0.0002, 0.08, 300)
 
 
-def kill(r, i):
-    k = r.about(1, 0.04)
-    knock = lambda f: mix((thump(f * 1.6, f, 0.12, 0.04, 2.0), 1), (burst(r, f * 3, 0.06, 1.2), 0.6),
-                          (modes(0.3, [(f * 2, 0.6, 0.25), (f * 3.01, 0.4, 0.18), (f * 4.2, 0.2, 0.1)]), 0.7))
-    x = mix((thump(130 * k, 45 * k, 0.3, 0.12, 2.0), 0.5), (knock(330 * k), 1.0), (knock(220 * k), 1.1, 0.075),
-            (norm(env(sweep(r.white(0.2), glide(0.2, 2500, 300, 0.1)), 0.001, 0.14)), 0.4),
-            (lp(rec('s2/sfx100v2_hit_01', 0.9 * k, 0.2), 3000), 0.5))
-    return seal(x, 0.0005, 0.08, 35)
-
-
 def breath(r, s, a, b, shape):
     x = sum(norm(sweep(r.pink(s), glide(s, f0 * a, f0 * b), 'bandpass', q)) * v for f0, q, v in ((600, 2, 1), (1300, 2.5, 0.7), (2600, 2, 0.3)))
     return norm(x) * shape

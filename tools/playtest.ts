@@ -160,6 +160,24 @@ try {
   await shot('2-fire')
   await page.mouse.up()
   say(`fired ${await data('shots')}`)
+  for (const [key, slot, name] of [
+    ['Digit4', '3', '2-saw'],
+    ['Digit5', '4', '2-tools'],
+  ]) {
+    await page.keyboard.press(key)
+    await until(`body[data-slot="${slot}"]`)
+    const before = Number(await data('shots'))
+    const since = Date.now()
+    while (Number(await data('shots')) <= before) {
+      assert.ok(Date.now() - since < 120000, `slot ${slot} never fired`)
+      await page.mouse.down()
+      await page.waitForTimeout(300)
+      await page.mouse.up()
+      await page.waitForTimeout(1500)
+    }
+    await shot(name)
+    say(`used slot ${slot}`)
+  }
   await page.keyboard.press('KeyQ')
   await until('body[data-slow="1"]')
   await page.waitForTimeout(1000)

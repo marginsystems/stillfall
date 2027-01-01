@@ -1,6 +1,8 @@
 import { gunOf, walk } from './body.ts'
 import { aimDir, endCinema, launch } from './combat.ts'
-import type { HeldId } from './kinds.ts'
+import { toss } from './gadgets.ts'
+import { isGadget } from './kinds.ts'
+import type { CarryId } from './kinds.ts'
 import type { Actor, Controls, World } from './types.ts'
 import { approach, clamp, damp, heading, mix, rightOf } from './vec.ts'
 import { WEAPONS } from './weapons.ts'
@@ -147,7 +149,7 @@ export function stepPlayer(w: World, c: Controls, dt: number): void {
     p.cycle = -1
     p.draw = 0
     p.cool = 0.2
-    w.events.push({ type: 'draw', id: p.id, weapon: gunOf(p).id as HeldId })
+    w.events.push({ type: 'draw', id: p.id, weapon: gunOf(p).id as CarryId })
   }
   const g = gunOf(p)
   const spec = WEAPONS[g.id]
@@ -184,7 +186,9 @@ export function stepPlayer(w: World, c: Controls, dt: number): void {
       const spread =
         mix(spec.hip, spec.aimed, p.aim) * (1 + pace * 0.12 * (1 - p.aim * 0.7)) * (p.grounded ? 1 : 2.5) +
         p.bloom * mix(1, 0.35, p.aim)
-      launch(w, p, aimDir(p), w.rules.steady ? spread * 0.15 : spread * mix(1, 0.35, w.slow))
+      const loose = w.rules.steady ? spread * 0.15 : spread * mix(1, 0.35, w.slow)
+      if (isGadget(g.id)) toss(w, p, g.id, aimDir(p), loose)
+      else launch(w, p, aimDir(p), loose)
       afterShot(w, p)
       p.recoil = Math.min(0.12, p.recoil + spec.climb * mix(1, 0.7, p.aim) * mix(1, 0.8, p.crouch))
       p.bloom = Math.min(0.03, p.bloom + (spec.auto ? 0.0025 : 0.006))

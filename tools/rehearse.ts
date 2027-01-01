@@ -29,7 +29,7 @@ for (const name of which === 'all' ? Object.keys(TAKES) : which.split(',')) {
     if (d.driver) c = d.driver(w, c)
     for (const e of step(w, c)) {
       const s = t.toFixed(2)
-      if (e.type === 'shot' && e.id === w.player.id) shots++
+      if ((e.type === 'shot' || e.type === 'throw') && e.id === w.player.id) shots++
       else if (e.type === 'hit' && e.by === w.player.id) hits++
       if (e.type === 'kill' && e.kill.by >= 0) log.push(`${s} kill ${e.kill.victimName}/${e.kill.cause}`)
       else if (e.type === 'cinema' || e.type === 'slow') log.push(`${s} ${e.type} ${e.on ? 'on' : 'off'}`)

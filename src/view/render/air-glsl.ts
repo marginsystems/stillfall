@@ -383,8 +383,10 @@ void main() {
 
   vec3 ambient = skyTint;
   if (mixAir.y > 0.0) {
-    vec3 real = horizon(dir);
-    ambient = mix(skyTint, real * mixAir.w, mixAir.y);
+    vec3 real = horizon(dir) * mixAir.w;
+    float level = luma(skyTint);
+    vec3 cool = skyTint * (luma(real) / max(level, 1e-6));
+    ambient = mix(skyTint, mix(cool, real, 0.15), mixAir.y);
   }
   ambient *= mix(0.8, 1.0, sunShare);
 
@@ -401,5 +403,6 @@ void main() {
   light += dustTint * (1.0 - exp(-dust * dustPhase)) * medium.w;
 
   float ao = mix(1.0, pow(clamp(air.r, 0.0, 1.0), 1.6), mixAir.x * (1.0 - sky));
-  gl_FragColor = vec4(sane(light, 2000.0), clamp(through * ao, 0.0, 1.0));
+  float veil = dist > ${f(AIR.farFrom)} && sky < 0.5 ? 0.99 : 1.0;
+  gl_FragColor = vec4(sane(light, 2000.0), clamp(through * ao, 0.0, veil));
 }`

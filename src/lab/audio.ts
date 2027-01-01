@@ -1,8 +1,9 @@
 import { drawGrid, drawLong, drawTable } from '../../tools/audio/draw.ts'
 import type { Rendered } from '../../tools/audio/draw.ts'
-import { encodeWav, measure } from '../../tools/audio/measure.ts'
-import { demo, EAR, scenes } from '../../tools/audio/scenes.ts'
+import { encodeWav, loudness, measure } from '../../tools/audio/measure.ts'
+import { CHAIN_AT, chainDemo, demo, EAR, scenes } from '../../tools/audio/scenes.ts'
 import type { Scene } from '../../tools/audio/scenes.ts'
+import { loadBank } from '../audio/bank.ts'
 import { loadSound, renderOffline, renderTape } from '../audio/index.ts'
 import { runBench } from './bench.ts'
 
@@ -48,7 +49,15 @@ function base64(bytes: Uint8Array): string {
   return btoa(s)
 }
 
-function problems(all: Rendered[]): string[] {
+function between(r: Rendered, from: number, to: number): number {
+  return loudness(
+    r.chans.map((c) => c.subarray(Math.round(from * RATE), Math.round(to * RATE))),
+    RATE,
+    0.5,
+  )
+}
+
+function problems(all: Rendered[], voiced: boolean): string[] {
   const out: string[] = []
   const get = (n: string): Rendered['level'] => {
     const r = all.find((x) => x.name === n)
@@ -68,6 +77,22 @@ function problems(all: Rendered[]): string[] {
   if (far.loud > near.loud - 6) out.push('far shot too loud')
   if (get('shot sniper').loud < near.loud) out.push('sniper quieter than carbine')
   if (get('pierce slowed').loud < get('pierce').loud - 3) out.push('pierce is lost in bullet time')
+  if (get('shot pistol').loud < near.loud + 1.5) out.push('pistol is not heavier than the carbine')
+  if (get('kill 1').loud < get('marker').loud + 8) out.push('kill confirm is too small')
+  if (get('kill 5').loud < get('kill 1').loud) out.push('fifth kill is quieter than the first')
+  const scene = (n: string): Rendered => {
+    const r = all.find((x) => x.name === n)
+    if (!r) throw Error(n)
+    return r
+  }
+  const hype = scene('hype window')
+  const held = between(hype, 4, 5.5)
+  const late = between(hype, 11, 12.4)
+  if (held < -45) out.push(`hype bed is silent (${held})`)
+  if (late > held - 4) out.push(`hype bed does not fade (${held} to ${late})`)
+  if (between(hype, 12.7, 13.4) > -70) out.push('hype bed outlives its window')
+  if (between(scene('hype cut by death'), 5.2, 5.9) > -70) out.push('hype bed outlives the player')
+  if (voiced && get('voice clash').loud < -30) out.push('announcer is too quiet')
   return out
 }
 
@@ -88,6 +113,9 @@ async function smoke(): Promise<string> {
   }
   sound.play({ type: 'shot', weapon: 'carbine', at: [NaN, 0, Infinity], own: false })
   sound.play({ type: 'reload', weapon: 'carbine', seconds: NaN })
+  sound.play({ type: 'kill', chain: NaN, streak: NaN, calls: [] })
+  sound.play({ type: 'clank', kind: 'tools', variant: NaN, at: [NaN, 0, 0], surface: 'flesh', power: NaN })
+  sound.play({ type: 'gadget', kind: 'saw', what: 'reload', variant: 0, seconds: NaN })
   sound.mute(true)
   sound.mute(false)
   await wait(300)
@@ -121,8 +149,8 @@ async function audition(list: Scene[]): Promise<void> {
     sound.listen(ear, (now - last) / 1000)
     last = now
   }, 30)
-  for (const s of list)
-    if (!s.ambience)
+  for (const s of [chainDemo(), ...list])
+    if (!s.ambience || s.name === 'chain')
       button(s.name, () => {
         for (const e of s.tape)
           setTimeout(() => {
@@ -143,14 +171,18 @@ runBench(async (canvas) => {
   if (!params.has('hold')) void audition(list)
   const began = performance.now()
   const all: Rendered[] = []
-  for (let i = 0; i < list.length; i += 6) all.push(...(await Promise.all(list.slice(i, i + 6).map(render))))
+  const bank = await loadBank(new OfflineAudioContext(2, 1, RATE))
+  const voiced = bank.has('vo.clash')
+  const shown = voiced ? list : list.filter((s) => s.name !== 'voice clash')
+  for (let i = 0; i < shown.length; i += 6) all.push(...(await Promise.all(shown.slice(i, i + 6).map(render))))
   const mid = performance.now()
   const show = await render(demo())
   const took = Math.round(performance.now() - mid)
-  const found = problems([...all, show])
+  const chain = await render(chainDemo())
+  const found = problems([...all, show, chain], voiced)
   const groups = [...new Set(all.map((r) => r.group))]
   const report = (): string =>
-    [...all, show]
+    [...all, show, chain]
       .map(({ name, level: l }) =>
         [
           name.padEnd(24),
@@ -163,14 +195,21 @@ runBench(async (canvas) => {
     report: () =>
       `${'cue'.padEnd(24)} ${['peak', 'rms', 'lufs', 'cent', 'R-L', 'onset', 'len'].map((v) => v.padStart(7)).join(' ')}\n${report()}`,
     wav: (name) => {
-      const r = name === 'demo' ? show : all.find((x) => x.name === name)
+      const r = [show, chain, ...all].find((x) => x.name === name)
       return r ? base64(encodeWav(r.chans, RATE)) : ''
     },
   }
   return {
-    shots: ['spectrogram', 'levels', ...groups],
+    shots: ['spectrogram', 'chain', 'levels', ...groups],
     show(name) {
       if (name === 'spectrogram') drawLong(g, show, RATE, MARKS)
+      else if (name === 'chain')
+        drawLong(
+          g,
+          chain,
+          RATE,
+          CHAIN_AT.map((at, i) => [at, `kill ${i + 1}`]),
+        )
       else if (name === 'levels') drawTable(g, [...all, show])
       else
         drawGrid(
@@ -184,6 +223,8 @@ runBench(async (canvas) => {
       cues: all.length,
       problems: found,
       demo: show.level,
+      chain: chain.level,
+      voiced,
       demoRenderMs: took,
       allRenderMs: Math.round(mid - began),
     }),

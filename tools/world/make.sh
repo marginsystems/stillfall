@@ -7,5 +7,4 @@ if [ ! -f public/world/decals.webp ] || [ -n "${REPAINT:-}" ]; then
   /tmp/bake/bin/python tools/world/paint.py
 fi
 node tools/world/build.ts
-/tmp/bake/bin/python tools/world/bake.py "$@" > work/bake.log 2>&1 || { grep -v '^Fra:' work/bake.log | tail -40; exit 1; }
-grep '^\[' work/bake.log
+/tmp/bake/bin/python -u tools/world/bake.py "$@" 2>&1 | tee work/bake.log | grep --line-buffered '^\[' || { grep -v '^Fra:' work/bake.log | tail -40; exit 1; }

@@ -12,6 +12,7 @@ import { callBoss, STEP } from '../sim/world.ts'
 import { chatter, drive, enter, gunner, L, near, quiet, room, salvo, trigger } from './direct.ts'
 import type { Director, Take } from './direct.ts'
 import { SCENES } from './scenes.ts'
+import { SHOWCASE } from './showcase.ts'
 import {
   aimLead,
   banish,
@@ -400,6 +401,7 @@ export const TAKES: Record<string, Take> = {
     },
   },
   ...SCENES,
+  ...SHOWCASE,
   live: {
     seconds: 8,
     warm: 14,

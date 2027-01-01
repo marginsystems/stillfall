@@ -1,5 +1,7 @@
 import type { WeaponId } from '../sim/kinds.ts'
 import type { Surface } from '../sim/level.ts'
+import { LINES, rankOf } from './announcer.ts'
+import { TOOL_COUNT } from './gadgets.ts'
 
 export type Bus = 'world' | 'hands' | 'air' | 'self'
 
@@ -78,16 +80,16 @@ export const GUNS: Record<WeaponId, Gun> = {
   },
   carbine: { shot: -18, tail: -27, far: -21, room: -24, duck: 4, reload: MAG },
   pistol: {
-    shot: -18.5,
-    tail: -28,
-    far: -22,
-    room: -25,
-    duck: 3,
+    shot: -14,
+    tail: -22.5,
+    far: -18.5,
+    room: -20.5,
+    duck: 6,
     reload: [
       ['off', 0.2, 0],
       ['cloth', 0.3, -2],
       ['on', 0.52, 1],
-      ['back.carbine', 0.75, -3, 1.25],
+      ['back.carbine', 0.75, -2, 1.05],
       ['home', 0.8, 1.5],
     ],
   },
@@ -133,7 +135,7 @@ for (const w of WEAPON_IDS) {
   spec(`far.${w}`, 'world', g.far, { max: 6, kin: 'far', bend: 0.04, near: 30, fall: 0.5, send: 0.2, rank: 2 })
   spec(`tail.${w}`, 'world', g.tail, {
     max: 3,
-    kin: w === 'sniper' ? 'longtail' : 'tail',
+    kin: w === 'sniper' ? 'longtail' : w === 'pistol' ? 'boomtail' : 'tail',
     bend: 0.04,
     send: 0,
     near: 15,
@@ -184,7 +186,47 @@ spec('boss', 'self', -23, { ...still, max: 1, near: 40, fall: 0.3, send: 0.3, ra
 
 spec('marker', 'self', -28, { max: 3, gap: 0.035, bend: 0.02, vary: 0.5, send: 0, rank: 8 })
 spec('head', 'self', -24, { max: 2, gap: 0.05, bend: 0.015, vary: 0.5, send: 0, rank: 8 })
-spec('kill', 'self', -22, { max: 2, gap: 0.06, bend: 0.02, vary: 0.5, send: 0, rank: 8 })
+const confirm = (name: string, level: number, max = 2): void => spec(name, 'self', level, { ...still, max, rank: 12 })
+confirm('kill', -18.5, 3)
+confirm('kill.sub', -23)
+confirm('kill.tone', -23, 3)
+confirm('kill.slam', -21)
+confirm('kill.spark', -25)
+confirm('kill.braam', -22)
+confirm('kill.crash', -25)
+confirm('kill.roar', -26, 1)
+spec('hype.pulse', 'self', -33, still)
+spec('hype.groove', 'self', -35, still)
+spec('hype.blaze', 'self', -37, still)
+for (const line of LINES)
+  spec(
+    `vo.${line}`,
+    'self',
+    rankOf(line) >= 100 ? -18 : rankOf(line) >= 80 ? -16 : rankOf(line) >= 50 ? -17.5 : -18.5,
+    {
+      ...still,
+      max: 4,
+      kin: 'voice',
+      rank: 30,
+    },
+  )
+
+const kit = { max: 4, kin: 'kit', gap: 0.04, bend: 0.04, vary: 1, near: 8, fall: 0.6, send: 0.3, rank: 6 }
+const strike = { ...kit, kin: 'strike', near: 14, fall: 0.45, send: 0.2, rank: 10 }
+spec('saw.fire', 'world', -17, { max: 3, bend: 0.04, send: 0.3, rank: 8 })
+spec('saw.draw', 'hands', -28, { max: 2, kin: 'draw', send: 0.1 })
+spec('saw.reload', 'hands', -27, { max: 1, bend: 0, send: 0.08, rank: 4 })
+spec('saw.rip', 'self', -19, strike)
+spec('saw.grind', 'self', -20, strike)
+spec('saw.ricochet', 'world', -22, kit)
+spec('tools.draw', 'hands', -29, { max: 2, kin: 'draw', send: 0.1 })
+spec('tools.reload', 'hands', -27, { max: 1, bend: 0, send: 0.08, rank: 4 })
+for (let v = 0; v < TOOL_COUNT; v++) {
+  const heavy = v === TOOL_COUNT - 1 ? 2 : 0
+  spec(`throw.${v}`, 'hands', -23 + heavy, { max: 3, kin: 'throw', bend: 0.06, send: 0.1, rank: 6 })
+  spec(`clank.${v}`, 'world', -23 + heavy, kit)
+  spec(`bonk.${v}`, 'self', -18.5 + heavy, strike)
+}
 spec('hurt', 'self', -22, { max: 2, gap: 0.08, bend: 0.06, send: 0, rank: 8 })
 spec('heart', 'self', -27, { max: 2, bend: 0.02, vary: 0.5, send: 0 })
 spec('down', 'self', -18, { ...still, max: 1, rank: 12 })

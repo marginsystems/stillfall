@@ -17,6 +17,7 @@ interface Play {
   align?: boolean
   send?: number
   stretch?: boolean
+  take?: number
 }
 
 export interface Voice {
@@ -70,6 +71,8 @@ export class Mixer {
   private indoor: GainNode
   private outdoor: GainNode
   private dip: GainNode
+  private under: GainNode
+  private groove: GainNode
   private dipUntil = -1
   private dipBy = 0
   private shelter = -1
@@ -102,7 +105,10 @@ export class Mixer {
     this.handsTone = this.lowpass(this.top)
     this.buses = { world: this.gain(1), hands: this.gain(1), air: this.gain(1), self: this.gain(1) }
     this.dip = this.gain(1)
-    this.buses.world.connect(this.tone).connect(sum)
+    this.under = this.gain(1)
+    this.groove = this.gain(1)
+    this.groove.connect(this.buses.self)
+    this.buses.world.connect(this.tone).connect(this.under).connect(sum)
     this.buses.air.connect(this.dip).connect(this.buses.world)
     this.buses.hands.connect(this.handsTone).connect(sum)
     this.buses.self.connect(sum)
@@ -192,7 +198,7 @@ export class Mixer {
     for (const bed of this.beds) if (bed.bus !== 'self') this.turn(bed.src.playbackRate, this.rateOf(bed.bus), tau)
   }
 
-  bed(name: string): Bed | null {
+  bed(name: string, under = false): Bed | null {
     const take = this.bank.get(name)?.[0]
     const spec = SPECS.get(name)
     if (!take || !spec) return null
@@ -203,7 +209,7 @@ export class Mixer {
     src.loopEnd = take.start + take.length
     src.playbackRate.value = this.rateOf(spec.bus)
     const gain = this.gain(0)
-    src.connect(gain).connect(this.buses[spec.bus])
+    src.connect(gain).connect(under ? this.groove : this.buses[spec.bus])
     src.start(this.now, take.start)
     const bed = { gain, src, base: this.levelOf(take, spec), bus: spec.bus, level: 0 }
     this.beds.push(bed)
@@ -224,6 +230,21 @@ export class Mixer {
     p.setTargetAtTime(1, this.now + hold, 0.4)
     this.dipBy = by
     this.dipUntil = this.now + hold
+  }
+
+  yieldTo(spans: readonly (readonly [number, number])[], by: number): void {
+    for (const [node, depth] of [
+      [this.under, by],
+      [this.groove, by * 1.5],
+    ] as const) {
+      const p = node.gain
+      p.cancelScheduledValues(this.now)
+      p.setTargetAtTime(1, this.now, 0.15)
+      for (const [from, to] of spans) {
+        p.setTargetAtTime(gainOf(-depth), Math.max(this.now, from - 0.05), 0.04)
+        p.setTargetAtTime(1, Math.max(this.now, to), 0.2)
+      }
+    }
   }
 
   private pick(name: string, takes: readonly Take[]): Take {
@@ -248,7 +269,7 @@ export class Mixer {
       return null
     }
     this.lastAt.set(name, t)
-    const take = this.pick(name, takes)
+    const take = (o.take === undefined ? undefined : takes[o.take]) ?? this.pick(name, takes)
     const k = this.rateOf(spec.bus)
     const pitch = (o.rate ?? 1) * (1 + (this.rand() * 2 - 1) * spec.bend)
     const vary = (this.rand() * 2 - 1) * spec.vary

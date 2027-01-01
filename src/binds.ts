@@ -12,7 +12,9 @@ export const ACTIONS = [
   ['reload', 'Reload'],
   ['slot1', 'Sniper rifle'],
   ['slot2', 'Carbine'],
-  ['slot3', 'Pistol'],
+  ['slot3', 'Hand cannon'],
+  ['slot4', 'Saw launcher'],
+  ['slot5', 'Toolbox'],
   ['swap', 'Next weapon'],
   ['board', 'Scoreboard'],
 ] as const
@@ -40,6 +42,8 @@ const DEFAULTS: Binds = {
   slot1: ['Digit1', ''],
   slot2: ['Digit2', ''],
   slot3: ['Digit3', ''],
+  slot4: ['Digit4', ''],
+  slot5: ['Digit5', ''],
   swap: ['KeyX', 'KeyG'],
   board: ['Tab', ''],
 }
@@ -78,7 +82,8 @@ export function readBinds(v: unknown): Binds {
       return typeof c === 'string' && bindable(c) ? c : ''
     })
   }
-  for (const [a] of ACTIONS)
+  const order = [...ACTIONS.filter(([a]) => saved.has(a)), ...ACTIONS.filter(([a]) => !saved.has(a))]
+  for (const [a] of order)
     out[a] = out[a].map((c) => {
       if (!c || seen.has(c)) return ''
       seen.add(c)

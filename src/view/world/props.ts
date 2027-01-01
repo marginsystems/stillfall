@@ -160,7 +160,7 @@ vec2 pdx=dFdx(vTex),pdy=dFdy(vTex);
 vec3 alb=pTex(0,pdx,pdy).rgb*vTint.rgb;
 vec3 dat=pTex(1,pdx,pdy).rgb;
 float met=pTex(2,pdx,pdy).r;
-float contact=mix(.55,1.,smoothstep(0.,.35,vTint.a));
+float contact=mix(mix(.55,.4,vInfo.y),1.,smoothstep(0.,mix(.35,.5,vInfo.y),vTint.a))*mix(1.,vNear,.7);
 diffuseColor.rgb=alb*(1.-.2*(1.-vInfo.y));`
 
 interface PropSet {

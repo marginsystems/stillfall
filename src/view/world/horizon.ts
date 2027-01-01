@@ -2,12 +2,10 @@ import {
   CustomBlending,
   OneFactor,
   OneMinusSrcAlphaFactor,
-  BufferGeometry,
   Color,
   CylinderGeometry,
   DoubleSide,
   Euler,
-  Float32BufferAttribute,
   Group,
   IcosahedronGeometry,
   InstancedMesh,
@@ -20,80 +18,14 @@ import {
   TorusGeometry,
   Vector3,
 } from 'three'
-import type { IUniform } from 'three'
+import type { BufferGeometry, IUniform } from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { UNMIRRORED_LAYER } from '../assets.ts'
-import { CORE, height, rough } from './land.ts'
+import { createHills } from './hills.ts'
+import { builtMaterial, terrainMesh } from './hills-shade.ts'
+import { CORE, rough } from './land.ts'
 import { patch } from './shade.ts'
 import { FAR_LIGHT } from './surfaces.ts'
-
-function terrainGeometry(inner: number): BufferGeometry {
-  const rings = 170
-  const sides = 400
-  const pos: number[] = []
-  const idx: number[] = []
-  for (let r = 0; r <= rings; r++) {
-    const t = r / rings
-    const d = inner * 0.98 + Math.pow(t, 2.2) * 2300
-    for (let s = 0; s < sides; s++) {
-      const a = (s / sides) * Math.PI * 2
-      const c = Math.cos(a)
-      const n = Math.sin(a)
-      const sq = 1 / Math.max(Math.abs(c), Math.abs(n))
-      const k = sq + (1 - sq) * Math.min(1, t * 6)
-      const x = c * d * k
-      const z = n * d * k
-      pos.push(x, r === 0 ? -0.05 : height(x, z), z)
-      if (r < rings) {
-        const i = r * sides + s
-        const j = r * sides + ((s + 1) % sides)
-        idx.push(i, j, i + sides, j, j + sides, i + sides)
-      }
-    }
-  }
-  const g = new BufferGeometry()
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  return g
-}
-
-function terrain(shared: Record<string, IUniform>, maps: Record<string, IUniform>, inner: number): Mesh {
-  const m = new MeshStandardMaterial({ roughness: 1 })
-  patch(m, shared, {
-    key: 'terrain',
-    uniforms: maps,
-    fhead: `${FAR_LIGHT}\nuniform sampler2D g_rock_c,g_rock_d,g_steppe_c,g_steppe_d,g_dirt_c;`,
-    swap: [
-      [
-        '#include <opaque_fragment>',
-        `
-      vec3 N=inverseTransformDirection(normalize(vNormal),viewMatrix);
-      float dist=length(wPos-cameraPosition);
-      vec3 w=pow(abs(N),vec3(4.));w/=dot(w,vec3(1.));
-      vec3 p=wPos/38.;
-      vec3 rock=texture2D(g_rock_c,p.zy).rgb*w.x+texture2D(g_rock_c,p.xz).rgb*w.y+texture2D(g_rock_c,p.xy).rgb*w.z;
-      vec3 p2=wPos/9.;
-      rock*=mix(vec3(1.),(texture2D(g_rock_c,p2.zy).rgb*w.x+texture2D(g_rock_c,p2.xz).rgb*w.y+texture2D(g_rock_c,p2.xy).rgb*w.z)*5.,.5*(1.-smoothstep(100.,500.,dist)));
-      float strata=wNoise(vec2(wPos.y*.25+wNoise(wPos.xz*.01)*4.,wPos.x*.004));
-      rock*=mix(vec3(.72,.66,.64),vec3(1.25,1.15,1.05),strata);
-      vec3 soil=mix(texture2D(g_steppe_c,wPos.xz/25.).rgb,texture2D(g_steppe_c,wPos.zx/97.).rgb,.5);
-      soil=mix(texture2D(g_dirt_c,wPos.xz/2.6).rgb*.8,soil,smoothstep(20.,120.,dist));
-      soil*=mix(.75,1.2,wFbm(wPos.xz*.01));
-      float steep=smoothstep(.82,.62,N.y+(wFbm(wPos.xz*.05)-.5)*.3);
-      vec3 alb=mix(soil*.75,rock,steep);
-      vec2 bump=(texture2D(g_rock_d,p.zy).rg*w.x+texture2D(g_rock_d,p.xy).rg*w.z+texture2D(g_rock_d,p.xz).rg*w.y)*2.-1.;
-      vec3 bent=normalize(N+vec3(bump.x*w.z,bump.y*(w.x+w.z),bump.x*w.x)*steep*.9);
-      outgoingLight=wFar(wPos,bent,alb);
-      #include <opaque_fragment>`,
-      ],
-    ],
-  })
-  const mesh = new Mesh(terrainGeometry(inner), m)
-  mesh.frustumCulled = false
-  mesh.name = 'terrain'
-  return mesh
-}
 
 function beam(): Mesh {
   const geo = new CylinderGeometry(1, 1, 1, 32, 1, true)
@@ -251,7 +183,13 @@ export function createHorizon(
   const q = new Quaternion()
   const e = new Euler()
   const p = new Vector3()
+  const hills = createHills(
+    shared,
+    { ground: (f) => terrainMesh(shared, maps, f), built: builtMaterial(shared, maps) },
+    inner,
+  )
   const update = (t: number): void => {
+    hills.update(t)
     drifts.forEach((d, i) => {
       const a = d.a + (t * 1.2) / d.r
       p.set(CORE[0] + Math.cos(a) * d.r, d.y + Math.sin(t * 0.15 + d.phase) * 2.5, CORE[2] + Math.sin(a) * d.r)
@@ -269,6 +207,6 @@ export function createHorizon(
     o.frustumCulled = false
   })
   aloft.name = 'aloft'
-  group.add(terrain(shared, maps, inner), aloft, glow, core)
+  group.add(hills.group, aloft, glow, core)
   return { group, update }
 }

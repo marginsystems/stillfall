@@ -21,6 +21,7 @@ import type { ShaderMaterial, Texture, WebGLRenderTarget } from 'three'
 import type { Room } from '../../sim/level.ts'
 import type { WorldView } from '../contract.ts'
 import { CLUTTER, GATHER_AIR, LAY_AIR, ROOMS, SETTLE_AIR, SHAFT, SMOOTH_AIR } from './air-glsl.ts'
+import { HAZE_LEVEL } from './calibrate.ts'
 import { blueNoise, cloudNoise } from './noise.ts'
 import { makePass, makeTarget, mapSlot, slot } from './pass.ts'
 import type { MapSlot, Screen, Slots, Slot } from './pass.ts'
@@ -69,7 +70,7 @@ interface Air {
   readonly shadowed: boolean
 }
 
-const AIR_MIX = { fog: 0.7, shaft: 0.018, dust: 0.065, dustTop: 1, occlusion: 0.9, probe: 0.6, skyBand: 0.45 }
+const AIR_MIX = { fog: 0.7, shaft: 0.014, dust: 0.06, dustTop: 1, occlusion: 1, probe: 0.6, skyBand: 0.35 }
 
 function noiseTexture(size: number, a: Float32Array, b: Float32Array, smooth: boolean): DataTexture {
   const data = new Uint8Array(size * size * 4)
@@ -170,8 +171,9 @@ export function makeAir(screen: Screen, scene: Texture, view: ViewSlots, layView
   lay.blendEquation = AddEquation
   lay.blendSrc = OneFactor
   lay.blendDst = SrcAlphaFactor
-  lay.blendSrcAlpha = ZeroFactor
-  lay.blendDstAlpha = OneFactor
+  lay.blendEquationAlpha = AddEquation
+  lay.blendSrcAlpha = OneFactor
+  lay.blendDstAlpha = ZeroFactor
   lay.allowOverride = false
 
   let now = 0
@@ -253,7 +255,7 @@ export function makeAir(screen: Screen, scene: Texture, view: ViewSlots, layView
       const size = view.fullSize.value
       g.contact.value.set(1.1, (size.y * 0.5) / view.lens.value.y, on.occlusion ? 45 : 0, 0.27 / anchor)
       shared.medium.value.set(on.fog ? AIR_MIX.fog : 0, shadowed ? AIR_MIX.shaft : 0, AIR_MIX.dust, AIR_MIX.dustTop)
-      l.mixAir.value.set(on.occlusion ? AIR_MIX.occlusion : 0, probed ? AIR_MIX.probe : 0, AIR_MIX.skyBand, 0.68)
+      l.mixAir.value.set(on.occlusion ? AIR_MIX.occlusion : 0, probed ? AIR_MIX.probe : 0, AIR_MIX.skyBand, HAZE_LEVEL)
       const vsm = sm.type === VSMShadowMap
       if (shadowed) {
         c.unshadow.value.copy(sun.shadow.matrix).invert()

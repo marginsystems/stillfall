@@ -159,12 +159,7 @@ function windowFit(site: Site, w: WallSpec, h: Hole): void {
   const z = -t * 0.55
   const f = 0.06
   if (w.outer) {
-    g.soft(w.trim, [a - 0.1, h.y0 - 0.08, z], [b + 0.1, h.y0 + 0.01, 0.09], 0.015)
-    g.soft(w.trim, [a - 0.14, h.y1, -0.02], [b + 0.14, h.y1 + 0.16, 0.04], 0.012, ['nz'])
-    if (h.fill !== 'slit') {
-      g.box(w.trim, [a - 0.1, h.y0, -0.01], [a, h.y1, 0.025], ['nz', 'ny', 'py'])
-      g.box(w.trim, [b, h.y0, -0.01], [b + 0.1, h.y1, 0.025], ['nz', 'ny', 'py'])
-    }
+    g.soft(w.trim, [a, h.y0 - 0.08, z], [b, h.y0 + 0.01, 0.02], 0.015)
     if (site.dice.chance(0.75)) {
       const name = site.dice.pick(['leak1', 'leak2', 'leak3'])
       const tall = Math.min(h.y0 - 0.1, site.dice.range(0.7, 1.3))
@@ -190,7 +185,7 @@ function windowFit(site: Site, w: WallSpec, h: Hole): void {
   g.box(fr, [a + f, h.y0, z - 0.04], [b - f, h.y0 + f, z + 0.04], ['ny', 'nx', 'px'])
   const transom = h.y1 - h.y0 > 1.2 ? h.y1 - 0.45 : 0
   if (h.fill === 'board' || h.fill === 'shut') {
-    g.box(L.dark, [a + f, h.y0 + f, -t + 0.02], [b - f, h.y1 - f, -t + 0.05])
+    g.with({ cast: true }, () => g.box(L.dark, [a + f, h.y0 + f, -t + 0.02], [b - f, h.y1 - f, -t + 0.05]))
     const n = Math.round((h.y1 - h.y0) / 0.2)
     for (let i = 0; i < n; i++) {
       const y = h.y0 + 0.1 + (i * (h.y1 - h.y0 - 0.2)) / (n - 1)
@@ -247,10 +242,7 @@ function doorFit(site: Site, w: WallSpec, h: Hole): void {
   const f = 0.07
   const look = w.door
   const casing = w.outer ? w.trim : L.woodDark
-  for (const [z0, z1, room] of [
-    [0, 0.03, w.frontRoom],
-    [-t - 0.03, -t, w.backRoom],
-  ])
+  for (const [z0, z1, room] of [...(w.outer ? [] : [[0, 0.03, w.frontRoom]]), [-t - 0.03, -t, w.backRoom]])
     g.with({ room }, () => {
       const c = room >= 0 && w.outer ? L.woodDark : casing
       g.box(c, [a - f, 0, z0], [a, h.y1 + f, z1], ['ny'])
@@ -272,7 +264,7 @@ function doorFit(site: Site, w: WallSpec, h: Hole): void {
   const pair = h.w > 1.3
   const lw = pair ? h.w / 2 : h.w
   const swing = h.swing ?? 1
-  g.with({ room: w.backRoom }, () => {
+  g.with({ room: w.backRoom, cast: true }, () => {
     const hinge = (x: number, dir: number): void => {
       const open = 1.62 + site.dice.range(0, 0.12)
       const yaw = dir > 0 ? open : Math.PI - open
@@ -285,13 +277,13 @@ function doorFit(site: Site, w: WallSpec, h: Hole): void {
 
 export function buildWall(site: Site, w: WallSpec): void {
   const g = site.g
-  const outerDensity = w.outer ? 0.6 : 1
+  const outerDensity = w.outer ? 0.45 : 1
   const [c0, c1] = w.cut ?? [w.inset, w.length - w.inset]
   g.with({ mode: 'map', density: outerDensity, room: w.frontRoom, grime: w.outer ? 1 : 0.5 }, () =>
     skin(site, w, w.front, true, w.outer ? 0 : w.inset, w.outer ? w.length : w.length - w.inset),
   )
   g.with({ mode: 'map', density: 1, room: w.backRoom, grime: 0.5 }, () => skin(site, w, w.back, false, c0, c1))
-  g.with({ mode: 'map', density: 0.7, room: w.backRoom, grime: 0.3 }, () => {
+  g.with({ mode: 'map', density: 0.6, room: w.backRoom, grime: 0.3 }, () => {
     for (const h of w.holes) reveals(site, w, h)
   })
   colliders(site, w)

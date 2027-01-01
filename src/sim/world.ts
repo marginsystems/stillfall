@@ -2,7 +2,8 @@ import { createBrain, stepBot } from './bots.ts'
 import { clear, createField } from './collide.ts'
 import type { Field } from './collide.ts'
 import { stepBullets, stepHazards } from './combat.ts'
-import type { SoldierKind, WeaponId } from './kinds.ts'
+import { stepThrown } from './gadgets.ts'
+import type { ArmId, SoldierKind } from './kinds.ts'
 import type { Level, Spawn, Team, Vec3 } from './level.ts'
 import { createNav, locate, pointOf, reachable } from './nav.ts'
 import type { Nav } from './nav.ts'
@@ -54,7 +55,7 @@ export function prepare(level: Level): Ground {
   return { level: fixed, field, nav }
 }
 
-const gun = (id: WeaponId, endless = false): Gun => ({
+const gun = (id: ArmId, endless = false): Gun => ({
   id,
   ammo: WEAPONS[id].mag,
   reserve: endless ? 9999 : WEAPONS[id].reserve,
@@ -168,6 +169,8 @@ export function createWorld(ground: Ground, seed: number, rules: Partial<Rules> 
     actors: [player],
     player,
     bullets: [],
+    thrown: [],
+    tosses: 0,
     events: [],
     nextId: 100,
     panes: ground.level.panes.map(() => 0),
@@ -189,6 +192,8 @@ export function createWorld(ground: Ground, seed: number, rules: Partial<Rules> 
     stats: { shots: 0, hits: 0, heads: 0, longest: 0, clashes: 0, best: 0 },
     multi: 0,
     multiAt: -100,
+    chain: 0,
+    chainAt: -100,
     feed: [],
   }
   ids.nextId = 2
@@ -273,6 +278,7 @@ function advance(w: World, dt: number): void {
     } else stepBot(w, a, dt)
   }
   stepBullets(w, dt)
+  stepThrown(w, dt)
   stepHazards(w, dt)
 }
 

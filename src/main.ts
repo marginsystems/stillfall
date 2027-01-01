@@ -1,6 +1,7 @@
 import { loadSound } from './audio/index.ts'
 import { firstKey } from './binds.ts'
 import { expose } from './game/debug.ts'
+import { bothHands } from './game/carry.ts'
 import { autopilot, createGame, SILENT } from './game/game.ts'
 import type { Game } from './game/game.ts'
 import { hostSeed, tell } from './game/host.ts'
@@ -10,6 +11,7 @@ import { loadSettings, saveSettings } from './game/settings.ts'
 import type { World } from './sim/types.ts'
 import { prepare } from './sim/world.ts'
 import { loadArms } from './view/arms/index.ts'
+import { loadGadgets } from './view/gadgets/index.ts'
 import { loadEffects } from './view/fx/index.ts'
 import { createHud } from './view/hud/hud.ts'
 import { createStage } from './view/render/index.ts'
@@ -98,16 +100,17 @@ async function boot(): Promise<void> {
   const world = await loadWorld(stage.renderer, stage.scene, (s) => progress(0.05 + s * 0.6))
   progress(0.68, 'Arming squads')
   const ground = prepare(world.level)
-  const [soldiers, arms, fx] = await Promise.all([
+  const [soldiers, arms, gadgets, fx] = await Promise.all([
     loadSoldiers(stage.scene, world),
     loadArms(stage.scene, world),
+    loadGadgets(stage.scene, world),
     loadEffects(stage.renderer, stage.scene, world),
     fonts,
   ])
   progress(0.9, 'Waking the storm')
-  stage.attach(world, arms)
+  stage.attach(world, bothHands(arms, gadgets))
   const hud = createHud(find('hud', HTMLCanvasElement), world.level)
-  const game = createGame(ground, { stage, world, soldiers, arms, fx, hud, sound: SILENT })
+  const game = createGame(ground, { stage, world, soldiers, arms, gadgets, fx, hud, sound: SILENT })
 
   const resize = (): void => {
     const w = Math.max(1, innerWidth)
@@ -162,6 +165,7 @@ async function boot(): Promise<void> {
   })
   let hints = 0
   let taught = false
+  let shown = false
   const begin = (): void => {
     wake()
     const use = hostSeed() || seed++
@@ -190,6 +194,7 @@ async function boot(): Promise<void> {
     }
     if (e.type === 'kill' && e.kill.by === game.world.player.id) report(game.world.points, false)
     if (e.type === 'slow' && e.on) taught = true
+    if (e.type === 'throw') shown = true
     if (e.type === 'cinema' && e.on) game.input.lower()
   }
 
@@ -299,6 +304,11 @@ async function boot(): Promise<void> {
 
   const teach = (g: Game): void => {
     const t = g.world.clock
+    if (!g.auto && !shown && t > 11) {
+      shown = true
+      const b = settings.binds
+      hud.hint(`New: press ${firstKey(b, 'slot4')} for the saw launcher, ${firstKey(b, 'slot5')} to throw tools.`)
+    }
     if (g.auto || taught) return
     if (hints === 0 && t > 4) {
       hints = 1

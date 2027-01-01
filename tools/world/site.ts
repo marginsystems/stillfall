@@ -64,6 +64,15 @@ export interface Leaf {
   tint: V
 }
 
+export interface Portal {
+  at: V
+  dir: V
+  w: number
+  h: number
+  room: number
+  sun: number
+}
+
 export interface Fixture extends Lamp {
   kind: 'hang' | 'tube' | 'wall' | 'desk' | 'glow'
   dir: V
@@ -140,6 +149,9 @@ export class Site {
   buildings: Building[] = []
   shots: Shot[] = []
   keep: Box[] = []
+  fixtures: Box[] = []
+  portals: Portal[] = []
+  moods: number[] = []
   specs: Record<string, Spec>
   group = -1
   current = -1

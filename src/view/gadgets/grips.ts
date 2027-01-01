@@ -1,0 +1,62 @@
+import type { PartName, Take, Takes } from '../arms/grips.ts'
+import { TOOLS } from './kit.ts'
+
+export const SAW_GRIPS: Takes = {
+  right: {
+    gun: {
+      pose: 'rifle',
+      at: [0.004, -0.04, 0.004],
+      turn: [5, 0, -4],
+      trigger: [0, -0.022, -0.044],
+      around: [1, 2, 3],
+      solid: ['body'],
+    },
+  },
+  left: {
+    gun: { pose: 'break_open', from: 'fore', at: [0, 0, 0.02], around: [0, 1, 2, 3], solid: ['body'] },
+    mag: {
+      pose: 'knife',
+      from: 'hold',
+      at: [0, 0, 0],
+      hand: [
+        [0.35, 0.2, -1],
+        [1, 0, 0.3],
+      ],
+      on: 'mag',
+      solid: ['mag'],
+      around: [0, 1, 2, 3],
+    },
+    bolt: {
+      pose: 'bolt',
+      from: 'knob',
+      at: [0, 0.004, 0],
+      hand: [
+        [0.5, 0.1, -1],
+        [0.1, -1, 0.1],
+      ],
+      on: 'bolt',
+      solid: ['bolt'],
+      seat: false,
+    },
+  },
+}
+
+export const SLOTS: readonly PartName[] = ['body', 'bolt', 'shroud', 'mag', 'trigger']
+export const takeOf = (i: number): string => (i === 0 ? 'gun' : `tool${i}`)
+
+const fist = (i: number): Take => ({
+  pose: 'knife',
+  at: [0.002, 0, 0],
+  hand: [
+    [0, 0.35, -1],
+    [-1, 0, 0],
+  ],
+  solid: [SLOTS[i]],
+  ...(i === 3 ? { thumb: [0.01, 0.06, 0.02] as const } : {}),
+  around: [0, 1, 2, 3],
+})
+
+export const TOOL_GRIPS: Takes = {
+  right: Object.fromEntries(TOOLS.map((_, i) => [takeOf(i), fist(i)])),
+  left: { gun: { pose: 'knife', at: [-0.5, -0.6, 0.3], fit: false } },
+}

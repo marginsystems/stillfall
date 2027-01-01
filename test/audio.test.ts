@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import test from 'node:test'
+import { Announcer, chainLine, LINES, linesFor, QUIET } from '../src/audio/announcer.ts'
+import type { Line, Spoken } from '../src/audio/announcer.ts'
 import { bankRoot, parseManifest, syncShift } from '../src/audio/bank.ts'
-import type { Ear } from '../src/audio/contract.ts'
+import { BEDS, Chain, confirmFor, envelope, hypeFor, hypeLeft, STEP, TOP, WINDOW } from '../src/audio/chain.ts'
+import type { Callout, Ear } from '../src/audio/contract.ts'
+import { fireName, reloadRate, strikes, TOOL_COUNT, toolOf } from '../src/audio/gadgets.ts'
 import { loadSound } from '../src/audio/index.ts'
 import { BOLT, GUNS, SPECS, SURFACES, WEAPON_IDS } from '../src/audio/mix.ts'
 import { ceiling, impulse } from '../src/audio/rooms.ts'
-import { airCut, cleanEar, falloff, place, slowCut, slowRate, travel } from '../src/audio/space.ts'
+import { airCut, cleanEar, falloff, place, seeded, slowCut, slowRate, travel } from '../src/audio/space.ts'
+import { CHAIN, chainName } from '../src/sim/combat.ts'
 
 const ear: Ear = { pos: [0, 1.6, 0], yaw: 0, slow: 0, shelter: 0, health: 1 }
 const manifest = parseManifest(JSON.parse(readFileSync('public/audio/bank.json', 'utf8')))
@@ -41,14 +46,15 @@ test('bad ear values are cleaned', () => {
 })
 
 test('every sound in the mix is in the bank', () => {
-  for (const name of SPECS.keys()) assert.ok(manifest.sounds[name]?.length, `${name} missing`)
+  for (const name of SPECS.keys())
+    if (!name.startsWith('vo.')) assert.ok(manifest.sounds[name]?.length, `${name} missing`)
   for (const name of Object.keys(manifest.sounds)) assert.ok(SPECS.has(name), `${name} unused`)
   for (const s of SURFACES) assert.ok(SPECS.has(`impact.${s}`) && SPECS.has(`step.${s}`))
 })
 
 test('shipped audio fits the budget', () => {
   const total = readdirSync('public/audio').reduce((n, f) => n + statSync(`public/audio/${f}`).size, 0)
-  assert.ok(total < 12e6, `${total} bytes`)
+  assert.ok(total < 11.4e6, `${total} bytes`)
 })
 
 test('reloads and the bolt cycle fit their time', () => {
@@ -93,4 +99,199 @@ test('the pierce impact bypasses bullet time', () => {
   const spec = SPECS.get('pierce')
   assert.equal(spec?.bus, 'self')
   assert.ok(spec && spec.level > (SPECS.get('kill')?.level ?? 0))
+})
+
+const caller = (missing: readonly Line[] = []): Announcer =>
+  new Announcer((line) => (missing.includes(line) ? [] : [1.2, 1.2]), seeded(7))
+const names = (list: readonly Spoken[]): Line[] => list.map((s) => s.line)
+const apart = (list: readonly Spoken[]): void =>
+  list.forEach((s, i) => i && assert.ok(s.start >= list[i - 1].end, `${s.line} overlaps`))
+
+test('multikill lines match the names the game shows', () => {
+  const book = JSON.parse(readFileSync('tools/audio/lines.json', 'utf8')) as {
+    lines: Record<string, { takes: string[] }>
+  }
+  const plain = (t: string): string => t.toLowerCase().replace(/[^a-z ]/g, '')
+  assert.equal(chainLine(1), null)
+  for (let n = 2; n <= 9; n++) {
+    const line = chainLine(n)
+    assert.ok(line)
+    assert.equal(plain(book.lines[line].takes[0]), plain(chainName(n)))
+  }
+  for (const line of LINES) assert.ok(book.lines[line], `${line} has no script`)
+  assert.equal(WINDOW, CHAIN)
+})
+
+test('kills pick their lines', () => {
+  assert.deepEqual(linesFor(1, 1, []), [])
+  assert.deepEqual(linesFor(1, 1, ['first', 'head']), ['first', 'head'])
+  assert.deepEqual(linesFor(3, 5, ['head']), ['chain3', 'streak5', 'head'])
+  assert.deepEqual(linesFor(1, 10, []), ['streak10'])
+  assert.deepEqual(linesFor(0, 5, ['clash']), ['clash'])
+  assert.deepEqual(linesFor(1, 1, ['toString' as Callout]), [])
+})
+
+test('the announcer speaks one line at a time', () => {
+  const a = caller()
+  const turn = a.say(linesFor(3, 5, ['boss', 'head']), 10, 0.2)
+  assert.deepEqual(names(turn.play), ['chain3', 'boss', 'streak5'])
+  assert.equal(turn.play[0].start, 10.2)
+  apart(a.busy(10))
+  assert.deepEqual(a.say(['head'], 10.5).play, [])
+  assert.deepEqual(a.busy(30), [])
+})
+
+test('only the first eligible callout is spoken', () => {
+  const a = caller()
+  assert.deepEqual(names(a.say(['saw', 'head'], 0).play), ['saw'])
+  assert.deepEqual(names(a.say(['saw', 'head'], 8).play), ['head'])
+})
+
+test('multikills cut off lesser lines and lesser multikills', () => {
+  const a = caller()
+  a.say(['head'], 0)
+  const two = a.say(['chain2'], 0.5)
+  assert.deepEqual(names(two.cut), ['head'])
+  assert.deepEqual(names(two.play), ['chain2'])
+  const three = a.say(['chain3'], 0.9)
+  assert.deepEqual(names(three.cut), ['chain2'])
+  assert.deepEqual(names(a.busy(0.9)), ['chain3'])
+  assert.deepEqual(a.say(['tools'], 1).play, [])
+})
+
+test('a cut milestone is repeated after the multikill', () => {
+  const a = caller()
+  a.say(['streak5'], 0)
+  const turn = a.say(['chain2'], 0.3)
+  assert.deepEqual(names(turn.cut), ['streak5'])
+  assert.deepEqual(names(turn.play), ['chain2', 'streak5'])
+  apart(turn.play)
+})
+
+test('common callouts are rate limited', () => {
+  const a = caller()
+  assert.equal(a.say(['head'], 0).play.length, 1)
+  assert.equal(a.say(['long'], 1.2 + QUIET - 0.5).play.length, 0)
+  assert.equal(a.say(['long'], 1.2 + QUIET + 0.5).play.length, 1)
+  assert.equal(a.say(['head'], 15).play.length, 0)
+  assert.equal(a.say(['head'], 40).play.length, 1)
+  const b = caller()
+  let spoken = 0
+  for (let t = 0; t < 60; t += 1) spoken += b.say(['head', 'slowed', 'saw'], t).play.length
+  assert.ok(spoken > 3 && spoken <= 11, `${spoken} lines in a minute`)
+})
+
+test('unstoppable does not repeat on every kill', () => {
+  const a = caller()
+  assert.equal(a.say(linesFor(6, 6, []), 0).play.length, 1)
+  assert.equal(a.say(linesFor(7, 7, []), 2).play.length, 0)
+  assert.equal(a.say(linesFor(8, 8, []), 8).play.length, 1)
+})
+
+test('the end of a match waits for the winning kill and then holds the floor', () => {
+  const a = caller()
+  a.say(['chain3'], 5, 0.2)
+  const end = a.say(['win'], 5, 0.3)
+  assert.deepEqual(end.cut, [])
+  assert.deepEqual(names(a.busy(5)), ['chain3', 'win'])
+  apart(a.busy(5))
+  assert.deepEqual(a.say(['chain4'], 7).play, [])
+  const b = caller()
+  b.say(['head'], 0)
+  assert.deepEqual(names(b.say(['lose'], 0.5).cut), ['head'])
+})
+
+test('death and a new match clear the announcer', () => {
+  const a = caller()
+  a.say(['chain2', 'streak5'], 0)
+  assert.equal(a.clear(0.5, 100).length, 2)
+  assert.deepEqual(a.busy(0.5), [])
+  a.say(['head'], 20)
+  a.reset(20.5)
+  assert.equal(a.say(['head'], 21).play.length, 1)
+})
+
+test('takes vary and missing lines stay silent', () => {
+  const a = caller(['chain2', 'saw'])
+  assert.deepEqual(a.say(['chain2'], 0), { cut: [], play: [] })
+  assert.deepEqual(names(a.say(['saw', 'head'], 0).play), ['head'])
+  const first = a.say(['chain3'], 10).play[0].take
+  assert.notEqual(a.say(['chain3'], 20).play[0].take, first)
+  const mute = new Announcer(() => [], seeded(1))
+  for (const line of LINES) assert.deepEqual(mute.say([line], 1), { cut: [], play: [] })
+})
+
+test('voices keep their pitch in bullet time', () => {
+  for (const line of LINES) {
+    const spec = SPECS.get(`vo.${line}`)
+    assert.equal(spec?.bus, 'self')
+    assert.equal(spec?.bend, 0)
+    assert.equal(spec?.send, 0)
+  }
+})
+
+test('each step of a chain raises pitch, level and layers up to a cap', () => {
+  assert.ok(STEP >= 1 && STEP <= 2)
+  for (let n = 2; n <= TOP; n++) {
+    const [lo, hi] = [confirmFor(n - 1), confirmFor(n)]
+    assert.equal(hi.semitones - lo.semitones, STEP)
+    assert.ok(Math.abs(hi.rate / lo.rate - 2 ** (STEP / 12)) < 1e-9)
+    assert.ok(hi.layers.length > lo.layers.length)
+    assert.ok(hi.more > lo.more)
+    assert.ok(hi.layers[0].rate > lo.layers[0].rate)
+  }
+  assert.deepEqual(confirmFor(TOP + 20), confirmFor(TOP))
+  assert.deepEqual(confirmFor(NaN), confirmFor(1))
+  for (const l of confirmFor(TOP).layers) assert.equal(SPECS.get(l.name)?.bus, 'self')
+  const pierced = confirmFor(3, true).layers.map((l) => l.name)
+  assert.ok(!pierced.includes('kill') && pierced.includes('kill.tone'))
+})
+
+test('the hype bed builds with the chain and fades over the window', () => {
+  const sum = (n: number): number => hypeFor(n).levels.reduce((x, y) => x + y, 0)
+  for (let n = 2; n <= TOP; n++) assert.ok(sum(n) > sum(n - 1))
+  for (const b of BEDS) assert.ok(SPECS.has(b))
+  assert.equal(hypeLeft(1), 1)
+  assert.ok(hypeLeft(9) < hypeLeft(7) && hypeLeft(9) > 0)
+  assert.equal(hypeLeft(WINDOW), 0)
+  assert.deepEqual(envelope().at(-1), [WINDOW, 0])
+})
+
+test('the chain lives between kills and ends on death', () => {
+  const c = new Chain()
+  assert.equal(c.level(0), 0)
+  assert.equal(c.hit(0, 1), false)
+  assert.ok(c.hit(1, 1))
+  assert.equal(c.level(4), 1)
+  assert.ok(c.hit(2, 10))
+  assert.equal(c.level(14), 1)
+  assert.equal(c.level(10 + WINDOW), 0)
+  c.hit(3, 15)
+  c.die(16)
+  assert.equal(c.level(16), 0)
+  assert.equal(c.count, 0)
+  assert.equal(c.hit(1, 17), false)
+  assert.ok(c.hit(1, 25))
+  c.die(26)
+  c.reset()
+  assert.ok(c.hit(1, 26.5))
+})
+
+test('gadget sounds exist for every tool and surface', () => {
+  assert.equal(toolOf(7), 2)
+  assert.equal(toolOf(-1), TOOL_COUNT - 1)
+  assert.equal(toolOf(NaN), 0)
+  assert.equal(strikes('saw', 0, 'flesh', 1)[0].name, 'saw.rip')
+  assert.equal(strikes('saw', 0, 'armor', 1)[0].name, 'saw.grind')
+  assert.equal(strikes('tools', 3, 'flesh', 1)[0].name, 'bonk.3')
+  assert.ok(strikes('tools', 0, 'concrete', 0.2)[0].more < strikes('tools', 0, 'concrete', 1)[0].more)
+  for (const kind of ['saw', 'tools'] as const)
+    for (let v = 0; v < TOOL_COUNT; v++) {
+      assert.ok(SPECS.has(fireName(kind, v)))
+      for (const s of SURFACES)
+        for (const p of [0.1, 1]) for (const hit of strikes(kind, v, s, p)) assert.ok(SPECS.has(hit.name), hit.name)
+    }
+  assert.equal(reloadRate('saw', 2.2, 1), 1)
+  assert.equal(reloadRate('tools', 0, 1), 1)
+  assert.ok(reloadRate('saw', 1.8, 1) > 1)
 })

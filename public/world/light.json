@@ -1,7 +1,7 @@
 {
- "stamp": "035d5a124c90",
- "range": 0.8,
- "power": 2.4,
+ "stamp": "84d1b6521257",
+ "range": 1.6,
+ "power": 2.6,
  "origin": [
   -72.0,
   0.6,
@@ -17,20 +17,699 @@
   7,
   97
  ],
- "scale": 0.7679686486721397,
+ "volume": [
+  97,
+  7,
+  139
+ ],
+ "rooms": [
+  {
+   "name": "guard post office",
+   "building": "guard post",
+   "origin": [
+    -15.35,
+    0.3,
+    38.45
+   ],
+   "spacing": [
+    0.7125,
+    0.78333,
+    0.72857
+   ],
+   "counts": [
+    9,
+    4,
+    8
+   ],
+   "at": [
+    21,
+    0,
+    130
+   ],
+   "probes": 260,
+   "rejected": 28,
+   "texels": 153781,
+   "coverage": 0.918,
+   "occlusion": 0.654,
+   "p10": 0.0393,
+   "median": 0.1377,
+   "p90": 0.6057,
+   "gain": 1.06,
+   "lamps": 1,
+   "windows": 5
+  },
+  {
+   "name": "dormitory bunk hall",
+   "building": "dormitory",
+   "origin": [
+    -22.35,
+    0.3,
+    10.65
+   ],
+   "spacing": [
+    0.76429,
+    0.85,
+    0.75
+   ],
+   "counts": [
+    15,
+    4,
+    19
+   ],
+   "at": [
+    21,
+    0,
+    97
+   ],
+   "probes": 975,
+   "rejected": 165,
+   "texels": 540907,
+   "coverage": 0.953,
+   "occlusion": 0.692,
+   "p10": 0.0351,
+   "median": 0.1536,
+   "p90": 0.5138,
+   "gain": 0.83,
+   "lamps": 7,
+   "windows": 8
+  },
+  {
+   "name": "dormitory common room",
+   "building": "dormitory",
+   "origin": [
+    -22.35,
+    0.3,
+    25.05
+   ],
+   "spacing": [
+    0.76429,
+    0.85,
+    0.71667
+   ],
+   "counts": [
+    15,
+    4,
+    7
+   ],
+   "at": [
+    30,
+    0,
+    130
+   ],
+   "probes": 387,
+   "rejected": 33,
+   "texels": 240031,
+   "coverage": 0.939,
+   "occlusion": 0.654,
+   "p10": 0.0351,
+   "median": 0.1496,
+   "p90": 0.5383,
+   "gain": 0.99,
+   "lamps": 3,
+   "windows": 4
+  },
+  {
+   "name": "administration lobby",
+   "building": "administration",
+   "origin": [
+    -30.35,
+    0.3,
+    -11.95
+   ],
+   "spacing": [
+    0.735,
+    0.85,
+    0.77
+   ],
+   "counts": [
+    21,
+    4,
+    11
+   ],
+   "at": [
+    21,
+    0,
+    118
+   ],
+   "probes": 856,
+   "rejected": 68,
+   "texels": 411661,
+   "coverage": 0.919,
+   "occlusion": 0.738,
+   "p10": 0.0467,
+   "median": 0.1639,
+   "p90": 0.6166,
+   "gain": 0.89,
+   "lamps": 5,
+   "windows": 2
+  },
+  {
+   "name": "administration stair hall",
+   "building": "administration",
+   "origin": [
+    -30.35,
+    0.3,
+    -19.35
+   ],
+   "spacing": [
+    0.76364,
+    0.85,
+    0.74444
+   ],
+   "counts": [
+    12,
+    4,
+    10
+   ],
+   "at": [
+    42,
+    0,
+    118
+   ],
+   "probes": 460,
+   "rejected": 20,
+   "texels": 217449,
+   "coverage": 0.907,
+   "occlusion": 0.762,
+   "p10": 0.0455,
+   "median": 0.1465,
+   "p90": 0.5035,
+   "gain": 0.83,
+   "lamps": 3,
+   "windows": 4
+  },
+  {
+   "name": "administration records",
+   "building": "administration",
+   "origin": [
+    -21.05,
+    0.3,
+    -19.35
+   ],
+   "spacing": [
+    0.77143,
+    0.85,
+    0.72222
+   ],
+   "counts": [
+    8,
+    4,
+    10
+   ],
+   "at": [
+    54,
+    0,
+    118
+   ],
+   "probes": 289,
+   "rejected": 31,
+   "texels": 175150,
+   "coverage": 0.88,
+   "occlusion": 0.632,
+   "p10": 0.0382,
+   "median": 0.1325,
+   "p90": 0.5852,
+   "gain": 1.04,
+   "lamps": 1,
+   "windows": 2
+  },
+  {
+   "name": "administration registry",
+   "building": "administration",
+   "origin": [
+    -30.35,
+    0.3,
+    -3.35
+   ],
+   "spacing": [
+    0.735,
+    0.85,
+    0.78333
+   ],
+   "counts": [
+    21,
+    4,
+    7
+   ],
+   "at": [
+    45,
+    0,
+    130
+   ],
+   "probes": 544,
+   "rejected": 44,
+   "texels": 313106,
+   "coverage": 0.913,
+   "occlusion": 0.676,
+   "p10": 0.039,
+   "median": 0.1588,
+   "p90": 0.557,
+   "gain": 0.86,
+   "lamps": 5,
+   "windows": 5
+  },
+  {
+   "name": "administration upper hall",
+   "building": "administration",
+   "origin": [
+    -30.35,
+    3.9,
+    -12.75
+   ],
+   "spacing": [
+    0.735,
+    0.85,
+    0.77273
+   ],
+   "counts": [
+    21,
+    4,
+    12
+   ],
+   "at": [
+    0,
+    0,
+    118
+   ],
+   "probes": 987,
+   "rejected": 21,
+   "texels": 472692,
+   "coverage": 0.959,
+   "occlusion": 0.784,
+   "p10": 0.0542,
+   "median": 0.1523,
+   "p90": 0.5268,
+   "gain": 0.85,
+   "lamps": 5,
+   "windows": 3
+  },
+  {
+   "name": "administration planning",
+   "building": "administration",
+   "origin": [
+    -30.35,
+    3.9,
+    -19.35
+   ],
+   "spacing": [
+    0.735,
+    0.85,
+    0.7125
+   ],
+   "counts": [
+    21,
+    4,
+    9
+   ],
+   "at": [
+    0,
+    0,
+    130
+   ],
+   "probes": 709,
+   "rejected": 47,
+   "texels": 362220,
+   "coverage": 0.939,
+   "occlusion": 0.694,
+   "p10": 0.0418,
+   "median": 0.164,
+   "p90": 0.4676,
+   "gain": 0.8,
+   "lamps": 4,
+   "windows": 7
+  },
+  {
+   "name": "administration director",
+   "building": "administration",
+   "origin": [
+    -30.35,
+    3.9,
+    -3.35
+   ],
+   "spacing": [
+    0.735,
+    0.85,
+    0.78333
+   ],
+   "counts": [
+    21,
+    4,
+    7
+   ],
+   "at": [
+    66,
+    0,
+    130
+   ],
+   "probes": 552,
+   "rejected": 36,
+   "texels": 320663,
+   "coverage": 0.922,
+   "occlusion": 0.686,
+   "p10": 0.0387,
+   "median": 0.1591,
+   "p90": 0.5433,
+   "gain": 0.86,
+   "lamps": 5,
+   "windows": 5
+  },
+  {
+   "name": "laboratory test floor",
+   "building": "laboratory",
+   "origin": [
+    17.65,
+    0.3,
+    -15.35
+   ],
+   "spacing": [
+    0.76364,
+    0.7125,
+    0.75333
+   ],
+   "counts": [
+    12,
+    5,
+    16
+   ],
+   "at": [
+    53,
+    0,
+    97
+   ],
+   "probes": 916,
+   "rejected": 44,
+   "texels": 412487,
+   "coverage": 0.936,
+   "occlusion": 0.709,
+   "p10": 0.0444,
+   "median": 0.1647,
+   "p90": 0.6126,
+   "gain": 0.87,
+   "lamps": 3,
+   "windows": 5
+  },
+  {
+   "name": "laboratory control",
+   "building": "laboratory",
+   "origin": [
+    26.95,
+    0.3,
+    -15.35
+   ],
+   "spacing": [
+    0.77143,
+    0.7125,
+    0.75333
+   ],
+   "counts": [
+    8,
+    5,
+    16
+   ],
+   "at": [
+    65,
+    0,
+    97
+   ],
+   "probes": 590,
+   "rejected": 50,
+   "texels": 254709,
+   "coverage": 0.869,
+   "occlusion": 0.693,
+   "p10": 0.0455,
+   "median": 0.1512,
+   "p90": 0.3945,
+   "gain": 0.7,
+   "lamps": 9,
+   "windows": 2
+  },
+  {
+   "name": "laboratory preparation",
+   "building": "laboratory",
+   "origin": [
+    17.65,
+    0.3,
+    -3.15
+   ],
+   "spacing": [
+    0.735,
+    0.7125,
+    0.72222
+   ],
+   "counts": [
+    21,
+    5,
+    10
+   ],
+   "at": [
+    62,
+    0,
+    118
+   ],
+   "probes": 999,
+   "rejected": 51,
+   "texels": 404524,
+   "coverage": 0.934,
+   "occlusion": 0.716,
+   "p10": 0.0482,
+   "median": 0.169,
+   "p90": 0.5692,
+   "gain": 0.83,
+   "lamps": 4,
+   "windows": 6
+  },
+  {
+   "name": "canteen dining hall",
+   "building": "canteen",
+   "origin": [
+    10.65,
+    0.3,
+    21.15
+   ],
+   "spacing": [
+    0.77273,
+    0.91667,
+    0.76111
+   ],
+   "counts": [
+    12,
+    4,
+    19
+   ],
+   "at": [
+    36,
+    0,
+    97
+   ],
+   "probes": 842,
+   "rejected": 70,
+   "texels": 448422,
+   "coverage": 0.936,
+   "occlusion": 0.709,
+   "p10": 0.0545,
+   "median": 0.1777,
+   "p90": 0.4976,
+   "gain": 0.75,
+   "lamps": 7,
+   "windows": 8
+  },
+  {
+   "name": "canteen kitchen",
+   "building": "canteen",
+   "origin": [
+    20.05,
+    0.3,
+    21.15
+   ],
+   "spacing": [
+    0.825,
+    0.91667,
+    0.76111
+   ],
+   "counts": [
+    5,
+    4,
+    19
+   ],
+   "at": [
+    48,
+    0,
+    97
+   ],
+   "probes": 343,
+   "rejected": 37,
+   "texels": 242870,
+   "coverage": 0.89,
+   "occlusion": 0.646,
+   "p10": 0.0444,
+   "median": 0.1607,
+   "p90": 0.6289,
+   "gain": 0.92,
+   "lamps": 3,
+   "windows": 3
+  },
+  {
+   "name": "workshop bay",
+   "building": "workshop",
+   "origin": [
+    10.65,
+    0.3,
+    -44.35
+   ],
+   "spacing": [
+    0.735,
+    0.77,
+    0.735
+   ],
+   "counts": [
+    21,
+    6,
+    21
+   ],
+   "at": [
+    0,
+    0,
+    97
+   ],
+   "probes": 2521,
+   "rejected": 125,
+   "texels": 793975,
+   "coverage": 0.926,
+   "occlusion": 0.75,
+   "p10": 0.0393,
+   "median": 0.1613,
+   "p90": 0.5526,
+   "gain": 0.83,
+   "lamps": 8,
+   "windows": 10
+  },
+  {
+   "name": "radio hut radio room",
+   "building": "radio hut",
+   "origin": [
+    41.15,
+    0.3,
+    10.65
+   ],
+   "spacing": [
+    0.77,
+    0.81667,
+    0.74444
+   ],
+   "counts": [
+    11,
+    4,
+    10
+   ],
+   "at": [
+    83,
+    0,
+    118
+   ],
+   "probes": 398,
+   "rejected": 42,
+   "texels": 231562,
+   "coverage": 0.901,
+   "occlusion": 0.644,
+   "p10": 0.0388,
+   "median": 0.1557,
+   "p90": 0.4831,
+   "gain": 0.81,
+   "lamps": 6,
+   "windows": 6
+  },
+  {
+   "name": "bunker command",
+   "building": "bunker",
+   "origin": [
+    -24.55,
+    0.3,
+    -44.55
+   ],
+   "spacing": [
+    0.76667,
+    0.75,
+    0.75833
+   ],
+   "counts": [
+    10,
+    4,
+    13
+   ],
+   "at": [
+    73,
+    0,
+    97
+   ],
+   "probes": 469,
+   "rejected": 51,
+   "texels": 269343,
+   "coverage": 0.915,
+   "occlusion": 0.657,
+   "p10": 0.0425,
+   "median": 0.1584,
+   "p90": 0.6926,
+   "gain": 0.95,
+   "lamps": 4,
+   "windows": 3
+  },
+  {
+   "name": "bunker armoury",
+   "building": "bunker",
+   "origin": [
+    -16.75,
+    0.3,
+    -44.55
+   ],
+   "spacing": [
+    0.825,
+    0.75,
+    0.75833
+   ],
+   "counts": [
+    5,
+    4,
+    13
+   ],
+   "at": [
+    83,
+    0,
+    97
+   ],
+   "probes": 231,
+   "rejected": 29,
+   "texels": 163981,
+   "coverage": 0.915,
+   "occlusion": 0.619,
+   "p10": 0.0384,
+   "median": 0.1452,
+   "p90": 0.6384,
+   "gain": 1.04,
+   "lamps": 3,
+   "windows": 4
+  }
+ ],
+ "scale": 1.5904234976768503,
  "open": 0.3936026394367218,
- "samples": 193,
- "probeSamples": 128,
- "seconds": 366,
+ "samples": 42,
+ "probeSamples": 96,
+ "seconds": 293,
  "stats": {
-  "atlasMedian": 0.1095,
-  "atlasP95": 0.415,
-  "coverage": 0.3746,
-  "groundMedian": 0.3859,
-  "indoorMedian": 0.0861,
-  "indoorP90": 0.1917,
-  "outdoorMedian": 0.3299,
-  "probes": 65429,
-  "texelsPerMetre": 16.0
+  "atlasMedian": 0.16,
+  "atlasP95": 0.6978,
+  "coverage": 0.4444,
+  "groundMedian": 0.3784,
+  "indoorMedian": 0.177,
+  "indoorP90": 0.362,
+  "outdoorMedian": 0.3246,
+  "indoorContrast": 4.8955,
+  "indoorProbes": 13328,
+  "probes": 76161,
+  "texelsPerMetre": 36.0,
+  "outdoorTexelsPerMetre": 14.0,
+  "directSamples": 20,
+  "lampSamples": 12,
+  "aoSamples": 12,
+  "indoorSpacing": 0.75
  }
 }

@@ -22,6 +22,8 @@ export interface Input {
   clear(): void
 }
 
+const SLOT_KEYS: Action[] = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5']
+
 export function createInput(): Input {
   const down = new Set<string>()
   const tapped = new Set<Action>()
@@ -62,7 +64,7 @@ export function createInput(): Input {
         if (a === 'crouch') crouch = !crouch
         if (a === 'jump' || (a === 'sprint' && !aiming())) crouch = false
         if (a === 'aim' && toggles(code)) latched = !latched
-        if (a === 'slot1' || a === 'slot2' || a === 'slot3' || a === 'swap' || a === 'reload') latched = false
+        if (a.startsWith('slot') || a === 'swap' || a === 'reload') latched = false
       }
       down.add(code)
       return true
@@ -111,7 +113,7 @@ export function createInput(): Input {
       c.jump = take('jump')
       c.reload = take('reload')
       c.slow = take('slow')
-      c.slot = take('slot1') ? 0 : take('slot2') ? 1 : take('slot3') ? 2 : -1
+      c.slot = SLOT_KEYS.findIndex(take)
       c.swap = take('swap') ? 1 : swap
       swap = 0
       tapped.clear()

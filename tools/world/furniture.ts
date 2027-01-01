@@ -29,6 +29,8 @@ function piece(
     make: (s) =>
       s.made(label, 'furniture', O, 0, [w, h, d], () => {
         s.g.with({ mode: 'probe', cast: true, grime: 0.25 }, () => draw(s))
+        if (label === 'control console') s.lamp('glow', [0, 1.35, 0.55], 0.3, [0.45, 1, 0.7], [0, 0, 1], 4)
+        if (label === 'mainframe') s.lamp('glow', [0, 1.45, 0.7], 0.22, [1, 0.62, 0.3], [0, 0, 1], 4)
         if (solid) s.solid([-w / 2, 0, -d / 2], [w / 2, h, d / 2], surface)
       }),
   }
@@ -201,7 +203,7 @@ export function mattress(s: Site, bed: Thing, at: V, yaw: number): void {
     yaw,
     [0.82, 0.25, 1.9],
     () =>
-      g.with({ mode: 'probe', cast: false, grime: 0.1 }, () => {
+      g.with({ mode: 'probe', cast: true, grime: 0.1 }, () => {
         g.soft(L.linen, [-0.4, 0, -0.93], [0.4, 0.14, 0.93], 0.05)
         g.soft(cover, [-0.43, 0.02, -0.35], [0.43, 0.17, 0.95], 0.05)
         g.soft(L.linen, [-0.28, 0.13, -0.85], [0.28, 0.24, -0.5], 0.05)

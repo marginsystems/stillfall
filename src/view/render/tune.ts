@@ -99,13 +99,15 @@ export function hue(c: readonly [number, number, number], fallback: Rgb = [1, 1,
 }
 
 export const AIR = {
-  haze: 0.0005,
+  haze: 0.00055,
   hazeHeight: 260,
-  mist: 0.0007,
+  mist: 0.0006,
   mistHeight: 18,
-  clear: 60,
+  clear: 80,
   deepest: 1.35,
   skyReach: 2600,
+  farFrom: 120,
+  farTo: 600,
   anisotropy: 0.62,
 }
 

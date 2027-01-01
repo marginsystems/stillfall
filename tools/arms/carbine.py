@@ -2,11 +2,13 @@ import os
 import sys
 
 import numpy as np
-from scipy.ndimage import binary_dilation, gaussian_filter
+from PIL import Image, ImageDraw, ImageFont
+from scipy.ndimage import binary_dilation, gaussian_filter, map_coordinates
 
 sys.path.insert(0, os.path.dirname(__file__))
+import gear
 from fetch import carbine
-from kit import Source, Writer, join, loose, plot, resize, to_image
+from kit import Source, Writer, join, loose, plot, resize, to_image, unit
 from surface import bake, calm, cover_soft, field, grow, lines
 from shape import rounded_box, fbm, frame, lum, mix, noise, scratches, section, slopes, smooth, to_normal, from_normal, top_at
 
@@ -14,31 +16,81 @@ ORIGIN = np.array([0, 0.022, 0.008])
 WOOD = {'upper', 'lower', 'pistol', 'stock'}
 TILE = 1024
 GRID = 3
+WIDE = 1.14
+TIP = -0.640
 
 
-def steel(base, nor, orm, seed, P, dull=False, bright=None):
+def creases(mesh, size):
+    p = mesh.pos
+    face = unit(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]))
+    _, same = np.unique(np.round(p.reshape(-1, 3) / 2e-5).astype(np.int64), axis=0, return_inverse=True)
+    same = same.ravel().reshape(-1, 3)
+    seen = {}
+    im = Image.new('L', (size, size), 0)
+    d = ImageDraw.Draw(im)
+    mid = p.mean(1)
+    uv = mesh.uv * size
+    for t in range(len(p)):
+        for k in range(3):
+            a, b = int(same[t, k]), int(same[t, (k + 1) % 3])
+            key = (a, b) if a < b else (b, a)
+            o = seen.get(key)
+            if o is None:
+                seen[key] = (t, k)
+                continue
+            u, j = o
+            bend = face[t] @ face[u]
+            if bend > 0.8 or bend < -0.5 or (mid[u] - mid[t]) @ face[t] > -1e-6:
+                continue
+            v = int(255 * min(1.0, (0.85 - bend) * 1.6))
+            for q, i in ((t, k), (u, j)):
+                d.line([tuple(uv[q, i]), tuple(uv[q, (i + 1) % 3])], fill=v, width=3)
+    e = np.asarray(im, np.float32) / 255
+    return np.clip(gaussian_filter(e, 1.6) * 1.6, 0, 1)
+
+
+def lettering(words, u, v):
+    font = ImageFont.load_default(size=72)
+    l, t, r, b = font.getbbox(words, stroke_width=2)
+    im = Image.new('L', (r - l + 12, b - t + 12), 0)
+    ImageDraw.Draw(im).text((6 - l, 6 - t), words, fill=255, font=font, stroke_width=2, stroke_fill=255)
+    mask = np.asarray(im, np.float32) / 255
+    h, w = mask.shape
+    return map_coordinates(mask, [(1 - v) * (h - 1), u * (w - 1)], order=1, cval=0.0)
+
+
+def steel(base, nor, orm, seed, P, dull=False, bright=None, edge=None, ink=None):
     S = base.shape[:2]
     l = lum(base)
     flat = np.median(l)
-    worn = smooth(flat + 0.08, flat + 0.24, l)
+    worn = smooth(flat + 0.07, flat + 0.22, l)
     broad = field(P, 0.05, seed)
     mid = field(P, 0.008, seed + 1)
     brush = field(P, (0.0006, 0.0006, 0.04), seed + 2)
     fine = noise(S, 0.9, seed + 3)
-    hair = scratches(S, 160, 90, seed + 4, 1.57, 0.3)
+    hair = scratches(S, 260, 90, seed + 4, 1.57, 0.3) + scratches(S, 120, 60, seed + 5, 0.0, 0.5)
     wide = smooth(0.55, 0.85, gaussian_filter(worn, 7))
     worn = gaussian_filter(worn, 0.8)
-    worn = smooth(0.3, 0.85, worn + 0.2 * mid) * (1 - 0.75 * wide) * 0.7
-    col = np.array([0.33, 0.34, 0.36], np.float32) * (1 + 0.035 * broad[..., None] + 0.03 * brush[..., None])
-    col = mix(col, np.array([0.36, 0.335, 0.33]), smooth(1.0, 2.4, broad) * 0.2)
+    worn = smooth(0.3, 0.85, worn + 0.2 * mid) * (1 - 0.75 * wide) * 0.75
+    if edge is not None:
+        worn = np.maximum(worn, smooth(0.4, 0.85, edge * (0.7 + 0.4 * mid + 0.15 * fine)) * 0.75)
+    detail = l - gaussian_filter(l, 8)
+    col = np.array([0.265, 0.28, 0.322], np.float32) * (1 + 0.07 * broad[..., None] + 0.04 * brush[..., None])
+    col = col + np.clip(detail, -0.1, 0.1)[..., None] * 0.6
+    col = mix(col, np.array([0.31, 0.27, 0.31]), smooth(0.6, 2.2, broad) * 0.35)
+    col = mix(col, np.array([0.235, 0.265, 0.335]), smooth(-0.6, -2.2, broad) * 0.35)
     if bright is not None:
-        col = mix(col, np.array([0.55, 0.55, 0.56]) * (1 + 0.05 * brush[..., None]), bright)
-    col = mix(col, np.array([0.66, 0.66, 0.67]), np.clip(worn + hair * 0.15, 0, 1))
-    rough = (0.48 if dull else 0.33) + 0.02 * broad + 0.025 * brush + 0.008 * fine
-    rough = mix(rough, np.float32(0.27), worn) + hair * 0.04
-    ao = 0.45 + 0.55 * orm[..., 0]
-    s = calm(from_normal(nor), 3, 0.04) * 1.2
-    return col, to_normal(s), np.stack([ao, np.clip(rough, 0.2, 0.9), np.ones(S)], -1)
+        col = mix(col, np.array([0.58, 0.58, 0.59]) * (1 + 0.05 * brush[..., None]), bright)
+    col = mix(col, np.array([0.68, 0.68, 0.69]), np.clip(worn + hair * 0.18, 0, 1))
+    rough = (0.44 if dull else 0.30) + 0.03 * broad + 0.03 * brush + 0.01 * fine
+    rough = mix(rough, np.float32(0.25), worn) + hair * 0.05
+    ao = 0.4 + 0.6 * orm[..., 0]
+    s = calm(from_normal(nor), 3, 0.04) * 1.35 + slopes(brush * 0.03 - hair * 0.4, 0.8)
+    if ink is not None:
+        col = mix(col, np.array([0.58, 0.58, 0.58]), ink * 0.55)
+        s = s + np.clip(slopes(-gaussian_filter(ink, 0.6) * 2.5, 1.0), -1.2, 1.2)
+        ao = ao * (1 - 0.3 * ink)
+    return np.clip(col, 0, 1), to_normal(s), np.stack([ao, np.clip(rough, 0.2, 0.9), np.ones(S)], -1)
 
 
 def wood(base, nor, orm, seed, P, upright=False):
@@ -55,18 +107,19 @@ def wood(base, nor, orm, seed, P, upright=False):
     pores = field(q, (0.0005, 0.0005, 0.012), seed + 2)
     fibre = field(q, (0.0015, 0.0015, 0.05), seed + 3)
     t = np.clip(0.5 + 0.24 * (band - 0.5) + 0.1 * ply + 0.14 * fibre + 0.1 * swirl + detail * 3, 0, 1)
-    col = mix(np.array([0.19, 0.105, 0.065]), np.array([0.40, 0.25, 0.16]), t)
-    col = mix(col, mix(base, l[..., None] * np.ones(3, np.float32), np.full(S, 0.35, np.float32)) * 0.95, np.full(S, 0.35, np.float32))
-    col = col * (1 - 0.1 * smooth(1.2, 2.2, pores))[..., None]
+    t = np.clip(0.5 + (t - 0.5) * 1.25, 0, 1)
+    col = mix(np.array([0.105, 0.05, 0.03]), np.array([0.30, 0.155, 0.085]), t)
+    col = mix(col, mix(base, l[..., None] * np.ones(3, np.float32), np.full(S, 0.3, np.float32)) * 0.62, np.full(S, 0.25, np.float32))
+    col = col * (1 - 0.14 * smooth(1.2, 2.2, pores))[..., None]
     sat = base.max(-1) - base.min(-1)
     scuff = smooth(0.06, 0.02, sat) * smooth(0.2, 0.35, l)
-    col = mix(col, np.array([0.50, 0.36, 0.25]), scuff * 0.35)
-    rough = 0.52 + 0.06 * (1 - band) + 0.03 * fibre + 0.12 * smooth(1.2, 2.2, pores) + scuff * 0.12
+    col = mix(col, np.array([0.42, 0.28, 0.18]), scuff * 0.3)
+    rough = 0.40 + 0.06 * (1 - band) + 0.03 * fibre + 0.12 * smooth(1.2, 2.2, pores) + scuff * 0.15
     ao = 0.45 + 0.55 * orm[..., 0]
     seam = binary_dilation(np.abs(np.diff(P[..., 2], axis=0, prepend=0)) + np.abs(np.diff(P[..., 2], axis=1, prepend=0)) > 0.004, iterations=2)
     h = (band * 0.4 + fibre * 0.3 - smooth(1.2, 2.2, pores) * 0.8)
     s = calm(from_normal(nor), 2, 0.08) * 0.35 + slopes(h, 0.5) * (~seam)[..., None]
-    return col, to_normal(s), np.stack([ao, np.clip(rough, 0.38, 0.8), np.zeros(S)], -1)
+    return col, to_normal(s), np.stack([ao, np.clip(rough, 0.3, 0.8), np.zeros(S)], -1)
 
 
 def irons_maps():
@@ -84,6 +137,35 @@ def brass(base, nor, orm):
     return col, nor, np.stack([0.4 + 0.6 * orm[..., 0], np.clip(orm[..., 1] * 0.55, 0.2, 0.6), orm[..., 2]], -1)
 
 
+def fittings(mat):
+    g = gear.Gear(mat)
+    x, y, z0, z1 = -0.0171, 0.0335, -0.142, -0.052
+    g.span((x - 0.0022, y - 0.0105, z0), (x + 0.001, y + 0.0105, z1), 'steel', 0.001)
+    g.span((x - 0.0052, y - 0.0062, z0 + 0.008), (x - 0.001, y + 0.0062, z1 - 0.006), 'steel', 0.0012)
+    g.span((x - 0.0062, y - 0.0075, z0 + 0.008), (x - 0.0045, y + 0.0075, z1 - 0.006), 'steel', 0.0007)
+    g.box((0.002, 0.006, 0.012), (x - 0.0058, y, (z0 + z1) / 2), 'dark', 0.0005, 1)
+    for z in (z0 + 0.004, z1 - 0.003):
+        for dy in (-0.006, 0.006):
+            g.screw((x - 0.002, y + dy, z), (-1, 0, 0), 0.0021)
+    at = (0, 0.053, 0)
+    g.tube([(-0.588, 0.0078), (-0.589, 0.0100), (-0.596, 0.0100), (-0.597, 0.0112), (-0.606, 0.0112)], at, 'tube', 32)
+    g.tube([(-0.605, 0.0068), (TIP + 0.008, 0.0068)], at, 'dark', 20)
+    for z in (-0.606, -0.6175, -0.629):
+        g.tube([(z, 0.0068), (z, 0.0106), (z - 0.0007, 0.0113), (z - 0.0038, 0.0113), (z - 0.0045, 0.0106), (z - 0.0045, 0.0068)], at, 'tube', 32)
+    for sy in (-1, 1):
+        g.box((0.009, 0.0045, 0.03), (0, 0.053 + sy * 0.0088, -0.619), 'steel', 0.001)
+    g.tube([(TIP + 0.011, 0.0113), (TIP + 0.0015, 0.0113), (TIP, 0.0098), (TIP, 0.0052)], at, 'tube', 32)
+    g.tube([(TIP, 0.0052), (TIP + 0.01, 0.0048), (TIP + 0.01, 0.0)], at, 'dark', 20)
+    g.hull([gear.oval(0.283, 0.0178, -0.0425, 0.0558, 24, 3.2), gear.oval(0.292, 0.0186, -0.0445, 0.0566, 24, 3.2)], 'tube', soft=True)
+    g.hull([gear.oval(0.292, 0.0188, -0.045, 0.057, 24, 3.2), gear.oval(0.306, 0.0188, -0.045, 0.057, 24, 3.2),
+            gear.oval(0.309, 0.0165, -0.0425, 0.0545, 24, 3.2)], 'pad', soft=True)
+    g.span((-0.0192, -0.004, 0.205), (-0.0165, 0.012, 0.235), 'steel', 0.001)
+    g.rod((-0.0215, 0.004, 0.208), (-0.0215, 0.004, 0.232), 0.0022, 'tube', 12)
+    for z in (0.209, 0.231):
+        g.rod((-0.018, 0.004, z), (-0.022, 0.004, z), 0.0022, 'tube', 12)
+    return g.done()
+
+
 def main(out):
     src = Source(carbine())
     f = frame((1, 0, 0), (0, 1, 0), (0, 0, 1), 0.01, (0, -4, 8))
@@ -98,13 +180,18 @@ def main(out):
     for i, name in enumerate(names[:9]):
         b, n, o = (resize(a, TILE) for a in src.maps(i))
         whole = join([m for m in ms if m.mat == i])
-        g, _ = bake(whole, whole.pos, TILE // 2)
-        P = grow(g, TILE)
+        g, _ = bake(whole, np.concatenate([whole.pos, whole.nor], -1), TILE // 2)
+        g = grow(g, TILE)
+        P = g[..., :3]
         if name in WOOD:
             maps = wood(b, n, o, i * 10, P, name == 'pistol')
         else:
             bright = cover_soft(bolt.uv, TILE) if i == bolt.mat else None
-            maps = steel(b, n, o, i * 10, P, name == 'handgaurd', bright)
+            ink = None
+            if i == recv.mat:
+                side = (g[..., 3] < -0.9) & (P[..., 0] < -0.0165)
+                ink = lettering('R-74  07412', (P[..., 2] + 0.030) / 0.046, (P[..., 1] - 0.031) / 0.0072) * side
+            maps = steel(b, n, o, i * 10, P, name == 'handgaurd', bright, creases(whole, TILE), ink)
         cx, cy = i % GRID, i // GRID
         slots[i] = (cx, cy)
         for a, m in zip(atlas, maps):
@@ -122,6 +209,7 @@ def main(out):
     w.material('carbine', *atlas, quality=(92, 92, 90))
     w.material('brass', *brass(*src.maps(9)))
     w.material('sights', *irons_maps())
+    w.material('fittings', *(resize(a, 1024) for a in gear.textures(steel=(0.27, 0.285, 0.32))), quality=(88, 90, 86))
 
     lab = loose(recv)
     recv = recv.pick(lab != 0)
@@ -152,7 +240,8 @@ def main(out):
     front[1] = top_y
     leaf.pos[..., 1] = np.minimum(leaf.pos[..., 1], lhi[1] - 0.0022)
     post.pos[..., 1] = np.minimum(post.pos[..., 1], top_y - 0.006)
-    rear, barrel = join([rear.pick(rl != 2), leaf]), join([barrel.pick(bl != 4), post])
+    slant_brake = bl == 1
+    rear, barrel = join([rear.pick(rl != 2), leaf]), join([barrel.pick((bl != 4) & ~slant_brake), post])
     gap, half = 0.0027, 0.0085
     ear = half - gap
     iron = lambda size, at: rounded_box(size, 0.0004, (0, 0, 1, 1), 2).shifted(at)
@@ -186,16 +275,17 @@ def main(out):
     at = lambda v: np.asarray(v, float) - ORIGIN
     bolt_home = np.array([0, 0.053, -0.15])
     marks = {
-        'sight': at(sight), 'front': at(front), 'muzzle': at([0, 0.053, -0.612]), 'eject': at([0.018, 0.062, -0.14]),
+        'sight': at(sight), 'front': at(front), 'muzzle': at([0, 0.053, TIP]), 'eject': at([0.018, 0.062, -0.14]),
         'knob': at(knob), 'pull': at(trig), 'fore': at([0, fore[:, 1].min() + 0.021, -0.285]),
         'hold': at([0, -0.035, (hold[:, 2].min() + hold[:, 2].max()) / 2]), 'foot': at(foot),
     }
     for key, v in marks.items():
         print(key, np.round(v, 4))
     parts = {
-        'body': (g(body + irons), (0, 0, 0)), 'bolt': (g([bolt]), at(bolt_home)), 'trigger': (g([blade]), at(hinge)),
+        'body': (g(body + irons + [fittings(3)]), (0, 0, 0)), 'bolt': (g([bolt]), at(bolt_home)), 'trigger': (g([blade]), at(hinge)),
         'mag': (g([mag]), at(hook)), 'mag/ammo': (g(rounds), at(hook)),
     }
+    parts, marks = gear.widen(parts, marks, WIDE)
     if os.environ.get('ARMS_LOOK'):
         cols = [(200, 150, 100), (120, 160, 220), (240, 240, 240), (100, 200, 120), (240, 200, 60)]
         items = [(join(v[0]).pos, c, k) for (k, v), c in zip(parts.items(), cols)]

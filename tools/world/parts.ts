@@ -189,6 +189,7 @@ export function sconce(site: Site, x: number, y: number, z: number, power = 0.6,
 export function awning(site: Site, x: number, y: number, w: number, depth: number, look: Look, cloth = true): void {
   const g = site.g
   const fall = cloth ? 0.45 : 0.15
+  site.fixtures.push(site.bounds([x - w / 2, y - fall - 0.3, -0.1], [x + w / 2, y + 0.2, depth]))
   g.with({ mode: 'probe', cast: true, grime: 0.3 }, () => {
     if (cloth) {
       const n = Math.max(4, Math.round(w / 0.5))
@@ -264,7 +265,7 @@ export function cable(site: Site, a: V, b: V, sag: number, r = 0.015): void {
 
 export function pipeRun(site: Site, path: V[], r = 0.05, look: Look = L.rust): void {
   const g = site.g
-  g.with({ mode: 'probe', cast: false }, () => {
+  g.with({ mode: 'probe', cast: g.s.room >= 0 }, () => {
     for (let i = 0; i < path.length - 1; i++) {
       g.cyl(look, path[i], path[i + 1], r, r, 8, false)
       const m = mix(path[i], path[i + 1], 0.5)

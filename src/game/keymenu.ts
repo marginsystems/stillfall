@@ -43,7 +43,7 @@ export function createKeyMenu(prefs: Prefs, changed: () => void): KeyMenu {
       [keysFor(b, 'aim'), 'Aim'],
       [firstKey(b, 'slow'), 'Stop time'],
       [firstKey(b, 'sprint'), 'Sprint / hold breath'],
-      [(['slot1', 'slot2', 'slot3'] as const).map((a) => firstKey(b, a)).join(' '), 'Switch weapon'],
+      [(['slot1', 'slot2', 'slot3', 'slot4', 'slot5'] as const).map((a) => firstKey(b, a)).join(' '), 'Switch weapon'],
       [firstKey(b, 'reload'), 'Reload'],
       [firstKey(b, 'crouch'), 'Crouch'],
       [firstKey(b, 'jump'), 'Jump / skip'],

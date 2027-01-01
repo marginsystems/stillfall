@@ -3,17 +3,20 @@ from multiprocessing import Pool
 import numpy as np
 import dsp
 from dsp import *
-import air, feel, guns, gen, hits as world
+import air, feel, gadgets, guns, gen, hype, voice, hits as world
 from gen import or_else, count
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
-OUT = os.path.join(ROOT, 'public/audio')
+OUT = os.environ.get('AUDIO_OUT', os.path.join(ROOT, 'public/audio'))
+ONLY = os.environ.get('AUDIO_ONLY')
 SYNC, GAP, WRAP = 0.25, 0.12, 0.25
-BANKS = {'guns': (1, '128k'), 'world': (1, '112k'), 'wide': (2, '128k'), 'air': (2, '112k')}
+BANKS = {'guns': (1, '128k'), 'world': (1, '112k'), 'wide': (2, '128k'), 'air': (2, '112k'), 'hype': (2, '128k'), 'kit': (1, '112k'), 'voice': (2, '96k')}
 JOBS = []
 
 
 def job(bank, name, count, fn, *args, looped=False, crest=20):
+    if ONLY and bank not in ONLY.split(','):
+        return
     JOBS.append((bank, name, count, fn, args, looped, crest))
 
 
@@ -41,7 +44,6 @@ job('world', 'fall', 3, world.fall)
 job('world', 'clash', count('clash', 3, 3), or_else('clash', gen.clash, world.clash), crest=16)
 job('world', 'marker', count(('marker', 'marker_b'), 3, 3), or_else(('marker', 'marker_b'), gen.marker, feel.marker), crest=18)
 job('world', 'head', count('head', 3, 3), or_else('head', gen.head, feel.head), crest=18)
-job('world', 'kill', count('kill', 3, 3), or_else('kill', gen.kill, feel.kill), crest=15)
 job('wide', 'pierce', 3, gen.pierce, crest=13)
 job('world', 'hurt', 4, feel.hurt, crest=15)
 job('world', 'heart', 1, or_else('heart', gen.heart, feel.heart), crest=16)
@@ -64,6 +66,26 @@ job('air', 'hum', 1, or_else(('hum_b', 'hum'), gen.hum, air.hum), looped=True)
 job('air', 'storm', 1, gen.storm, looped=True)
 for nm in ('wind', 'room', 'music'):
     job('air', nm, 1, getattr(air, nm), looped=True)
+job('hype', 'kill', 3, hype.crunch, crest=12)
+job('hype', 'kill.tone', 1, hype.tone, crest=14)
+job('kit', 'kill.sub', 1, hype.sub, crest=12)
+job('hype', 'kill.slam', 2, hype.slam, crest=13)
+job('hype', 'kill.spark', 1, hype.spark, crest=16)
+job('hype', 'kill.braam', 2, hype.braam, crest=13)
+job('hype', 'kill.crash', 2, hype.crash, crest=15)
+job('hype', 'kill.roar', 2, hype.roar, crest=15)
+for nm in ('pulse', 'groove', 'blaze'):
+    job('hype', f'hype.{nm}', 1, getattr(hype, nm), looped=True)
+for nm, k, c in (('fire', 3, 14), ('draw', 2, 18), ('reload', 2, 18), ('rip', 3, 14), ('grind', 2, 15), ('ricochet', 3, 15)):
+    job('kit', f'saw.{nm}', k, getattr(gadgets, f'saw_{nm}'), crest=c)
+for nm, k, c in (('draw', 2, 18), ('reload', 2, 18)):
+    job('kit', f'tools.{nm}', k, getattr(gadgets, f'tool_{nm}'), crest=c)
+for v in range(len(gadgets.TOOLS)):
+    job('kit', f'throw.{v}', 1, gadgets.tool_throw, v, crest=16)
+    job('kit', f'clank.{v}', 2, gadgets.tool_clank, v, crest=16)
+    job('kit', f'bonk.{v}', 2, gadgets.tool_bonk, v, crest=14)
+for nm, k in voice.lines():
+    job('voice', f'vo.{nm}', k, voice.speak, nm, crest=16)
 
 
 def tame(x, crest):
@@ -101,7 +123,16 @@ def main():
     with Pool(os.cpu_count()) as pool:
         done = sorted(pool.map(run, range(len(JOBS)), chunksize=1))
     files, table, used = [], {}, set()
-    for b, (bank, (ch, rate)) in enumerate(BANKS.items()):
+    listing = os.path.join(OUT if 'AUDIO_OUT' in os.environ else os.path.dirname(__file__), 'used.txt')
+    if ONLY and os.path.exists(os.path.join(OUT, 'bank.json')):
+        old = json.load(open(os.path.join(OUT, 'bank.json')))
+        files = old['files']
+        table = {k: v for k, v in old['sounds'].items() if files[v[0][0]][:-4] not in ONLY.split(',')}
+        used = {u for u in open(listing).read().split() if not (ONLY == 'voice' and u.startswith('gen/vo_'))}
+    for bank, (ch, rate) in BANKS.items():
+        if not any(JOBS[j][0] == bank for j, _, _ in done):
+            continue
+        b = files.index(f'{bank}.mp3') if f'{bank}.mp3' in files else len(files)
         shape = lambda m: np.zeros((m, ch) if ch == 2 else m)
         mark = np.sin(2 * np.pi * 1000 * t_(0.02)) * np.hanning(n(0.02)) * 0.9
         head = shape(n(SYNC + 0.25))
@@ -130,11 +161,12 @@ def main():
         file = f'{bank}.mp3'
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', str(ch), '-i', '-',
                         '-c:a', 'libmp3lame', '-b:a', rate, '-write_xing', '1', os.path.join(OUT, file)], input=data.tobytes(), check=True)
-        files.append(file)
+        if file not in files:
+            files.append(file)
         print(f'{file}: {at / RATE:.1f}s {os.path.getsize(os.path.join(OUT, file)) / 1e6:.2f} MB', flush=True)
     with open(os.path.join(OUT, 'bank.json'), 'w') as f:
         json.dump({'sync': SYNC, 'files': files, 'sounds': table}, f, separators=(',', ':'))
-    with open(os.path.join(os.path.dirname(__file__), 'used.txt'), 'w') as f:
+    with open(listing, 'w') as f:
         f.write('\n'.join(sorted(used)) + '\n')
 
 

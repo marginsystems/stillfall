@@ -285,7 +285,7 @@ export function createMotion(): Motion {
       const loose = since >= 0.34
       since = 0
       stage = 0
-      const hard = loose ? 1 : 0.82
+      const hard = loose || feel.kick.flip ? 1 : 0.82
       const yaw = kick.fire(feel.view, lerp(1, 0.8, aim) * lerp(1, 0.85, crouch.x))
       recoil.fire(feel.kick, lerp(1, 0.55, aim) * hard, lerp(1, feel.sights, aim) * hard, yaw || 0.004)
       ride += (1 - ride) * feel.ride.take
