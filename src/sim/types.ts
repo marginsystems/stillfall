@@ -132,6 +132,7 @@ export interface Cinema {
   dir: Vec3
   from: Vec3
   part: Part
+  through?: boolean
 }
 
 export interface HazardState {
@@ -161,7 +162,7 @@ export type SimEvent =
   | { type: 'shot'; id: number; weapon: WeaponId; at: Vec3; dir: Vec3; bullet: number }
   | { type: 'impact'; at: Vec3; normal: Vec3; dir: Vec3; surface: Surface; power: number }
   | { type: 'hit'; id: number; by: number; part: Part; at: Vec3; dir: Vec3; damage: number; killed: boolean }
-  | { type: 'death'; id: number; part: Part; dir: Vec3; force: number }
+  | { type: 'death'; id: number; part: Part; dir: Vec3; force: number; cause?: Cause }
   | { type: 'kill'; kill: Kill }
   | { type: 'shatter'; pane: number; at: Vec3; dir: Vec3 }
   | { type: 'explode'; at: Vec3; radius: number; hazard: number }

@@ -86,6 +86,9 @@ for (const weapon of HELD) {
   add('side-r', { view: [1, 0.1, 0, 0.55] })
   add('side-b', { view: [-0.3, -1, -0.2, 0.55] })
 }
+SHOTS.set('pistol-close', { weapon: 'pistol', view: [-1, 0.3, 0.3, 0.4] })
+SHOTS.set('sniper-close', { weapon: 'sniper', view: [-1, 0.5, 0.8, 0.3] })
+SHOTS.set('carbine-close', { weapon: 'carbine', view: [-1, 0.5, 0.6, 0.4] })
 SHOTS.set('sniper-scoped', { weapon: 'sniper', set: { aim: 1 } })
 SHOTS.set('pistol-empty', { weapon: 'pistol', set: { ammo: 0 } })
 SHOTS.set('carbine-burst', { weapon: 'carbine', fire: 0.03, shots: 6 })
@@ -115,6 +118,7 @@ runBench(async (canvas) => {
   roof.castShadow = true
   scene.add(roof)
   world.ambient = (at, out) => (at.x > 5 ? out.setRGB(0.08, 0.08, 0.09) : out.setRGB(0.3, 0.3, 0.32))
+  world.shelter = (at) => (at.x > 5 ? 1 : 0)
 
   const arms = await loadArms(scene, world)
   const rig = arms.root.userData.rig as Rig

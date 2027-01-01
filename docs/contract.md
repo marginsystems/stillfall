@@ -45,7 +45,7 @@ Metres, y up. The outdoor ground of the playable area is flat at y = 0. `level.h
 
 ## Soldiers
 
-`update` gets every soldier that should be visible. Unknown ids appear, missing ids disappear. `pos` is at the feet. `vel` is in world m/s. `crouch` and `aim` run 0..1. `reload` is -1 when not reloading, else 0..1. `die` is called once before the pose reports `alive: false`. `force` is about 1 for a carbine round, 2.5 for a sniper round, 5 for a blast. `dir` is the travel direction of the round. `brisk` asks for a fall that reads within about a second, for the bullet camera. `joint` gives a world position for effects and the bullet camera.
+`update` gets every soldier that should be visible. Unknown ids appear, missing ids disappear. `pos` is at the feet. `vel` is in world m/s. `crouch` and `aim` run 0..1. `reload` is -1 when not reloading, else 0..1. `die` is called once before the pose reports `alive: false`. `force` is about 1 for a carbine round, 2.5 for a sniper round, 5 for a blast. `dir` is the travel direction of the round. `brisk` asks for a fall that reads within about a second, for the bullet camera. `joint` gives a world position for effects and the bullet camera. `bore`, called before `die`, opens a hole through that body part and returns where it enters and leaves; `bored` then gives its centre and direction as the body moves.
 
 ## Arms
 
@@ -55,7 +55,7 @@ Metres, y up. The outdoor ground of the playable area is flat at y = 0. `level.h
 
 ## Effects
 
-`rounds` is called every frame with all live rounds. `hero` marks the round the bullet camera follows. `own` marks the player's shot.
+`rounds` is called every frame with all live rounds. `hero` marks the round the bullet camera follows. `own` marks the player's shot. `pierce` plays where a round passes through a body; `held` says the bullet camera is watching up close.
 
 ## Stage
 

@@ -35,7 +35,7 @@ const other = new Vector3()
 const UP = new Vector3(0, 1, 0)
 
 const POWDER = shower(SPARK, [6, 0.25, 6, 22, 0.12, 0.0025, 6, 4, 0.012, 0.95])
-const EMBERS = shower(EMBER, [80, 1.4, 3, 16, 3.2, 0.012, 1.6, 2.5, 0.03, 0.95])
+const EMBERS = shower(EMBER, [50, 1.4, 3, 16, 2.2, 0.012, 1.6, 2.5, 0.03, 0.95])
 const BLASTSPARKS = shower(SPARK, [90, 1.5, 8, 40, 0.9, 0.012, 1.8, 9.8, 0.035, 1])
 const CLODS = shower(GRIT, [80, 1.2, 4, 18, 2.2, 0.015, 0.8, 9.8, 0.02, 1], [0.12, 0.1, 0.08])
 const STEP = shower(WATER, [30, 1, 0.8, 2.8, 0.8, 0.004, 1, 9.8, 0.02, 1])
@@ -46,10 +46,10 @@ const GLITTER = shower(GLINT, [110, 0.9, 1, 7, 1.6, 0.0035, 1.6, 7, 0, 0.8], [0.
 const GUNJET: Cloud = {
   kind: BURST,
   speed: [1.5, 2.5],
-  life: [0.6, 0.9],
-  s0: 0.2,
-  s1: 0.5,
-  solid: 0.22,
+  life: [0.4, 0.6],
+  s0: 0.18,
+  s1: 0.42,
+  solid: 0.18,
   tint: GUNSMOKE,
   drag: 7,
   grow: 6,
@@ -61,10 +61,10 @@ const GUNJET: Cloud = {
 const GUNWISP: Cloud = {
   kind: WISP,
   speed: [0.6, 1.6],
-  life: [1.6, 2.8],
+  life: [0.8, 1.4],
   s0: 0.05,
-  s1: 0.32,
-  solid: 0.16,
+  s1: 0.26,
+  solid: 0.12,
   tint: GUNSMOKE,
   drag: 3.5,
   lift: 0.3,
@@ -106,10 +106,10 @@ const FIRECORE: Cloud = {
 const BILLOW: Cloud = {
   kind: WISP,
   speed: [1.2, 2.6],
-  life: [4.5, 7],
+  life: [2.8, 4.2],
   s0: 0.8,
-  s1: 2.4,
-  solid: 1,
+  s1: 2.1,
+  solid: 0.9,
   tint: SOOT,
   drag: 1.8,
   lift: 1.6,
@@ -134,7 +134,7 @@ const SKIRT: Cloud = {
 const SKIRTHAZE: Cloud = {
   kind: WISP,
   speed: [2.5, 4],
-  life: [2.5, 4],
+  life: [1.5, 2.4],
   s0: 0.4,
   s1: 1.1,
   solid: 0.22,
@@ -146,20 +146,20 @@ const SKIRTHAZE: Cloud = {
 const TRAILPUFF: Cloud = {
   kind: WISP,
   speed: [0.2, 0.4],
-  life: [1.2, 2],
+  life: [0.8, 1.3],
   s0: 0.12,
-  s1: 0.6,
-  solid: 0.55,
+  s1: 0.5,
+  solid: 0.45,
   tint: ASH,
   lift: 0.3,
 }
 const STACK: Cloud = {
   kind: WISP,
   speed: [1, 1.6],
-  life: [5, 7],
+  life: [3, 4.2],
   s0: 0.5,
-  s1: 1.9,
-  solid: 0.95,
+  s1: 1.6,
+  solid: 0.8,
   tint: SOOT,
   drag: 0.7,
   lift: 1.6,
@@ -240,7 +240,7 @@ export function muzzle(k: Kit, weapon: WeaponId, pos: Vec3, travel: Vec3, own: b
   if (weapon !== 'sniper' && d.next() < 0.5) return
   cloud(k, S, GUNJET, at, dir, m).solid *= thick
   S.emit()
-  const count = 1 + Math.round(smoke * 1.5)
+  const count = 1 + Math.round(smoke)
   for (let i = 0; i < count; i++) {
     o.copy(at).addScaledVector(dir, 0.05 + (i / count) * 0.6 * m)
     v.copy(dir).addScaledVector(side, d.signed() * 0.4)
@@ -248,8 +248,8 @@ export function muzzle(k: Kit, weapon: WeaponId, pos: Vec3, travel: Vec3, own: b
     cloud(k, S, GUNWISP, o, v.normalize(), m, i * 0.03).solid *= thick
     S.emit()
   }
-  for (let i = 0; i < 2; i++) {
-    v.copy(dir).multiplyScalar((i ? 2.2 : 0.6) * m)
+  for (let i = 0; i < 1; i++) {
+    v.copy(dir).multiplyScalar(1.2 * m)
     k.curls.add(
       at.x,
       at.y,
@@ -257,7 +257,7 @@ export function muzzle(k: Kit, weapon: WeaponId, pos: Vec3, travel: Vec3, own: b
       v.x + d.signed() * 0.2,
       v.y + 0.2,
       v.z + d.signed() * 0.2,
-      d.range(1.8, 2.8),
+      d.range(1, 1.6),
       m,
       0.5 * thick,
     )
@@ -275,7 +275,7 @@ interface Burner {
   flame: number
 }
 
-const BURN = 7
+const BURN = 4.5
 
 export class Blasts {
   private readonly list: Burner[] = []
@@ -320,7 +320,7 @@ export class Blasts {
       cloud(k, S, FIRECORE, o, v, F, d.range(0, 0.15)).heat *= d.range(0.7, 1.2)
       S.emit()
     }
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 9; i++) {
       v.copy(ball(d))
       v.y = Math.abs(v.y) + 0.5
       o.copy(at).addScaledVector(v.normalize(), F * 0.5)
@@ -357,7 +357,7 @@ export class Blasts {
       const size = wood ? 0.1 + f * 0.1 : 0.025 + f * f * 0.07
       k.debris.throw(wood, at.x, at.y, at.z, v.x, v.y + 2, v.z, size, i % 3 ? CHAR : [0.25, 0.22, 0.2], floor, 10)
     }
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 4; i++) {
       v.copy(cone(d, UP, 1.1)).multiplyScalar(d.range(9, 15))
       for (let j = 1; j < 10; j++) {
         const t = j * 0.055
@@ -378,7 +378,7 @@ export class Blasts {
     b.floor = floor
     b.left = BURN
     b.next = 0.3
-    b.flame = grounded ? 3.5 : 0
+    b.flame = grounded ? 2.5 : 0
   }
 
   update(dt: number): void {
@@ -400,7 +400,7 @@ export class Blasts {
       p.shade = d.range(0.8, 1.6)
       S.emit()
       if (b.flame <= 0) continue
-      const f = clamp(b.flame / 3.5)
+      const f = clamp(b.flame / 2.5)
       o.set(b.x + d.signed() * b.r * 0.35, b.y, b.z + d.signed() * b.r * 0.35)
       cloud(k, S, LICK, o, UP, b.r * (0.5 + 0.5 * f)).heat = 0.6 + 0.6 * f
       S.emit()

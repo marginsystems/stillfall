@@ -28,7 +28,7 @@ const blend = (a: Rgb, b: Rgb, t: number): Rgb => [
 ]
 const rgb = (c: Color): Rgb => [finite(c.r), finite(c.g), finite(c.b)]
 
-const GAINS = { sky: 2.6, sun: 0.07, shaft: 0.11, dust: 0.16 }
+const GAINS = { sky: 2.6, sun: 0.05, shaft: 0.09, dust: 0.14 }
 
 export function balance(r: Reading): Balance {
   const white = Math.max(0, r.sunPower) / Math.PI

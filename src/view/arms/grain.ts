@@ -1,92 +1,99 @@
-import * as THREE from 'three'
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three'
 
-const SIZE = 256
+const SIZE = 512
 
-export function grain(): THREE.DataTexture {
-  let seed = 1961
-  const lot = () => {
-    seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9) | 0
-    return ((seed ^ (seed >>> 13)) >>> 0) / 4294967296
+function lot(seed: number): () => number {
+  let s = seed
+  return () => {
+    s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9) | 0
+    return ((s ^ (s >>> 13)) >>> 0) / 4294967296
   }
-  const high = new Float32Array(SIZE * SIZE),
-    dull = new Float32Array(SIZE * SIZE),
-    wrap = (i: number) => ((i % SIZE) + SIZE) % SIZE
+}
 
-  for (const [cells, much, matt] of [
-    [24, 0.9, 0.35],
-    [64, 0.55, 0.3],
-    [128, 0.3, 0.35],
-  ]) {
-    const at = Float32Array.from({ length: cells * cells }, () => lot() * 2 - 1),
-      k = cells / SIZE,
-      s = (t: number) => t * t * (3 - 2 * t)
-    for (let y = 0; y < SIZE; y++)
-      for (let x = 0; x < SIZE; x++) {
-        const X = Math.floor(x * k),
-          Y = Math.floor(y * k),
-          u = s(x * k - X),
-          v = s(y * k - Y),
-          p = (i: number, j: number) => at[(j % cells) * cells + (i % cells)]
-        const n = (p(X, Y) * (1 - u) + p(X + 1, Y) * u) * (1 - v) + (p(X, Y + 1) * (1 - u) + p(X + 1, Y + 1) * u) * v
-        high[y * SIZE + x] += n * much
-        dull[y * SIZE + x] += n * matt
-      }
-  }
-
-  for (let i = 0; i < 44; i++) {
-    const across = lot() < 0.5 ? Math.PI / 2 : 0,
-      way = across + (lot() - 0.5) * (lot() < 0.3 ? 2.4 : 0.5),
-      long = 20 + lot() * lot() * 200,
-      deep = 0.2 + lot() * lot() * 0.8,
-      x = lot() * SIZE,
-      y = lot() * SIZE
-    for (let t = 0; t < long; t += 0.5) {
-      const px = x + Math.cos(way) * t,
-        py = y + Math.sin(way) * t,
-        X = Math.floor(px),
-        Y = Math.floor(py),
-        end = Math.min(1, t / 8, (long - t) / 8) * 0.5
-      for (const [dx, dy] of [
-        [0, 0],
-        [1, 0],
-        [0, 1],
-        [1, 1],
-      ]) {
-        const w = (dx ? px - X : 1 - px + X) * (dy ? py - Y : 1 - py + Y),
-          j = wrap(Y + dy) * SIZE + wrap(X + dx)
-        high[j] -= w * deep * end
-        dull[j] -= w * end * 0.5
-      }
-    }
-  }
-  const out = new Uint8Array(SIZE * SIZE * 4),
-    byte = (x: number) => Math.round(Math.min(1, Math.max(-1, x)) * 127 + 128)
-  for (let y = 0; y < SIZE; y++)
+function field(rand: () => number, cx: number, cy: number): Float32Array {
+  const at = Float32Array.from({ length: cx * cy }, () => rand())
+  const out = new Float32Array(SIZE * SIZE)
+  const ease = (t: number): number => t * t * (3 - 2 * t)
+  for (let y = 0; y < SIZE; y++) {
+    const fy = (y / SIZE) * cy,
+      j = Math.floor(fy),
+      v = ease(fy - j)
     for (let x = 0; x < SIZE; x++) {
-      const j = y * SIZE + x,
-        o = j * 4
-      out[o] = byte((high[y * SIZE + wrap(x - 1)] - high[y * SIZE + wrap(x + 1)]) * 0.6)
-      out[o + 1] = byte((high[wrap(y - 1) * SIZE + x] - high[wrap(y + 1) * SIZE + x]) * 0.6)
-      out[o + 2] = byte(dull[j])
-      out[o + 3] = 255
+      const fx = (x / SIZE) * cx,
+        i = Math.floor(fx),
+        u = ease(fx - i)
+      const p = (a: number, b: number): number => at[(b % cy) * cx + (a % cx)]
+      out[y * SIZE + x] =
+        (p(i, j) * (1 - u) + p(i + 1, j) * u) * (1 - v) + (p(i, j + 1) * (1 - u) + p(i + 1, j + 1) * u) * v
     }
-  const t = new THREE.DataTexture(out, SIZE, SIZE)
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.magFilter = THREE.LinearFilter
-  t.minFilter = THREE.LinearMipmapLinearFilter
+  }
+  return out
+}
+
+export function grain(): DataTexture {
+  const rand = lot(1974)
+  const streakA = field(rand, 6, 160),
+    streakB = field(rand, 14, 256),
+    cloudA = field(rand, 5, 5),
+    cloudB = field(rand, 13, 13)
+  const beads = new Float32Array(SIZE * SIZE)
+  for (let n = 0; n < 110; n++) {
+    const r = 2.5 + rand() ** 2.5 * 5,
+      cx = rand() * SIZE,
+      cy = rand() * SIZE,
+      R = Math.ceil(r)
+    for (let dy = -R; dy <= R; dy++)
+      for (let dx = -R; dx <= R; dx++) {
+        const q = 1 - (dx * dx + dy * dy) / (r * r)
+        if (q <= 0) continue
+        const k = ((Math.floor(cy) + dy + SIZE) % SIZE) * SIZE + ((Math.floor(cx) + dx + SIZE) % SIZE)
+        beads[k] = Math.max(beads[k], Math.sqrt(q) * (0.5 + (0.5 * r) / 7.5))
+      }
+  }
+  const out = new Uint8Array(SIZE * SIZE * 4)
+  const byte = (x: number): number => Math.round(Math.min(1, Math.max(0, x)) * 255)
+  for (let k = 0; k < SIZE * SIZE; k++) {
+    out[k * 4] = byte(streakA[k] * 0.6 + streakB[k] * 0.4)
+    out[k * 4 + 1] = byte(cloudA[k] * 0.65 + cloudB[k] * 0.35)
+    out[k * 4 + 2] = byte(beads[k])
+    out[k * 4 + 3] = 255
+  }
+  const t = new DataTexture(out, SIZE, SIZE)
+  t.wrapS = t.wrapT = RepeatWrapping
+  t.magFilter = LinearFilter
+  t.minFilter = LinearMipmapLinearFilter
   t.generateMipmaps = true
-  t.anisotropy = 4
+  t.anisotropy = 8
   t.name = 'grain'
   t.needsUpdate = true
   return t
 }
 
-export const grainCode = (repeat: number, depth: number): string => `
-#include <normal_fragment_maps>
+export const SURFACE = `
 {
-	vec3 gunHair = texture2D(gunGrain, vMapUv * ${repeat.toFixed(1)}).rgb * 2.0 - 1.0;
-	float gunFine = mix(0.08, 0.04, metalnessFactor) * ${depth.toFixed(2)};
-	normal = normalize(normal + (tbn[0] * gunHair.x + tbn[1] * gunHair.y) * gunFine);
-	roughnessFactor = clamp(roughnessFactor + gunHair.z * 0.08 * ${depth.toFixed(2)}, 0.05, 1.0);
+	vec3 gn = abs(vGunNor);
+	vec2 guv = gn.x > gn.y && gn.x > gn.z ? vGunPos.zy : (gn.y > gn.z ? vGunPos.zx : vGunPos.xy);
+	guv *= gunScale;
+	vec4 gs = texture2D(gunGrain, guv);
+	vec4 gw = texture2D(gunGrain, guv * vec2(0.45, 0.8) + 0.37);
+	float hard = smoothstep(0.4, 0.8, metalnessFactor);
+	float streak = gs.r - 0.5;
+	float cloud = gw.g - 0.5;
+	roughnessFactor += hard * (streak * 0.05 + cloud * 0.05) * gunDetail + (1.0 - hard) * (gw.r - 0.5) * 0.05 * gunDetail;
+	diffuseColor.rgb *= 1.0 + (1.0 - hard) * (gw.r - 0.5) * 0.1 * gunDetail;
+	float up = smoothstep(-0.2, 0.7, inverseTransformDirection(nonPerturbedNormal, viewMatrix).y);
+	float film = gunWet * (0.55 + 0.45 * up) * smoothstep(0.3, 0.7, gw.g + 0.12);
+	float bead = smoothstep(0.2, 0.6, gs.b) * gunWet * (0.2 + 0.8 * up) * smoothstep(0.4, 0.6, cloud + 0.5) * (1.0 - smoothstep(0.6, 1.2, -vViewPosition.z));
+	float e = 1.5 / 512.0;
+	vec2 tilt = vec2(texture2D(gunGrain, guv + vec2(e, 0.0)).b - gs.b, texture2D(gunGrain, guv + vec2(0.0, e)).b - gs.b);
+	vec3 ax = gn.x > gn.y && gn.x > gn.z ? vec3(0.0, 0.0, 1.0) : (gn.y > gn.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
+	vec3 ay = gn.x > gn.y && gn.x > gn.z ? vec3(0.0, 1.0, 0.0) : (gn.y > gn.z ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0));
+	vec3 bump = mat3(vGunX, vGunY, vGunZ) * (ax * tilt.x + ay * tilt.y);
+	normal = normalize(normal - bump * bead * 0.7);
+	diffuseColor.rgb *= 1.0 - (1.0 - hard) * film * 0.18;
+	roughnessFactor = mix(roughnessFactor, roughnessFactor * mix(0.85, 0.9, hard), film);
+	roughnessFactor = mix(roughnessFactor, 0.12, bead * 0.7);
+	gunBead = bead;
+	roughnessFactor = clamp(roughnessFactor, 0.06, 1.0);
 }
 `

@@ -130,7 +130,7 @@ export function expose(game: Game, canvas: HTMLCanvasElement, shell: Shell): voi
       const g = out.getContext('2d')
       if (!g) return ''
       g.drawImage(canvas, 0, 0)
-      g.drawImage(game.parts.hud.canvas, 0, 0, out.width, out.height)
+      if (!game.view.free) g.drawImage(game.parts.hud.canvas, 0, 0, out.width, out.height)
       if (card > 0) title(g, out.width, out.height, card)
       return out.toDataURL('image/jpeg', quality)
     },

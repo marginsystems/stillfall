@@ -3,7 +3,7 @@ import { glf } from './pass.ts'
 import { AIR } from './tune.ts'
 
 export const ROOMS = 6
-export const SHAFT = { reach: 80, steps: 28, indoorSteps: 24, indoorReach: 40, height: 12, open: 0.4, gap: 2.0 }
+export const SHAFT = { reach: 80, steps: 28, indoorSteps: 24, indoorReach: 40, height: 12, open: 0.25, gap: 1.8 }
 
 const f = glf
 
@@ -386,7 +386,7 @@ void main() {
     vec3 real = horizon(dir);
     ambient = mix(skyTint, real * mixAir.w, mixAir.y);
   }
-  ambient *= mix(0.72, 1.0, sunShare);
+  ambient *= mix(0.8, 1.0, sunShare);
 
   float phase = hg(c, ${f(AIR.anisotropy)}) * 0.8 + hg(c, 0.85) * 0.08;
   vec3 inscatter = ambient + sunTint * min(phase, 9.0) * sunShare;

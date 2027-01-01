@@ -108,6 +108,9 @@ export function scenes(): Scene[] {
   add('time', 'slow on+off', 5, new Tape().slow(0.1, 3.8))
   add('time', 'shot carbine slowed', 3, new Tape({ slow: 1 }).shot(0.1, 'carbine'))
   add('time', 'cinema', 6.5, new Tape().film(0.1, 5))
+  one('time', 'pierce', 3, { type: 'pierce', at: ahead(3) })
+  one('time', 'pierce slowed', 3, { type: 'pierce', at: ahead(3) }, { slow: 1 })
+  add('time', 'cinema pierce', 5.5, new Tape().film(0.1, 4).cue(2, { type: 'pierce', at: ahead(3) }))
   for (const name of ['click', 'start', 'streak', 'win', 'lose'] as const)
     one('ui', `ui ${name}`, name === 'click' ? 0.4 : name === 'streak' ? 1.8 : 5, { type: 'ui', name })
   add('air', 'ambience outdoor', 5, new Tape(), true)
@@ -155,8 +158,8 @@ export function demo(): Scene {
   t.cue(24.6, { type: 'boss', at: ahead(45, 10) })
   t.burst(27, 'heavy', 12, ahead(35, 8), 0.11)
   t.cue(28.6, { type: 'draw', weapon: 'sniper' })
-  t.shot(29.4, 'sniper').film(29.4, 32.8).cue(29.4, { type: 'bolt' })
-  t.cue(31.2, { type: 'marker', kill: true, head: true })
-  t.cue(34, { type: 'ui', name: 'win' })
-  return { name: 'demo', group: 'demo', seconds: 38, tape: t.list, ambience: true }
+  t.shot(29.4, 'sniper').film(29.4, 33.5).cue(29.4, { type: 'bolt' })
+  t.cue(31.4, { type: 'marker', kill: true, head: true }).cue(31.4, { type: 'pierce', at: ahead(3) })
+  t.cue(34.6, { type: 'ui', name: 'win' })
+  return { name: 'demo', group: 'demo', seconds: 38.5, tape: t.list, ambience: true }
 }

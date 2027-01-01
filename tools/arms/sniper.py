@@ -8,7 +8,7 @@ from scipy.ndimage import gaussian_filter
 sys.path.insert(0, os.path.dirname(__file__))
 import scope
 from fetch import channel, polyhaven
-from kit import Source, Writer, join, loose, plot, resize
+from kit import Source, Writer, join, loose, plot, resize, to_image
 from shape import cover, erase, frame, lum, mix, rounded_box, rounder, section, smooth
 
 ASSET = 'bolt_action_rifle_7_62'
@@ -24,14 +24,21 @@ def load(path):
 def finish(base, nor, orm, ao):
     metal = orm[..., 2]
     wood = smooth(0.5, 0.1, metal)
-    l = lum(base)[..., None]
-    base = mix(base, l * np.array([1.12, 0.97, 0.82], np.float32), wood * 0.38) * (1 - 0.18 * wood[..., None])
-    base = mix(base, np.clip(base * 1.35 + 0.03, 0, 1), metal * 0.8)
+    l = lum(base)
+    detail = l - gaussian_filter(l, 6)
+    broad = l - gaussian_filter(l, 40)
+    base = mix(base, l[..., None] * np.array([1.18, 0.96, 0.76], np.float32), wood * 0.42) * (1 - 0.2 * wood[..., None])
+    base = base + (wood * (detail * 0.15 + broad * 0.2))[..., None]
+    level = np.median(l[metal > 0.8][::7])
+    worn = smooth(level + 0.08, level + 0.22, l)
+    blued = np.array([0.33, 0.35, 0.39], np.float32) * np.clip(0.75 + 0.25 * l / level, 0.6, 1.3)[..., None]
+    blued = blued + detail[..., None] * 1.2
+    blued = mix(blued, np.array([0.66, 0.66, 0.67]), worn * 0.8)
+    base = mix(base, mix(np.clip(base * 1.3 + 0.03, 0, 1), blued, np.full(l.shape, 0.6, np.float32)), metal)
     rough = orm[..., 1]
-    detail = lum(base) - gaussian_filter(lum(base), 6)
-    rough = mix(rough, np.clip(rough * 0.78 + detail * 1.5, 0.28, 0.7), wood)
-    rough = mix(rough, np.clip(rough * 0.95, 0.2, 0.7), metal)
-    return base, nor, np.stack([0.25 + 0.75 * ao, rough, metal], -1)
+    rough = mix(rough, np.clip(0.40 + (rough - 0.5) * 0.4 - detail * 1.5, 0.3, 0.7), wood)
+    rough = mix(rough, np.clip(0.32 + (rough - np.median(rough[metal > 0.8][::7])) * 0.5 - worn * 0.06, 0.22, 0.6), metal)
+    return np.clip(base, 0, 1), nor, np.stack([0.35 + 0.65 * ao, rough, metal], -1)
 
 
 def patch(mesh, orm):
@@ -86,7 +93,10 @@ def main(out):
     wrap = by['wrap']
     wrap.mat = 1
 
-    w.material('scope', *scope.textures())
+    glass_maps = scope.textures()
+    if os.environ.get('ARMS_LOOK'):
+        to_image(glass_maps[0]).resize((1536, 1536)).save('work/look/scope-col.jpg', quality=88)
+    w.material('scope', *glass_maps, quality=(92, 92, 90))
     glass = scope.build(2, AXIS[0], AXIS[1], SEAT, RINGS)
 
     for m in (body, mag, by['bolt_a'], by['bolt_b'], by['trigger'], *rounds):

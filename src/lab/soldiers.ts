@@ -11,11 +11,12 @@ import {
 import type { Part } from '../sim/kinds.ts'
 import { hasLocal } from '../view/assets.ts'
 import type { SoldierPose } from '../view/contract.ts'
-import { kill, makeAnimator } from '../view/soldiers/animator.ts'
+import { jointOf, kill, makeAnimator } from '../view/soldiers/animator.ts'
 import type { Animator } from '../view/soldiers/animator.ts'
 import { createSoldiers } from '../view/soldiers/index.ts'
-import { advance, measureSlide, stand, walk } from '../view/soldiers/measure.ts'
+import { advance, drive, measureFlow, measureHead, measureSlide, stand, walk } from '../view/soldiers/measure.ts'
 import { DEATHS } from '../view/soldiers/react.ts'
+import type { DeathName } from '../view/soldiers/react.ts'
 import { runBench } from './bench.ts'
 import { stubStage } from './stub.ts'
 
@@ -307,6 +308,136 @@ runBench(async (canvas) => {
       at.y = 0.7
       return orbit(at, 1.3, 6, 1.2, 40)
     })
+  }
+  const glide = (p: SoldierPose, seconds: number, speed: number, angle = 0, turn = 0): void => {
+    const n = Math.max(1, Math.round(seconds * 60))
+    for (let i = 0; i < n; i++) {
+      p.yaw += (turn * seconds) / n
+      drive(p, speed, angle, seconds / n)
+      advance(p, seconds / n)
+      view.update(poses, stage.step(seconds / n))
+    }
+  }
+  shots['go-start'] = () => {
+    const p = put(stand(3))
+    reset(p)
+    step(0.5, 1 / 30)
+    strip(4, 2, (i) => {
+      glide(p, i ? 0.09 : 0.04, 4.2)
+      return orbit(centre(p), 1.4, 4.6, 0.3, 30)
+    })
+  }
+  shots['go-stop'] = () => {
+    const p = walk(put(stand(3)), 4.2, 0)
+    reset(p)
+    step(1.5, 1 / 30)
+    strip(4, 2, (i) => {
+      glide(p, i ? 0.12 : 0.05, 0)
+      return orbit(centre(p), 1.4, 4.6, 0.3, 30)
+    })
+  }
+  shots['go-curve'] = () => {
+    const p = walk(put(stand(3)), 4.2, 0)
+    reset(p)
+    step(1.5, 1 / 30)
+    glide(p, 0.5, 4.2, 0, 2)
+    strip(4, 1, () => {
+      glide(p, 0.15, 4.2, 0, 2)
+      return orbit(centre(p), p.yaw - Math.PI, 4.8, 0.3, 30)
+    })
+  }
+  shots['go-reverse'] = () => {
+    const p = walk(put(stand(3)), 2, Math.PI / 2)
+    p.aim = 1
+    reset(p)
+    step(1.5, 1 / 30)
+    strip(4, 2, (i) => {
+      glide(p, i ? 0.1 : 0.05, 2, -Math.PI / 2)
+      return orbit(centre(p), 0.3, 4.6, 0.3, 30)
+    })
+  }
+  shots['go-impact'] = () => {
+    const p = put(stand(3, 'rifleman', 1))
+    p.aim = 1
+    reset(p)
+    step(0.3, 1 / 30)
+    view.hit(3, 'chest', [0, 0, -1], 1.2)
+    strip(4, 2, (i) => {
+      if (i === 4) {
+        reset(p)
+        step(0.3, 1 / 30)
+        kill(anim(3), 'chest', [0, 0, -1], 2.5, 'die_front')
+        p.alive = false
+      }
+      step(i % 4 ? 0.07 : 0.04)
+      return orbit(centre(p, 1.05), -1.4, 4.4, 0.3, 30)
+    })
+  }
+  shots['go-brisk'] = () => {
+    const p = put(stand(3, 'rifleman', 1))
+    p.aim = 1
+    reset(p)
+    step(0.3, 1 / 30)
+    const a = anim(3)
+    const at = jointOf(a, 'head', new Vector3())
+    kill(a, 'head', [0, 0, -1], 2.5, undefined, undefined, true)
+    p.alive = false
+    const times = [0.02, 0.06, 0.11, 0.25, 0.4, 0.55, 0.75, 1]
+    let t = 0
+    strip(4, 2, (i) => {
+      step(times[i] - t, 1 / 120)
+      t = times[i]
+      if (i === 2) info.brisk = Math.round(jointOf(a, 'head', new Vector3()).distanceTo(at) * 1000)
+      return i < 3 ? orbit(at, -1.3, 1.6, 0.05, 30) : orbit(centre(p, 0.8), -1.3, 5.4, 0.6, 30)
+    })
+  }
+  for (const name of view.lib.motion.clips.keys())
+    if (name.startsWith('die_') && name.includes('@'))
+      shots[name.replace('@', '-v')] = () => {
+        const p = put(stand(1, 'rifleman', 1))
+        p.aim = 1
+        if (name.startsWith('die_crouch')) p.crouch = 1
+        reset(p)
+        step(0.2, 1 / 30)
+        const a = anim(1)
+        kill(a, 'chest', [0, 0, -1], 1, name as DeathName)
+        p.alive = false
+        const d = a.death
+        if (!d) return
+        const times = [0.08, 0.2, 0.35, 0.5, 0.7, 1.05]
+        strip(3, 2, (i) => {
+          step(Math.max(1 / 60, times[i] * d.clip.duration - d.t), 1 / 30)
+          const at = a.rig.wp[0].clone().applyMatrix4(a.world)
+          at.y = 0.6
+          return orbit(at, d.clip.fall + 1.3, 4.6, 1.0, 35)
+        })
+      }
+  shots.flow = () => {
+    const base = stand(1)
+    reset(base)
+    const src = anim(1)
+    const make = (p: SoldierPose): Animator => makeAnimator(view.lib, src.build, src.spec, src.hands, p)
+    const p = stand(1)
+    p.aim = 1
+    info.flow = measureFlow(make(p), p)
+    const cases: [string, number, number, Partial<SoldierPose>][] = [
+      ['idle', 0, 0, {}],
+      ['aim', 0, 0, { aim: 1 }],
+      ['walk', 1.6, 0, {}],
+      ['strafe', 2, Math.PI / 2, { aim: 1 }],
+      ['run', 4.2, 0, {}],
+      ['run-aim', 4.2, 0, { aim: 1 }],
+      ['sprint', 5.6, 0, { sprint: true }],
+      ['crouch', 0, 0, { crouch: 1, aim: 1 }],
+      ['crouch-walk', 1.4, 0, { crouch: 1, aim: 1 }],
+    ]
+    info.head = Object.fromEntries(
+      cases.map(([n, sp, an, ex]) => {
+        const q = walk(Object.assign(stand(1), ex), sp, an)
+        return [n, measureHead(make(q), q)]
+      }),
+    )
+    draw({ eye: V(O.x, 2, O.z + 5), at: V(O.x, 1, O.z) })
   }
   shots.game = () => {
     const ps = [0, 1, 2, 3, 4, 5].map((i) => {

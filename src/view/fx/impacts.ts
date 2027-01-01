@@ -51,7 +51,7 @@ const SLAG = shower(SPARK, [8, 1.1, 1.5, 6, 1.2, 0.007, 1.2, 9.8, 0.025, 1])
 const GLINTS = shower(GLINT, [30, 0.8, 1, 7, 1.1, 0.004, 1.5, 9.8, 0, 1], [0.85, 0.95, 1])
 const DROPS = shower(WATER, [70, 0.3, 2, 7, 1.4, 0.005, 1.2, 9.8, 0.025, 1])
 const CROWN = shower(WATER, [50, 1.1, 1.2, 3.5, 1, 0.0045, 1.2, 9.8, 0.025, 1])
-const GORE = shower(BLOOD, [22, 0.5, 1, 5, 0.9, 0.005, 2.5, 9.8, 0.015, 0.95], [0.12, 0.012, 0.01])
+const GORE = shower(BLOOD, [12, 0.35, 1, 3.5, 0.5, 0.0038, 3, 9.8, 0.01, 0.9], [0.12, 0.012, 0.01])
 const grit = shower(GRIT, [30, 0.7, 1.5, 9, 1.2, 0.0045, 1.8, 9.8, 0.015, 1])
 
 const HOT: Rgb = [1, 0.7, 0.45]
@@ -65,10 +65,10 @@ const EARTH: Rgb = [0.3, 0.26, 0.22]
 const BURSTING: Cloud = {
   kind: BURST,
   speed: [0.3, 0.6],
-  life: [0.7, 1.0],
-  s0: 0.3,
-  s1: 0.75,
-  solid: 0.95,
+  life: [0.5, 0.75],
+  s0: 0.26,
+  s1: 0.62,
+  solid: 0.85,
   tint: WHITE,
   grow: 6,
   drag: 5,
@@ -79,10 +79,10 @@ const BURSTING: Cloud = {
 const JETTING: Cloud = {
   kind: BURST,
   speed: [1, 2.4],
-  life: [0.5, 0.9],
-  s0: 0.18,
-  s1: 0.5,
-  solid: 0.7,
+  life: [0.4, 0.65],
+  s0: 0.16,
+  s1: 0.42,
+  solid: 0.6,
   tint: WHITE,
   grow: 6,
   drag: 6,
@@ -93,10 +93,10 @@ const JETTING: Cloud = {
 const HANGING: Cloud = {
   kind: WISP,
   speed: [0.5, 1.4],
-  life: [1.4, 2.4],
+  life: [0.8, 1.3],
   s0: 0.1,
-  s1: 0.55,
-  solid: 0.48,
+  s1: 0.42,
+  solid: 0.32,
   tint: WHITE,
   drag: 3,
   lift: -0.04,
@@ -105,7 +105,7 @@ const HANGING: Cloud = {
 const SIFTING: Cloud = {
   kind: WISP,
   speed: [0.6, 1],
-  life: [1.5, 2],
+  life: [0.9, 1.2],
   s0: 0.08,
   s1: 0.25,
   solid: 0.25,
@@ -127,10 +127,10 @@ const WISPY: Cloud = {
 const SPOUT: Cloud = {
   kind: BURST,
   speed: [1, 2.6],
-  life: [0.8, 1.3],
-  s0: 0.35,
-  s1: 1.05,
-  solid: 0.9,
+  life: [0.6, 0.95],
+  s0: 0.3,
+  s1: 0.85,
+  solid: 0.8,
   tint: EARTH,
   grow: 6,
   drag: 5,
@@ -165,10 +165,10 @@ const SPRAYMIST: Cloud = {
 const BLEED: Cloud = {
   kind: BURST,
   speed: [0.6, 1.2],
-  life: [0.3, 0.5],
-  s0: 0.12,
-  s1: 0.36,
-  solid: 0.6,
+  life: [0.2, 0.32],
+  s0: 0.07,
+  s1: 0.2,
+  solid: 0.55,
   tint: RED,
   grow: 6,
   drag: 7,
@@ -179,10 +179,10 @@ const BLEED: Cloud = {
 const HAZE: Cloud = {
   kind: WISP,
   speed: [0.6, 1.2],
-  life: [0.6, 1],
-  s0: 0.06,
-  s1: 0.22,
-  solid: 0.3,
+  life: [0.3, 0.5],
+  s0: 0.05,
+  s1: 0.15,
+  solid: 0.22,
   tint: RED,
   drag: 4,
   lift: -0.2,
@@ -232,8 +232,8 @@ function dust(k: Kit, tint: Rgb, count: number, fast: number, spread: number, s:
 function plume(k: Kit, s: number, tint: Rgb, amount: number): void {
   const d = k.dice
   emit(k, BURSTING, o, out, s, tint, amount)
-  for (let i = 0; i < 3; i++) emit(k, JETTING, o, cone(d, out, 0.5), s, tint, amount)
-  for (let i = 0; i < 3; i++) emit(k, HANGING, o, cone(d, out, 0.9), s, tint, amount, 0.02 + i * 0.04)
+  for (let i = 0; i < 2; i++) emit(k, JETTING, o, cone(d, out, 0.5), s, tint, amount)
+  for (let i = 0; i < 2; i++) emit(k, HANGING, o, cone(d, out, 0.9), s, tint, amount, 0.02 + i * 0.04)
   if (n.y < 0.5) emit(k, SIFTING, o, tmp.set(n.x * 0.3, -1, n.z * 0.3).normalize(), s, tint, amount, 0.1)
 }
 
@@ -270,7 +270,7 @@ export function impact(k: Kit, pos: Vec3, normal: Vec3, travel: Vec3, surface: S
   const stone = MASONRY[surface]
   if (stone) {
     plume(k, s, stone.dust, stone.amount)
-    dust(k, stone.chip, 40, 9 * s, 0.7, s * stone.amount)
+    dust(k, stone.chip, 26, 9 * s, 0.7, s * stone.amount)
     chips(k, false, 14 * s * stone.amount, 6 * s, 0.016 * s, stone.chip, 0.9)
     if (d.next() < stone.sparks + (pw > 2 ? 0.3 : 0)) spray(k, o, out, SPARKS, 0.25)
     mark(surface === 'concrete' && d.next() < 0.5 ? MARK.concrete2 : stone.mark, stone.size, stone.stain)
@@ -304,11 +304,11 @@ export function impact(k: Kit, pos: Vec3, normal: Vec3, travel: Vec3, surface: S
       const soil: Rgb = sand ? [0.55, 0.44, 0.32] : [0.22, 0.16, 0.11]
       out.copy(n).multiplyScalar(2).addScaledVector(refl, 0.5).normalize()
       for (let i = 0; i < 4; i++) emit(k, SPOUT, o, cone(d, out, 0.3), s * (i ? 0.8 : 1.1), i ? haze : soil)
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 2; i++) {
         tmp.copy(o).addScaledVector(n, 0.3 * s)
         emit(k, HANGING, tmp, cone(d, out, 1.1), s * 1.1, haze, 1, 0.06 * i)
       }
-      dust(k, soil, 90, 10 * s, 0.45, s)
+      dust(k, soil, 55, 10 * s, 0.45, s)
       chips(k, false, (sand ? 6 : 18) * s, 5 * s, sand ? 0.01 : 0.02, soil, 0.5)
       mark(MARK.soil, 0.18, sand ? [1, 0.95, 0.9] : WHITE)
       return
@@ -356,17 +356,17 @@ export function impact(k: Kit, pos: Vec3, normal: Vec3, travel: Vec3, surface: S
       spray(k, o, dir, GLINTS, s)
       spray(k, o, out, GLINTS, s * 0.5)
       dust(k, [0.7, 0.8, 0.8], 16, 6, 0.7, s)
-      emit(k, HAZE, o, dir, s * 0.8, MIST, 0.6)
+      emit(k, HAZE, o, dir, s * 1.1, MIST, 0.8)
       return
     case 'flesh': {
       const exit = tmp.copy(at).addScaledVector(dir, 0.2)
-      emit(k, BLEED, exit, dir, s)
-      emit(k, BLEED, exit, cone(d, dir, 0.4), s * 0.7, undefined, 0.8, 0.01)
-      emit(k, HAZE, o, out, s * 0.6)
-      emit(k, HAZE, exit, dir, s)
-      spray(k, exit, dir, GORE, s)
-      spray(k, o, out, GORE, s * 0.35)
-      k.sheets.add(true, exit.x, exit.y, exit.z, dir.x, dir.y, dir.z, 3.2 * s, 0.6, JET, 0.45, 0.6, floor, lit)
+      const b = Math.min(s, 1.6)
+      emit(k, BLEED, exit, dir, b)
+      emit(k, HAZE, o, out, b * 0.6)
+      emit(k, HAZE, exit, dir, b)
+      spray(k, exit, dir, GORE, b)
+      spray(k, o, out, GORE, b * 0.3)
+      k.sheets.add(true, exit.x, exit.y, exit.z, dir.x, dir.y, dir.z, 2.2 * b, 0.35, JET, 0.28, 0.45, floor, lit)
       return
     }
   }

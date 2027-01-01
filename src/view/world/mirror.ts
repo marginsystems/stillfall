@@ -14,8 +14,15 @@ import {
 import type { IUniform, Object3D, Scene, Texture, WebGLRenderer } from 'three'
 import type { Puddle } from '../../sim/level.ts'
 
+interface MirrorUniforms {
+  wMirror: IUniform<Texture | null>
+  wMirrorAt: IUniform<Matrix4>
+  wMirrorOn: IUniform<number>
+  wInMirror: IUniform<number>
+}
+
 interface Mirror {
-  uniforms: { wMirror: IUniform<Texture | null>; wMirrorAt: IUniform<Matrix4>; wMirrorOn: IUniform<number> }
+  uniforms: MirrorUniforms
   target: WebGLRenderTarget
   enabled: boolean
   render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera): boolean
@@ -59,6 +66,7 @@ export function createMirror(
     wMirror: { value: blank as Texture | null },
     wMirrorAt: { value: new Matrix4() },
     wMirrorOn: { value: 0 },
+    wInMirror: { value: 0 },
   }
   const was: boolean[] = []
 
@@ -107,8 +115,10 @@ export function createMirror(
       try {
         renderer.setRenderTarget(target)
         if (!renderer.autoClear) renderer.clear()
+        uniforms.wInMirror.value = 1
         renderer.render(scene, eye)
       } finally {
+        uniforms.wInMirror.value = 0
         hidden.forEach((o, i) => (o.visible = was[i]))
         renderer.shadowMap.autoUpdate = auto
         renderer.setRenderTarget(before, face, level)

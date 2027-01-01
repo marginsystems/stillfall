@@ -44,7 +44,15 @@ export interface SoldierPose {
   alive: boolean
 }
 
+export interface Bore {
+  entry: Vec3
+  exit: Vec3
+  dir: Vec3
+}
+
 export interface Soldiers {
+  bore?(id: number, part: Part, dir: Vec3): Bore | null
+  bored?(id: number, at: Vector3, dir: Vector3): boolean
   update(poses: readonly SoldierPose[], frame: Frame): void
   fire(id: number): void
   hit(id: number, part: Part, dir: Vec3, strength: number): void
@@ -96,6 +104,7 @@ export interface Round {
 }
 
 export interface Effects {
+  pierce?(entry: Vec3, exit: Vec3, dir: Vec3, held?: boolean): void
   shot(weapon: WeaponId, at: Vec3, dir: Vec3, own: boolean): void
   impact(at: Vec3, normal: Vec3, dir: Vec3, surface: Surface, power: number): void
   shatter(pane: number, at: Vec3, dir: Vec3): void

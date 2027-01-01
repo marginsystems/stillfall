@@ -17,6 +17,7 @@ export interface Take {
   seat?: boolean
   trigger?: P
   around?: readonly number[]
+  thumb?: P
   tuck?: readonly [number, number, number, number]
 }
 
@@ -79,7 +80,13 @@ export const GRIPS: Record<HeldId, Takes> = {
       gun: { pose: 'pistol', at: [0.0005, -0.0307, 0.0072], turn: [-8.1, 11, -7.8], trigger: [0, -0.019, -0.0422] },
     },
     left: {
-      gun: { pose: 'support', at: [0.0066, -0.0283, -0.0037], turn: [-0.5, -14.5, -1.5], solid: ['body', 'hand'] },
+      gun: {
+        pose: 'support',
+        at: [0.01, -0.026, 0.008],
+        turn: [-0.5, -4, -1.5],
+        solid: ['body', 'hand'],
+        thumb: [-0.026, -0.016, -0.04],
+      },
       mag: {
         pose: 'foreend',
         at: [-0.0218, -0.0833, 0.026],

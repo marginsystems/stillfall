@@ -39,7 +39,7 @@ interface Recoil {
 
 const FINE = 1 / 240
 
-const VARY = [1, 0.7, 1.2, 0.85, 1.1, 0.65, 0.95, 1.25, 0.75] as const
+const VARY = [1, 0.8, 1.12, 0.9, 1.06, 0.78, 0.97, 1.15, 0.85] as const
 
 export function createRecoil(): Recoil {
   const back = new Spring(6, 0.55),
@@ -94,7 +94,7 @@ export function createRecoil(): Recoil {
       back.damp = climb.damp = twist.damp = k.damp
       climb.hz = k.hz * 0.85
       twist.hz = side.hz = k.hz * 0.8
-      side.damp = 0.5
+      side.damp = 0.7
       push.hz = heel.hz = k.shoulder.hz
       lag = k.lag
       slow = k.shoulder.lag
@@ -115,9 +115,9 @@ export function createRecoil(): Recoil {
       const v = VARY[n++ % VARY.length],
         up = k.up * 17 * rise,
         roll = k.roll * 24 * (yaw >= 0 ? 1 : -1) * give * v
-      back.x += k.back * 0.65 * give
-      back.v += k.back * 14 * give
-      climb.x += k.up * 0.45 * rise
+      back.x += k.back * 0.5 * give
+      back.v += k.back * 20 * give
+      climb.x += k.up * 0.35 * rise
       climb.v += up * (1 - k.late)
       wait.climb += up * k.late * 1.35
       twist.v += roll * (1 - k.late)

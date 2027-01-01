@@ -128,6 +128,9 @@ function trace(w: World, team: number, o: Vec3, d: Vec3, max: number, slack = 1)
   return { victim, part, t, glass }
 }
 
+const pierces = (b: Bullet, v: Actor, part: Part): boolean =>
+  b.weapon === 'sniper' && (part === 'head' || (v.kind !== 'warden' && (part === 'chest' || part === 'gut')))
+
 function consider(w: World, b: Bullet): void {
   if (!w.rules.cinema || w.cinema) return
   const d = norm(b.vel)
@@ -156,6 +159,7 @@ function consider(w: World, b: Bullet): void {
     dir: d,
     from: copy(b.pos),
     part: hit.part,
+    through: pierces(b, v, hit.part),
   }
   w.events.push({ type: 'cinema', on: true })
 }
@@ -210,7 +214,7 @@ export function hurt(
   v.reload = -1
   v.cycle = -1
   const force = cause === 'blast' ? 5 : WEAPONS[cause].force
-  w.events.push({ type: 'death', id: v.id, part, dir, force })
+  w.events.push({ type: 'death', id: v.id, part, dir, force, cause })
   if (v.human && w.slowing) {
     w.slowing = false
     w.events.push({ type: 'slow', on: false })
@@ -417,7 +421,10 @@ function fly(w: World, b: Bullet, dt: number): void {
   b.travelled += l
   if (victim) {
     const v: Actor = victim
+    const c = b.hero ? w.cinema : null
+    if (c?.through && c.target === v.id) part = c.part
     hurt(w, v, by, damageOf(w, b, by, v, part), part, copy(b.pos), d, b.weapon, b)
+    if (c) c.through = c.target === v.id && !v.alive && pierces(b, v, part)
     w.events.push({
       type: 'impact',
       at: copy(b.pos),
@@ -426,7 +433,7 @@ function fly(w: World, b: Bullet, dt: number): void {
       surface: v.kind === 'warden' && part !== 'pack' ? 'armor' : 'flesh',
       power: spec.force,
     })
-    if (b.hero) land(w, b)
+    if (b.hero) land(w, b, true)
     if (b.pierce > 0 && !v.alive && !b.hero) {
       b.pierce--
       b.passed = v.id
@@ -475,9 +482,10 @@ function fly(w: World, b: Bullet, dt: number): void {
   }
 }
 
-function land(w: World, b: Bullet): void {
+function land(w: World, b: Bullet, struck = false): void {
   const c = w.cinema
   if (!c || c.bullet !== b.id) return
+  if (!struck) c.through = false
   c.phase = 'after'
   c.t = 0
   c.at = copy(b.pos)

@@ -111,6 +111,7 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
       const o = motion.at
       model.root.position.set(o[0], o[1], o[2])
       model.root.quaternion.setFromEuler(turn.set(o[3], o[4], o[5]))
+      model.root.scale.set(motion.trim[0], motion.trim[0], motion.trim[1])
       model.apply(motion)
       model.root.updateMatrix()
       root.visible = !state.hidden && !motion.scoped

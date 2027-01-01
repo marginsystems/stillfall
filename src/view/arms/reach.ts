@@ -23,6 +23,12 @@ const SHOULDERS: Record<'hip' | 'aim' | 'work', Pair> = {
   aim: { left: [-0.2, -0.38, -0.06], right: [0.15, -0.5, -0.05] },
   work: { left: [-0.2, -0.32, 0.02], right: [0.24, -0.38, 0.06] },
 }
+interface Carry extends Pair {
+  out: number
+}
+const CARRY: Partial<Record<HeldId, Carry>> = {
+  pistol: { left: [-0.16, -0.36, -0.08], right: [0.2, -0.4, 0.02], out: 0.5 },
+}
 
 interface Hand {
   at: Vector3
@@ -217,15 +223,17 @@ export function createReach(scene: Object3D): Reach {
       trigger: take.trigger ? new Vector3(...take.trigger) : undefined,
       seat: take.seat ?? true,
       around: take.around,
+      thumb: take.thumb ? new Vector3(...take.thumb) : undefined,
       tuck: take.tuck,
     })
     store[pose] = { key, pose: arm.save(pose), told: k.told[`${side} ${name}`] }
   }
 
-  function shoulders(aim: number, busy: number): void {
-    const out = lerp(0.35, 0.75, busy)
+  function shoulders(id: HeldId, aim: number, busy: number): void {
+    const own = CARRY[id]
+    const out = lerp(own?.out ?? 0.35, 0.75, busy)
     for (const side of SIDES) {
-      const x = SHOULDERS.hip[side],
+      const x = (own ?? SHOULDERS.hip)[side],
         y = SHOULDERS.aim[side],
         z = SHOULDERS.work[side]
       const mix = (i: 0 | 1 | 2): number => lerp(lerp(x[i], y[i], aim), z[i], busy)
@@ -252,7 +260,7 @@ export function createReach(scene: Object3D): Reach {
     frame(dt, id, s) {
       const k = known.get(id)
       if (!k) return
-      shoulders(s.aim, s.busy)
+      shoulders(id, s.aim, s.busy)
       k.model.root.updateMatrix()
       gun.copy(k.model.root.matrix)
       gunTurn.copy(k.model.root.quaternion)

@@ -340,6 +340,10 @@ export class Mixer {
     v.end = this.now + over * 1.5
   }
 
+  hush(kins: readonly string[], within: number): void {
+    for (const v of this.voices) if (kins.includes(v.kin) && v.start > this.now - within) this.stop(v, 0.02)
+  }
+
   follow(ear: Ear): void {
     this.ear = ear
     if (this.now - this.pannedAt < 0.05) return

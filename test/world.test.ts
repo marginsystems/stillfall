@@ -7,7 +7,7 @@ import type { Vec3 } from '../src/sim/level.ts'
 import { findPath } from '../src/sim/nav.ts'
 import { parseLevel } from '../src/sim/parse.ts'
 import { createPilot, pilot } from '../src/sim/pilot.ts'
-import { idle } from '../src/sim/player.ts'
+import { AFTERMATH, idle, LINGER } from '../src/sim/player.ts'
 import type { Actor, Controls, SimEvent, World } from '../src/sim/types.ts'
 import { dist, norm, pitchOf, sub, yawOf } from '../src/sim/vec.ts'
 import { callBoss, createWorld, deploy, prepare, RULES, step, STEP, warm } from '../src/sim/world.ts'
@@ -71,12 +71,21 @@ test('a scoped headshot kills and plays the bullet camera', () => {
     foe.vel = [0, 0, 0]
   }
   run(w, 30, () => (hold(), aimAt(w, partAt(foe, 'head'), { aim: true })))
-  const events = run(w, 400, (i) => {
+  let after = 0
+  let slowest = 1
+  const events = run(w, 600, (i) => {
     if (foe.alive) hold()
+    if (w.cinema?.phase === 'after') {
+      assert.equal(w.cinema.through, true)
+      after += STEP
+      slowest = Math.min(slowest, w.scale)
+    }
     return aimAt(w, partAt(foe, 'head'), { aim: i < 5, fire: i === 0 })
   })
   const kinds = events.map((e) => e.type)
   assert.ok(kinds.includes('cinema'))
+  assert.ok(slowest < 0.1, `held at ${slowest}`)
+  assert.ok(Math.abs(after - (AFTERMATH + LINGER)) < 0.1, `lasted ${after}`)
   const kill = events.find((e) => e.type === 'kill')
   assert.ok(kill && kill.type === 'kill' && kill.kill.head)
   assert.equal(w.cinema, null)

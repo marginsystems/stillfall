@@ -50,6 +50,8 @@ const HEAD = `
 uniform sampler2D g_asphalt_c,g_asphalt_d,g_dirt_c,g_dirt_d,g_paving_c,g_paving_d,gMask,gLight,wMirror;
 uniform mat4 wMirrorAt;uniform float wMirrorOn,gHalf;uniform vec2 wRange;uniform vec3 gScale;
 ${RIPPLES}
+float gWave(vec2 p){return wNoise(p)*.7+wNoise(mat2(.6,.8,-.8,.6)*p*2.1+7.)*.3;}
+float gLobe(vec2 p){vec2 q=p+vec2(wNoise(p*.8+3.),wNoise(p*.8+17.))*.9;return wNoise(q)*.6+wNoise(mat2(.6,.8,-.8,.6)*q*2.3+7.)*.28+wNoise(q*4.7+1.)*.12;}
 vec4 gTap(sampler2D t,vec2 uv,float k){
   vec4 a=texture2D(t,uv);
   vec4 b=texture2D(t,mat2(.8,.6,-.6,.8)*uv*.73+.37);
@@ -61,15 +63,15 @@ vec2 gp=wPos.xz;
 vec2 gm=(gp+gHalf)/(2.*gHalf);
 vec4 mask=texture2D(gMask,gm);
 float dist=length(wPos-cameraPosition);
-float n1=wFbm(gp*.09),n2=wFbm(gp*.7+11.),n3=wNoise(gp*6.);
+float n1=wFbm(gp*.09),n2=wFbm(gp*.7+11.);
 float sw=smoothstep(.4,.6,wNoise(gp*.23+5.));
 vec2 ua=gp/gScale.x,ud=gp/gScale.y,up=gp/gScale.z;
 vec3 ca=gTap(g_asphalt_c,ua,sw).rgb,da=gTap(g_asphalt_d,ua,sw).rgb;
 vec3 cd=gTap(g_dirt_c,ud,sw).rgb,dd=gTap(g_dirt_d,ud,sw).rgb;
 vec3 cp=texture2D(g_paving_c,up).rgb,dp=texture2D(g_paving_d,up).rgb;
-float ha=wLum(ca)*6.,hd=wLum(cd)*5.,hp=wLum(cp)*3.;
-float road=smoothstep(.42,.58,mask.r+(n2-.5)*.5+(ha-.6)*.25);
-float pave=smoothstep(.42,.58,mask.g+(n2-.5)*.4+(hp-.8)*.2);
+float ha=wLum(texture2D(g_asphalt_c,ua,3.).rgb)*6.,hp=wLum(texture2D(g_paving_c,up,3.).rgb)*3.;
+float road=smoothstep(.4,.6,mask.r+(n2-.5)*.4+(ha-.6)*.12);
+float pave=smoothstep(.4,.6,mask.g+(n2-.5)*.3+(hp-.8)*.08);
 cd=mix(cd,cd*vec3(.8,.82,.86)+vec3(.01),mask.a*.7);
 cd*=mix(.75,1.2,n1);
 float rut=mask.a*smoothstep(.55,.75,wNoise(vec2(gp.x*.8,gp.y*.8)));
@@ -77,31 +79,35 @@ vec3 alb=mix(cd,ca*mix(.7,1.05,n2),road);
 vec3 dat=mix(dd,da,road);
 alb=mix(alb,cp*mix(.8,1.1,n1),pave);
 dat=mix(dat,dp,pave);
-float hgt=mix(mix(hd,ha,road),hp,pave);
 float lane=(1.-smoothstep(.06,.09,abs(gp.x)))*step(.5,fract(gp.y/6.))*road*step(abs(gp.y),80.);
 lane*=smoothstep(.35,.6,wFbm(gp*1.5))*(1.-pave);
 alb=mix(alb,vec3(.36,.31,.22),lane*.5);
-float n4=wFbm(gp*2.2+3.);
-float level=mask.b+(n2-.5)*.3+(n4-.5)*.16+(hgt-.7)*.1;
-float pool=smoothstep(.62,.67,level);
-float shore=smoothstep(.3,.64,level);
-float film=smoothstep(.5,.8,wFbm(gp*.35+40.)-(hgt-.7)*.2)*(.3+.7*max(road,pave));
+float hard=max(road,pave);
+alb=mix(alb,vec3(.096,.092,.089)*mix(.7,1.05,n2),.2*road*(1.-pave));
+float level=mask.b+(gLobe(gp*.55+11.)-.5)*.42*smoothstep(.05,.4,mask.b);
+float edge=clamp(fwidth(level)*1.5,.025,.12);
+float pool=smoothstep(.65-edge,.65+edge,level);
+float shore=smoothstep(.4,.66,level);
+float film=smoothstep(.45,.85,gWave(gp*.3+40.))*(.3+.7*hard);
 float wet=clamp(.55+shore*.45+film*.3+rut*.2,0.,1.);
 alb*=mix(1.,mix(.6,.55,1.-road),wet);
 alb*=1.-pool*.6;
-float rgh=mix(dat.b,dat.b*mix(.85,.72,max(road,pave)),wet);
-rgh=mix(rgh,.25,max(shore*.55,film*.45));
-rgh=mix(rgh,.04,pool);
+float grain=mix(dat.b,.8,.4*road*(1.-pave));
+float rgh=mix(grain,grain*mix(.88,.8,hard),wet);
+rgh=mix(rgh,.4,max(shore*.45,film*.35));
+rgh=max(rgh,mix(.3,.45,smoothstep(4.,40.,dist)));
+rgh=mix(rgh,.06,pool);
 diffuseColor.rgb=alb;`
 
 const NORMAL = `
-vec2 tn=(dat.rg*2.-1.)*mix(1.,.6,shore);
+float relief=mix(mix(1.,.75,road),.95,pave)*mix(1.,.6,smoothstep(6.,35.,dist));
+vec2 tn=(dat.rg*2.-1.)*relief*mix(1.,.6,shore);
 vec2 slope=-tn*vec2(1.,-1.);
-float near=1.-smoothstep(8.,30.,dist);
-vec2 rain=wRain(gp,wTime)*near;
-vec2 calm=vec2(wNoise(gp*3.+wTime*.4),wNoise(gp*3.7-wTime*.3))-.5;
-vec2 water=rain*.35+calm*.03;
-slope=mix(slope*1.1+rain*.15*film,water,pool);
+float near=1.-smoothstep(5.,18.,dist);
+vec2 rain=near>0.&&pool+film>.01?wRain(gp,wTime)*near:vec2(0.);
+vec2 calm=vec2(wNoise(gp*2.+wTime*.3),wNoise(gp*2.6-wTime*.25))-.5;
+vec2 water=rain*.16+calm*.02;
+slope=mix(slope,water,pool);
 vec3 wN=normalize(vec3(-slope.x,1.,-slope.y));
 normal=normalize((viewMatrix*vec4(wN,0.)).xyz);`
 
@@ -114,15 +120,19 @@ if(wMirrorOn>.5){
   vec2 muv=mc.xy/mc.w;
   vec3 V=normalize(cameraPosition-wPos);
   vec2 bend=(viewMatrix*vec4(wN.x,0.,wN.z,0.)).xy;
-  float gloss=max(pool,max(shore*.45,film*.3)*(1.-smoothstep(.15,.6,rgh)));
-  muv=clamp(muv+vec2(-bend.x,bend.y)*mix(.25,.08,pool)*clamp(8./dist,.3,1.5),.001,.999);
+  float damp=max(shore*shore*.35,film*.2)*(1.-smoothstep(.3,.62,rgh));
+  float gloss=mix(damp,1.,pool);
+  vec2 flatBend=(viewMatrix*vec4(water.x,0.,water.y,0.)).xy;
+  bend=mix(bend*.3+flatBend,bend,pool);
+  muv=clamp(muv+vec2(-bend.x,bend.y)*mix(.2,.1,pool)*clamp(8./dist,.3,1.5),.001,.999);
   mirrored=texture2D(wMirror,muv).rgb;
-  if(pool<.99){
-    vec2 o=vec2(.004,.012)*(1.-pool);
-    mirrored=(mirrored+texture2D(wMirror,muv+o).rgb+texture2D(wMirror,muv-o).rgb+texture2D(wMirror,muv+vec2(o.x,-o.y*1.7)).rgb)*.25;
+  if(gloss>.01){
+    vec2 o=mix(vec2(.005,.016),vec2(.0008,.0022),pool);
+    mirrored=(mirrored*2.+texture2D(wMirror,muv+o).rgb+texture2D(wMirror,muv-o).rgb+texture2D(wMirror,muv+vec2(o.x,-o.y*1.5)).rgb+texture2D(wMirror,muv+vec2(-o.x,o.y*1.5)).rgb)/6.;
   }
-  float fres=.02+.98*pow(1.-clamp(dot(wN,V),0.,1.),5.);
-  fres=mix(fres,max(fres,.12),.5*pool);
+  float facing=clamp(mix(V.y,dot(wN,V),pool),0.,1.);
+  float fres=.02+.98*pow(1.-facing,5.);
+  fres=mix(min(fres,.5),clamp(fres,.1,.8),pool);
   refl=gloss*fres;
   radiance*=1.-gloss;
 }
@@ -138,7 +148,7 @@ export function createGround(
   light: Texture,
   holes: Box[],
 ): Mesh {
-  const m = new DataTexture(new Uint8Array(mask), size, size, RGBAFormat)
+  const m = new DataTexture(softenPools(new Uint8Array(mask), size), size, size, RGBAFormat)
   m.magFilter = LinearFilter
   m.minFilter = LinearMipmapLinearFilter
   m.generateMipmaps = true
@@ -161,7 +171,8 @@ export function createGround(
       ['#include <lights_fragment_maps>', LIGHT],
       [
         '#include <opaque_fragment>',
-        'outgoingLight=outgoingLight*(1.-refl)+mirrored*refl;\n#include <opaque_fragment>',
+        `{vec3 sp=reflectedLight.directSpecular;float sl=wLum(sp);outgoingLight-=sp*(1.-1./(1.+sl*mix(2.4,.5,pool)));}
+outgoingLight=max(outgoingLight,0.)*(1.-refl)+mirrored*refl;\n#include <opaque_fragment>`,
       ],
     ],
   })
@@ -171,6 +182,30 @@ export function createGround(
   mesh.layers.set(UNMIRRORED_LAYER)
   mesh.name = 'ground'
   return mesh
+}
+
+function softenPools(data: Uint8Array, size: number): Uint8Array {
+  const a = new Float32Array(size * size)
+  const b = new Float32Array(size * size)
+  for (let i = 0; i < a.length; i++) a[i] = data[i * 4 + 2]
+  const r = 3
+  const pass = (from: Float32Array, to: Float32Array, step: number, line: number): void => {
+    for (let j = 0; j < size; j++) {
+      const o = j * line
+      let sum = 0
+      for (let k = -r; k <= r; k++) sum += from[o + Math.min(size - 1, Math.max(0, k)) * step]
+      for (let i = 0; i < size; i++) {
+        to[o + i * step] = sum / (2 * r + 1)
+        sum += from[o + Math.min(size - 1, i + r + 1) * step] - from[o + Math.max(0, i - r) * step]
+      }
+    }
+  }
+  for (let n = 0; n < 2; n++) {
+    pass(a, b, 1, size)
+    pass(b, a, size, 1)
+  }
+  for (let i = 0; i < a.length; i++) data[i * 4 + 2] = Math.round(Math.min(255, Math.max(0, a[i])))
+  return data
 }
 
 function cutPlane(half: number, holes: Box[]): BufferGeometry {

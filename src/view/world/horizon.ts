@@ -13,13 +13,16 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Quaternion,
   ShaderMaterial,
+  TorusGeometry,
   Vector3,
 } from 'three'
 import type { IUniform } from 'three'
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { UNMIRRORED_LAYER } from '../assets.ts'
 import { CORE, height, rough } from './land.ts'
 import { patch } from './shade.ts'
 import { FAR_LIGHT } from './surfaces.ts'
@@ -113,15 +116,15 @@ function beam(): Mesh {
         float f=abs(dot(normalize(vN),V));
         float a=atan(vP.z,vP.x);
         float y=vP.y;
-        float streak=n(a*9.+floor(y*3.))*0.5+n(a*23.-time*.05)*.5;
-        float flow=.75+.25*n(y*40.-time*.15+a);
-        float core=pow(f,5.)*3.2+pow(f,1.5)*1.1;float cover=pow(f,2.)*.8;
-        float fade=smoothstep(0.,.04,y)*(1.-smoothstep(.35,1.,y));
-        float k=(.75+.4*streak)*flow*fade;gl_FragColor=vec4(tint*core*k,clamp(cover*k,0.,.9));
+        float streak=n(a*7.+time*.03)*.6+n(a*17.-time*.04)*.4;
+        float flow=.92+.08*n(y*14.-time*.12);
+        float core=pow(f,7.)*2.6+pow(f,2.2)*.85;float cover=pow(f,2.5)*.7;
+        float fade=smoothstep(0.,.06,y)*(1.-smoothstep(.3,.95,y));
+        float k=(.9+.16*streak)*flow*fade;gl_FragColor=vec4(tint*core*k,clamp(cover*k,0.,.85));
       }`,
   })
   const mesh = new Mesh(geo, mat)
-  mesh.scale.set(34, 1800, 34)
+  mesh.scale.set(28, 1800, 28)
   mesh.position.set(CORE[0], 0, CORE[2])
   mesh.frustumCulled = false
   mesh.renderOrder = 5
@@ -133,14 +136,14 @@ function halo(): Mesh {
   mesh.scale.set(120, 1400, 120)
   const mat = mesh.material as ShaderMaterial
   mat.fragmentShader = mat.fragmentShader.replace(
-    'float core=pow(f,5.)*3.2+pow(f,1.5)*1.1;float cover=pow(f,2.)*.8;',
-    'float core=pow(f,3.)*.4;float cover=pow(f,3.)*.25;',
+    'float core=pow(f,7.)*2.6+pow(f,2.2)*.85;float cover=pow(f,2.5)*.7;',
+    'float core=pow(f,3.5)*.26;float cover=pow(f,3.5)*.14;',
   )
   return mesh
 }
 
 function chunk(): BufferGeometry {
-  const base = new IcosahedronGeometry(1, 3)
+  const base = new IcosahedronGeometry(1, 1)
   base.deleteAttribute('normal')
   base.deleteAttribute('uv')
   const g = mergeVertices(base)
@@ -148,9 +151,9 @@ function chunk(): BufferGeometry {
   const v = new Vector3()
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i)
-    const k = 0.6 + rough(v.x * 1.6 + 5, v.y * 1.6 + v.z * 1.3, 4) * 0.9
-    const box = (c: number, m: number): number => Math.max(-m, Math.min(m, c * 1.25))
-    v.set(box(v.x, 0.95) * k, box(v.y, 0.75) * (0.8 + k * 0.25), box(v.z, 0.9) * k)
+    const k = 0.85 + rough(v.x * 1.2 + 5, v.y * 1.2 + v.z, 2) * 0.35
+    const box = (c: number, m: number): number => Math.max(-m, Math.min(m, c * 1.9))
+    v.set(box(v.x, 0.9) * k, box(v.y, 0.6), box(v.z, 0.9) * k)
     p.setXYZ(i, v.x, v.y, v.z)
   }
   const flat = g.toNonIndexed()
@@ -163,13 +166,48 @@ interface Drift {
   a: number
   y: number
   s: Vector3
-  spin: Vector3
+  tilt: number
   phase: number
 }
 
 interface Horizon {
   group: Group
   update(time: number): void
+}
+
+interface Band {
+  r: number
+  y: number
+  thick: number
+  tilt: number
+  pieces: number
+  size: number
+}
+
+const BANDS: Band[] = [
+  { r: 160, y: 290, thick: 10, tilt: 0.16, pieces: 16, size: 15 },
+  { r: 100, y: 395, thick: 7, tilt: 0.16, pieces: 12, size: 10 },
+]
+
+function crown(mat: MeshStandardMaterial): Group {
+  const group = new Group()
+  const light = new MeshBasicMaterial({ color: new Color(0.3, 0.85, 1).multiplyScalar(1.5) })
+  const bodies: BufferGeometry[] = []
+  const seams: BufferGeometry[] = []
+  const arc = (Math.PI * 2) / 3
+  for (const b of BANDS) {
+    const place = new Matrix4()
+      .makeRotationFromEuler(new Euler(b.tilt, 0.5, 0, 'YXZ'))
+      .setPosition(CORE[0], b.y, CORE[2])
+    for (let i = 0; i < 3; i++) {
+      const body = new TorusGeometry(b.r, b.thick, 8, 32, arc * 0.9).rotateX(Math.PI / 2).scale(1, 0.8, 1)
+      bodies.push(body.rotateY(i * arc).applyMatrix4(place))
+      const seam = new TorusGeometry(b.r + b.thick * 0.92, b.thick * 0.22, 4, 32, arc * 0.84).rotateX(Math.PI / 2)
+      seams.push(seam.rotateY(i * arc - arc * 0.03).applyMatrix4(place))
+    }
+  }
+  group.add(new Mesh(mergeGeometries(bodies), mat), new Mesh(mergeGeometries(seams), light))
+  return group
 }
 
 export function createHorizon(
@@ -187,28 +225,28 @@ export function createHorizon(
     swap: [
       [
         '#include <opaque_fragment>',
-        `vec3 N=inverseTransformDirection(normal,viewMatrix);outgoingLight=wFar(wPos,N,vec3(.24,.22,.21)*(.6+.8*wFbm(wPos.xy*.12+wPos.z*.07)));\n#include <opaque_fragment>`,
+        `vec3 N=inverseTransformDirection(normal,viewMatrix);outgoingLight=wFar(wPos,N,vec3(.22,.21,.2)*(.88+.24*wNoise(wPos.xy*.03+wPos.z*.02)));\n#include <opaque_fragment>`,
       ],
     ],
   })
-  const count = 90
-  const debris = new InstancedMesh(chunk(), mat, count)
-  debris.frustumCulled = false
   let seed = 7
   const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647
-  const drifts: Drift[] = Array.from({ length: count }, (_, i) => {
-    const big = i < 14
-    const s = big ? 14 + rnd() * 16 : 3 + rnd() * 8
-    const y = 110 + Math.pow(rnd(), 1.3) * 380
-    return {
-      r: (big ? 120 : 80) + rnd() * (big ? 170 : 260) * (1 - y / 1000),
-      a: rnd() * Math.PI * 2,
-      y,
-      s: new Vector3(s * (1 + rnd() * 0.6), s * (0.35 + rnd() * 0.4), s * (0.7 + rnd() * 0.5)),
-      spin: new Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(0.08),
-      phase: rnd() * 6.28,
+  const drifts: Drift[] = []
+  for (const b of BANDS)
+    for (let i = 0; i < b.pieces; i++) {
+      const cluster = Math.floor(i / 4)
+      const lead = i % 4 === 0
+      const s = b.size * (lead ? 1.6 : 0.6 + rnd() * 0.5)
+      drifts.push({
+        r: b.r + 30 + rnd() * 45,
+        a: (cluster / (b.pieces / 4)) * Math.PI * 2 + b.y * 0.01 + (i % 4) * 0.2 + rnd() * 0.06,
+        y: b.y + (i % 4) * 9 + (rnd() - 0.5) * 24,
+        s: new Vector3(s * 0.9, s * 0.5, s * (1.4 + rnd() * 0.5)),
+        tilt: (rnd() - 0.5) * 0.8,
+        phase: rnd() * 6.28,
+      })
     }
-  })
+  const debris = new InstancedMesh(chunk(), mat, drifts.length)
   const m = new Matrix4()
   const q = new Quaternion()
   const e = new Euler()
@@ -216,14 +254,21 @@ export function createHorizon(
   const update = (t: number): void => {
     drifts.forEach((d, i) => {
       const a = d.a + (t * 1.2) / d.r
-      p.set(CORE[0] + Math.cos(a) * d.r, d.y + Math.sin(t * 0.15 + d.phase) * 4, CORE[2] + Math.sin(a) * d.r)
-      q.setFromEuler(e.set(d.phase + d.spin.x * t, d.phase * 2 + d.spin.y * t, d.spin.z * t))
+      p.set(CORE[0] + Math.cos(a) * d.r, d.y + Math.sin(t * 0.15 + d.phase) * 2.5, CORE[2] + Math.sin(a) * d.r)
+      q.setFromEuler(e.set(d.tilt + Math.sin(t * 0.05 + d.phase) * 0.08, -a, d.tilt * 0.6, 'YXZ'))
       debris.setMatrixAt(i, m.compose(p, q, d.s))
     })
     debris.instanceMatrix.needsUpdate = true
     for (const b of [core, glow]) (b.material as ShaderMaterial).uniforms.time.value = t
   }
   update(0)
-  group.add(terrain(shared, maps, inner), debris, glow, core)
+  const aloft = crown(mat)
+  aloft.add(debris)
+  aloft.traverse((o) => {
+    o.layers.set(UNMIRRORED_LAYER)
+    o.frustumCulled = false
+  })
+  aloft.name = 'aloft'
+  group.add(terrain(shared, maps, inner), aloft, glow, core)
   return { group, update }
 }

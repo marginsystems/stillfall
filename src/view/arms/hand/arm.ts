@@ -25,6 +25,8 @@ export interface Fitting {
 
   around?: readonly number[] | undefined
 
+  thumb?: THREE.Vector3 | undefined
+
   tuck?: readonly [lift: number, roll: number, inward: number, curl: number] | undefined
 }
 
@@ -283,7 +285,8 @@ export function createArm(root: THREE.Object3D, side: Side, grips: Grips): Drawn
         : null
       if (face) pose.up = UP.clone().transformDirection(place)
       if (how.tuck) tuckLittle(pose, how.tuck)
-      const told = close(pose, open.q, triangles(how.solid, how.gun, place), face, !!how.seat, how.around)
+      const thumb = how.thumb ? how.thumb.clone().applyMatrix4(place) : null
+      const told = close(pose, open.q, triangles(how.solid, how.gun, place), face, !!how.seat, how.around, thumb)
       poses.set(name, pose)
       return told
     },

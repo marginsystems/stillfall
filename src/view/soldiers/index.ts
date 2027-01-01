@@ -7,6 +7,8 @@ import { hasLocal, loadBytes, loadModel, asset, UNMIRRORED_LAYER } from '../asse
 import type { LoadSoldiers, SoldierPose, Soldiers, WorldView } from '../contract.ts'
 import { animate, jointOf, kill, makeAnimator, muzzleOf, shoot, strike } from './animator.ts'
 import type { Animator, Library, Room } from './animator.ts'
+import { age, drill, follow } from './bore.ts'
+import type { Tunnel } from './bore.ts'
 import { makeGaits } from './gait.ts'
 import { gunSpec, makeHands } from './hold.ts'
 import type { GunSpec, Hands } from './hold.ts'
@@ -37,6 +39,7 @@ interface Soldier {
   seen: number
   loose: number
   glow: number[]
+  tunnel?: Tunnel | null
 }
 
 interface SoldierView extends Soldiers {
@@ -216,6 +219,7 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
         s.seen = tick
         animate(s.anim, p, frame.dt)
         show(s, frame.time)
+        if (s.tunnel) age(s.tunnel, frame.real)
       }
       for (const [id, s] of live)
         if (s.seen !== tick) {
@@ -244,6 +248,16 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
       const s = live.get(id)
       if (s) jointOf(s.anim, part, out)
       return !!s
+    },
+    bore(id, part, dir) {
+      const s = live.get(id)
+      if (!s) return null
+      s.tunnel = drill(s.figure, s.anim, part, dir)
+      return s.tunnel?.bore ?? null
+    },
+    bored(id, at, dir) {
+      const s = live.get(id)
+      return !!s?.tunnel && follow(s.tunnel, s.anim, at, dir)
     },
     clear() {
       for (const s of live.values()) remove(s)

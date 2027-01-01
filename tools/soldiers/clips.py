@@ -79,7 +79,7 @@ def finish_idle(c, flex=None, lean=0., frames=60):
     return cycle_frames(c, frames) if len(c) > frames else c
 
 
-def finish_loco(c, d, flex=None, lean=0., measure=False):
+def finish_loco(c, d, flex=None, lean=0., measure=False, most=.07):
     """c: n+1 frames with root travel. Returns an in-place, phase aligned loop."""
     n = len(c) - 1
     travel = (c.hips[n] - c.hips[0]) * [1, 0, 1]
@@ -96,7 +96,7 @@ def finish_loco(c, d, flex=None, lean=0., measure=False):
     shift(c, np.array([0, settle(c), 0]))
     raw = slide(c)[0]
     if flex:
-        carry(c, raise_hips, flex)
+        carry(c, raise_hips, flex, most)
     if lean:
         carry(c, straighten, lean)
     c = cycle_frames(c, CYCLE)
@@ -259,12 +259,13 @@ def settle_gun(c):
 def report(clips):
     missing = [n for n in NAMES if n not in clips]
     assert not missing, missing
-    for n in NAMES:
+    names = NAMES + [n for n in clips if n not in NAMES]
+    for n in names:
         c = clips[n]
         assert np.isfinite(c.W).all() and np.isfinite(c.hips).all(), n
         dur = (len(c) if c.loop else len(c) - 1) / c.rate
         print(f'{n:14s} {dur:5.2f}s hip {c.hips[:, 1].mean():.2f} ' + ' '.join(f'{k}={v}' for k, v in c.info.items() if k not in ('scale', 'curve')))
-    return {n: clips[n] for n in NAMES}
+    return {n: clips[n] for n in names}
 
 
 def level_head(c, pitch=-.06, share=.8, face=.8):
@@ -343,10 +344,11 @@ def rest_limbs(c):
                 drop = np.clip(P[:, b, 1] - low, 0, None) * w
                 flat = d * [1, 0, 1]
                 fl = np.linalg.norm(flat, axis=1)
-                y = np.maximum(d[:, 1] - drop, -L * .9)
+                y = np.maximum(d[:, 1] - drop, np.minimum(d[:, 1], -L * .9))
                 r = np.sqrt(np.maximum(L ** 2 - y ** 2, 1e-6))
                 nd = flat / np.maximum(fl, 1e-6)[:, None] * r[:, None]
                 nd[:, 1] = y
+                nd = np.where((drop > 1e-5)[:, None], nd, d)
                 M = arcs(d, nd)
                 for q in KIDS[a]:
                     c.W[:, q] = M @ c.W[:, q]
