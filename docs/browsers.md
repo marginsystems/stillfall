@@ -8,9 +8,11 @@ Which browsers the game was tried in, where they differ, and what the game does 
 
 | Browser | Title, match, scope, tool, held time, saw, knife, pause | 20 s of the match by itself | Picture against Chromium |
 | --- | --- | --- | --- |
-| Chromium 161.0.8219.4 | works | RESULT | the model |
-| Firefox 162.0.1 | works | RESULT | RESULT |
-| WebKit 27.2, not Safari | works | RESULT | RESULT |
+| Chromium 161.0.8219.4 | works | no error | the model |
+| Firefox 162.0.1 | works | no error | same look, 0.4 to 1.8 of 255 apart on average |
+| WebKit 27.2, not Safari | works | no error | same look, 0.6 to 1.7 of 255 apart on average |
+
+What is left between the browsers lies on wires, lattice masts, rain and other edges one pixel wide. Each browser smooths them a little differently.
 
 `node tools/browsers.ts` repeats all of it after `npm run build`. Its parts can be chosen:
 
@@ -37,7 +39,17 @@ Firefox finds no WebGL on a machine without a graphics card. `tools/launch.ts` s
 | Right answers from `createImageBitmap` | WebKit | reads pictures through an image element | `test/decode.test.ts` |
 | A promise from `requestPointerLock` | older Safari and Firefox | counts the refusals from the event | `test/lock.test.ts` |
 
-VARIANTS
+Chromium with one of these taken away, against Chromium with everything, in five scenes:
+
+| Taken away | Picture |
+| --- | --- |
+| `KHR_parallel_shader_compile` | the same in every pixel |
+| `WEBGL_multi_draw` | the same in every pixel |
+| the options of `createImageBitmap`, so that every picture takes the other way | the same in every pixel |
+| `EXT_texture_filter_anisotropic` | 0.5 to 1.9 of 255 apart on average. The ground is a little softer at a slant |
+| `samples` | 2.1 to 7.1 of 255 apart on average. The same look, edges and rain drops are drawn a little differently |
+
+Compare only runs made under the same load. The same build gave slightly different pictures alone and beside a second browser (up to 0.4 of 255 on average, most of it on far masts).
 
 ## Traps
 
@@ -52,9 +64,11 @@ VARIANTS
 
 **Upside down.** `UNPACK_FLIP_Y_WEBGL` does nothing to an `ImageBitmap` but turns `ImageData` over. Since a picture can now be either, every texture needs `flipY = false`. Turn a picture with the second argument of `pictureFrom`.
 
+Firefox writes "WebGL context was lost" once at the start. That is the small context for the known picture, which is given back at once when the browser passes.
+
 **When is a shader built?** Firefox cannot say. The game used to treat every shader as ready there, and the first look at one held the picture until it was built. Firefox builds shaders in order in another process, so a mark (`fenceSync`) set behind them is reached when they are done. One mark serves all shaders asked about in the same moment.
 
-**Sound starts only inside a press.** Safari wants `resume()` inside the click or key press itself. `src/audio/awake.ts` asks at once when the sound is made and on every press until it runs.
+**Sound starts only inside a press.** Safari wants `resume()` inside the click or key press itself. The game used to ask once all sounds were decoded, which is too late for that. `src/audio/awake.ts` asks at once when the sound is made and on every press until it runs. In WebKit and Firefox the sound ran after one click on Deploy. A machine without a sound device leaves Firefox's sound asleep for ever. To try it there, start `pulseaudio` with `module-null-sink`.
 
 **Sound that starts late.** WebKit leaves the 1,105 samples (23 ms) in front that an mp3 encoder adds. Chromium and Firefox cut them off. The pulse at the start of each file already takes care of it: `syncShift` in `src/audio/bank.ts` found 0 samples in Chromium and Firefox and 1,105 in WebKit, for all ten files. Keep the pulse when a file is made anew.
 
@@ -64,7 +78,9 @@ VARIANTS
 
 **Shift and the right mouse button in Firefox.** With the mouse held by the game no menu opens. Tried with real mouse events in a Firefox window. With a free mouse, when the browser refused to hold it, Firefox opens its own menu and no page can stop it.
 
-**The picture is gone.** A browser can take the graphics card away at any time. The game starts anew when the picture comes back, or after four seconds if it does not. A second loss within a minute shows a message and a button, so a broken driver does not start the game over and over.
+**The picture is gone.** A browser can take the graphics card away at any time. The game starts anew when the picture comes back, or after four seconds if it does not. A second loss within a minute shows a message and a button, so a broken driver does not start the game over and over. The time of the last loss is kept in `history.state`, which lives through a reload and not in a new tab.
+
+**A start that fails.** The reason stays on the loading screen, whatever else is still loading (`createWords` takes a last word). `whyNoStart` in `src/game/rescue.ts` turns the two reasons a player can do something about into plain words: the browser is too old, or it gives no WebGL 2.
 
 ## Oldest versions
 
