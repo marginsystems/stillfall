@@ -2,6 +2,7 @@ import type { Level, Pane, Solid, Surface, Vec3 } from './level.ts'
 
 export const RADIUS = 0.35
 export const STEP_UP = 0.42
+export const BRUSH = 0.06
 const CELL = 4
 
 export interface Box {
@@ -297,7 +298,7 @@ export function push(f: Field, p: Vec3, r: number, height: number): void {
   for (let pass = 0; pass < 3; pass++) {
     let moved = false
     for (const b of near(f, p[0], p[2], r, scratch)) {
-      if (!b.move || b.top <= p[1] + STEP_UP || b.bottom >= p[1] + height) continue
+      if (!b.move || b.top <= p[1] + STEP_UP || b.bottom >= p[1] + height - BRUSH) continue
       const x = lx(b, p[0], p[2])
       const z = lz(b, p[0], p[2])
       const cx = Math.max(-b.hx, Math.min(b.hx, x))

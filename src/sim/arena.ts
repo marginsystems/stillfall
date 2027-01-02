@@ -31,6 +31,10 @@ const NEAREST = 18
 const WAYS = 24
 const OPEN = 8
 const ENOUGH = 16
+const SIGHT = 80
+const BARE = 40
+const AGAIN = 20
+const LATELY = 20
 
 export const ARENA: Rules = {
   allies: 0,
@@ -64,6 +68,11 @@ const BOTS = [
   'Ilic',
 ]
 
+interface Outlook {
+  nook: boolean
+  bare: number
+}
+
 export interface Order extends Controls {
   view: number
 }
@@ -72,10 +81,17 @@ export interface Arena extends World {
   round: number
   cursor: number
   lent: boolean
+  lately: Vec3[]
 }
 
 export function createArena(ground: Ground, seed: number, rules: Partial<Rules> = {}): Arena {
-  const w: Arena = { ...createWorld(ground, seed, { ...ARENA, ...rules }), round: 1, cursor: 0, lent: false }
+  const w: Arena = {
+    ...createWorld(ground, seed, { ...ARENA, ...rules }),
+    round: 1,
+    cursor: 0,
+    lent: false,
+    lately: [],
+  }
   w.actors = []
   w.player.life = 1
   crowd(w)
@@ -118,22 +134,27 @@ function openView(f: Field, at: Vec3, toward: number): number | null {
   return best
 }
 
-const nooks = new WeakMap<Field, ReadonlySet<Vec3>>()
+const outlooks = new WeakMap<Field, ReadonlyMap<Vec3, Outlook>>()
 
-function nooksOf(f: Field, places: readonly Vec3[]): ReadonlySet<Vec3> {
-  const known = nooks.get(f)
+const inSight = (f: Field, at: Vec3, from: Vec3): boolean =>
+  dist(from, at) < SIGHT && clear(f, up(at, 1.6), up(from, 1.6))
+
+function outlooksOf(f: Field, places: readonly Vec3[]): ReadonlyMap<Vec3, Outlook> {
+  const known = outlooks.get(f)
   if (known) return known
-  const found = new Set(places.filter((at) => openView(f, at, 0) === null))
-  nooks.set(f, found)
+  const seen = places.map((at) => f.level.spots.filter((s) => inSight(f, at, s.at)).length)
+  const most = Math.max(1, ...seen)
+  const found = new Map(places.map((at, i) => [at, { nook: openView(f, at, 0) === null, bare: seen[i] / most }]))
+  outlooks.set(f, found)
   return found
 }
 
-function quietSpawn(w: World, a: Actor): Spawn {
+function quietSpawn(w: Arena, a: Actor): Spawn {
   const foes = w.actors.filter((o) => o.alive && o !== a)
   const { opening, spawns, spots } = w.level
   const options: Vec3[] = [opening.at, ...spawns.map((s) => s.at)]
   for (const s of spots) if (s.kind === 'roam') options.push(s.at)
-  const shut = nooksOf(w.field, options)
+  const known = outlooksOf(w.field, options)
   let best: Spawn = { at: options[0], yaw: opening.yaw, team: a.team }
   let top = -Infinity
   for (const at of options) {
@@ -147,11 +168,11 @@ function quietSpawn(w: World, a: Actor): Spawn {
       }
     }
     let v = near ? -Math.abs(gap - 34) : 0
-    v +=
-      rand(w) * 12 - (dist(at, a.pos) < 20 ? 12 : 0) - (gap < NEAREST ? 200 : 0) - (a.human && shut.has(at) ? 500 : 0)
+    v += rand(w) * 12 - (dist(at, a.pos) < 20 ? 12 : 0) - (gap < NEAREST ? 200 : 0)
+    const { nook, bare } = known.get(at) ?? { nook: false, bare: 0 }
+    if (a.human) v -= (nook ? 500 : bare * BARE) + (w.lately.includes(at) ? AGAIN : 0)
     if (v <= top) continue
-    for (const o of foes)
-      if (dist(o.pos, at) < 80 && clear(w.field, up(at, 1.6), up(o.pos, 1.6))) v -= o.human ? 40 : 25
+    for (const o of foes) if (inSight(w.field, at, o.pos)) v -= o.human ? 40 : 25
     if (v <= top) continue
     top = v
     best = { at, yaw: near ? yawOf(sub(near.pos, at)) : 0, team: a.team }
@@ -160,9 +181,11 @@ function quietSpawn(w: World, a: Actor): Spawn {
   return best
 }
 
-function deploy(w: World, a: Actor): void {
+function deploy(w: Arena, a: Actor): void {
   forget(w, a.id)
-  place(w, a, quietSpawn(w, a))
+  const spawn = quietSpawn(w, a)
+  if (a.human) w.lately = [...w.lately, spawn.at].slice(-LATELY)
+  place(w, a, spawn)
 }
 
 export function enter(w: Arena, name: string, seed: number, { outfit, rifle }: Kit = PLAIN): Actor {
@@ -218,7 +241,7 @@ export function obey(w: World, a: Actor, c: Controls): void {
   me.stall = passed(me.stall)
 }
 
-function serve(w: World, a: Actor, orders: readonly Order[]): void {
+function serve(w: Arena, a: Actor, orders: readonly Order[]): void {
   const me = personOf(w, a)
   me.idle = orders.length ? 0 : (me.idle ?? 0) + 1
   if (me.idle > STARVED) setSlow(w, false, a)
@@ -234,7 +257,7 @@ function serve(w: World, a: Actor, orders: readonly Order[]): void {
   }
 }
 
-function fight(w: World, dt: number): void {
+function fight(w: Arena, dt: number): void {
   w.time += dt
   for (const a of w.actors) {
     const own = dt * haltedBody(w, a)

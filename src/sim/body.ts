@@ -1,4 +1,4 @@
-import { ceilingAt, floorAt, floorSurface, push, RADIUS, STEP_UP } from './collide.ts'
+import { BRUSH, ceilingAt, floorAt, floorSurface, push, RADIUS, STEP_UP } from './collide.ts'
 import type { Part } from './kinds.ts'
 import type { Vec3 } from './level.ts'
 import type { Actor, Gun, Stance, World } from './types.ts'
@@ -6,7 +6,8 @@ import { damp, heading, lerp3, mix, rightOf, yawOf } from './vec.ts'
 
 export const GRAVITY = 9.81
 export const sizeOf = (a: Stance): number => (a.kind === 'warden' ? 1.22 : 1)
-const heightOf = (a: Stance): number => mix(1.8, 1.25, a.crouch) * sizeOf(a)
+export const STANDING = 1.8
+const heightOf = (a: Stance): number => mix(STANDING, 1.25, a.crouch) * sizeOf(a)
 export const eyeHeight = (crouch: number, low = 0): number => mix(mix(1.64, 1.08, crouch), 0.84, low)
 export const eyeOf = (a: Stance): Vec3 => [a.pos[0], a.pos[1] + eyeHeight(a.crouch, a.low) * sizeOf(a), a.pos[2]]
 export const gunOf = (a: Actor): Gun => a.guns[a.slot]
@@ -126,6 +127,9 @@ export function muzzleOf(a: Actor): Vec3 {
   return [e[0] + f[0] * out + r[0] * side, e[1] + f[1] * out - drop, e[2] + f[2] * out + r[2] * side]
 }
 
+const fits = (w: World, a: Actor, top: number): boolean =>
+  top <= a.pos[1] || ceilingAt(w.field, a.pos[0], top, a.pos[2]) - top >= heightOf(a) - BRUSH
+
 export function walk(w: World, a: Actor, wx: number, wz: number, grip: number, dt: number): void {
   const g = a.grounded ? grip : grip * 0.15
   a.vel[0] = damp(a.vel[0], wx, g, dt)
@@ -149,7 +153,13 @@ export function walk(w: World, a: Actor, wx: number, wz: number, grip: number, d
       a.pos[2] = h.at[2] + (dz / d) * min
     }
   }
-  const floor = floorAt(w.field, a.pos[0], a.pos[2], a.pos[1])
+  let floor = floorAt(w.field, a.pos[0], a.pos[2], a.pos[1])
+  if (!fits(w, a, floor)) {
+    a.pos[0] = x0
+    a.pos[2] = z0
+    floor = floorAt(w.field, x0, z0, a.pos[1])
+    if (!fits(w, a, floor)) floor = floorAt(w.field, x0, z0, a.pos[1] - STEP_UP + 0.01)
+  }
   if (a.grounded && a.vel[1] <= 0 && a.pos[1] - floor <= STEP_UP) {
     a.pos[1] = floor
     a.vel[1] = 0

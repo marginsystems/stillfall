@@ -1,6 +1,7 @@
 import { ARENA, obey, stillness } from '../sim/arena.ts'
 import { createBrain } from '../sim/bots.ts'
 import { dragAt, HELD_BODY } from '../sim/bubble.ts'
+import { push, RADIUS } from '../sim/collide.ts'
 import { stepBullets } from '../sim/combat.ts'
 import { PLAIN } from '../sim/fittings.ts'
 import type { Kit } from '../sim/fittings.ts'
@@ -33,6 +34,10 @@ const HELD_SCALE = 0.16
 const STOPPED_TOWN = 0.04
 const MENDS = 60
 const MOST_NEWS = 400
+const STALE = 30
+const SILENT = 0.5
+const ONWARD = 8
+const LOW = 1.25
 
 interface Given {
   seq: number
@@ -51,6 +56,7 @@ export interface Mirror {
   readonly ready: boolean
   readonly delay: number
   readonly mended: number
+  readonly kept: Readonly<Record<string, number>>
   round: number
   take(bytes: Uint8Array): void
   restart(): void
@@ -60,13 +66,15 @@ export interface Mirror {
 }
 
 const idOf = (f: Fighter): number => f.id + (f.life + 1) * 256
+const LASTING: readonly SimEvent['type'][] = ['kill', 'death', 'shatter', 'score', 'chain']
+const lasts = ({ event }: Fresh): boolean => LASTING.includes(event.type)
 
 export function createMirror(
   ground: Ground,
   now: () => number,
   send: (bytes: Uint8Array<ArrayBuffer>) => void,
 ): Mirror {
-  const w = createWorld(ground, 1, { ...ARENA, mirror: true })
+  const w = createWorld(ground, 1, { ...ARENA, mirror: true, noClash: true })
   const p = w.player
   w.nextId = OWN_IDS
   w.slip = [0, 0, 0]
@@ -86,6 +94,8 @@ export function createMirror(
   let me = 0
   let life = -1
   let sentAt = 0
+  let heardAt = -Infinity
+  let steppedAt = NaN
   let mended = 0
 
   function local(id: number): number {
@@ -371,6 +381,8 @@ export function createMirror(
     if (last && scene.tick <= last.tick) return
     if (!last) begin(scene)
     time.heard(scene.tick)
+    heardAt = now()
+    const missed = time.late(scene.tick) > STALE || heardAt - steppedAt > STALE * STEP
     scenes.push(scene)
     if (scenes.length > SCENES) scenes.shift()
     barrels(scene)
@@ -397,6 +409,7 @@ export function createMirror(
     for (const { event: e } of scene.news) if (e.type === 'kill' && e.kill.by === me) felled.add(e.kill.victim)
     for (const n of scene.news) {
       const when = sort(n.event, felled)
+      if (missed && !lasts(n)) continue
       if (when === 'now') happen(n)
       else if (when === 'later') later.push(n)
     }
@@ -405,6 +418,7 @@ export function createMirror(
     if (!self) return
     reconcile(self)
     for (const n of self.news) happen(n)
+    if (w.events.length > MOST_NEWS) w.events = w.events.slice(-MOST_NEWS)
   }
 
   function bleed(): void {
@@ -477,11 +491,28 @@ export function createMirror(
     w.events.push({ type: 'step', id: a.id, at: copy(a.pos), surface: 'stone', loud })
   }
 
+  function onward(s: Scene, last: Scene | undefined): Scene {
+    const before = new Map(last?.fighters.map((f) => [f.id, f]))
+    const share = last ? ONWARD / (s.tick - last.tick) : 0
+    const fighters = s.fighters.map((f) => {
+      const was = before.get(f.id)
+      if (!f.alive || !was?.alive || was.life !== f.life) return f
+      const pos: Vec3 = [
+        f.pos[0] + (f.pos[0] - was.pos[0]) * share,
+        f.pos[1],
+        f.pos[2] + (f.pos[2] - was.pos[2]) * share,
+      ]
+      push(w.field, pos, RADIUS, LOW)
+      return { ...f, pos }
+    })
+    return { ...s, tick: s.tick + ONWARD, fighters }
+  }
+
   function stand(at: number): Scene {
     let i = scenes.length - 1
     while (i > 0 && scenes[i].tick > at) i--
     const from = scenes[i]
-    const to = scenes[Math.min(i + 1, scenes.length - 1)]
+    const to = scenes[i + 1] ?? onward(from, scenes[i - 1])
     const u = to.tick > from.tick ? Math.min(1, Math.max(0, (at - from.tick) / (to.tick - from.tick))) : 0
     const next = new Map(to.fighters.map((f) => [f.id, f]))
     const here = new Set<number>()
@@ -541,7 +572,7 @@ export function createMirror(
   }
 
   function order(c: Controls): void {
-    if (!Number.isFinite(time.at)) return
+    if (!Number.isFinite(time.at) || now() - heardAt > SILENT) return
     const o = trim(c)
     o.stop = c.stop && !!p.full
     obey(w, p, o)
@@ -566,6 +597,14 @@ export function createMirror(
     get mended() {
       return mended
     },
+    get kept() {
+      const lists = { scenes, later, given, outbox, wounds }
+      const maps = { shown, roster, behind, mine, broken }
+      return Object.fromEntries([
+        ...Object.entries(lists).map(([k, v]): [string, number] => [k, v.length]),
+        ...Object.entries(maps).map(([k, v]): [string, number] => [k, v.size]),
+      ])
+    },
     take,
     restart() {
       w.halt = undefined
@@ -577,6 +616,7 @@ export function createMirror(
       life = -1
       behind.clear()
       mine.clear()
+      broken.clear()
       dress(p, {})
       time.restart()
     },
@@ -596,6 +636,7 @@ export function createMirror(
       if (same) p.reload = reload
     },
     step(c) {
+      steppedAt = now()
       w.tick++
       w.real += STEP
       w.time += STEP
@@ -610,10 +651,11 @@ export function createMirror(
         const at = time.step()
         const due = later.filter((n) => n.tick <= at)
         later = later.filter((n) => n.tick > at)
-        for (const n of due) if (n.event.type === 'death') happen(n)
+        const fresh = due.filter((n) => lasts(n) || at - n.tick < STALE)
+        for (const n of fresh) if (n.event.type === 'death') happen(n)
         const from = stand(at)
         halts.step(w, at, nameOf)
-        for (const n of due) if (n.event.type !== 'death') happen(n)
+        for (const n of fresh) if (n.event.type !== 'death') happen(n)
         bleed()
         glass(from)
       }
