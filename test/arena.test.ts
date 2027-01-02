@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ARENA, BOARD, CROWD, createArena, enter, leave, people, setAway, stepArena } from '../src/sim/arena.ts'
+import { ARENA, BOARD, CROWD, createArena, enter, leave, people, setAway, stepArena, waits } from '../src/sim/arena.ts'
 import type { Arena, Order } from '../src/sim/arena.ts'
 import { eyeOf, partAt } from '../src/sim/body.ts'
 import { BUBBLE } from '../src/sim/bubble.ts'
@@ -52,6 +52,53 @@ test('bots fill the match and make room for people', () => {
     run(w, 30)
     assert.equal(w.actors.length, CROWD)
     assert.equal(people(w).length, n)
+  }
+})
+
+test('without bots only people are in the match, and its clock waits for the second one', () => {
+  const w = createArena(ground, 1, { crowd: 0 })
+  assert.equal(w.actors.length, 0)
+  const ana = enter(w, 'Ana', 1)
+  run(w, 120)
+  assert.deepEqual(w.actors, [ana])
+  assert.equal(ana.alive, true)
+  assert.deepEqual([waits(w), w.clock], [true, 0])
+  const ben = enter(w, 'Ben', 2)
+  run(w, 60)
+  assert.equal(waits(w), false)
+  assert.ok(Math.abs(w.clock - 1) < 0.02, `${w.clock} s`)
+  setAway(w, ben, true)
+  run(w, 60)
+  assert.ok(Math.abs(w.clock - 1) < 0.02, 'a pause of the other stops it, too')
+  setAway(w, ben, false)
+  ben.kills = ARENA.goal
+  run(w, Math.ceil(BOARD / STEP) + 4)
+  assert.deepEqual([w.round, w.actors.length, people(w).every((a) => a.alive)], [2, 2, true])
+})
+
+test('bots leave a running match where nobody sees it, and come back at once', () => {
+  const w = createArena(loadGround(), 1)
+  const ana = enter(w, 'Ana', 1)
+  const keep = (): void => void Object.assign(ana, { shield: 1, health: ana.maxHealth })
+  const bots = (): number => w.actors.length - people(w).length
+  const gone: boolean[] = []
+  w.rules.crowd = 0
+  for (let i = 0; i < 60 * 90 && bots() > 0; i++) {
+    keep()
+    const before = new Map(w.actors.map((a) => [a, a.alive]))
+    run(w, 1)
+    for (const [a, alive] of before) if (!w.actors.includes(a)) gone.push(alive && !!sightOf(ana, a))
+  }
+  assert.equal(bots(), 0)
+  assert.ok(gone.length >= CROWD - 1 && gone.every((seen) => !seen))
+  w.rules.crowd = CROWD
+  run(w, 1)
+  assert.equal(w.actors.length, CROWD)
+
+  function sightOf(from: Actor, to: Actor): boolean {
+    const way = sub(partAt(to, 'chest'), eyeOf(from))
+    const far = dist(partAt(to, 'chest'), eyeOf(from))
+    return far < 60 && (cast(w.field, eyeOf(from), norm(way), far)?.t ?? far) >= far - 0.4
   }
 })
 

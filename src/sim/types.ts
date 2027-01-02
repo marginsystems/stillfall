@@ -368,6 +368,7 @@ export interface Rules {
   noClash?: boolean
   steady?: boolean
   free?: boolean
+  crowd?: number
   mirror?: boolean
 }
 

@@ -68,6 +68,27 @@ test('a match takes twelve people and then says that it is full', () => {
   assert.equal(host.roster().filter((e) => e.human).length, 12)
 })
 
+test('a page plays on alone in a match without bots until somebody comes', () => {
+  const weather = createWeather({ rtt: 0.06, jitter: 0.005, loss: 0 })
+  const host = createHost(loadGround(), 4, undefined, { crowd: 0 })
+  const ana = createVisitor(host, weather, 3)
+  const play = (steps: number, visitors: readonly { step(): void }[]): void => {
+    for (let i = 0; i < steps; i++) {
+      weather.pass()
+      host.step()
+      for (const v of visitors) v.step()
+    }
+  }
+  play(300, [ana])
+  assert.equal(ana.mirror.ready, true)
+  assert.equal(ana.mirror.world.player.alive, true)
+  assert.deepEqual([ana.mirror.world.actors.length, ana.mirror.world.clock], [1, 0])
+  const ben = createVisitor(host, weather, 5)
+  play(300, [ana, ben])
+  assert.equal(ana.mirror.world.actors.length, 2)
+  assert.ok(ana.mirror.world.clock > 3)
+})
+
 test('a lost connection picks the same person up again', () => {
   const weather = createWeather({ rtt: 0.06, jitter: 0.005, loss: 0 })
   const host = createHost(loadGround(), 4)

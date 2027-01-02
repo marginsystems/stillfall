@@ -42,6 +42,7 @@ export const ARENA: Rules = {
   cinemaGap: 999,
   god: false,
   free: true,
+  crowd: CROWD,
 }
 
 const BOTS = [
@@ -99,6 +100,7 @@ export function outcome(w: World): 'won' | 'draw' | 'lost' {
   return first === w.player ? 'won' : 'lost'
 }
 const fighting = (w: World): Actor[] => w.actors.filter((a) => !isAway(w, a))
+export const waits = (w: World): boolean => fighting(w).length < 2
 
 function openView(f: Field, at: Vec3, toward: number): number | null {
   const sight = (yaw: number): number => cast(f, up(at, 1.6), heading(yaw), ENOUGH)?.t ?? ENOUGH
@@ -192,7 +194,7 @@ const unseen = (w: World, a: Actor): boolean => !w.actors.some((o) => o.human &&
 
 function crowd(w: Arena): void {
   const bots = w.actors.filter((a) => !a.human)
-  const extra = fighting(w).length - CROWD
+  const extra = fighting(w).length - (w.rules.crowd ?? CROWD)
   if (extra > 0 && bots.length) {
     const out = bots.find((a) => !a.alive) ?? bots.find((a) => unseen(w, a))
     if (out) leave(w, out)
@@ -306,7 +308,7 @@ export function stepArena(w: Arena, orders: (a: Actor) => readonly Order[]): Sim
     w.overFor += STEP
     if (w.overFor >= BOARD) nextRound(w)
   } else {
-    w.clock += STEP * haltedTown(w)
+    if (!waits(w)) w.clock += STEP * haltedTown(w)
     if (w.clock >= w.rules.length || w.actors.some((a) => a.kills >= w.rules.goal)) {
       w.over = true
       w.overFor = 0
