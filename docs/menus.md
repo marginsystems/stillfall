@@ -14,6 +14,7 @@ The loading screen, the title, the characters, pause, match over, settings, lead
 | `src/ui/screens.ts` | Hands over from one screen to the next |
 | `src/ui/veil.ts` | The dissolve between the lobby and a match |
 | `src/ui/fields.ts` | Slider, choice and the choice between Off and On |
+| `src/ui/picture.ts` | The page Graphics: one row for each entry of `graphicsRows`, and the words that say what Auto stands for now |
 | `src/ui/sheets.ts`, `tabs.ts`, `options.ts` | Opens the settings and the patch notes over title, pause and match over; the pages of the settings; what they change |
 | `src/game/notes.ts`, `src/ui/notes.ts` | The patch notes, how long ago each came, and the card on the title for people who have been here before |
 | `src/ui/label.ts` | Changes a text without a jump |
@@ -85,9 +86,13 @@ Play online joins the live match, Single player starts one against bots with the
 
 Settings, patch notes and leaderboard are sheets: one heading, one way back (button or Escape), one page that scrolls as a whole. `screens.ts` moves them like any screen. The pages of the settings lie on top of each other, so the sheet keeps its place when the page changes, and the pages that are out are `inert`.
 
-The render scale is applied when the slider is let go, because every step builds new render targets.
+The page Graphics is drawn from `graphicsRows`, so a new setting there needs no work in the menus. The render scale stands between Quality and the rest, because it belongs to the player and not to the quality. Every change goes to the running picture at once: `adorn` in `main.ts` calls `applyGraphics` and draws the paused match again when it is through. The automatic resolution calls it too, because Quality on Auto follows it, and then the dim word beside Quality changes as well ("Auto (High)").
 
-Cyan belongs to stopped time. In the menus only the key cap of "Stop time" has it.
+The slider's value is applied when it is let go, because every step of the render scale builds new render targets.
+
+Show frame rate writes into `#rate`, 12 px from the left and 46 px from the top. The arcade lays its own button over the game at 8 px, 30 px wide, so the corner itself is taken.
+
+Cyan belongs to stopped time. In the menus only the key cap of "Time bubble" has it.
 
 On a touch device or below 720 px the key table is replaced by a line that says the game needs a keyboard and a mouse. A device that has nothing but a touch screen does not load the game at all (`standby.ts`): it gets the title over a still picture, `ui/still.webp`. Until 0.4.6 a button there loaded the whole game. Its pictures take 3,114 MB on the graphics card, and an iPhone closes a page at about 1,000 to 1,400 MB, so the button crashed the page every time. The game makes the picture itself: the street at 0.7 m, 79 degrees, square, so that both clocks fit into the strip that a phone shows upright. The title fits without scrolling down to 366 x 229, the box of a phone's arcade page.
 
