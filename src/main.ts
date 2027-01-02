@@ -7,6 +7,7 @@ import { bothHands } from './game/carry.ts'
 import { autopilot, createGame, SILENT } from './game/game.ts'
 import type { Game } from './game/game.ts'
 import { hostSeed, tell } from './game/host.ts'
+import { createGuard, keepFromBrowser, learnFrom } from './game/keyboard.ts'
 import { createKeyMenu } from './game/keymenu.ts'
 import { createLock } from './game/lock.ts'
 import { createOffer, wordsOf } from './game/offer.ts'
@@ -622,8 +623,18 @@ async function boot(): Promise<void> {
     },
     (on) => sheet(on ? 'controls' : null),
   )
+  const { keyboard, platform } = navigator as Navigator & { keyboard?: Parameters<typeof learnFrom>[1] }
+  learnFrom(window, keyboard, () => {
+    applyKeys()
+    menu.refresh()
+  })
+  const guard = createGuard(platform, (text) => hud.hint(text))
+  addEventListener('beforeunload', (e) => {
+    if (guard.stays(state === 'play')) e.preventDefault()
+  })
 
   addEventListener('keydown', (e) => {
+    if (state === 'play' && !visiting && !menu.open && keepFromBrowser(e)) e.preventDefault()
     if (e.metaKey || e.altKey || menu.open || visiting) return
     if (ranks.open) {
       if (e.code === 'Escape') ranks.close()
@@ -640,6 +651,7 @@ async function boot(): Promise<void> {
       return
     }
     if (state !== 'play') return
+    guard.seen(e)
     if (e.code === 'Escape' || e.code === 'KeyP') {
       halt()
       return
@@ -665,8 +677,14 @@ async function boot(): Promise<void> {
     if (game.input.press(e.code)) e.preventDefault()
     else if (e.code === 'KeyJ' && !live && online.open) choose(false)
   })
-  addEventListener('keyup', (e) => game.input.release(e.code))
-  addEventListener('blur', () => game.input.clear())
+  addEventListener('keyup', (e) => {
+    guard.seen({ ctrlKey: e.ctrlKey && state === 'play' })
+    game.input.release(e.code)
+  })
+  addEventListener('blur', () => {
+    guard.seen({ ctrlKey: false })
+    game.input.clear()
+  })
   canvas.addEventListener('mousedown', (e) => {
     if (state !== 'play') return
     e.preventDefault()

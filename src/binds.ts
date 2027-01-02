@@ -134,9 +134,34 @@ const NAMES: Record<string, string> = {
   Slash: '/',
 }
 
+const LAYOUTS: readonly Readonly<Record<string, string>>[] = [
+  { KeyQ: 'A', KeyW: 'Z', KeyA: 'Q', KeyZ: 'W', KeyM: ',', Semicolon: 'M' },
+  { KeyY: 'Z', KeyZ: 'Y' },
+]
+const printed = new Map<string, string>()
+
+const SIGNS = new Set(['Backquote', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Backslash'])
+for (const code of ['Semicolon', 'Quote', 'Comma', 'Period', 'Slash', 'IntlBackslash']) SIGNS.add(code)
+
+export function learnKey(code: string, key: string, shifted = false): boolean {
+  if (!/^Key[A-Z]$/.test(code) && !SIGNS.has(code)) return false
+  if (!/^[!-~\u00c0-\u024f]$/.test(key) || (shifted && !/\p{L}/u.test(key))) return false
+  const upper = key.toUpperCase()
+  const name = upper.length === 1 ? upper : key
+  if (keyName(code) === name) return false
+  if (code === `Key${name}`) {
+    printed.clear()
+    return true
+  }
+  const layout = LAYOUTS.find((l) => l[code] === name)
+  for (const [c, n] of Object.entries(layout ?? { [code]: name })) printed.set(c, n)
+  return true
+}
+
 export function keyName(code: string): string {
   if (!code) return '-'
   return (
+    printed.get(code) ??
     NAMES[code] ??
     code
       .replace(/^Key|^Digit/, '')
