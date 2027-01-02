@@ -118,6 +118,9 @@ export function graphicsRows(samples: readonly number[]): GraphicsRow[] {
   ]
 }
 
+export const shownIn = ({ id, choices }: Extract<GraphicsRow, { kind: 'pick' }>, g: Graphics): string =>
+  choices.find(({ value }) => value === g[id])?.value ?? 'auto'
+
 const levelOf = (g: Graphics, ease: number): Level =>
   g.quality === 'auto' ? LEVELS[Math.min(LEVELS.length - 1, Math.max(0, ease))] : g.quality
 

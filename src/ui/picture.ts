@@ -1,4 +1,4 @@
-import { graphicsRows, qualityLabel, withGraphics } from '../game/graphics.ts'
+import { graphicsRows, qualityLabel, shownIn, withGraphics } from '../game/graphics.ts'
 import type { GraphicsRow } from '../game/graphics.ts'
 import type { Settings } from '../game/settings.ts'
 import { el } from './dom.ts'
@@ -37,7 +37,7 @@ export function createPicture(
     const { graphics } = settings
     if (r.kind === 'pick') {
       const choices = r.choices.map(({ value, label }) => ({ id: value, label }))
-      createSegments<string>(row(r.id, r.label, 'segments'), choices, graphics[r.id], (v) => turn(r.id, v))
+      createSegments<string>(row(r.id, r.label, 'segments'), choices, shownIn(r, graphics), (v) => turn(r.id, v))
     } else if (r.kind === 'slide')
       createSlider(row(r.id, r.label, 'slider'), { ...r, value: graphics[r.id], change: (v) => turn(r.id, v) })
     else createToggle(row(r.id, r.label, 'segments'), graphics[r.id], (on) => turn(r.id, on))
