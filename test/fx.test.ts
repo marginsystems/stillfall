@@ -14,7 +14,7 @@ import {
   Vector3,
   WebGLCoordinateSystem,
 } from 'three'
-import type { BufferGeometry, WebGLRenderer } from 'three'
+import type { BufferGeometry, WebGLRenderer, WebGLRenderTarget } from 'three'
 import type { Level } from '../src/sim/level.ts'
 import type { Frame, Round, WorldView } from '../src/view/contract.ts'
 import { Bodies } from '../src/view/fx/bodies.ts'
@@ -238,18 +238,30 @@ test('the town is captured without switching off a light', () => {
   group.add(mesh)
   const lights = group.children.filter((o) => o instanceof Light)
   assert.equal(lights.length, air.u.uFlashAt.value.length)
-  const seen: boolean[] = []
+  const scene = new Scene()
+  const seen: [boolean, number][] = []
+  const faces: number[] = []
+  let into: WebGLRenderTarget | null = null
   const renderer = {
     coordinateSystem: WebGLCoordinateSystem,
     autoClear: true,
     shadowMap: { autoUpdate: true },
     getRenderTarget: () => null,
-    setRenderTarget: () => undefined,
-    render: () => seen.push(!mesh.visible && lights.every((l) => l.visible)),
+    setRenderTarget(target: WebGLRenderTarget | null, face?: number) {
+      into = target
+      if (face !== undefined) faces.push(face)
+    },
+    render(drawn: Scene) {
+      if (drawn === scene) seen.push([!mesh.visible && lights.every((l) => l.visible), into?.samples ?? 0])
+    },
   } as unknown as WebGLRenderer
   const town = new Town(level)
-  for (let i = 0; i < 20; i++) town.look(renderer, new Scene(), group)
-  assert.deepEqual(seen, Array<boolean>(6).fill(true))
+  for (let i = 0; i < 20; i++) town.look(renderer, scene, group)
+  assert.deepEqual(
+    seen,
+    Array.from({ length: 6 }, () => [true, 4]),
+  )
+  assert.deepEqual(faces, [0, 1, 2, 3, 4, 5])
   assert.ok(mesh.visible)
   assert.equal(town.uniforms.uTown.value, 1)
 })

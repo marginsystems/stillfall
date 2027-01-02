@@ -2,9 +2,9 @@ import { Group, PerspectiveCamera, PointLight } from 'three'
 import type { Material, Object3D, Scene, Texture, WebGLRenderer, WebGLRenderTarget } from 'three'
 import { ARMS_LAYER, UNMIRRORED_LAYER } from '../assets.ts'
 import { release, texturesIn } from './pictures.ts'
+import { readiness } from './ready.ts'
 
 const PINNED = 400
-const LINKED = 0x91b1
 const LOOK_MS = 40
 const PATIENCE_MS = 120000
 const ASIDE_MS = 14
@@ -80,10 +80,7 @@ export function makeWarmth(renderer: WebGLRenderer, scene: Scene, target: WebGLR
     timer = waiting.length > 0 ? window.setTimeout(uploadAside, PAUSE_MS) : 0
   }
 
-  const gl = renderer.getContext()
-  const parallel = gl.getExtension('KHR_parallel_shader_compile') !== null
-  const linked = ({ program }: { program?: unknown }): boolean =>
-    !(program instanceof WebGLProgram) || gl.getProgramParameter(program, LINKED) !== false
+  const ready = readiness(renderer)
 
   return {
     prime(lamps) {
@@ -119,7 +116,7 @@ export function makeWarmth(renderer: WebGLRenderer, scene: Scene, target: WebGLR
       while (performance.now() - began < PATIENCE_MS) {
         upload(AHEAD_MS)
         const all = renderer.info.programs ?? []
-        const done = parallel ? all.filter(linked).length : all.length
+        const done = all.filter((p) => ready(p.program)).length
         share(Math.min(done / Math.max(1, all.length), 1 - waiting.length / most))
         if (done === all.length && waiting.length === 0) return
         await new Promise((next) => setTimeout(next, waiting.length > 0 ? 0 : LOOK_MS))

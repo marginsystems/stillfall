@@ -26,7 +26,8 @@ import type { Blending, BufferGeometry, Material, MeshPhysicalMaterial, WebGLRen
 import type { AwardId } from '../../sim/awards.ts'
 import { makeScreen } from '../render/pass.ts'
 import { halo } from './dial.ts'
-import { EMBLEMS, makeEmblem } from './emblems.ts'
+import { builtSoFar } from '../render/ready.ts'
+import { carveEmblems, EMBLEMS, makeEmblem } from './emblems.ts'
 import type { Metal } from './emblems.ts'
 import { disc, hand, joined, orb, outline, polar, stamp, TAU, toothed, turned } from './forms.ts'
 import type { Point } from './forms.ts'
@@ -40,11 +41,12 @@ interface Spot {
   r: number
 }
 
-interface Badge {
+export interface Badge {
   readonly live: boolean
   award(id: AwardId, chain: number, slowed: boolean): void
   step(real: number, slow: number): void
   draw(at: Spot, width: number, height: number): void
+  queue(): void
   warm(): void
   reset(): void
 }
@@ -95,6 +97,15 @@ function spike(): BufferGeometry {
     [-0.034, 1.2],
   ])
   return stamp(thin, { depth: 0.004, bevel: 0.019, rounds: 1, crease: 0.1 }).translate(0, -0.9, -0.24)
+}
+
+export async function mintBadge(renderer: WebGLRenderer): Promise<Badge> {
+  await carveEmblems()
+  const badge = createBadge(renderer)
+  badge.queue()
+  await builtSoFar(renderer)
+  badge.warm()
+  return badge
 }
 
 export function createBadge(renderer: WebGLRenderer): Badge {
@@ -336,6 +347,16 @@ export function createBadge(renderer: WebGLRenderer): Badge {
       }
       fade.value = motion.fade
       paint(half * 2 * SHARP)
+    },
+    queue() {
+      const old = renderer.getRenderTarget()
+      renderer.setRenderTarget(target)
+      for (const m of [kit.night, kit.cream]) {
+        face.material = m
+        renderer.compile(scene, camera)
+      }
+      screen.queue([lay], null)
+      renderer.setRenderTarget(old)
     },
     warm() {
       for (const o of [...emblems.values(), gears, blade, rays, darts, ...stones.map((s) => s.mesh)]) o.visible = true

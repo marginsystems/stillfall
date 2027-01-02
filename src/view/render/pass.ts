@@ -79,7 +79,7 @@ export function screenGeometry(): BufferGeometry {
 
 export interface Screen {
   renderer: WebGLRenderer
-  draw(material: ShaderMaterial, to: WebGLRenderTarget | null): void
+  draw(material: ShaderMaterial, to: WebGLRenderTarget | null, face?: number): void
   queue(materials: readonly ShaderMaterial[], to: WebGLRenderTarget | null): void
 }
 
@@ -93,9 +93,9 @@ export function makeScreen(renderer: WebGLRenderer): Screen {
   const eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   return {
     renderer,
-    draw(material, to) {
+    draw(material, to, face) {
       quad.material = material
-      renderer.setRenderTarget(to)
+      renderer.setRenderTarget(to, face)
       renderer.render(scene, eye)
     },
     queue(materials, to) {

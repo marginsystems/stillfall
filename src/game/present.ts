@@ -15,7 +15,7 @@ import { LINGER, lingerOf, SLOW_SELF } from '../sim/player.ts'
 import type { Actor, SimEvent, World } from '../sim/types.ts'
 import { add, clamp, damp, dist, heading, lerp3, mix, norm, rightOf, sub, up, wrap, yawOf } from '../sim/vec.ts'
 import { lastMinute } from '../sim/world.ts'
-import { createBadge } from '../view/badge/index.ts'
+import type { Badge } from '../view/badge/index.ts'
 import { createRig } from '../view/camera.ts'
 import type { Rig } from '../view/camera.ts'
 import type {
@@ -47,6 +47,7 @@ export interface Parts {
   fx: Effects
   hud: Hud
   sound: Sound
+  badge: Badge
 }
 
 export interface View {
@@ -128,9 +129,7 @@ function bubblesOf(w: World, alpha: number): Bubble[] {
 }
 
 export function createPresenter(parts: Parts): Presenter {
-  const { stage, world, soldiers, arms, gadgets, fx, hud } = parts
-  const badge = createBadge(stage.renderer)
-  badge.warm()
+  const { stage, world, soldiers, arms, gadgets, fx, badge, hud } = parts
   const swap = createSwap()
   let lastHeld: HeldId = 'carbine'
   const rig = createRig()

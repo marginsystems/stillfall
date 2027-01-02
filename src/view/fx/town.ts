@@ -1,6 +1,16 @@
-import { CubeCamera, HalfFloatType, Light, LinearFilter, LinearMipmapLinearFilter, WebGLCubeRenderTarget } from 'three'
+import {
+  CubeCamera,
+  HalfFloatType,
+  Light,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  WebGLCubeRenderTarget,
+  WebGLRenderTarget,
+} from 'three'
 import type { Camera, Group, IUniform, Scene, Texture, WebGLRenderer } from 'three'
 import type { Level } from '../../sim/level.ts'
+import { makePass, makeScreen, mapSlot } from '../render/pass.ts'
+import type { Screen } from '../render/pass.ts'
 import type { Uniforms } from './pool.ts'
 
 const SIZE = 256
@@ -40,9 +50,16 @@ vec3 lampSpark(vec3 at, vec3 n, vec3 eye, float tight) {
 }
 `
 
+const COPY = `
+uniform sampler2D source;
+void main() { gl_FragColor = texelFetch(source, ivec2(gl_FragCoord.xy), 0); }`
+
 export class Town {
   readonly uniforms: { tTown: IUniform<Texture>; uTown: IUniform<number> }
   private readonly target: WebGLCubeRenderTarget
+  private readonly shot = new WebGLRenderTarget(SIZE, SIZE, { type: HalfFloatType, samples: 4 })
+  private readonly copy = makePass(COPY, { source: mapSlot(this.shot.texture) })
+  private screen: Screen | null = null
   private readonly rig: CubeCamera
   private wait = PATIENCE
   private face = 0
@@ -53,6 +70,7 @@ export class Town {
       minFilter: LinearMipmapLinearFilter,
       magFilter: LinearFilter,
       generateMipmaps: false,
+      depthBuffer: false,
     })
     this.rig = new CubeCamera(0.1, 900, this.target)
     const [x, y, z] = level.opening.at
@@ -76,13 +94,17 @@ export class Town {
     const hidden = effects.children.filter((o) => o.visible && !(o instanceof Light))
     for (const o of hidden) o.visible = false
     renderer.shadowMap.autoUpdate = false
-    this.target.texture.generateMipmaps = this.face === 5
-    renderer.setRenderTarget(this.target, this.face)
+    renderer.setRenderTarget(this.shot)
     if (!renderer.autoClear) renderer.clear()
     renderer.render(scene, this.rig.children[this.face] as Camera)
+    this.target.texture.generateMipmaps = this.face === 5
+    this.screen ??= makeScreen(renderer)
+    this.screen.draw(this.copy, this.target, this.face)
     renderer.setRenderTarget(before)
     renderer.shadowMap.autoUpdate = shadows
     for (const o of hidden) o.visible = true
-    if (this.face++ === 5) this.uniforms.uTown.value = 1
+    if (this.face++ < 5) return
+    this.uniforms.uTown.value = 1
+    this.shot.dispose()
   }
 }

@@ -16,7 +16,7 @@ import { createClock } from './loop.ts'
 import { prepare } from './sim/world.ts'
 import type { Ground } from './sim/world.ts'
 import { loadArms } from './view/arms/index.ts'
-import { carveEmblems } from './view/badge/emblems.ts'
+import { mintBadge } from './view/badge/index.ts'
 import type { WorldView } from './view/contract.ts'
 import { createExchange } from './view/exchange.ts'
 import { loadGadgets } from './view/gadgets/index.ts'
@@ -91,7 +91,7 @@ async function wait(): Promise<void> {
 async function boot(): Promise<void> {
   const stage = createStage(canvas)
   stage.renderer.debug.checkShaderErrors = debug
-  const faces = carveEmblems()
+  const minted = mintBadge(stage.renderer)
   const font = new FontFace('Saira', `url(${import.meta.env.BASE_URL}ui/saira.woff2)`, {
     weight: '400 900',
     stretch: '75% 100%',
@@ -134,21 +134,21 @@ async function boot(): Promise<void> {
     stage.prime(LAMPS)
     return [view, prepare(view.level)]
   }
-  const [[world, ground], soldiers, arms, gadgets, fx] = await Promise.all([
+  const [[world, ground], soldiers, arms, gadgets, fx, badge] = await Promise.all([
     stand(),
     part(() => loadSoldiers(stage.scene, town)),
     part(() => loadArms(stage.scene, town)),
     part(() => loadGadgets(stage.scene, town)),
     part(() => loadEffects(stage.renderer, stage.scene, town)),
+    minted,
     fonts,
-    faces,
   ])
   if (!exchange) await sharpenAtOnce()
   progress(0.9, 0.92, 'Drawing the first frame')
   await nextFrame()
   stage.attach(world, bothHands(arms, gadgets))
   const hud = createHud(find('hud', HTMLCanvasElement), world.level)
-  const game = createGame(ground, { stage, world, soldiers, arms, gadgets, fx, hud, sound: SILENT })
+  const game = createGame(ground, { stage, world, soldiers, arms, gadgets, fx, hud, badge, sound: SILENT })
   online.settle(ground)
   const sign = createLiveSign()
 
