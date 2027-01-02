@@ -130,6 +130,7 @@ test('after the match against bots the replay runs by itself and changes nothing
     plain.game.advance(STEP)
     if (seen.game.world.over || i % 60 === 0) assert.deepEqual(seen.game.world, plain.game.world)
     assert.equal(plain.game.replay.on, false)
+    if (seen.game.world.over && !on) assert.equal(seen.game.replay.busy, true, 'the result has to wait')
     if (!seen.game.replay.on) continue
     first ||= seen.game.world.overFor
     on++
@@ -137,5 +138,13 @@ test('after the match against bots the replay runs by itself and changes nothing
   assert.ok(on > 3 * RATE, `${on} steps`)
   assert.ok((on + steps(TIMES.leave)) / RATE <= TIMES.most + 0.05, `${on / RATE} s`)
   assert.ok(first >= TIMES.alone && first < TIMES.alone + 0.4, `began after ${first} s`)
-  assert.equal(seen.game.replay.on, false)
+  assert.equal(seen.game.replay.busy, false)
+})
+
+test('without a chain the result after the match against bots comes as early as ever', () => {
+  const { game } = table()
+  game.start(SEED, { ...SHORT, length: 1 })
+  while (!game.world.over || game.world.overFor < TIMES.alone + 0.1) game.advance(STEP)
+  assert.equal(game.replay.busy, false)
+  assert.equal(game.replay.on, false)
 })

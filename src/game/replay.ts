@@ -37,6 +37,7 @@ interface Running extends Showing {
 export interface Replay {
   source: Source | null
   readonly on: boolean
+  readonly busy: boolean
   readonly film: Projector | null
   readonly shade: number
   watch(live: World): void
@@ -52,6 +53,7 @@ const LYING = 0.5
 const soft = (u: number): number => ease(clamp(u, 0, 1))
 
 export function createReplay(ground: Ground, parts: Parts, show: Presenter): Replay {
+  let source: Source | null = null
   let asked = false
   let next: Showing | null = null
   let run: Running | null = null
@@ -173,9 +175,17 @@ export function createReplay(ground: Ground, parts: Parts, show: Presenter): Rep
   }
 
   return {
-    source: null,
+    get source() {
+      return source
+    },
+    set source(from) {
+      source = from
+    },
     get on() {
       return run !== null
+    },
+    get busy() {
+      return source !== null && (!asked || next !== null || run !== null)
     },
     get film() {
       return run?.film ?? null
@@ -190,7 +200,6 @@ export function createReplay(ground: Ground, parts: Parts, show: Presenter): Rep
       asked = false
     },
     draw(live, dt, board, render) {
-      const { source } = this
       now = live
       Object.assign(glance, { dt, board })
       if (!source || !live.over || live.overFor < TIMES.alone) return false

@@ -285,6 +285,7 @@ async function boot(): Promise<void> {
     showCareer()
     if (next !== 'play') online.rest()
     if (next !== 'play' && game.replay.stop()) game.frame(BLINK)
+    if (next === 'over') game.replay.source = null
     find('goeson', HTMLElement).hidden = !live
     screen(next)
     visit.at(next === 'muster' ? 'title' : next)
@@ -505,7 +506,7 @@ async function boot(): Promise<void> {
       spread(screens.behind('over', () => result.needs()))
       const leave = (): void => {
         if (!game.world.over || state !== 'play') return
-        if (game.replay.on) setTimeout(leave, LINGER_MS)
+        if (game.replay.busy) setTimeout(leave, LINGER_MS)
         else {
           lock.drop()
           go('over')
