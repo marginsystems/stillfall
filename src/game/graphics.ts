@@ -118,6 +118,16 @@ export function graphicsRows(samples: readonly number[]): GraphicsRow[] {
   ]
 }
 
+const nearest = (wanted: number, samples: readonly number[]): number =>
+  [...samples].sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted))[0] ?? 0
+
+export function shownIn({ id, choices }: Extract<GraphicsRow, { kind: 'pick' }>, g: Graphics): string {
+  const wanted = Number(g[id])
+  if (!(wanted > 0)) return g[id]
+  const offered = choices.map(({ value }) => Number(value)).filter((n) => n > 0)
+  return String(nearest(wanted, offered) || 'off')
+}
+
 const levelOf = (g: Graphics, ease: number): Level =>
   g.quality === 'auto' ? LEVELS[Math.min(LEVELS.length - 1, Math.max(0, ease))] : g.quality
 
@@ -136,9 +146,8 @@ export function drawingOf(g: Graphics, ease: number, samples: readonly number[])
   const asked = ASKS[levelOf(g, ease)]
   const steady = g.quality === 'auto' ? ASKS.high : asked
   const wanted = g.edges === 'auto' ? steady.samples : g.edges === 'off' ? 0 : Number(g.edges)
-  const near = [...samples].sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted))
   return {
-    samples: wanted > 0 ? (near[0] ?? 0) : 0,
+    samples: wanted > 0 ? nearest(wanted, samples) : 0,
     shadow: g.shadows === 'auto' ? asked.shadow : SHADOW[g.shadows],
     mirror: g.reflections === 'auto' ? asked.mirror : MIRROR[g.reflections],
     air: g.air === 'auto' ? asked.air : g.air === 'on',
