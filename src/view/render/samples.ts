@@ -10,3 +10,5 @@ export function samplesOf(renderer: WebGLRenderer): number {
   const gl = renderer.getContext() as WebGL2RenderingContext
   return pickSamples(sampleCounts(gl, gl.RGBA16F), sampleCounts(gl, gl.DEPTH_COMPONENT24))
 }
+
+export const enlargedFor = (samples: number): number => (samples >= 4 ? 1 : samples >= 2 ? 1.25 : 1.5)

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Frustum, Matrix4, PerspectiveCamera, Vector3, Vector4 } from 'three'
+import { BufferAttribute, BufferGeometry, Frustum, Matrix4, Mesh, PerspectiveCamera, Vector3, Vector4 } from 'three'
+import type { Material, Scene, WebGLRenderer } from 'three'
+import { drawAllInView } from '../src/view/world/in-view.ts'
 import { inView, rangesFor, spansOf, SWAY } from '../src/view/world/spans.ts'
 
 const dice = (seed: number): (() => number) => {
@@ -88,4 +90,59 @@ test('ground that sinks in its shader is still found below its place', () => {
 test('a leaf that sways in its shader stays inside its box', () => {
   const { boxes } = spansOf(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 1]), [0, 1, 2])
   for (const a of [0, 2]) assert.ok(boxes[a] < -SWAY && boxes[a + 3] > 1 + SWAY)
+})
+
+test('a browser that cannot draw several parts in one go draws the same ones one by one', () => {
+  const { pos, index } = town(80, 300)
+  const scene = new Mesh(new BufferGeometry())
+  scene.geometry.setAttribute('position', new BufferAttribute(pos, 3))
+  scene.geometry.setIndex(new BufferAttribute(index, 1))
+  const camera = new PerspectiveCamera(60, 16 / 9, 0.05, 3000)
+  camera.position.set(0, 1.7, 0)
+  camera.updateMatrixWorld()
+  drawAllInView(scene)
+  const drawn = (several: boolean): { parts: string[]; calls: number } => {
+    const parts: string[] = []
+    let calls = 0
+    const gl = {
+      TRIANGLES: 4,
+      UNSIGNED_INT: 5125,
+      UNSIGNED_SHORT: 5123,
+      drawElements(_mode: number, count: number, type: number, offset: number) {
+        calls++
+        parts.push(`${offset} ${count} ${type}`)
+      },
+      getExtension: (name: string) =>
+        several && name === 'WEBGL_multi_draw'
+          ? {
+              multiDrawElementsWEBGL(
+                ...[, counts, countsFrom, type, offsets, offsetsFrom, size]: [
+                  number,
+                  Int32Array,
+                  number,
+                  number,
+                  Int32Array,
+                  number,
+                  number,
+                ]
+              ) {
+                calls++
+                for (let i = 0; i < size; i++)
+                  parts.push(`${offsets[offsetsFrom + i]} ${counts[countsFrom + i]} ${type}`)
+              },
+            }
+          : null,
+    }
+    const renderer = { getContext: () => gl, info: { update: () => undefined } } as unknown as WebGLRenderer
+    const rest = [new BufferGeometry(), undefined as unknown as Material, undefined as never] as const
+    scene.onBeforeRender(renderer, undefined as unknown as Scene, camera, ...rest)
+    parts.push(`first ${scene.geometry.drawRange.start} ${scene.geometry.drawRange.count}`)
+    scene.onAfterRender(renderer, undefined as unknown as Scene, camera, ...rest)
+    return { parts, calls }
+  }
+  const together = drawn(true)
+  const single = drawn(false)
+  assert.equal(together.calls, 1)
+  assert.ok(single.calls > 5)
+  assert.deepEqual(single.parts, together.parts)
 })

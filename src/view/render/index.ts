@@ -42,7 +42,7 @@ import { makeTide } from './pulse.ts'
 import { makeSkyProbe } from './sky.ts'
 import { makeSplitter } from './split.ts'
 import { makeWarmth } from './warm.ts'
-import { samplesOf } from './samples.ts'
+import { enlargedFor, samplesOf } from './samples.ts'
 import { cleanLook, cleanStep, finite, letterbox, neutralLook, shakeOffset, targetExtent, unit } from './tune.ts'
 
 interface Switches extends AirSwitches {
@@ -106,7 +106,7 @@ export const createStage: CreateStage = (canvas) => {
   const name = rendererName(gl)
   takeFirstCorner(gl)
   const samples = samplesOf(renderer)
-  const oversample = samples >= 4 ? 1 : samples >= 2 ? 1.25 : 1.5
+  const oversample = enlargedFor(samples)
   const separate = samples > 0 && !renderer.extensions.has('WEBGL_multisampled_render_to_texture')
 
   const scene = new Scene()
