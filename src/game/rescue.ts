@@ -4,6 +4,18 @@ const TOO_SOON_MS = 60000
 export const GAVE_UP =
   'The graphics card dropped the picture twice in a row. Close other tabs with games or videos, then reload the page.'
 
+const TOO_OLD =
+  'This browser is too old for Stillfall. It takes Chrome 97, Firefox 113, Safari 16.4 or a newer version of one of them.'
+const NO_GRAPHICS =
+  'Stillfall needs 3D graphics, and this browser has none to give (WebGL 2). Turn on graphics acceleration in its settings, or try another browser.'
+
+export function whyNoStart(e: unknown, page: object = globalThis): string {
+  if (!('DecompressionStream' in page)) return TOO_OLD
+  const said = e instanceof Error ? e.message : String(e)
+  if (/webgl/i.test(said)) return NO_GRAPHICS
+  return `Stillfall could not start (${said}). Reload the page to try again.`
+}
+
 interface Ways {
   now: () => number
   after: (ms: number, run: () => void) => void

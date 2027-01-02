@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createRescue, GAVE_UP } from '../src/game/rescue.ts'
+import { createRescue, GAVE_UP, whyNoStart } from '../src/game/rescue.ts'
 
 interface Desk {
   rescue: ReturnType<typeof createRescue>
@@ -61,4 +61,12 @@ test('a card that fails again right after is not asked for ever, but one that he
   odd.rescue.lost()
   odd.rescue.restored()
   assert.deepEqual(odd.log, ['reload'])
+})
+
+test('a start that fails says what the player can do about it', () => {
+  const today = { DecompressionStream: true }
+  assert.match(whyNoStart(ReferenceError('DecompressionStream is not defined'), {}), /too old/)
+  assert.match(whyNoStart(Error('Error creating WebGL context.'), today), /graphics acceleration/)
+  assert.match(whyNoStart(Error('world/scene.bin answered 503'), today), /scene\.bin answered 503.*Reload/)
+  assert.match(whyNoStart('no reason', today), /no reason/)
 })

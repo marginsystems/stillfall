@@ -31,7 +31,7 @@ export function painted(host: HTMLElement, line: HTMLElement, seen = false): Lin
   }
 }
 
-export function createWords(host: HTMLElement, texts: readonly string[]): (next: string) => void {
+export function createWords(host: HTMLElement, texts: readonly string[]): (next: string, last?: boolean) => void {
   const first = host.textContent ?? ''
   const lines = new Map<string, Line>()
   const add = (text: string, seen = false): Line => {
@@ -41,9 +41,12 @@ export function createWords(host: HTMLElement, texts: readonly string[]): (next:
   }
   host.replaceChildren()
   let now = first
+  let over = false
   add(first, true)
   for (const text of texts) if (!lines.has(text)) add(text)
-  return (next) => {
+  return (next, last = false) => {
+    if (over) return
+    over = last
     if (next === now) return
     lines.get(now)?.leave()
     now = next

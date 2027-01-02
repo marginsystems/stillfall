@@ -15,7 +15,7 @@ import { createOnline, dialSocket } from './game/online.ts'
 import { createPace } from './game/pace.ts'
 import { levelNow, progress as career } from './game/progress.ts'
 import { createVisit, sendVisit } from './game/report.ts'
-import { rescue } from './game/rescue.ts'
+import { rescue, whyNoStart } from './game/rescue.ts'
 import { loadSettings, saveSettings } from './game/settings.ts'
 import { createTrim, reined } from './game/trim.ts'
 import { createClock } from './loop.ts'
@@ -852,6 +852,6 @@ start.catch((e: unknown) => {
   dial.fail()
   early?.close(true)
   tips?.close()
-  say(`Stillfall could not start (${e instanceof Error ? e.message : String(e)}). Reload the page to try again.`)
+  say(whyNoStart(e), true)
   document.body.dataset.error = '1'
 })
