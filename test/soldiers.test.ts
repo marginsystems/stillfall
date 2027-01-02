@@ -11,7 +11,7 @@ import { DIRS, makeGaits, pickOctant, ringWeights } from '../src/view/soldiers/g
 import { gunSpec, makeHands } from '../src/view/soldiers/hold.ts'
 import { advance, measureFlow, measureSlide, stand, walk } from '../src/view/soldiers/measure.ts'
 import { clipOf, makePose, parseMotion, sample } from '../src/view/soldiers/motion.ts'
-import { chooseDeath, DEATHS } from '../src/view/soldiers/react.ts'
+import { BLAST_TURN, chooseDeath, DEATHS } from '../src/view/soldiers/react.ts'
 import type { DeathName } from '../src/view/soldiers/react.ts'
 import { restsNow } from '../src/view/soldiers/remains.ts'
 import { roomAlong, slopeAt } from '../src/view/soldiers/lie.ts'
@@ -162,6 +162,22 @@ test('there is room to fall along stairs but not over an edge or through a wall'
   const wall = (from: Vector3, length: number): number => Math.min(length, 0.8 - from.z)
   assert.ok(Math.abs(roomAlong(() => 2, wall, at, [0, 1], 1.9) - 0.8) < 1e-6)
   assert.ok(Math.abs(roomAlong(steps, wall, at, [0, 1], 1.9) - 0.8) < 1e-6)
+})
+
+test('a blast never turns a body by more than its cap, also beside a wall', () => {
+  for (const lib of libs)
+    for (const wide of [0.75, 0.6, 0.5, 0.4])
+      for (const [x, z] of [
+        [0, 1],
+        [0, -1],
+        [1, 0],
+        [-1, 0],
+      ]) {
+        const a = soldier(lib, stand(1))
+        kill(a, 'chest', [x, 0, z], 5, undefined, (_at, dx, dz, max) => (dx * x + dz * z > wide ? 0.3 : max))
+        assert.ok(a.death)
+        if (a.death.name.startsWith('die_blast')) assert.ok(Math.abs(a.death.turn) <= BLAST_TURN, `${a.death.turn}`)
+      }
 })
 
 test('the blend ring and the choice of lower body direction', () => {

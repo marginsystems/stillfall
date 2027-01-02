@@ -36,6 +36,7 @@ import type { Poise, Stance } from './poise.ts'
 import {
   addFlinches,
   applyReaction,
+  BLAST_TURN,
   chooseDeath,
   deathTurn,
   flinch,
@@ -513,7 +514,9 @@ export function kill(
       const options: DeathName[] = [name, 'die_head', 'die_front', 'die_front2', 'die_left', 'die_right', 'die_back']
       search: for (const o of options) {
         const e = fresh(entries(a, o, from, start), recent, chance)
-        for (const by of [0, 0.6, -0.6, 1.1, -1.1]) {
+        const most = isBlast(o) ? BLAST_TURN : Math.PI
+        for (const way of [0, 0.6, -0.6, 1.1, -1.1]) {
+          const by = clamp(way, -most, most)
           const k = Math.min(1, free(e, by) / extent(a, e))
           if (k > best + 0.15) {
             best = k

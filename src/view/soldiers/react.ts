@@ -76,8 +76,10 @@ export function chooseDeath(f: Fate): DeathName {
   return f.from > 0 ? 'die_left' : 'die_right'
 }
 
+export const BLAST_TURN = 0.9
+
 export function deathTurn(name: DeathName, fall: number, travel: number, heading: number): number {
-  if (name.startsWith('die_blast')) return clamp(wrap(travel - fall), -0.9, 0.9)
+  if (name.startsWith('die_blast')) return clamp(wrap(travel - fall), -BLAST_TURN, BLAST_TURN)
   if (name === 'die_run') return wrap(heading)
   return clamp(wrap(travel - fall), -0.4, 0.4) * (name === 'die_front2' ? 0 : 0.8)
 }
