@@ -1,5 +1,4 @@
 import { createMirror } from '../net/mirror.ts'
-import { readSnapshot } from '../net/scene.ts'
 import { stillness } from '../sim/arena.ts'
 import { idle } from '../sim/player.ts'
 import type { Actor, SimEvent, World } from '../sim/types.ts'
@@ -10,9 +9,6 @@ import type { Tape } from './reel.ts'
 import { TIMES } from './script.ts'
 
 const BEHIND = 6
-const SAME = 3
-
-type Death = Extract<SimEvent, { type: 'death' }>
 
 export interface Projector {
   readonly world: World
@@ -31,26 +27,8 @@ export function createProjector(ground: Ground, { shots, roster }: Tape, from: n
     () => undefined,
   )
   const { world } = mirror
-  const deaths = new Map<number, { tick: number; death: Death }>()
   mirror.who(roster)
   const at = (): number => world.beat ?? now
-
-  function feed(bytes: Uint8Array): void {
-    for (const { tick, event } of readSnapshot(bytes)?.scene.news ?? [])
-      if (event.type === 'death') deaths.set(event.id, { tick, death: event })
-    mirror.take(bytes)
-  }
-
-  function play(): SimEvent[] {
-    const stood = world.actors.filter((a) => a.alive)
-    const events = mirror.step(idle())
-    const unseen = stood.flatMap((a): Death[] => {
-      const last = deaths.get(a.side)
-      if (a.alive || !last || Math.abs(last.tick - at()) > SAME) return []
-      return events.some((e) => e.type === 'death' && e.id === a.id) ? [] : [{ ...last.death, id: a.id }]
-    })
-    return [...unseen, ...events]
-  }
 
   function rest(): void {
     world.scale = Math.max(world.scale, TIMES.fall)
@@ -59,8 +37,8 @@ export function createProjector(ground: Ground, { shots, roster }: Tape, from: n
 
   function step(): SimEvent[] {
     now++
-    for (; next < shots.length && shots[next].tick <= now; next++) feed(shots[next].bytes)
-    const events = play()
+    for (; next < shots.length && shots[next].tick <= now; next++) mirror.take(shots[next].bytes)
+    const events = mirror.step(idle())
     world.player.deadFor = 0
     if (world.over) rest()
     return events
