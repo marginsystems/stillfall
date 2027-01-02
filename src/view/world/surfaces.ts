@@ -5,6 +5,7 @@ import { stack } from './load.ts'
 import type { Loader } from './load.ts'
 import { PROBE_GLSL } from './probes.ts'
 import { APPLY, FRAME, NORMAL_W, patch } from './shade.ts'
+import { SWAY } from './spans.ts'
 
 interface SurfaceSet {
   uniforms: Record<string, IUniform>
@@ -172,8 +173,8 @@ float grime=vTint.a;
 float up=wPos.y-vInfo.z;
 float wall=1.-smoothstep(.5,.8,abs(gN.y));
 float damp=(1.-smoothstep(.0,1.1+macro*.8,up+(fine-.5)*.6))*wall*grime;
-float streak=wFbm(vec2((wPos.x+wPos.z)*2.3,wPos.y*.25));
 float outside=1.-vInfo.y;
+float streak=outside*wall*grime>0.?wFbm(vec2((wPos.x+wPos.z)*2.3,wPos.y*.25)):0.;
 alb=mix(alb,alb*vec3(.55,.47,.4),damp*.75);
 alb*=mix(1.,.72+.4*streak,wall*grime*outside*.8);
 if(outside*wall*grime>.01){
@@ -368,7 +369,7 @@ export function leafMaterial(shared: Record<string, IUniform>, map: Texture): Me
   const m = new MeshStandardMaterial({ map, roughness: 0.9, alphaTest: 0.4, side: DoubleSide, alphaToCoverage: true })
   patch(m, shared, {
     key: 'leaf',
-    move: 'float sway=aTint.a*(1.-(uv.y-floor(aInfo.x/2.)*.5)*2.);transformed.xz+=vec2(sin(wTime*1.7+position.x*.7),cos(wTime*1.3+position.z*.6))*.04*sway;',
+    move: `float sway=aTint.a*(1.-(uv.y-floor(aInfo.x/2.)*.5)*2.);transformed.xz+=vec2(sin(wTime*1.7+position.x*.7),cos(wTime*1.3+position.z*.6))*${SWAY}*sway;`,
     vhead: STATIC_VHEAD + '\nuniform float wTime;',
     vert: STATIC_VERT,
     fhead: STATIC_FHEAD,

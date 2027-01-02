@@ -207,6 +207,7 @@ export function terrainMesh(shared: Record<string, IUniform>, maps: Record<strin
   const mesh = new Mesh(fieldGeometry(f), terrainMaterial(shared, maps))
   mesh.frustumCulled = false
   mesh.name = 'terrain'
+  mesh.userData.sink = Math.max(SINK.far, SINK.near)
   return mesh
 }
 

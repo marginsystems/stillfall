@@ -61,7 +61,7 @@ The sky is `cedar_bridge_sunset_1`, prepared by `tools/world/sky.py`: mirrored a
 
 `sky.webp` covers -3 to 90 degrees of elevation in a logarithmic code (`light = 0.01 * 2 ^ (9 * code)`), because sRGB steps showed as patches in the dark cloud. `sky.hdr` has no sun disc and feeds `scene.environment`.
 
-The sun is a `DirectionalLight` with a 4096 shadow map over 80 x 80 m, centred 24 m ahead of the camera and snapped to texels. It reaches about 64 m ahead across the sun and much further along it. `sun.shadow.bias` is -0.00012, a depth-only offset in the shadow map's depth units. `sun.shadow.normalBias` is 0.025 m (2.5 cm), pushing the lookup along the surface normal. The normal bias sets the shadow offset; an earlier 12.8 cm value detached the shadows of small overhangs. `sun.shadow.map` and `sun.shadow.matrix` are the standard three.js ones. `toggle('shadows')` changes `shadow.intensity` so the map stays allocated.
+The sun is a `DirectionalLight` with a 4096 shadow map over 80 x 80 m, centred 24 m ahead of the camera and snapped to texels. It reaches about 64 m ahead across the sun and much further along it. `sun.shadow.bias` is -0.00012, a depth-only offset in the shadow map's depth units. `sun.shadow.normalBias` is 0.025 m (2.5 cm), pushing the lookup along the surface normal. The normal bias sets the shadow offset; an earlier 12.8 cm value detached the shadows of small overhangs. `sun.shadow.matrix` is the standard three.js one. `sun.shadow.map` is made in `sun-map.ts` so that its depth is a texture the graphics card can compare with by itself, at no extra memory. three.js softens the sun's edge with 16 single looks at the map and blends them. Their weights fall into pairs, so four blended looks give the same shade (`test/sun-map.test.ts`). In a fight at 1280 x 720 that took 2.7 ms of 28.7 from a picture on an M2. The air still reads the packed depth in the colour of the map. `toggle('shadows')` changes `shadow.intensity` so the map stays allocated.
 
 ## Bake
 
@@ -110,13 +110,15 @@ Each probe stores the six hemispheres as they were baked, an ambient cube of six
 
 ## Rendering
 
-All architecture shares one material per lighting mode through texture arrays, and props are merged per building. Interiors beyond 50 m are hidden, small and glass props beyond 22 m, and interiors beyond 15 m stop casting shadows. Distant rocks are split into eight sectors so that most are culled. Distant terrain, scenery and the core use an unshadowed analytic light.
+All architecture shares one material per lighting mode through texture arrays, and props are merged per building. Interiors beyond 50 m are hidden, small and glass props beyond 22 m, and interiors beyond 15 m stop casting shadows. Distant rocks are split into eight sectors so that most are culled. The merged meshes are far larger than a view, so `in-view.ts` draws only their parts in view, in the main picture, the reflection and the shadow map alike. `spans.ts` cuts each index buffer, in its own order, into runs of 128 to 1,024 triangles with a box around each. Before a mesh is drawn, the boxes are held against the camera of that pass, sixteen at a time first, and the runs that reach into it go out in one `WEBGL_multi_draw` call, or one draw per run where the browser lacks it. The order of the triangles stays, so the picture is the same to the last bit. In the street 1.5 million triangles in the main picture become 0.3 million. Meshes whose corners move on the processor carry `userData.changes` and are left out, ground that sinks in its shader says how far in `userData.sink`, and every box is wider than leaves sway (`SWAY`). Distant terrain, scenery and the core use an unshadowed analytic light.
 
 Puddles share one planar reflection at y = 0, full resolution, half float, 4x MSAA, with an oblique near plane. The pass is skipped when no puddle within 90 m is in view. Rain ripples follow `frame.time`. The ground, decals, foliage and everything floating above the core sit on `UNMIRRORED_LAYER`. Distant scenery gets its own distance haze inside the reflection (`wInMirror`), because the stage's fog does not reach that pass.
 
 The puddle channel of the ground mask is blurred at load. Shores follow that field plus one slow wave and are antialiased with `fwidth`. Surface blends use a blurred mip of the albedo, never single texels. Asphalt has reduced relief and albedo contrast, a roughness floor that rises with distance and compressed direct specular, which removes sparkle.
 
 The broken rings above the core are cut from the `far` and `glow` index buffers at load (`core.ts`). The broken reference clock stands there instead (`regulator-core.ts`).
+
+What a surface does not need is not worked out. `lights.ts` changes the lamp code of three.js for every material of the town, the soldiers and the weapons: the four lamps of the effects are left out while none of them burns, which one sum over their colours tells for the whole picture, and the sun's shadow map is read only where a surface faces the sun. The ground and the walls skip noise whose weight is zero: puddle shores away from puddles, ripples on dry ground, lane marks beside the lane, rain streaks indoors. On an M2 that took 1.5 ms of 22.8 from a picture of the street at 1280 x 720 and 2.4 ms of 28.3 in a fight, with the same picture.
 
 `prepare` must run before the main pass. If a render target is bound, the reflection takes its size.
 
@@ -216,6 +218,7 @@ The street used one 2048 px asphalt scan and one soil scan, 3 m per tile. At eye
 
 ## Traps
 
+- A run of triangles has to start at an even one. Offsets into an index buffer of 16 bit numbers must be a multiple of 4 bytes on Metal, or the browser copies the buffer for every new offset.
 - `asset()` returns a relative path. The world loader resolves it against the site root when the page is under `lab/`.
 - `steel_frame_shelves_01` ships at ten times its size.
 - Fetch the outputs in the same run as the bake when building on a remote machine.

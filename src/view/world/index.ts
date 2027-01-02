@@ -22,6 +22,7 @@ import { createDress, liftPlates } from './dress.ts'
 import { sweep } from './dress-stone.ts'
 import { createGround, groundMaps, nearGround } from './ground.ts'
 import { createHorizon, loadStorm } from './horizon.ts'
+import { drawAllInView } from './in-view.ts'
 import { createLoader } from './load.ts'
 import { createMirror } from './mirror.ts'
 import { createPanes } from './panes.ts'
@@ -162,7 +163,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
   const props = await loadProps(load, renderer, library, info.props, shared, aniso)
 
   const sky = createSky(renderer, scene, skyInfo, photo, env, shared)
-  holder.ready = () => sky.sun.shadow.map !== null
+  holder.ready = () => sky.shaded()
 
   const root = new Group()
   root.name = 'world'
@@ -241,6 +242,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
   root.add(ground, horizon.group, panes.mesh)
   scene.add(root)
   root.updateMatrixWorld(true)
+  drawAllInView(root)
 
   const lit = new WeakSet<Material>()
   const dynamic = (m: MeshStandardMaterial): void => {
@@ -321,7 +323,14 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
       }
       clocks.update(frame.real, frame.slow)
       dress.update(eye.z, reach)
-      mirror.render(r, scene, frame.camera)
+      scene.updateMatrixWorld()
+      const auto = scene.matrixWorldAutoUpdate
+      scene.matrixWorldAutoUpdate = false
+      try {
+        mirror.render(r, scene, frame.camera)
+      } finally {
+        scene.matrixWorldAutoUpdate = auto
+      }
     },
     toggle(layer, on) {
       if (layer === 'baked') switches.x = on ? 1 : 0

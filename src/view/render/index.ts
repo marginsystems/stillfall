@@ -341,8 +341,14 @@ export const createStage: CreateStage = (canvas) => {
 
     renderer.autoClear = true
     renderer.setRenderTarget(target)
-    if (world && on.split) splitter.early(cam)
-    else splitter.whole(cam)
+    const moves = scene.matrixWorldAutoUpdate
+    scene.matrixWorldAutoUpdate = moves && !world
+    try {
+      if (world && on.split) splitter.early(cam)
+      else splitter.whole(cam)
+    } finally {
+      scene.matrixWorldAutoUpdate = moves
+    }
     mark('opaque')
     renderer.autoClear = false
     const release = hold()
