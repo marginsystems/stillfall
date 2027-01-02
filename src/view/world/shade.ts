@@ -2,6 +2,7 @@ import { Material } from 'three'
 import type { IUniform, WebGLProgramParametersWithUniforms } from 'three'
 import { LIGHTS } from './lights.ts'
 import { PROBE_GLSL } from './probes.ts'
+import { SHADOWS } from './sun-map.ts'
 
 interface Patch {
   key: string
@@ -89,6 +90,7 @@ export function patch(m: Material, shared: Record<string, IUniform>, p: Patch): 
     let f = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 wPos;\n${PROBE_GLSL}\n${COMMON}\n${p.fhead ?? ''}`)
       .replace('#include <lights_fragment_begin>', LIGHTS)
+      .replace('#include <shadowmap_pars_fragment>', SHADOWS)
     for (const [a, b] of p.swap ?? []) {
       if (!f.includes(a)) throw Error(`shader hook ${a} missing`)
       f = f.replace(a, b)
