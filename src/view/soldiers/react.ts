@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from 'three'
 import type { Part } from '../../sim/kinds.ts'
+import { WEAPONS } from '../../sim/weapons.ts'
 import { clamp, smooth, spring, wobble, wrap } from './ease.ts'
 import type { Spring } from './ease.ts'
 import { addPose, clipOf, makePose, sample } from './motion.ts'
@@ -21,7 +22,25 @@ export const DEATHS = [
   'die_blast',
 ] as const
 
-export type DeathName = (typeof DEATHS)[number]
+export const SPECIAL = {
+  die_blast_back: 'die_blast',
+  die_blast_left: 'die_blast',
+  die_blast_right: 'die_blast',
+  die_gut: 'die_front2',
+  die_stab: 'die_back',
+  die_leg_left: 'die_left',
+  die_leg_right: 'die_right',
+  die_crouch_back: 'die_crouch',
+} as const satisfies Record<string, (typeof DEATHS)[number]>
+
+export type DeathName = (typeof DEATHS)[number] | keyof typeof SPECIAL
+
+const isSpecial = (name: DeathName): name is keyof typeof SPECIAL => name in SPECIAL
+
+export const known = (m: Motion, name: DeathName): DeathName =>
+  isSpecial(name) && !m.clips.has(name) ? SPECIAL[name] : name
+
+const KNIFE = WEAPONS.knife.force
 
 interface Fate {
   part: Part
@@ -33,25 +52,32 @@ interface Fate {
 }
 
 export function chooseDeath(f: Fate): DeathName {
-  if (f.force >= 4.8) return 'die_blast'
-  if (f.crouch > 0.5) return 'die_crouch'
-  if (f.running) return 'die_run'
   const a = Math.abs(f.from)
+  if (f.force >= 4.8) {
+    if (a > Math.PI * 0.75) return 'die_blast_back'
+    if (a > Math.PI * 0.3) return f.from > 0 ? 'die_blast_left' : 'die_blast_right'
+    return 'die_blast'
+  }
+  if (f.crouch > 0.5) return a < Math.PI * 0.35 ? 'die_crouch_back' : 'die_crouch'
+  if (f.running) return 'die_run'
   const front = a < Math.PI * 0.3
   const back = a > Math.PI * 0.7
   if (f.force >= 4 && front) return f.chance < 0.65 ? 'die_blast' : 'die_front'
+  if (back && f.force === KNIFE) return 'die_stab'
+  if (front && f.force > 2.8 && f.force < 4) return 'die_gut'
+  if (f.part === 'leg') return f.chance < 0.5 ? 'die_leg_left' : 'die_leg_right'
   if (f.part === 'head') {
     if (front) return 'die_head'
     if (back) return 'die_head_back'
   }
-  const knees = f.force > 2.8 && f.force < 4 ? 0.8 : f.force < 2 ? 0.7 : 0.55
+  const knees = f.force < 2 ? 0.7 : 0.55
   if (front) return f.chance < knees ? 'die_front2' : 'die_front'
   if (back) return 'die_back'
   return f.from > 0 ? 'die_left' : 'die_right'
 }
 
 export function deathTurn(name: DeathName, fall: number, travel: number, heading: number): number {
-  if (name === 'die_blast') return wrap(travel - fall)
+  if (name.startsWith('die_blast')) return clamp(wrap(travel - fall), -0.9, 0.9)
   if (name === 'die_run') return wrap(heading)
   return clamp(wrap(travel - fall), -0.4, 0.4) * (name === 'die_front2' ? 0 : 0.8)
 }

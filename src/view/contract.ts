@@ -90,6 +90,7 @@ export interface Bore {
 export interface Soldiers {
   readonly textures: readonly Texture[]
   readonly parade?: Parade
+  readonly landed?: readonly Vec3[]
   bore?(id: number, part: Part, dir: Vec3, toward?: Vec3): Bore | null
   bored?(id: number, at: Vector3, dir: Vector3): boolean
   update(poses: readonly SoldierPose[], frame: Frame): void

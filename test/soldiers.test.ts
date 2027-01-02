@@ -14,6 +14,7 @@ import { clipOf, makePose, parseMotion, sample } from '../src/view/soldiers/moti
 import { chooseDeath, DEATHS } from '../src/view/soldiers/react.ts'
 import type { DeathName } from '../src/view/soldiers/react.ts'
 import { restsNow } from '../src/view/soldiers/remains.ts'
+import { roomAlong, slopeAt } from '../src/view/soldiers/lie.ts'
 import { refine } from '../src/view/soldiers/refine.ts'
 import { B, BONES, COUNT } from '../src/view/soldiers/skeleton.ts'
 import { thin } from '../src/view/soldiers/thin.ts'
@@ -116,9 +117,51 @@ test('deaths follow the direction, body part and force of the hit', () => {
   assert.equal(chooseDeath({ ...f, from: 1.6 }), 'die_left')
   assert.equal(chooseDeath({ ...f, from: -1.6 }), 'die_right')
   assert.equal(chooseDeath({ ...f, part: 'head' }), 'die_head')
-  assert.equal(chooseDeath({ ...f, crouch: 1 }), 'die_crouch')
+  assert.equal(chooseDeath({ ...f, crouch: 1 }), 'die_crouch_back')
   assert.equal(chooseDeath({ ...f, running: true }), 'die_run')
   assert.equal(chooseDeath({ ...f, force: 5, crouch: 1 }), 'die_blast')
+  assert.equal(chooseDeath({ ...f, force: 5, from: 3 }), 'die_blast_back')
+  assert.equal(chooseDeath({ ...f, force: 5, from: 1.6 }), 'die_blast_left')
+  assert.equal(chooseDeath({ ...f, force: 3 }), 'die_gut')
+  assert.equal(chooseDeath({ ...f, force: 1.7, from: 3 }), 'die_stab')
+  assert.equal(chooseDeath({ ...f, part: 'leg', chance: 0.1 }), 'die_leg_left')
+  assert.equal(chooseDeath({ ...f, crouch: 1, from: 3 }), 'die_crouch')
+})
+
+test('a body on stairs lies along them and a flat place costs nothing', () => {
+  const level = slopeAt(() => 0, new Vector3())
+  assert.equal(level, null)
+  const stairs = (_x: number, z: number): number => Math.floor(z / 0.3) * 0.17
+  const tops: number[] = []
+  for (const ground of [undefined, stairs]) {
+    const p = stand(3)
+    const a = soldier(libs[0], p)
+    kill(a, 'chest', [0, 0, 1], 2, undefined, undefined, false, ground)
+    p.alive = false
+    run(a, p, 6)
+    const height = (b: number): number => {
+      const at = a.rig.wp[b].clone().applyMatrix4(a.world)
+      return at.y - (ground ? stairs(at.x, at.z) : 0)
+    }
+    tops.push(Math.max(...[B.head, B.hips, B.chest, B.lFoot, B.rFoot].map(height)))
+    assert.ok(Math.min(...[B.head, B.hips, B.chest].map(height)) > -0.08)
+    assert.ok(a.dropped?.still)
+  }
+  assert.ok(tops[1] < tops[0] + 0.25, tops.join(' '))
+})
+
+test('there is room to fall along stairs but not over an edge or through a wall', () => {
+  const at = new Vector3(0, 2, 0)
+  const clear = (_from: Vector3, length: number): number => length
+  const steps = (_x: number, z: number): number => 2 + Math.floor(z / 0.3 + 0.01) * 0.2
+  const solid = (from: Vector3, length: number): number =>
+    from.y + 0.5 < steps(0, from.z + length) ? length / 2 : length
+  for (const way of [1, -1]) assert.equal(roomAlong(steps, solid, at, [0, way], 1.9), 1.9)
+  const edge = (_x: number, z: number): number => (z > 1 ? 0 : 2)
+  assert.ok(Math.abs(roomAlong(edge, clear, at, [0, 1], 1.9) - 1.2) < 1e-6)
+  const wall = (from: Vector3, length: number): number => Math.min(length, 0.8 - from.z)
+  assert.ok(Math.abs(roomAlong(() => 2, wall, at, [0, 1], 1.9) - 0.8) < 1e-6)
+  assert.ok(Math.abs(roomAlong(steps, wall, at, [0, 1], 1.9) - 0.8) < 1e-6)
 })
 
 test('the blend ring and the choice of lower body direction', () => {
@@ -322,6 +365,18 @@ for (const lib of libs) {
       assert.ok(y > 0.03 && y < 0.45, `${name} hips at ${y}`)
       assert.ok(a.dropped, name)
       assert.ok(a.dropped.pos.y < 0.15, `${name} gun at ${a.dropped.pos.y}`)
+    }
+  })
+
+  test(`${tag} no arm of a fallen body stays in the ground`, () => {
+    for (const name of m.clips.keys()) {
+      if (!name.startsWith('die_') || name.includes('@')) continue
+      const p = stand(4)
+      const a = soldier(lib, p)
+      kill(a, 'chest', [0, 0, 1], 1, name as DeathName)
+      p.alive = false
+      run(a, p, 4)
+      for (const b of [B.lFore, B.rFore, B.lHand, B.rHand]) assert.ok(a.rig.wp[b].y > -0.03, `${name} ${BONES[b]}`)
     }
   })
 

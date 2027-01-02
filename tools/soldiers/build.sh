@@ -32,14 +32,16 @@ motion() {
   for c in turn-left-90 turn-right-90 rifle-reload; do get $M2M/$c.glb "$CACHE/m2m/$c.glb"; done
   node $T/inflate.ts "$CACHE/open/m2m" "$CACHE"/m2m/*.glb
   $PY $T/set_b.py "$CACHE/open" "$CACHE/src" "$CACHE/base-b.bin"
-  $PY $T/extra.py "$CACHE/base-b.bin" "$CACHE/open/kimodo" $OUT/motion.bin
+  $PY $T/extra.py "$CACHE/base-b.bin" "$CACHE/open/kimodo" "$CACHE/more-b.bin"
+  $PY $T/falls.py "$CACHE/more-b.bin" "$CACHE/open/kimodo" $OUT/motion.bin
 }
 
 private() {
   $PY $T/read_fbx.py "$CACHE/fbx" "$CACHE/raw"
   mkdir -p private/soldiers
   $PY $T/set_a.py "$CACHE/raw" "$CACHE/base-a.bin"
-  $PY $T/extra.py "$CACHE/base-a.bin" "$CACHE/open/kimodo" private/soldiers/motion.bin "$CACHE/raw"
+  $PY $T/extra.py "$CACHE/base-a.bin" "$CACHE/open/kimodo" "$CACHE/more-a.bin" "$CACHE/raw"
+  $PY $T/falls.py "$CACHE/more-a.bin" "$CACHE/open/kimodo" private/soldiers/motion.bin
 }
 
 [ $# -gt 0 ] || set -- bodies guns
