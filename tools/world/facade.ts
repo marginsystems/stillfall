@@ -433,7 +433,10 @@ class Front {
       const lo: V = [x - wide / 2, y0, 0]
       const hi: V = [x + wide / 2, y1, d]
       if (this.skipped(face, x, 0.3) || this.taken([lo[0], y0 + 0.2, -0.05], [hi[0], y1 - 0.2, 0.25])) return
-      this.solid(look, [lo[0] - (ext < 0 ? d : 0), y0, 0], [hi[0] + (ext > 0 ? d : 0), y1, d], ['nz', 'ny'], 0.35)
+      const from: V = [lo[0] - (ext < 0 ? d : 0), y0, 0]
+      const to: V = [hi[0] + (ext > 0 ? d : 0), y1, d]
+      this.solid(look, from, to, ['nz', 'ny'], 0.35)
+      this.site.ledge(from, to, look.surface, 'shoot')
       if (y0 < 0.1)
         this.thin(
           L.trimDark,
@@ -461,7 +464,7 @@ class Front {
 
   band(face: Face, length: number, holes: Hole[], y: number, tall: number, d: number, look: Look): void {
     const ext = face === 'n' || face === 's' ? d : 0
-    const deep = d >= 0.3
+    const only = d >= 0.3 ? undefined : 'shoot'
     for (const [p, q] of this.runs(face, -ext, length + ext))
       for (const [a, c] of spans(length, holes, y - 0.1, y + tall + 0.1, p, q, 0.25)) {
         if (c - a < 0.4) continue
@@ -472,13 +475,13 @@ class Front {
             const v = a + ((c - a) * (i + 1)) / n
             if (!this.taken([u, y, -0.05], [v, y + tall, 0.2], false)) {
               this.thin(look, [u, y, 0], [v, y + tall, d], ['nz', 'nx', 'px'])
-              if (deep) this.site.ledge([u, y, 0], [v, y + tall, d], look.surface)
+              this.site.ledge([u, y, 0], [v, y + tall, d], look.surface, only)
             }
           }
           continue
         }
         this.solid(look, [a, y, 0], [c, y + tall, d], ['nz'], 0.3)
-        if (deep) this.site.ledge([a, y, 0], [c, y + tall, d], look.surface)
+        this.site.ledge([a, y, 0], [c, y + tall, d], look.surface, only)
       }
   }
 
