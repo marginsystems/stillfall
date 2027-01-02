@@ -98,6 +98,7 @@ export function createSteam(layer: Object3D, world: WorldView): Steam {
   mesh.name = 'steam'
   mesh.frustumCulled = false
   mesh.renderOrder = 4
+  mesh.visible = false
   layer.add(mesh)
   const valves = new Map<number, Valve>()
   let used = 0
@@ -169,9 +170,11 @@ export function createSteam(layer: Object3D, world: WorldView): Steam {
       valves.clear()
       used = 0
       g.instanceCount = 0
+      mesh.visible = false
     },
     end() {
       g.instanceCount = used
+      mesh.visible = used > 0
       if (used) for (const b of [spot, tone, seed]) b.needsUpdate = true
       used = 0
     },

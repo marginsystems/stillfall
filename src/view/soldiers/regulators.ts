@@ -1,5 +1,5 @@
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three'
-import type { BufferGeometry, Object3D } from 'three'
+import type { BufferGeometry, Object3D, Texture } from 'three'
 import type { SoldierKind } from '../../sim/kinds.ts'
 import type { WorldView } from '../contract.ts'
 import type { Animator } from './animator.ts'
@@ -47,8 +47,9 @@ export function createRegulators(
   layer: Object3D,
   world: WorldView,
   bodies: readonly { kind: SoldierKind; chest: BufferGeometry[] }[],
+  dial: Texture = makeDial(),
 ): Regulators {
-  const material = regulatorMaterial(makeDial())
+  const material = regulatorMaterial(dial)
   const near = new Map<SoldierKind, Batch>()
   const small = new Map<SoldierKind, Batch>()
   const all = (): Batch[] => [...near.values(), ...small.values()]
@@ -73,6 +74,7 @@ export function createRegulators(
     b.mesh.name = `regulator-${kind}`
     b.mesh.frustumCulled = false
     b.mesh.count = 0
+    b.mesh.visible = false
     layer.add(b.mesh)
     world.light(b.mesh)
     b.mesh.castShadow = false
@@ -107,6 +109,7 @@ export function createRegulators(
     },
     end() {
       for (const b of all()) {
+        b.mesh.visible = b.mesh.count > 0
         if (!b.mesh.count) continue
         for (const x of [b.mesh.instanceMatrix, b.live, b.tail, b.way]) x.needsUpdate = true
       }

@@ -105,6 +105,7 @@ class Heap {
     this.mesh.castShadow = false
     this.mesh.receiveShadow = true
     this.mesh.count = 0
+    this.mesh.visible = false
   }
 
   tint(i: number, t: Rgb, k: number): void {
@@ -118,8 +119,13 @@ class Heap {
     b.step(dt)
     if (!b.dirty) return
     b.dirty = false
-    for (let i = 0; i < b.used; i++) this.mesh.setMatrixAt(i, b.matrix(i, this.m))
+    let any = false
+    for (let i = 0; i < b.used; i++) {
+      if (b.state[i]) any = true
+      this.mesh.setMatrixAt(i, b.matrix(i, this.m))
+    }
     this.mesh.count = b.used
+    this.mesh.visible = any
     this.mesh.instanceMatrix.needsUpdate = true
   }
 }

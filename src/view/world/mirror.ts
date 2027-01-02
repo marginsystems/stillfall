@@ -63,6 +63,8 @@ export function createMirror(
     magFilter: NearestFilter,
     generateMipmaps: false,
     depthBuffer: true,
+    stencilBuffer: false,
+    resolveDepthBuffer: false,
   })
   const clean = makeTarget({ mips: LinearMipmapLinearFilter })
   const heal = makePass(WHOLE, { source: mapSlot(target.texture) })

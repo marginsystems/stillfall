@@ -28,7 +28,16 @@ import { FILM } from './film.ts'
 import { makeFocus } from './focus.ts'
 import { makeGlow } from './glow.ts'
 import { GRADE } from './grade-glsl.ts'
-import { everyPass, makePass, makeScreen, makeTarget, mapSlot, screenGeometry, slot } from './pass.ts'
+import {
+  everyPass,
+  makePass,
+  makeScreen,
+  makeTarget,
+  mapSlot,
+  screenGeometry,
+  slot,
+  withoutDepthResolve,
+} from './pass.ts'
 import { makeTide } from './pulse.ts'
 import { makeSkyProbe } from './sky.ts'
 import { makeSplitter } from './split.ts'
@@ -93,7 +102,7 @@ export const createStage: CreateStage = (canvas) => {
     antialias: false,
     alpha: false,
     stencil: false,
-    depth: true,
+    depth: false,
     logarithmicDepthBuffer: false,
     powerPreference: 'high-performance',
   })
@@ -270,21 +279,21 @@ export const createStage: CreateStage = (canvas) => {
     }
   }
 
-  const lay = (m: ShaderMaterial): void => screen.draw(m, target)
+  const lay = (m: ShaderMaterial): void => withoutDepthResolve(target, separate, () => screen.draw(m, target))
 
   const drawArms = (a: Arms): void => {
     const mask = a.camera.layers.mask
     a.camera.layers.set(ARMS_LAYER)
     if (a.camera.parent) a.camera.updateWorldMatrix(true, false)
-    if (separate) target.resolveDepthBuffer = false
-    renderer.setRenderTarget(target)
-    renderer.clearDepth()
-    try {
-      renderer.render(scene, a.camera)
-    } finally {
-      a.camera.layers.mask = mask
-      target.resolveDepthBuffer = true
-    }
+    withoutDepthResolve(target, separate, () => {
+      renderer.setRenderTarget(target)
+      renderer.clearDepth()
+      try {
+        renderer.render(scene, a.camera)
+      } finally {
+        a.camera.layers.mask = mask
+      }
+    })
   }
 
   const queueScreen = (): void => {

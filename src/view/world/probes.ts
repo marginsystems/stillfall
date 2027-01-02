@@ -143,8 +143,13 @@ export function createProbes(info: LightInfo, raw: ArrayBuffer, zones: Zone[]): 
   zt.minFilter = zt.magFilter = NearestFilter
   zt.needsUpdate = true
 
-  const zoneAt = (x: number, y: number, z: number): number =>
-    list.findIndex(({ box: b }) => x > b[0] && x < b[3] && y >= b[1] - 0.05 && y < b[4] && z > b[2] && z < b[5])
+  const zoneAt = (x: number, y: number, z: number): number => {
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i].box
+      if (x > b[0] && x < b[3] && y >= b[1] - 0.05 && y < b[4] && z > b[2] && z < b[5]) return i
+    }
+    return -1
+  }
 
   return {
     zoneAt,
@@ -161,20 +166,41 @@ export function createProbes(info: LightInfo, raw: ArrayBuffer, zones: Zone[]): 
     average(x, y, z, out) {
       const zone = zoneAt(x, y, z)
       const cell: Cell = (zone >= 0 ? info.rooms[zone] : undefined) ?? open
-      const c = [x, y, z].map((v, k) =>
-        Math.min(cell.counts[k] - 1, Math.max(0, (v - cell.origin[k]) / cell.spacing[k])),
-      )
-      const i0 = c.map((v) => Math.floor(v))
-      const f = c.map((v, k) => v - i0[k])
-      const acc = [0, 0, 0]
+      const maxX = cell.counts[0] - 1
+      const maxY = cell.counts[1] - 1
+      const maxZ = cell.counts[2] - 1
+      const cx = Math.min(maxX, Math.max(0, (x - cell.origin[0]) / cell.spacing[0]))
+      const cy = Math.min(maxY, Math.max(0, (y - cell.origin[1]) / cell.spacing[1]))
+      const cz = Math.min(maxZ, Math.max(0, (z - cell.origin[2]) / cell.spacing[2]))
+      const ix = Math.floor(cx)
+      const iy = Math.floor(cy)
+      const iz = Math.floor(cz)
+      const fx = cx - ix
+      const fy = cy - iy
+      const fz = cz - iz
+      const x0 = ix + cell.at[0]
+      const x1 = Math.min(maxX, ix + 1) + cell.at[0]
+      const y0 = iy + cell.at[1]
+      const y1 = Math.min(maxY, iy + 1) + cell.at[1]
+      const z0 = iz + cell.at[2]
+      const z1 = Math.min(maxZ, iz + 1) + cell.at[2]
+      const wx0 = 1 - fx
+      const wy0 = 1 - fy
+      const wz0 = 1 - fz
+      let r = 0
+      let g = 0
+      let b = 0
       for (let n = 0; n < 8; n++) {
-        const d = [n & 1, (n >> 1) & 1, (n >> 2) & 1]
-        const w = d.reduce((s, e, k) => s * (e ? f[k] : 1 - f[k]), 1)
-        const [a, b, e] = d.map((o, k) => Math.min(cell.counts[k] - 1, i0[k] + o) + cell.at[k])
-        const at = (e * ny + b) * nx + a
-        for (let k = 0; k < 3; k++) acc[k] += mean[at * 3 + k] * w
+        const ax = n & 1 ? x1 : x0
+        const ay = n & 2 ? y1 : y0
+        const az = n & 4 ? z1 : z0
+        const w = (n & 1 ? fx : wx0) * (n & 2 ? fy : wy0) * (n & 4 ? fz : wz0)
+        const at = ((az * ny + ay) * nx + ax) * 3
+        r += mean[at] * w
+        g += mean[at + 1] * w
+        b += mean[at + 2] * w
       }
-      return out.setRGB(acc[0], acc[1], acc[2])
+      return out.setRGB(r, g, b)
     },
   }
 }

@@ -107,6 +107,16 @@ export function makeScreen(renderer: WebGLRenderer): Screen {
   }
 }
 
+export function withoutDepthResolve(target: WebGLRenderTarget, skip: boolean, draw: () => void): void {
+  const had = target.resolveDepthBuffer
+  if (skip) target.resolveDepthBuffer = false
+  try {
+    draw()
+  } finally {
+    target.resolveDepthBuffer = had
+  }
+}
+
 export const glf = (v: number): string => {
   const s = Number(v.toPrecision(7)).toString()
   return /[.e]/.test(s) ? s : `${s}.0`

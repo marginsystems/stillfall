@@ -100,3 +100,56 @@ for (const kind of ['rifleman', 'marksman', 'warden'])
       }
     assert.equal(drill({ meshes }, posed, 'leg', [0, 0, 1]), null)
   })
+
+test('drill lazily clones shared materials preserving shader hooks and leaves the shared template untouched', () => {
+  const { meshes, rest } = load('rifleman')
+  const rig = makeRig(rest, rest)
+  rest.forEach((p, i) => rig.wp[i].copy(p))
+  const posed = { id: 7, rig, world: new Matrix4() }
+  let hookRan = 0
+  const sharedBody = new MeshStandardMaterial()
+  sharedBody.userData.shared = true
+  sharedBody.userData.body = true
+  sharedBody.onBeforeCompile = () => {
+    hookRan++
+  }
+  sharedBody.customProgramCacheKey = () => 'surface11|stillfall|body'
+  const ownLens = new MeshStandardMaterial()
+  ownLens.userData.body = true
+  const skin = {
+    meshes: meshes.map((m) =>
+      Object.assign(new Mesh(m.geometry, m.name === 'lens' ? ownLens : sharedBody), { name: m.name }),
+    ),
+  }
+  const tunnel = drill(skin, posed, 'head', [0, 0, 1])
+  assert.ok(tunnel)
+  const bodyMesh = skin.meshes.find((m) => m.name === 'body')
+  const lensMesh = skin.meshes.find((m) => m.name === 'lens')
+  assert.ok(bodyMesh && lensMesh)
+  assert.notEqual(bodyMesh.material, sharedBody)
+  assert.equal(bodyMesh.material.userData.shared, false)
+  assert.equal(sharedBody.userData.shared, true)
+  assert.equal(sharedBody.customProgramCacheKey(), 'surface11|stillfall|body')
+  assert.equal(bodyMesh.material.customProgramCacheKey(), 'surface11|stillfall|body|bore')
+  assert.equal(lensMesh.material, ownLens)
+  const templateShader = {
+    uniforms: {} as Record<string, unknown>,
+    vertexShader: '#include <common>\n#include <skinning_vertex>',
+    fragmentShader:
+      '#include <common>\n#include <clipping_planes_fragment>\n#include <emissivemap_fragment>\n#include <opaque_fragment>',
+  }
+  sharedBody.onBeforeCompile(templateShader as never, {} as never)
+  assert.equal(hookRan, 1)
+  assert.equal(templateShader.fragmentShader.includes('boreInside'), false)
+  const boreShader = {
+    uniforms: {} as Record<string, unknown>,
+    vertexShader: '#include <common>\n#include <skinning_vertex>',
+    fragmentShader:
+      '#include <common>\n#include <clipping_planes_fragment>\n#include <emissivemap_fragment>\n#include <opaque_fragment>',
+  }
+  bodyMesh.material.onBeforeCompile(boreShader as never, {} as never)
+  assert.equal(hookRan, 2)
+  assert.ok(boreShader.fragmentShader.includes('boreInside'))
+  assert.ok(bodyMesh.customDepthMaterial)
+  assert.equal(bodyMesh.customDepthMaterial.userData.bore, true)
+})

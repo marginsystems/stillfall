@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { AWARDS } from '../src/sim/awards.ts'
 import { EMBLEMS } from '../src/view/badge/emblems.ts'
+import { badgeTarget } from '../src/view/badge/index.ts'
 import { HOLD, Movement, PRESS, SEATS } from '../src/view/badge/motion.ts'
 import { helmet, plainSkull } from '../src/view/badge/skull.ts'
 
@@ -105,4 +106,12 @@ test('the struck reliefs are closed in front and carry unit normals', () => {
       assert.ok(Math.abs(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) - 1) < 1e-3)
     }
   }
+})
+
+test('badge target keeps 4x MSAA depth testing without depth resolve or stencil buffer', () => {
+  const target = badgeTarget()
+  assert.equal(target.samples, 4)
+  assert.equal(target.depthBuffer, true)
+  assert.equal(target.stencilBuffer, false)
+  assert.equal(target.resolveDepthBuffer, false)
 })

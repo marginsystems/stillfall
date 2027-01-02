@@ -9,16 +9,17 @@ import {
   OrthographicCamera,
   PlaneGeometry,
   RGBAFormat,
+  RGFormat,
   RedFormat,
   RepeatWrapping,
   Scene,
   ShaderMaterial,
-  TextureLoader,
+  Texture,
   Vector3,
   WebGLRenderTarget,
 } from 'three'
-import type { Texture, WebGLRenderer } from 'three'
-import { asset } from '../assets.ts'
+import type { PixelFormat, WebGLRenderer } from 'three'
+import { loadBytes, pictureFrom } from '../assets.ts'
 import type { Cover } from './cover.ts'
 import { clamp, Dice } from './util.ts'
 
@@ -97,7 +98,11 @@ export function smoothTexture(data: Uint8Array, w: number, h: number, repeat: bo
   return t
 }
 
+const noiseCache = new Map<number, DataTexture>()
+
 export function noiseTexture(n = 256): DataTexture {
+  const cached = noiseCache.get(n)
+  if (cached) return cached
   const dice = new Dice(1977)
   const channels = [
     blend([[layered(n, dice, 4, 64), 1]]),
@@ -114,7 +119,10 @@ export function noiseTexture(n = 256): DataTexture {
   channels.forEach((f, c) => {
     for (let i = 0; i < n * n; i++) data[i * 4 + c] = Math.round(f[i] * 255)
   })
-  return smoothTexture(data, n, n, true)
+  const texture = smoothTexture(data, n, n, true)
+  texture.dispose = (): void => undefined
+  noiseCache.set(n, texture)
+  return texture
 }
 
 export function grainTexture(n = 128): DataTexture {
@@ -151,21 +159,38 @@ export interface Books {
   liquid: Texture
 }
 
-function rooted(path: string): string {
-  const url = asset(path)
-  return url.startsWith('./') && /\/lab\/[^/]*$/.test(location.pathname) ? `.${url}` : url
+export interface BookIO {
+  bytes: (path: string) => Promise<ArrayBuffer>
+  decode: (data: ArrayBuffer) => Promise<ImageBitmap>
 }
 
-async function grey(path: string): Promise<Texture> {
-  const url = rooted(path)
-  const t = await new TextureLoader().loadAsync(url).catch(() => {
-    throw Error(`effects could not load ${url}`)
-  })
-  t.format = RedFormat
-  t.colorSpace = NoColorSpace
-  t.generateMipmaps = false
-  t.minFilter = LinearFilter
-  return t
+const defaultBase = (): string => (import.meta.env as { BASE_URL?: string } | undefined)?.BASE_URL ?? './'
+const defaultPath = (): string => (typeof location === 'undefined' ? '' : location.pathname)
+
+export function fxPath(path: string, base = defaultBase(), pathname = defaultPath()): string {
+  return base.startsWith('./') && /\/lab\/[^/]*$/.test(pathname) ? `../${path}` : path
+}
+
+const defaultIO: BookIO = {
+  bytes: (path) => loadBytes(fxPath(path)),
+  decode: (data) => pictureFrom(data, true),
+}
+
+interface DecodedGrey {
+  texture: Texture
+  bitmap: ImageBitmap
+}
+
+async function greyFrom(bytes: ArrayBuffer, decode: (data: ArrayBuffer) => Promise<ImageBitmap>): Promise<DecodedGrey> {
+  const bitmap = await decode(bytes)
+  const texture = new Texture(bitmap)
+  texture.flipY = false
+  texture.format = RedFormat
+  texture.colorSpace = NoColorSpace
+  texture.generateMipmaps = false
+  texture.minFilter = LinearFilter
+  texture.needsUpdate = true
+  return { texture, bitmap }
 }
 
 const PACK = `
@@ -176,25 +201,32 @@ float at(float i) {
 }
 void main() { gl_FragColor = vec4(at(0.), at(1.), uIn.x > 1.5 ? at(2.) : 0., 1.); }`
 
-export async function loadBooks(renderer: WebGLRenderer): Promise<Books> {
-  const [solid, lit, liquid] = await Promise.all([
-    grey('fx/smoke.webp'),
-    grey('fx/smoke-light.webp'),
-    grey('fx/liquid.webp'),
+export async function loadBooks(renderer: WebGLRenderer, io: BookIO = defaultIO): Promise<Books> {
+  const [solidBytes, litBytes, liquidBytes] = await Promise.all([
+    io.bytes('fx/smoke.webp'),
+    io.bytes('fx/smoke-light.webp'),
+    io.bytes('fx/liquid.webp'),
   ])
+  const liquidPic = await greyFrom(liquidBytes, io.decode)
+  const liquid = liquidPic.texture
   liquid.generateMipmaps = true
   liquid.minFilter = LinearMipmapLinearFilter
   liquid.anisotropy = 4
-  renderer.initTexture(liquid)
-  const target = (w: number): WebGLRenderTarget =>
+  try {
+    renderer.initTexture(liquid)
+  } finally {
+    liquidPic.bitmap.close()
+  }
+  const target = (w: number, format: PixelFormat): WebGLRenderTarget =>
     new WebGLRenderTarget(w, w / 2, {
+      format,
       depthBuffer: false,
       generateMipmaps: true,
       minFilter: LinearMipmapLinearFilter,
       magFilter: LinearFilter,
     })
-  const books = [target(4096), target(2048), target(2048)]
-  const src = { value: solid }
+  const books = [target(4096, RGFormat), target(2048, RGBAFormat), target(2048, RGBAFormat)]
+  const src: { value: Texture | null } = { value: null }
   const layout = { value: new Vector3(1, 2, 0) }
   const material = new ShaderMaterial({
     uniforms: { tSrc: src, uIn: layout },
@@ -208,20 +240,46 @@ export async function loadBooks(renderer: WebGLRenderer): Promise<Books> {
   const scene = new Scene()
   scene.add(card)
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  const was = renderer.getRenderTarget()
-  const auto = renderer.autoClear
-  renderer.autoClear = true
-  books.forEach((b, i) => {
-    src.value = i ? lit : solid
-    layout.value.set(i ? 3 : 1, 2, Math.max(0, i - 1))
-    renderer.setRenderTarget(b)
-    renderer.render(scene, camera)
-  })
-  renderer.setRenderTarget(was)
-  renderer.autoClear = auto
-  card.geometry.dispose()
-  material.dispose()
-  solid.dispose()
-  lit.dispose()
-  return { solid: books[0].texture, litA: books[1].texture, litB: books[2].texture, liquid }
+  const pack = (source: Texture, indices: readonly number[]): void => {
+    const was = renderer.getRenderTarget()
+    const auto = renderer.autoClear
+    renderer.autoClear = true
+    try {
+      src.value = source
+      for (const i of indices) {
+        layout.value.set(i ? 3 : 1, 2, Math.max(0, i - 1))
+        renderer.setRenderTarget(books[i])
+        renderer.render(scene, camera)
+      }
+    } finally {
+      renderer.setRenderTarget(was)
+      renderer.autoClear = auto
+    }
+  }
+  let ok = false
+  try {
+    const solid = await greyFrom(solidBytes, io.decode)
+    try {
+      pack(solid.texture, [0])
+    } finally {
+      solid.texture.dispose()
+      solid.bitmap.close()
+    }
+    const lit = await greyFrom(litBytes, io.decode)
+    try {
+      pack(lit.texture, [1, 2])
+    } finally {
+      lit.texture.dispose()
+      lit.bitmap.close()
+    }
+    ok = true
+    return { solid: books[0].texture, litA: books[1].texture, litB: books[2].texture, liquid }
+  } finally {
+    card.geometry.dispose()
+    material.dispose()
+    if (!ok) {
+      liquid.dispose()
+      for (const b of books) b.dispose()
+    }
+  }
 }
