@@ -149,7 +149,7 @@ test('after the match against bots the replay runs by itself and changes nothing
     first ||= seen.game.world.overFor
     on++
   }
-  assert.ok(on > 3 * RATE, `${on} steps`)
+  assert.ok(on > (TAPE.least + TAPE.after) * RATE, `${on} steps`)
   assert.ok((on + steps(TIMES.leave)) / RATE <= TIMES.most + 0.05, `${on / RATE} s`)
   assert.ok(first >= TIMES.alone && first < TIMES.alone + 0.4, `began after ${first} s`)
   assert.equal(seen.game.replay.busy, false)
