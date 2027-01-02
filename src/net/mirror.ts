@@ -34,6 +34,7 @@ const STOPPED_TOWN = 0.04
 const MENDS = 60
 const MOST_NEWS = 400
 const STALE = 30
+const SILENT = 0.5
 
 interface Given {
   seq: number
@@ -90,6 +91,7 @@ export function createMirror(
   let me = 0
   let life = -1
   let sentAt = 0
+  let heardAt = -Infinity
   let steppedAt = NaN
   let mended = 0
 
@@ -376,7 +378,8 @@ export function createMirror(
     if (last && scene.tick <= last.tick) return
     if (!last) begin(scene)
     time.heard(scene.tick)
-    const missed = time.late(scene.tick) > STALE || now() - steppedAt > STALE * STEP
+    heardAt = now()
+    const missed = time.late(scene.tick) > STALE || heardAt - steppedAt > STALE * STEP
     scenes.push(scene)
     if (scenes.length > SCENES) scenes.shift()
     barrels(scene)
@@ -549,7 +552,7 @@ export function createMirror(
   }
 
   function order(c: Controls): void {
-    if (!Number.isFinite(time.at)) return
+    if (!Number.isFinite(time.at) || now() - heardAt > SILENT) return
     const o = trim(c)
     o.stop = c.stop && !!p.full
     obey(w, p, o)

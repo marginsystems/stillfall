@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { loadGround } from '../tools/net-rig.ts'
+import { loadGround, playOnline } from '../tools/net-rig.ts'
 import { createHost } from '../src/net/host.ts'
 import type { Host } from '../src/net/host.ts'
 import { createMirror } from '../src/net/mirror.ts'
 import type { Mirror } from '../src/net/mirror.ts'
 import { hurt } from '../src/sim/combat.ts'
 import { PLAIN } from '../src/sim/fittings.ts'
+import type { Vec3 } from '../src/sim/level.ts'
 import { idle } from '../src/sim/player.ts'
 import type { Actor, Controls, SimEvent } from '../src/sim/types.ts'
-import { copy } from '../src/sim/vec.ts'
-import { STEP } from '../src/sim/world.ts'
+import { copy, dist } from '../src/sim/vec.ts'
+import { place, STEP } from '../src/sim/world.ts'
 
 interface Line {
   host: Host
@@ -95,5 +96,36 @@ test('after a pause the page tells who fell, without the noise of the fights it 
     const loud = events.filter((e) => ['shot', 'hit', 'clank', 'throw', 'explode'].includes(e.type))
     assert.ok(loud.length < 12, `${loud.length} at once after the page was not ${pause}`)
     assert.ok(line.mirror.world.feed.some((k) => k.victim % 256 === bot.id))
+  }
+})
+
+test('a page that hears nothing holds still instead of running ahead', () => {
+  const line = connect()
+  const { player } = line.mirror.world
+  const street: Vec3 = copy(line.host.arena.level.opening.at)
+  safe(line)
+  place(line.host.arena, line.me, { at: street, yaw: line.host.arena.level.opening.yaw, team: 1 })
+  safe(line)
+  line.run(30)
+  const ahead = { forward: 1, sprint: true }
+  line.run(40, ahead)
+  line.silent = true
+  const before = copy(player.pos)
+  line.run(180, ahead)
+  const far = dist(before, player.pos)
+  assert.ok(far > 1 && far < 4.5, `${far} m in three seconds without a word`)
+  line.silent = false
+  line.run(4, ahead)
+  const there = copy(player.pos)
+  line.run(20, ahead)
+  assert.ok(dist(there, player.pos) > 1, 'the page does not go on')
+})
+
+test('a line that stands still costs the moment, not the rest of the match', () => {
+  const still = { from: 8, every: 12, lasts: 1.5 }
+  const { visitors } = playOnline({ rtt: 0.04, jitter: 0.006, loss: 0, still }, 2, 40)
+  for (const v of visitors) {
+    assert.ok(Math.max(...v.waits.slice(-60)) <= 3, `${Math.max(...v.waits.slice(-60))} orders wait`)
+    assert.ok(Math.max(...v.jumps) < 4, `thrown back by ${Math.max(...v.jumps)} m`)
   }
 })
