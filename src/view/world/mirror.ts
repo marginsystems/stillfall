@@ -2,8 +2,9 @@ import {
   Box3,
   Frustum,
   HalfFloatType,
-  LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
+  NearestFilter,
   PerspectiveCamera,
   Plane,
   Vector2,
@@ -13,6 +14,8 @@ import {
 } from 'three'
 import type { IUniform, Object3D, Scene, Texture, WebGLRenderer } from 'three'
 import type { Puddle } from '../../sim/level.ts'
+import { makePass, makeScreen, makeTarget, mapSlot } from '../render/pass.ts'
+import type { Screen } from '../render/pass.ts'
 
 interface MirrorUniforms {
   wMirror: IUniform<Texture | null>
@@ -28,6 +31,25 @@ interface Mirror {
   render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera): boolean
 }
 
+const BRIGHTEST = 400
+
+const WHOLE = `
+uniform highp sampler2D source;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(source, 0) - 1;
+  vec3 c = texelFetch(source, p, 0).rgb;
+  for (int i = 1; i < 5 && (broken(c.r) || broken(c.g) || broken(c.b)); i++) {
+    ivec2 aside = i < 3 ? ivec2(i * 4 - 6, 0) : ivec2(0, i * 4 - 14);
+    c = texelFetch(source, clamp(p + aside, ivec2(0), end), 0).rgb;
+  }
+  gl_FragColor = vec4(sane(c, ${BRIGHTEST}.), 1.);
+}`
+
+const WET = [
+  [-5.2, -62, 5.2, 62],
+  [-15, -21, 17, 7],
+]
+
 export function createMirror(
   puddles: Puddle[],
   hidden: Object3D[],
@@ -37,10 +59,14 @@ export function createMirror(
   const target = new WebGLRenderTarget(4, 4, {
     type: HalfFloatType,
     samples: 4,
-    minFilter: LinearFilter,
-    magFilter: LinearFilter,
+    minFilter: NearestFilter,
+    magFilter: NearestFilter,
+    generateMipmaps: false,
     depthBuffer: true,
   })
+  const clean = makeTarget({ mips: LinearMipmapLinearFilter })
+  const heal = makePass(WHOLE, { source: mapSlot(target.texture) })
+  let screen: Screen | null = null
   const eye = new PerspectiveCamera()
   eye.matrixAutoUpdate = false
   eye.matrixWorldAutoUpdate = false
@@ -61,6 +87,7 @@ export function createMirror(
         new Vector3(p.x + p.rx * 1.4, 0.05, p.z + p.rz * 1.4),
       ),
   )
+  for (const [x0, z0, x1, z1] of WET) boxes.push(new Box3(new Vector3(x0, -0.05, z0), new Vector3(x1, 0.05, z1)))
   const at = new Vector3()
   const uniforms = {
     wMirror: { value: blank as Texture | null },
@@ -89,7 +116,10 @@ export function createMirror(
       const level = renderer.getActiveMipmapLevel()
       if (before) size.set(before.width, before.height)
       else renderer.getDrawingBufferSize(size)
-      if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y)
+      if (target.width !== size.x || target.height !== size.y) {
+        target.setSize(size.x, size.y)
+        clean.setSize(size.x, size.y)
+      }
 
       eye.matrixWorld.multiplyMatrices(flip, camera.matrixWorld).multiply(turn)
       eye.matrixWorldInverse.copy(eye.matrixWorld).invert()
@@ -117,13 +147,15 @@ export function createMirror(
         if (!renderer.autoClear) renderer.clear()
         uniforms.wInMirror.value = 1
         renderer.render(scene, eye)
+        screen ??= makeScreen(renderer)
+        screen.draw(heal, clean)
       } finally {
         uniforms.wInMirror.value = 0
         hidden.forEach((o, i) => (o.visible = was[i]))
         renderer.shadowMap.autoUpdate = auto
         renderer.setRenderTarget(before, face, level)
       }
-      uniforms.wMirror.value = target.texture
+      uniforms.wMirror.value = clean.texture
       uniforms.wMirrorOn.value = 1
       return true
     },

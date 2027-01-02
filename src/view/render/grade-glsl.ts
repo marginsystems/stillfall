@@ -15,7 +15,7 @@ uniform vec4 lensFx;
 uniform vec4 jolt;
 uniform vec4 film;
 uniform vec2 drift;
-uniform vec2 pulse;
+uniform vec4 pulse;
 uniform vec2 place;
 
 const float PIVOT = ${f(FILM.pivot)};
@@ -23,7 +23,8 @@ const float TOP = ${f(FILM.top)};
 const float BEND = ${f(FILM.top / FILM.mid - 1)};
 
 vec3 curve(vec3 x, float slope) {
-  vec3 z = pow(clamp(x, 0.0, 4000.0) / PIVOT, vec3(slope));
+  vec3 s = log2(clamp(x, 1e-6, 4000.0) / PIVOT);
+  vec3 z = exp2(s * slope * (1.0 - ${f(FILM.toe)} * smoothstep(0.0, ${f(FILM.toeStops)}, -s)));
   return TOP * z / (z + BEND);
 }
 
@@ -116,7 +117,7 @@ float reticle(vec2 q, float px) {
 }
 
 void main() {
-  float slow = mood.x, hurt = mood.y, flash = mood.z, scope = mood.w;
+  float hurt = mood.y, flash = mood.z, scope = mood.w;
   float cinema = lensFx.x, shake = lensFx.y, fade = lensFx.z, clock = lensFx.w;
   float aspect = texel.y / texel.x;
   vec2 p = (vUv - 0.5) * vec2(aspect, 1.0);
@@ -144,16 +145,19 @@ void main() {
     split += scope * 0.002 * k * k;
   }
 
-  float wave = 0.0;
-  if (slow > 0.0) {
-    float ph = fract(pulse.x * 0.45);
-    float front = 0.15 + ph * 1.2;
-    wave = exp(-sq((r - front) * 4.0)) * sin(ph * 3.14159) * 0.35;
-    float burst = exp(-sq((r - pulse.y * 1.6) * 5.0)) * max(1.0 - pulse.y, 0.0);
-    wave = (wave + burst * 1.1) * smoothstep(0.1, 0.5, r);
-    uv -= (vUv - 0.5) * wave * 0.004 * slow;
-    split += slow * 0.0008 * smoothstep(0.5, 1.0, r) + burst * 0.0008 * slow;
+  float lag = r - pulse.x;
+  float slow = mix(pulse.z, pulse.w, smoothstep(-0.3, 0.0, lag));
+  float crest = 0.0, swell = 0.0;
+  if (pulse.y > 0.001) {
+    float trail = max(-lag, 0.0);
+    crest = exp(-sq(lag * 16.0)) * pulse.y;
+    swell = exp(-trail * 5.0) * (1.0 - smoothstep(-0.05, 0.03, lag)) * pulse.y;
+    float ring = sin(trail * 40.0) * exp(-trail * 9.0) * pulse.y;
+    vec2 away = p / max(length(p), 1e-4) / vec2(aspect, 1.0);
+    uv -= away * ring * 0.016 * smoothstep(0.0, 0.12, r);
+    split += abs(ring) * 0.0016 + crest * 0.002;
   }
+  split += slow * 0.0008 * smoothstep(0.5, 1.0, r);
 
   vec3 c = vec3(0.0);
   float crisp = film.z * (1.0 - shake) * (1.0 - rim);
@@ -198,11 +202,16 @@ void main() {
     held = mix(held, vec3(hl), slow * (0.15 + 0.35 * edge) * (1.0 - keepCyan * 0.7) * (1.0 - keepWarm * 0.8));
     held *= mix(vec3(1.0), mix(${v3(CHROMA.still)}, ${v3(CHROMA.stillLight)}, smoothstep(0.05, 1.0, hl)), slow * (1.0 - keepWarm * 0.8));
     held *= 1.0 + slow * (0.08 * (1.0 - smoothstep(0.02, 0.3, hl)) - 0.05);
-    float breath = 0.5 + 0.5 * sin(pulse.x * 2.8);
+    held.g *= 1.0 - 0.07 * slow * smoothstep(0.15, 0.7, (held.r - held.b) / max(hl, 1e-3)) * (1.0 - keepWarm);
+    float breath = 0.5 + 0.5 * sin(clock * 2.8);
     held *= 1.0 - slow * (0.2 + 0.05 * breath) * smoothstep(0.5, 1.15, r);
-    held += vec3(0.3, 0.8, 1.0) * wave * slow * (0.004 + hl * 0.07);
   }
   c = c * (1.0 - film.y * 0.35) + glow * film.y * (1.0 + cinema * 0.15);
+
+  float lift = 1.0 + crest * 1.5 + swell * 0.4;
+  vec3 pale = mix(vec3(1.0), vec3(0.86, 1.02, 1.16), clamp(crest + swell * 0.6, 0.0, 1.0));
+  c *= lift * pale;
+  held = held * lift * pale + vec3(0.5, 0.8, 1.0) * crest * 0.03;
 
   float vig = smoothstep(0.3, 1.2, r);
   c *= 1.0 - vig * (${f(FILM.vignette)} + cinema * 0.15);
@@ -226,7 +235,7 @@ void main() {
   c = relight(c * mix(vec3(1.0), ${v3(CHROMA.balance)}, (1.0 - warm) * (1.0 - indoors)), l);
   float soil = mix(mix(${f(CHROMA.earth)}, ${f(CHROMA.sunlit)}, smoothstep(0.25, 0.9, l)), ${f(CHROMA.earthInside)}, indoors);
   float rest = mix(${f(CHROMA.other)}, ${f(CHROMA.otherInside)}, indoors);
-  float chroma = mix(mix(rest, soil, earth) * (1.0 - far * 0.35), 1.0, warm);
+  float chroma = mix(mix(rest, soil, earth) * (1.0 - far * 0.18), 1.0, warm);
   chroma *= mix(1.0, ${f(CHROMA.makeup)}, max(earth, indoors));
   c = max(mix(vec3(l), c, chroma), 0.0) * push;
 

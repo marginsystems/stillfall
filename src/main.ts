@@ -7,16 +7,25 @@ import type { Game } from './game/game.ts'
 import { hostSeed, tell } from './game/host.ts'
 import { createKeyMenu } from './game/keymenu.ts'
 import { createLock } from './game/lock.ts'
+import { createPace } from './game/pace.ts'
 import { loadSettings, saveSettings } from './game/settings.ts'
-import type { World } from './sim/types.ts'
 import { prepare } from './sim/world.ts'
 import { loadArms } from './view/arms/index.ts'
+import { carveEmblems } from './view/badge/emblems.ts'
 import { loadGadgets } from './view/gadgets/index.ts'
 import { loadEffects } from './view/fx/index.ts'
 import { createHud } from './view/hud/hud.ts'
 import { createStage } from './view/render/index.ts'
 import { loadSoldiers } from './view/soldiers/index.ts'
 import { loadWorld } from './view/world/index.ts'
+import { createDial } from './ui/dial.ts'
+import { find, nextFrame, spread } from './ui/dom.ts'
+import { createSlider, createSwitch } from './ui/fields.ts'
+import { createBoard } from './ui/flaps.ts'
+import { createLabel } from './ui/label.ts'
+import { createResult } from './ui/result.ts'
+import { createScreens, springy } from './ui/screens.ts'
+import { createVeil } from './ui/veil.ts'
 
 interface Arcade {
   score?(value: number, options: { unit: 'pts'; board: string; checkpoint: boolean }): unknown
@@ -29,26 +38,23 @@ declare global {
   }
 }
 
-function find<T extends Element>(id: string, type: new () => T): T {
-  const el = document.getElementById(id)
-  if (!(el instanceof type)) throw Error(`The page has no #${id}`)
-  return el
-}
+const SETTLE_MS = 560
+const BLINK = 1e-4
 
 const params = new URLSearchParams(location.search)
 const debug = params.has('debug') || params.has('film')
 const muted = debug || params.has('autoplay')
 const settings = loadSettings()
 if (params.has('mute')) settings.sound = false
-const fill = find('fill', HTMLElement)
-const status = find('status', HTMLElement)
+const dial = createDial()
+const say = createLabel(find('status', HTMLElement))
 const canvas = find('game', HTMLCanvasElement)
 const screen = (name: string): void => {
   document.body.dataset.screen = name
 }
-const progress = (share: number, text?: string): void => {
-  fill.style.width = `${Math.round(share * 100)}%`
-  if (text) status.textContent = text
+const progress = (share: number, next: number, text?: string): void => {
+  dial.turn(share, next)
+  if (text) say(text)
 }
 
 function report(points: number, final: boolean): void {
@@ -60,57 +66,49 @@ function report(points: number, final: boolean): void {
   }
 }
 
-function summary(w: World, won: boolean): void {
-  document.body.classList.toggle('lost', !won)
-  find('outcome', HTMLElement).textContent = won ? 'Victory' : 'Defeat'
-  find('verdict', HTMLElement).textContent = `Survey ${w.score[0]} : ${w.score[1]} Custodians`
-  find('points', HTMLElement).textContent = w.points.toLocaleString('en-US')
-  const rows: [string, string][] = [
-    ['Kills', String(w.player.kills)],
-    ['Deaths', String(w.player.deaths)],
-    ['Accuracy', `${w.stats.shots ? Math.round((100 * w.stats.hits) / w.stats.shots) : 0}%`],
-    ['Headshots', String(w.stats.heads)],
-    ['Longest', `${w.stats.longest} m`],
-    ['Best streak', String(w.stats.best)],
-  ]
-  find('stats', HTMLElement).replaceChildren(
-    ...rows.map(([k, v]) => {
-      const d = document.createElement('div')
-      const dt = document.createElement('dt')
-      const dd = document.createElement('dd')
-      dt.textContent = k
-      dd.textContent = v
-      d.append(dt, dd)
-      return d
-    }),
-  )
-}
-
 async function boot(): Promise<void> {
   const stage = createStage(canvas)
+  stage.renderer.debug.checkShaderErrors = debug
+  const faces = carveEmblems()
   const font = new FontFace('Saira', `url(${import.meta.env.BASE_URL}ui/saira.woff2)`, {
     weight: '400 900',
     stretch: '75% 100%',
   })
-  const fonts = font
-    .load()
-    .then((f) => document.fonts.add(f))
-    .catch(() => undefined)
-  progress(0.05)
-  const world = await loadWorld(stage.renderer, stage.scene, (s) => progress(0.05 + s * 0.6))
-  progress(0.68, 'Arming squads')
+  const fonts = Promise.all([
+    font.load().then((f) => document.fonts.add(f)),
+    document.fonts.load('700 semi-condensed 40px Archivo', 'STILLFALL'),
+  ]).catch(() => undefined)
+  progress(0.04, 0.08)
+  const world = await loadWorld(stage.renderer, stage.scene, (s) => progress(0.05 + s * 0.6, 0.1 + s * 0.57))
+  progress(0.68, 0.72, 'Loading soldiers and weapons')
   const ground = prepare(world.level)
+  let ready = 0
+  const part = async <T>(load: Promise<T>): Promise<T> => {
+    const done = await load
+    ready++
+    progress(0.68 + ready * 0.055, 0.73 + ready * 0.055)
+    return done
+  }
   const [soldiers, arms, gadgets, fx] = await Promise.all([
-    loadSoldiers(stage.scene, world),
-    loadArms(stage.scene, world),
-    loadGadgets(stage.scene, world),
-    loadEffects(stage.renderer, stage.scene, world),
+    part(loadSoldiers(stage.scene, world)),
+    part(loadArms(stage.scene, world)),
+    part(loadGadgets(stage.scene, world)),
+    part(loadEffects(stage.renderer, stage.scene, world)),
     fonts,
+    faces,
   ])
-  progress(0.9, 'Waking the storm')
+  progress(0.9, 0.92, 'Drawing the first frame')
+  await nextFrame()
   stage.attach(world, bothHands(arms, gadgets))
   const hud = createHud(find('hud', HTMLCanvasElement), world.level)
   const game = createGame(ground, { stage, world, soldiers, arms, gadgets, fx, hud, sound: SILENT })
+
+  const screens = createScreens()
+  const veil = createVeil()
+  const name = createBoard(find('name', HTMLElement), { cells: 9, least: 5, ratio: 1.5 })
+  const held = createBoard(find('held', HTMLElement), { cells: 6, least: 2, ratio: 1.48 })
+  const result = createResult()
+  for (const id of ['go', 'resume', 'again', 'binddone']) springy(find(id, HTMLButtonElement))
 
   const resize = (): void => {
     const w = Math.max(1, innerWidth)
@@ -119,13 +117,18 @@ async function boot(): Promise<void> {
     const ratio = debug ? 1 : Math.max(0.5, cap) * settings.scale
     stage.resize(w, h, ratio)
     hud.resize(w, h, Math.min(devicePixelRatio, 2))
+    for (const board of [name, held, result]) board.fit()
+    if (state === 'pause') game.frame(BLINK)
   }
-  resize()
-  addEventListener('resize', resize)
 
   const rawSeed = params.get('seed')
   let seed = rawSeed && Number.isFinite(Number(rawSeed)) ? Number(rawSeed) : Math.floor(Math.random() * 1e9)
   let state: 'title' | 'play' | 'pause' | 'over' = 'title'
+  let named = false
+  let leaving = false
+  let chain = 0
+  resize()
+  addEventListener('resize', resize)
   let soundAsked = false
   const applySound = (): void => {
     game.parts.sound.mute(muted || !settings.sound || state === 'pause')
@@ -153,12 +156,22 @@ async function boot(): Promise<void> {
     kills: game.world.player.kills,
     heads: game.world.stats.heads,
   })
-  const go = (next: typeof state): void => {
+  const go = (next: typeof state, delay = 0): void => {
     state = next
     screen(next)
     tell({ type: 'screen', screen: next })
     game.input.clear()
     applySound()
+    screens.show(next === 'play' ? null : next, delay)
+    if (next === 'title' && !named) {
+      named = true
+      name.show('STILLFALL', delay + 120)
+    }
+    if (next === 'pause') {
+      held.blank()
+      held.show('PAUSED', 90)
+    }
+    if (next === 'over') result.play()
   }
   const lock = createLock(canvas, () => {
     if (state === 'play' && !game.auto) go('pause')
@@ -166,16 +179,30 @@ async function boot(): Promise<void> {
   let hints = 0
   let taught = false
   let shown = false
+  const leave = (work: () => void): void => {
+    if (leaving) return
+    leaving = true
+    dial.open()
+    screens.show(null)
+    game.frame(BLINK)
+    veil.over(canvas, () => {
+      leaving = false
+      work()
+    })
+  }
   const begin = (): void => {
     wake()
-    const use = hostSeed() || seed++
-    game.start(use, { cinema: settings.cine })
-    tell({ type: 'start', seed: use })
-    game.input.sensitivity = settings.sens
-    go('play')
     if (!game.auto) lock.take()
-    game.parts.sound.play({ type: 'ui', name: 'start' })
-    hints = 0
+    leave(() => {
+      const use = hostSeed() || seed++
+      game.start(use, { cinema: settings.cine })
+      tell({ type: 'start', seed: use })
+      game.input.sensitivity = settings.sens
+      go('play')
+      game.parts.sound.play({ type: 'ui', name: 'start' })
+      hints = 0
+      chain = 0
+    })
   }
 
   game.onEvent = (e) => {
@@ -184,7 +211,8 @@ async function boot(): Promise<void> {
     if (e.type === 'over') {
       tell({ type: 'end', ...tally(), won: e.won })
       report(game.world.points, true)
-      summary(game.world, e.won)
+      result.write(game.world, e.won, chain)
+      spread(screens.behind('over', () => result.needs()))
       setTimeout(() => {
         if (game.world.over && state === 'play') {
           lock.drop()
@@ -193,6 +221,7 @@ async function boot(): Promise<void> {
       }, 2500)
     }
     if (e.type === 'kill' && e.kill.by === game.world.player.id) report(game.world.points, false)
+    if (e.type === 'chain') chain = Math.max(chain, e.count)
     if (e.type === 'slow' && e.on) taught = true
     if (e.type === 'throw') shown = true
     if (e.type === 'cinema' && e.on) game.input.lower()
@@ -211,26 +240,49 @@ async function boot(): Promise<void> {
   }
   find('quit', HTMLButtonElement).onclick = () => {
     if (!game.world.over) tell({ type: 'end', ...tally(), won: false })
-    game.lobby(seed++)
-    go('title')
+    leave(() => {
+      game.lobby(seed++)
+      go('title')
+    })
   }
-  const bind = (id: 'sens' | 'scale' | 'cine' | 'sound'): void => {
-    const el = find(id, HTMLInputElement)
-    const v = settings[id]
-    if (typeof v === 'boolean') el.checked = v
-    else el.value = String(v)
-    el.onchange = () => {
-      if (id === 'sens' || id === 'scale') settings[id] = Number(el.value)
-      else settings[id] = el.checked
-      game.input.sensitivity = settings.sens
-      game.world.rules.cinema = settings.cine
-      saveSettings(settings)
-      wake()
-      applySound()
+  const applySettings = (): void => {
+    game.input.sensitivity = settings.sens
+    game.world.rules.cinema = settings.cine
+    saveSettings(settings)
+    wake()
+    applySound()
+  }
+  createSlider(find('sens', HTMLElement), {
+    min: 0.2,
+    max: 3,
+    step: 0.05,
+    value: settings.sens,
+    text: (v) => v.toFixed(2),
+    change(v) {
+      settings.sens = v
+      applySettings()
+    },
+  })
+  createSlider(find('scale', HTMLElement), {
+    min: 0.5,
+    max: 1,
+    step: 0.05,
+    value: settings.scale,
+    text: (v) => `${Math.round(v * 100)}%`,
+    change(v) {
+      settings.scale = v
+      applySettings()
       resize()
-    }
-  }
-  for (const id of ['sens', 'scale', 'cine', 'sound'] as const) bind(id)
+    },
+  })
+  createSwitch(find('cine', HTMLButtonElement), settings.cine, (on) => {
+    settings.cine = on
+    applySettings()
+  })
+  const soundSwitch = createSwitch(find('sound', HTMLButtonElement), settings.sound, (on) => {
+    settings.sound = on
+    applySettings()
+  })
   const applyKeys = (): void => {
     game.input.bind(settings.binds)
     game.input.aimMode = settings.aim
@@ -239,14 +291,19 @@ async function boot(): Promise<void> {
     hud.keys.reload = firstKey(settings.binds, 'reload')
   }
   applyKeys()
-  const menu = createKeyMenu(settings, () => {
-    applyKeys()
-    saveSettings(settings)
-  })
+  const menu = createKeyMenu(
+    settings,
+    () => {
+      applyKeys()
+      saveSettings(settings)
+    },
+    (on) => screens.show(on ? 'controls' : state === 'play' ? null : state),
+  )
 
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.altKey || menu.open) return
-    if (state === 'title' && (e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
+    const other = e.target instanceof HTMLButtonElement && e.target.id !== 'go'
+    if (state === 'title' && !other && (e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
       e.preventDefault()
       begin()
       return
@@ -259,7 +316,7 @@ async function boot(): Promise<void> {
     }
     if (e.code === 'KeyM' && !e.repeat) {
       settings.sound = !settings.sound
-      find('sound', HTMLInputElement).checked = settings.sound
+      soundSwitch.value = settings.sound
       saveSettings(settings)
       wake()
       applySound()
@@ -326,31 +383,42 @@ async function boot(): Promise<void> {
   } else {
     game.lobby(seed++)
   }
+  stage.rehearse()
+  game.frame(BLINK)
+  await stage.settled((done) => progress(0.9 + done * 0.08, 0.92 + done * 0.07))
   game.frame(1 / 60)
-  progress(1)
-  if (state === 'title') go('title')
+  spread(
+    screens.behind('title', () => name.needs('STILLFALL')),
+    99,
+  )
+  dial.stop()
+  if (state === 'title') go('title', SETTLE_MS + 300)
+  setTimeout(() => dial.open(), state === 'title' ? SETTLE_MS : 0)
   try {
     window.OWA?.ready?.()
   } catch (e) {
     console.warn(e)
   }
 
-  let held = false
+  let frozen = false
   if (debug)
     expose(game, canvas, {
-      hold: (on) => (held = on),
+      hold: (on) => (frozen = on),
       play: () => go('play'),
     })
 
+  const crawls = createPace()
   let last = performance.now()
   const loop = (now: number): void => {
     requestAnimationFrame(loop)
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000))
     last = now
-    if (held || state === 'pause') return
+    if (frozen || state === 'pause') return
     game.frame(dt)
     if (state === 'play') {
       teach(game)
+      if (!game.auto && settings.scale > 0.5 && game.world.clock > 14 && crawls(dt))
+        hud.hint('Running slowly? Press Esc and lower the render scale.')
       const w = game.world
       const p = w.player
       const d = document.body.dataset
@@ -367,6 +435,7 @@ async function boot(): Promise<void> {
 boot().catch((e: unknown) => {
   console.error(e)
   screen('load')
-  status.textContent = `Stillfall could not start: ${e instanceof Error ? e.message : String(e)}`
+  dial.fail()
+  say(`Stillfall could not start (${e instanceof Error ? e.message : String(e)}). Reload the page to try again.`)
   document.body.dataset.error = '1'
 })

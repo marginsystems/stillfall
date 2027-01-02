@@ -1,6 +1,6 @@
 # Hills
 
-The land beyond the town and the research outposts on it. `createHorizon` in `src/view/world/horizon.ts` calls `createHills` and forwards `update(time)`. Everything is generated at load; no files are added to `public`.
+The land beyond the town and the research outposts on it. `createHorizon` in `src/view/world/horizon.ts` calls `createHills` and forwards `update(time)`. Everything is generated at load; no files are added to `public`. The sky, the bolt and the broken clock above the land are in `docs/sky.md`.
 
 The old terrain came from `height()` in `land.ts`, where two narrow thresholds raised the ground by 55 m and 50 m almost at once. That gave sheer stepped mesas with nothing on them and no shadows.
 
@@ -14,7 +14,7 @@ The old terrain came from `height()` in `land.ts`, where two narrow thresholds r
 | `hills-kit.ts` | A small mesh builder that merges everything into one geometry |
 | `hills-parts.ts` | Buildings, masts, domes, dishes, radar heads, cable car parts, trucks |
 | `hills-ways.ts` | Switchback roads, the viaduct and cables |
-| `hills-nature.ts` | Groves of scrub and trees, poplars and rock outcrops |
+| `hills-nature.ts` | Groves of scrub and trees, poplars, rock outcrops, and bare trees along the rim in front of the machine |
 | `hills-glow.ts` | Lamp and beacon glows and drifting smoke |
 | `hills.ts` | Placement of every site and the moving parts |
 
@@ -30,7 +30,8 @@ The corridor to the core stays flat within 8 degrees of its bearing and within 3
 
 | Bearing | Site |
 | --- | --- |
-| 23 | Observatory with two domes, a lab and a mast, reached by a lit switchback road with two trucks |
+| 23 | Observatory with two domes, a lab and a mast, reached by a gravel track with three lamps and one truck |
+| -52, -66 | The two cooling towers, rebuilt here because the baked ones were flat silhouettes |
 | 34 | Outpost on a terraced bench with a water tower and a smoking stack |
 | 70 | Five radio telescope dishes along a ridge |
 | 86 to 108 | Cable car from a lower station to a summit station and mast |
@@ -46,12 +47,18 @@ Structures are drawn 1.2 to 1.6 times life size and thin members are thickened s
 
 ## Light
 
+- The shade side is lit by the storm photograph itself: `skyBlur` reads it 7 mip levels down in the direction of the surface. Slopes that face away from the gap get the dark steel of the storm, slopes that face it get its amber. With one even sky colour every far slope had the same pale blue grey.
+- `hBeam` lays cloud shadow over the land: two octaves of noise between 10 and 100 percent sun, with two fixed windows on the observatory hill and the cooling towers, so those two landmarks always catch light.
+- The cooling towers have their own surface (`KIND.shell`): casting rings every 2.4 m with a tone per panel, rain streaks that run down from the rim, a damp foot, and legs with a dark core behind them. `trimCrown` removes the baked ones. The lining inside the rim keeps 2.6 m of distance from the wall: with 0.4 m the two fought for depth at 450 m and flashed bright specks. The pattern is mirrored at the two outlines seen from the town, so no seam shows where the angle wraps.
+- Roads are one thin gravel strip, a quarter of the old width, in the colour of the soil around them. Terraces keep 22 percent of their old step. Both used to read as hard pale stripes.
+- Lamps are warm, small (at least 0.32 percent of the picture height) and few: one to three on a road.
 - The landform is sampled on every second ring and side of a 512-sided polar grid and filled in with a Catmull-Rom midpoint. Terraces and pads are applied at full resolution.
 - Sun visibility is marched toward `wToSun` over a 224 x 224 copy of the grid with a soft edge. Sky occlusion is the mean horizon angle in six directions at three distances. Both are computed for a quarter of the vertices and interpolated.
 - The same per-vertex data carries vegetation (noise plus hollowness) and the terrace mask.
 - The terrain shader blends soil, dry grass, scrub and rock by slope and height. Rock has tilted strata, fine laminae and downhill rills that also bend the normal. It reuses the `rock`, `steppe` and `dirt` maps the world already loads.
 - Inside 200 m the old shading is kept and it crossfades to the new one by 330 m.
-- On top of the stage fog, a light extra haze grows from 500 m to 2.3 km and pools in low ground, capped at 32 percent. In the puddle reflection (`wInMirror`) the same haze as `wFar` is added.
+- On top of the stage fog, a light extra haze grows from 500 m to 2.3 km and pools in low ground, capped at 9 percent. It was 32 percent, and together with the fog it hid all rock.
+- Slopes beyond 1.2 km carry darker thickets and stronger gullies, because the fog takes a third of their contrast. In the puddle reflection (`wInMirror`) the same haze as `wFar` is added.
 - Glows are additive quads with a minimum size on screen. They are drawn after the fog and dim themselves with distance. Smoke uses normal blending on a large bounding sphere, so the stage fogs it.
 
 ## Motion
@@ -60,13 +67,10 @@ Structures are drawn 1.2 to 1.6 times life size and thin members are thickened s
 
 ## Cost
 
-Measured on a 4 vCPU Linux machine with software rendering at 960 x 540.
-
-- 263k triangles in total: 184k terrain and about 79k for structures and vegetation. The old terrain had 136k, so the addition is about 127k.
-- Five draw calls instead of one: terrain, static structures and vegetation, moving parts, smoke, glows.
-- In the `open` take, with the puddle reflection active, the frame went from 225 to 233 draw calls and from 3.29M to 3.54M triangles.
-- Building everything took 226 to 243 ms in Node, including the replacement of the old terrain. One slower machine, where every test ran about twice as long, took 482 ms.
-- Between 300 and 900 m, 5 percent of sampled ground is steeper than 45 degrees, against 11 percent before.
+- 276k triangles in total: 184k terrain and 92k for structures and vegetation. The storm round added 16k: the cooling towers, the trees on the rim and the shrubs in front of the machine.
+- Five draw calls, as before: terrain, static structures and vegetation, moving parts, smoke, glows.
+- Building everything takes 125 to 230 ms in Node, including the land.
+- Between 300 and 900 m, 5 percent of sampled ground is steeper than 45 degrees, against 11 percent in the first terrain.
 
 ## Checks
 
@@ -78,4 +82,3 @@ Measured on a 4 vCPU Linux machine with software rendering at 960 x 540.
 - Structures do not cast shadows on the terrain, and the baked chimneys, towers and pylons still have none.
 - Roads lie on the surface and are not cut into it. Trucks turn around on the spot at each end.
 - The terrain is one unculled mesh, drawn again for the puddle reflection.
-- Frame times on a GPU were not measured.

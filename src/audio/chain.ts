@@ -1,22 +1,28 @@
+import type { Callout } from './contract.ts'
 import { clamp, finite, smooth } from './space.ts'
 
 export const WINDOW = 12
-export const STEP = 2
-export const TOP = 6
+export const TOP = 7
+export const RUBY = 0.42
+export const CHIME: readonly number[] = [-5, 2, 4, 12]
+const GROWTH = 0.6
 const HOLD = 5
 const DEAD = 4
+const FUSE = 0.07
+const FLAM = 0.055
+const PIERCED = -2
+export const TITLE = 0.17
 
-interface Layer {
+export interface Layer {
   name: string
   rate: number
   more: number
   delay: number
+  pan?: number
 }
 
 interface Confirm {
   step: number
-  semitones: number
-  rate: number
   more: number
   duck: number
   layers: Layer[]
@@ -25,50 +31,96 @@ interface Confirm {
 interface Rung {
   name: string
   from: number
-  follow: number
+  to: number
   grow: number
   delay: number
   body: boolean
-  shift?: number
 }
 
+const rung = (name: string, from: number, grow: number, more: Partial<Rung> = {}): Rung => ({
+  name,
+  from,
+  to: TOP,
+  grow,
+  delay: 0,
+  body: false,
+  ...more,
+})
+
 const RUNGS: readonly Rung[] = [
-  { name: 'kill', from: 1, follow: 1, grow: 0, delay: 0, body: true },
-  { name: 'kill.sub', from: 1, follow: 0.5, grow: 0.3, delay: 0, body: true },
-  { name: 'kill.tone', from: 1, follow: 1, grow: 0.6, delay: 0.005, body: false },
-  { name: 'kill.slam', from: 2, follow: 0.5, grow: 0.5, delay: 0, body: false },
-  { name: 'kill.spark', from: 3, follow: 1, grow: 0.6, delay: 0.02, body: false },
-  { name: 'kill.braam', from: 4, follow: 1, grow: 0.6, delay: 0.01, body: false },
-  { name: 'kill.crash', from: 5, follow: 0.5, grow: 0.8, delay: 0, body: false },
-  { name: 'kill.roar', from: 5, follow: 0, grow: 3, delay: 0.12, body: false },
-  { name: 'kill.tone', from: 6, follow: 1, grow: 0, delay: 0.09, body: false, shift: 7 },
+  rung('kill', 1, 0.35, { body: true }),
+  rung('kill.works', 1, 0),
+  rung('kill.small', 1, 0, { to: 1 }),
+  rung('ui.flap', 1, -GROWTH, { delay: TITLE }),
+  rung('kill.drum', 3, 0.7),
+  rung('kill.brass', 4, 0.6),
+  rung('kill.tower', 5, -2.5),
+  rung('kill.midnight', 6, 0.3),
+  rung('kill.wild', 7, 0, { delay: 0.1 }),
 ]
+
+const stepOf = (chain: number): number => clamp(Math.floor(finite(chain, 1)), 1, TOP)
+const ratio = (semitones: number): number => Math.pow(2, semitones / 12)
+const accents = (calls: readonly Callout[]): Layer[] =>
+  calls.filter((c) => c !== 'split' || !calls.includes('hands')).flatMap((c) => ACCENTS.get(c) ?? [])
+const layer = (name: string, more = 0, delay = 0): Layer => ({ name, rate: 1, more, delay })
+
+export function peal(chain: number): Layer[] {
+  const step = stepOf(chain)
+  if (step < 2) return []
+  const notes = CHIME.slice(0, step)
+  return notes.map((semitones, i) => ({
+    name: 'kill.bell',
+    rate: ratio(semitones),
+    more: (step - 1) * GROWTH,
+    delay: (i * RUBY) / (notes.length - 1),
+    pan: -0.36 + 0.24 * i,
+  }))
+}
+
+export const UNISON: readonly Layer[] = [
+  { name: 'kill.bell', rate: ratio(7.03), more: 1, delay: 0, pan: -0.7 },
+  { name: 'kill.bell', rate: ratio(6.97), more: 1, delay: 0, pan: 0.7 },
+]
+
+const ACCENTS: ReadonlyMap<Callout, readonly Layer[]> = new Map<Callout, readonly Layer[]>([
+  ['boss', [layer('kill.cracked')]],
+  ['hands', [layer('kill', -2, FLAM), layer('kill', -3, FLAM * 2)]],
+  ['split', [layer('kill', -2, FLAM)]],
+  ['saw', [layer('kill.blade')]],
+  ['tools', [layer('kill.iron')]],
+  ['head', [layer('kill.crystal')]],
+  ['blast', [layer('kill.fuse', 0, -FUSE)]],
+  ['slowed', [layer('kill.frozen')]],
+])
+
+export function confirmFor(chain: number, calls: readonly Callout[] = [], pierced = false): Confirm {
+  const step = stepOf(chain)
+  const more = (step - 1) * GROWTH
+  const frozen = calls.includes('slowed')
+  const wait = calls.includes('blast') ? FUSE : 0
+  const base = RUNGS.filter(
+    (r) => step >= r.from && step <= r.to && !(pierced && r.body) && !(frozen && r.name === 'kill.small'),
+  ).map((r) => layer(r.name, more + r.grow * (step - r.from) - (frozen && r.body ? 5 : 0), r.delay))
+  const extra = accents(calls).filter((l) => !(pierced && l.name === 'kill'))
+  const layers = [...base, ...peal(step), ...extra].map((l) => ({
+    ...l,
+    more: l.more + (pierced ? PIERCED : 0),
+    delay: l.delay + wait,
+  }))
+  return { step, more, duck: 3 + step, layers }
+}
 
 export const BEDS = ['hype.pulse', 'hype.groove', 'hype.blaze'] as const
 const MIXES: readonly (readonly [number, number, number])[] = [
   [0.45, 0, 0],
   [0.65, 0.4, 0],
   [0.8, 0.65, 0.25],
-  [0.9, 0.8, 0.55],
-  [1, 0.95, 0.8],
-  [1, 1, 1],
+  [0.9, 0.8, 0.5],
+  [1, 0.9, 0.7],
+  [1, 1, 0.9],
+  [1.1, 1.1, 1.1],
 ]
-
-const stepOf = (chain: number): number => clamp(Math.floor(finite(chain, 1)), 1, TOP)
-const ratio = (semitones: number): number => Math.pow(2, semitones / 12)
-
-export function confirmFor(chain: number, pierced = false): Confirm {
-  const step = stepOf(chain)
-  const semitones = (step - 1) * STEP
-  const more = (step - 1) * 0.9
-  const layers = RUNGS.filter((r) => step >= r.from && !(pierced && r.body)).map((r) => ({
-    name: r.name,
-    rate: ratio(semitones * r.follow + (r.shift ?? 0)),
-    more: more + r.grow * (step - r.from) - (pierced ? 5 : 0),
-    delay: r.delay,
-  }))
-  return { step, semitones, rate: ratio(semitones), more, duck: 3 + step, layers }
-}
 
 interface Hype {
   levels: number[]
@@ -77,7 +129,7 @@ interface Hype {
 
 export function hypeFor(chain: number): Hype {
   const step = stepOf(chain)
-  return { levels: [...MIXES[step - 1]], rate: ratio((step - 1) * 0.6) }
+  return { levels: [...MIXES[step - 1]], rate: ratio((step - 1) * 0.3) }
 }
 
 export const hypeLeft = (age: number): number => (age < 0 || age >= WINDOW ? 0 : 1 - smooth(HOLD, WINDOW, age))

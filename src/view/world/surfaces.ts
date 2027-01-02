@@ -1,7 +1,7 @@
-import { Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial } from 'three'
-import type { DataArrayTexture, IUniform, Texture, WebGLRenderer } from 'three'
+import { Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, Vector2, Vector3 } from 'three'
+import type { IUniform, Texture, WebGLRenderer } from 'three'
 import type { SurfaceInfo } from './format.ts'
-import { layers } from './load.ts'
+import { stack } from './load.ts'
 import type { Loader } from './load.ts'
 import { PROBE_GLSL } from './probes.ts'
 import { APPLY, FRAME, NORMAL_W, patch } from './shade.ts'
@@ -23,28 +23,15 @@ export async function loadSurfaces(
   const remap = new Uint8Array(256)
   big.forEach((n, i) => (remap[names.indexOf(n)] = i))
   small.forEach((n, i) => (remap[names.indexOf(n)] = 128 + i))
-  const set = async (list: string[], kind: string, size: number): Promise<DataArrayTexture> => {
-    const images = await Promise.all(
-      list.map((n) => load.bitmap(`surfaces/${n}_${kind}.${kind === 'c' ? 'webp' : 'jpg'}`)),
-    )
-    const t = layers(
-      renderer,
-      size,
-      images.map((image) => ({ image, x: 0, y: 0 })),
-      kind === 'c',
-      aniso,
-    )
-    images.forEach((i) => i.close())
-    return t
-  }
   const [bc, bd, sc, sd] = await Promise.all([
-    set(big, 'c', 2048),
-    set(big, 'd', 2048),
-    set(small, 'c', 1024),
-    set(small, 'd', 1024),
+    stack(load, renderer, big, 'c', 2048, aniso),
+    stack(load, renderer, big, 'd', 2048, aniso),
+    stack(load, renderer, small, 'c', 1024, aniso),
+    stack(load, renderer, small, 'd', 1024, aniso),
   ])
   const metal = new Array<number>(32).fill(0)
   small.forEach((n, i) => (metal[i] = info[n].metal))
+  const known = new Vector3(128 + small.indexOf('enamel'), 128 + small.indexOf('iron'), big.indexOf('terrazzo'))
   return {
     remap,
     uniforms: {
@@ -53,6 +40,8 @@ export async function loadSurfaces(
       wSmallC: { value: sc },
       wSmallD: { value: sd },
       wMetal: { value: metal },
+      wKnown: { value: known },
+      wWall: { value: new Vector2(big.indexOf('plaster'), big.indexOf('worn')) },
     },
   }
 }
@@ -80,12 +69,77 @@ if(zone>=0){
 
 export const STATIC_FHEAD = `varying vec4 vTint;varying vec2 vTex;varying vec2 vLm;varying vec4 vCell;flat varying vec3 vInfo;varying float vNear;`
 
+export const BLOCKS = 8
+
+const PATTERNS = `
+float wCorner(vec2 p){
+  float d=9.;
+  for(int i=0;i<${BLOCKS};i++){vec4 b=wBlocks[i];d=min(d,length(min(abs(p-b.xy),abs(p-b.zw))));}
+  return d;
+}
+vec2 wRoof(vec3 n,float fine,inout vec3 alb,inout float rgh,inout float wet){
+  vec2 fall=normalize(n.xz);
+  float along=dot(wPos.xz,vec2(-fall.y,fall.x))+40.,down=dot(wPos.xz,fall)+80.;
+  vec2 sheet=vec2(floor(along/.96),0.);
+  float shift=wHash(sheet+3.1);
+  sheet.y=floor(down/2.3+shift);
+  float a=wHash(sheet),b=wHash(sheet+17.3);
+  vec2 f=vec2(fract(along/.96),fract(down/2.3+shift));
+  float run=wFbm(vec2(along*6.5,down*.55+a*9.));
+  float blot=wFbm(vec2(along,down)*1.15+b*5.);
+  float far=(1. - smoothstep(0., .7, fwidth(along*6.5)));
+  float rust=smoothstep(.46,.68,blot*.55+run*.4*mix(.6,1.,far)+(a-.5)*.1+.17*smoothstep(.6,1.,f.y)+.07*(1. - smoothstep(0., .15, f.y)));
+  float column=floor(along/.24),lower=step(.52,f.y);
+  float below=(f.y-mix(.43,.93,lower))*2.3;
+  below=below<0.&&lower<.5?below+1.15:below;
+  float own=wHash(vec2(column,sheet.y*2.+lower+.5));
+  float aside=(fract(along/.24)-.5)*.24;
+  float nail=(1. - smoothstep(.009, .019, length(vec2(aside,below))))*far;
+  float gone=step(own,.16);
+  float weep=step(.5,own)*(1. - smoothstep(0., .035+.03*own, abs(aside+(run-.5)*.03)))*smoothstep(-.02,.03,below)*exp(-max(below,0.)*mix(3.2,1.4,own));
+  rust=max(rust,weep*.85*(1. - smoothstep(.2, 1.6, fwidth(along*6.5))));
+  float seam=max(smoothstep(.975,.992,f.x),smoothstep(.985,.996,f.y));
+  float l=wLum(alb);
+  vec3 zinc=vec3(.94,.98,1.02)*l*mix(.84,1.1,a)*(.78+.42*fine);
+  vec3 iron=mix(vec3(.3,.128,.052),vec3(.15,.066,.032),smoothstep(.35,.7,run))*(.6+l*2.4);
+  alb=mix(zinc,iron,rust*.88);
+  alb*=(1.-.66*seam)*(1.-nail*mix(.35,.95,gone));
+  rgh=mix(mix(.5,.6,b),.84,rust);
+  wet*=mix(.5,.1,rust)*mix(.5,1.,smoothstep(.45,.7,run));
+  vec2 q=vec2(along,down)*1.9+a*13.;
+  float deep=smoothstep(.35,.8,b)*1.1+.25;
+  float h=wNoise(q);
+  return vec2(wNoise(q+vec2(.12,0.))-h,wNoise(q+vec2(0.,.12))-h)*deep*2.1;
+}
+vec2 wTiles(vec2 p,float macro,float fine,inout vec3 alb,inout float rgh){
+  vec2 q=p/.48+.25,w=max(fwidth(q),1e-4);
+  vec2 cell=floor(q),f=fract(q);
+  vec2 tri=2.*(abs(fract((q-.5*w)*.5)-.5)-abs(fract((q+.5*w)*.5)-.5))/w;
+  float dark=.5-.5*tri.x*tri.y;
+  float own=wHash(cell);
+  float worn=smoothstep(.42,.75,wFbm(p*.55+4.)*.7+fine*.3);
+  vec2 gap=min(f,1.-f);
+  float line=1.-smoothstep(.008,.02+.7*max(w.x,w.y),min(gap.x,gap.y));
+  line*=1./(1.+20.*max(w.x,w.y));
+  float l=wLum(alb);
+  vec3 stone=alb*mix(vec3(1.34,1.28,1.14),vec3(.3,.335,.315),dark)*(.86+.26*own);
+  alb=mix(stone,vec3(l)*vec3(.8,.74,.64),worn*.42);
+  alb*=mix(1.,.42,line);
+  rgh=mix(mix(.3,.24,dark),.62,worn)+.12*fine;
+  rgh=mix(rgh,.9,line);
+  return (step(f,vec2(.5))*2.-1.)*line*step(gap,gap.yx)*.3;
+}`
+
 const ARRAYS = `
 uniform highp sampler2DArray wBigC,wBigD,wSmallC,wSmallD;
 uniform float wMetal[32];
+uniform vec3 wKnown;
+uniform vec2 wWall;
+uniform vec4 wBlocks[${BLOCKS}];
 ${FRAME}
 vec3 wAlbedo(vec2 uv,vec2 dx,vec2 dy){return vInfo.x<127.5?textureGrad(wBigC,vec3(uv,vInfo.x),dx,dy).rgb:textureGrad(wSmallC,vec3(uv,vInfo.x-128.),dx,dy).rgb;}
-vec3 wData(vec2 uv,vec2 dx,vec2 dy){return vInfo.x<127.5?textureGrad(wBigD,vec3(uv,vInfo.x),dx,dy).rgb:textureGrad(wSmallD,vec3(uv,vInfo.x-128.),dx,dy).rgb;}`
+vec3 wData(vec2 uv,vec2 dx,vec2 dy){return vInfo.x<127.5?textureGrad(wBigD,vec3(uv,vInfo.x),dx,dy).rgb:textureGrad(wSmallD,vec3(uv,vInfo.x-128.),dx,dy).rgb;}
+${PATTERNS}`
 
 const WEATHER = `
 vec2 st=vec2(vTex.x,-vTex.y);
@@ -96,7 +150,24 @@ vec3 dat=wData(st,sdx,sdy);
 vec2 broad=abs(gN.y)>.7?wPos.xz:vec2(wPos.x+wPos.z,wPos.y);
 float macro=wFbm(broad*.21+3.1);
 float fine=wFbm(broad*1.3);
-alb*=vTint.rgb*mix(vec3(.8,.79,.78),vec3(1.14,1.12,1.08),macro)*(.93+.14*fine);
+if(vInfo.x==wWall.x&&vInfo.y<.5&&abs(gN.y)<.5){
+  float corner=wCorner(wPos.xz+wPos.y*.02);
+  float foot=wPos.y-vInfo.z;
+  float patchy=wFbm(broad*.62+166.);
+  float bare=.95*exp(-corner*2.6)*(.55+.9*patchy)+.42*exp(-max(foot-.45,0.)*1.9)*smoothstep(.42,.62,patchy)+.62*smoothstep(.61,.72,patchy);
+  if(bare>.12){
+    vec2 os=st*2.162+vec2(.31,.17);
+    vec3 old=textureGrad(wBigC,vec3(os,wWall.y),sdx*2.162,sdy*2.162).rgb;
+    float red=smoothstep(.07,.19,old.r-old.b);
+    float k=smoothstep(.42,.56,bare+(red-.5)*.34+(wFbm(broad*6.3)-.5)*.22);
+    float rim=k*(1.-k)*4.;
+    vec3 tone=mix(vec3(1.22),mix(vec3(1.35),vec3(1.05,.95,.88)/max(vTint.rgb,.2),.75),red);
+    alb=mix(alb,old*tone,k)*(1.-.34*rim);
+    dat=mix(dat,textureGrad(wBigD,vec3(os,wWall.y),sdx*2.162,sdy*2.162).rgb,k);
+  }
+}
+float chip=vInfo.x==wKnown.x?1.-smoothstep(.05,.34,alb.g+alb.b-alb.r):0.;
+alb*=mix(vTint.rgb,vec3(1.),chip)*mix(vec3(.8,.79,.78),vec3(1.14,1.12,1.08),macro)*(.93+.14*fine);
 float grime=vTint.a;
 float up=wPos.y-vInfo.z;
 float wall=1.-smoothstep(.5,.8,abs(gN.y));
@@ -105,14 +176,23 @@ float streak=wFbm(vec2((wPos.x+wPos.z)*2.3,wPos.y*.25));
 float outside=1.-vInfo.y;
 alb=mix(alb,alb*vec3(.55,.47,.4),damp*.75);
 alb*=mix(1.,.72+.4*streak,wall*grime*outside*.8);
+if(outside*wall*grime>.01){
+  float side=abs(gN.x)>abs(gN.z)?wPos.z:wPos.x;
+  float runs=smoothstep(.5,.78,wNoise(vec2(side*9.1,wPos.y*.42+wNoise(vec2(side*1.3,3.))*5.))*.75+wNoise(vec2(side*31.,wPos.y*.9))*.25)*smoothstep(.35,.62,wFbm(vec2(side*.6,wPos.y*.35)+7.));
+  alb*=mix(vec3(1.),vec3(.56,.5,.43),runs*wall*min(1.,grime*1.5)*.75);
+}
 float rgh=dat.b;
 float wet=outside*smoothstep(.3,.9,gN.y)*.8+outside*wall*.25;
+vec2 joint=vec2(0.);
+if(vInfo.x==wKnown.y&&gN.y>.3&&gN.y<.995&&outside>.5)joint=wRoof(gN,fine,alb,rgh,wet);
+if(vInfo.x==wKnown.z&&gN.y>.8&&outside<.5)joint=wTiles(wPos.xz,macro,fine,alb,rgh);
 alb*=1.-.3*wet;
 rgh=mix(rgh,rgh*.55,wet);
 diffuseColor.rgb=alb;`
 
 const NORMALS = `
 vec3 tn=wUnpack(dat.rg);
+tn.xy+=joint;
 normal=normalize(wFrame(-vViewPosition,normal,vTex)*tn);`
 
 const ROUGH: [string, string][] = [
@@ -151,6 +231,18 @@ export function mappedMaterial(shared: Record<string, IUniform>, set: SurfaceSet
   })
   return m
 }
+
+export const LATE = '#include <lights_fragment_end>'
+
+export const FOUND: [string, string] = [
+  '#include <lights_fragment_maps>',
+  `${NORMAL_W}
+  vec3 wG=inverseTransformDirection(nonPerturbedNormal,viewMatrix);
+  int zone=wFind(wPos+wG*.15);
+  float inside=zone>=0?1.:0.;
+  vec3 baked=wIrradiance(wCell(wPos+wG*mix(.3,.15,inside),zone),inside,wN);
+  ${APPLY('baked', 'inside', 'wSwitch.y')}`,
+]
 
 export const PROBED: [string, string] = [
   '#include <lights_fragment_maps>',

@@ -70,7 +70,7 @@ interface Air {
   readonly shadowed: boolean
 }
 
-const AIR_MIX = { fog: 0.7, shaft: 0.014, dust: 0.06, dustTop: 1, occlusion: 1, probe: 0.6, skyBand: 0.35 }
+const AIR_MIX = { fog: 0.38, shaft: 0.014, dust: 0.06, dustTop: 1, occlusion: 1, probe: 1, skyBand: 0.2 }
 
 function noiseTexture(size: number, a: Float32Array, b: Float32Array, smooth: boolean): DataTexture {
   const data = new Uint8Array(size * size * 4)

@@ -60,6 +60,7 @@ export class Air {
   readonly amb = new Color()
   now = 1
   slow = 0
+  pace = 1
   gain = 1
   private readonly lamps: Lamp[] = []
   private readonly probe = new Vector3()
@@ -163,6 +164,7 @@ export class Air {
   update(frame: Frame, dt: number, height: number): void {
     this.now += dt
     this.slow = clamp(frame.slow)
+    if (frame.real > 0) this.pace = clamp(dt / frame.real, 0.01, 1)
     const cam = frame.camera
     cam.updateMatrixWorld()
     this.eye.setFromMatrixPosition(cam.matrixWorld)

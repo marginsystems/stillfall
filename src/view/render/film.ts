@@ -4,12 +4,14 @@ import type { Rgb } from './tune.ts'
 export const FILM = {
   pivot: 0.18,
   mid: 0.125,
-  slope: 1.55,
+  slope: 1.5,
   top: 0.88,
+  toe: 0.2,
+  toeStops: 8,
   channel: 0.5,
   bloom: 0.04,
   sharpen: 0.25,
-  vignette: 0.44,
+  vignette: 0.36,
 }
 
 export const RANGE = {
@@ -37,13 +39,16 @@ export const CHROMA = {
   shadow: hue([0.52, 1.08, 1.6]),
   middle: hue([0.92, 1.01, 1.05]),
   light: hue([1.06, 1, 0.92]),
-  far: hue([0.9, 1.02, 1.1]),
+  far: hue([0.97, 1, 1.03]),
   still: [0.68, 1, 1.24] as Rgb,
   stillLight: [0.88, 1.01, 1.1] as Rgb,
 }
 
 export function filmCurve(x: number, slope = FILM.slope): number {
-  const z = Math.pow(Math.max(0, finite(x)) / FILM.pivot, slope)
+  const light = Math.max(0, finite(x)) / FILM.pivot
+  if (light <= 0) return 0
+  const under = clamp(-Math.log2(light) / FILM.toeStops, 0, 1)
+  const z = Math.pow(light, slope * (1 - FILM.toe * under * under * (3 - 2 * under)))
   return (FILM.top * z) / (z + FILM.top / FILM.mid - 1)
 }
 

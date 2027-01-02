@@ -8,6 +8,7 @@ from scipy.ndimage import binary_dilation, gaussian_filter, map_coordinates
 sys.path.insert(0, os.path.dirname(__file__))
 import gear
 from fetch import carbine
+from mark import clock
 from kit import Source, Writer, join, loose, plot, resize, to_image, unit
 from surface import bake, calm, cover_soft, field, grow, lines
 from shape import rounded_box, fbm, frame, lum, mix, noise, scratches, section, slopes, smooth, to_normal, from_normal, top_at
@@ -44,9 +45,9 @@ def creases(mesh, size):
                 continue
             v = int(255 * min(1.0, (0.85 - bend) * 1.6))
             for q, i in ((t, k), (u, j)):
-                d.line([tuple(uv[q, i]), tuple(uv[q, (i + 1) % 3])], fill=v, width=3)
+                d.line([tuple(uv[q, i]), tuple(uv[q, (i + 1) % 3])], fill=v, width=2)
     e = np.asarray(im, np.float32) / 255
-    return np.clip(gaussian_filter(e, 1.6) * 1.6, 0, 1)
+    return np.clip(gaussian_filter(e, 1.3) * 1.7, 0, 1)
 
 
 def lettering(words, u, v):
@@ -59,38 +60,61 @@ def lettering(words, u, v):
     return map_coordinates(mask, [(1 - v) * (h - 1), u * (w - 1)], order=1, cval=0.0)
 
 
-def steel(base, nor, orm, seed, P, dull=False, bright=None, edge=None, ink=None):
+def touch(P):
+    y, z = P[..., 1], P[..., 2]
+    span = lambda lo, hi, soft: smooth(lo - soft, lo, z) * smooth(hi + soft, hi, z)
+    zones = (span(-0.125, 0.01, 0.03) * smooth(0.03, 0.0, y), span(0.06, 0.16, 0.03) * smooth(0.03, 0.06, y),
+             smooth(-0.50, -0.56, z), smooth(-0.12, -0.17, y))
+    return 0.25 + 0.75 * np.maximum.reduce(zones)
+
+
+def steel(base, nor, orm, seed, P, dull=False, bright=None, edge=None, ink=None, sign=None):
     S = base.shape[:2]
     l = lum(base)
     flat = np.median(l)
-    worn = smooth(flat + 0.07, flat + 0.22, l)
+    chips = smooth(flat + 0.16, flat + 0.3, l)
     broad = field(P, 0.05, seed)
     mid = field(P, 0.008, seed + 1)
+    small = field(P, 0.0022, seed + 6)
     brush = field(P, (0.0006, 0.0006, 0.04), seed + 2)
-    fine = noise(S, 0.9, seed + 3)
-    hair = scratches(S, 260, 90, seed + 4, 1.57, 0.3) + scratches(S, 120, 60, seed + 5, 0.0, 0.5)
-    wide = smooth(0.55, 0.85, gaussian_filter(worn, 7))
-    worn = gaussian_filter(worn, 0.8)
-    worn = smooth(0.3, 0.85, worn + 0.2 * mid) * (1 - 0.75 * wide) * 0.75
-    if edge is not None:
-        worn = np.maximum(worn, smooth(0.4, 0.85, edge * (0.7 + 0.4 * mid + 0.15 * fine)) * 0.75)
+    hair = scratches(S, 90, 60, seed + 4, 1.57, 0.3) + scratches(S, 50, 40, seed + 5, 0.0, 0.6)
+    hand = touch(P)
+    edge = np.zeros(S, np.float32) if edge is None else edge
+    thin = smooth(0.18, 0.75, edge * (0.5 + 0.5 * hand) + 0.14 * mid + 0.08 * small) * smooth(0.02, 0.2, edge)
+    worn = smooth(0.52, 0.98, edge * (0.42 + 0.58 * hand) + 0.16 * mid + 0.16 * small + 0.06 * broad)
+    worn = np.maximum(worn, chips * smooth(0.0, 1.2, mid + small) * 0.5 * hand)
     detail = l - gaussian_filter(l, 8)
-    col = np.array([0.265, 0.28, 0.322], np.float32) * (1 + 0.07 * broad[..., None] + 0.04 * brush[..., None])
-    col = col + np.clip(detail, -0.1, 0.1)[..., None] * 0.6
-    col = mix(col, np.array([0.31, 0.27, 0.31]), smooth(0.6, 2.2, broad) * 0.35)
-    col = mix(col, np.array([0.235, 0.265, 0.335]), smooth(-0.6, -2.2, broad) * 0.35)
+    col = np.array([0.268, 0.272, 0.281], np.float32) * (1 + 0.05 * broad[..., None] + 0.02 * brush[..., None])
+    col = col + np.clip(detail, -0.1, 0.02)[..., None] * 0.5
+    col = mix(col, np.array([0.285, 0.262, 0.25]), smooth(0.8, 2.4, broad) * 0.3)
     if bright is not None:
-        col = mix(col, np.array([0.58, 0.58, 0.59]) * (1 + 0.05 * brush[..., None]), bright)
-    col = mix(col, np.array([0.68, 0.68, 0.69]), np.clip(worn + hair * 0.18, 0, 1))
-    rough = (0.44 if dull else 0.30) + 0.03 * broad + 0.03 * brush + 0.01 * fine
-    rough = mix(rough, np.float32(0.25), worn) + hair * 0.05
-    ao = 0.4 + 0.6 * orm[..., 0]
-    s = calm(from_normal(nor), 3, 0.04) * 1.35 + slopes(brush * 0.03 - hair * 0.4, 0.8)
+        col = mix(col, np.array([0.60, 0.60, 0.60]) * (1 + 0.04 * brush[..., None]), bright)
+    col = mix(col, np.array([0.375, 0.365, 0.365]), thin * 0.75)
+    col = mix(col, np.array([0.64, 0.63, 0.615]), np.clip(worn + hair * 0.07, 0, 1))
+    oil = smooth(-0.4, 1.3, broad + 0.35 * mid)
+    rough = (0.40 if dull else 0.29) - 0.07 * oil + 0.02 * brush + 0.025 * small
+    rough = mix(rough, np.float32(0.22), worn) + hair * 0.05
+    shade = orm[..., 0]
+    dust = smooth(0.72, 0.38, shade) * smooth(-1.2, 0.8, mid + 0.5 * broad) * (1 - worn)
+    col = mix(col, np.array([0.29, 0.262, 0.225]), dust * 0.55)
+    rough = mix(rough, np.float32(0.7), dust * 0.8)
+    ao = 0.25 + 0.75 * shade
+    s = calm(from_normal(nor), 3, 0.04) * 1.2 - slopes(hair * 0.25, 0.8)
     if ink is not None:
-        col = mix(col, np.array([0.58, 0.58, 0.58]), ink * 0.55)
-        s = s + np.clip(slopes(-gaussian_filter(ink, 0.6) * 2.5, 1.0), -1.2, 1.2)
-        ao = ao * (1 - 0.3 * ink)
-    return np.clip(col, 0, 1), to_normal(s), np.stack([ao, np.clip(rough, 0.2, 0.9), np.ones(S)], -1)
+        cut = gaussian_filter(ink, 0.5)
+        col = mix(col, np.array([0.045, 0.045, 0.048]), np.clip(ink * 1.2, 0, 0.95))
+        rim = np.clip(gaussian_filter(ink, 1.0) - ink, 0, 1)
+        col = mix(col, np.array([0.50, 0.50, 0.49]), np.clip(rim * 0.8, 0, 0.35))
+        s = s + np.clip(slopes(-cut * 1.6, 1.0), -0.6, 0.6)
+        ao = ao * (1 - 0.8 * ink)
+        rough = rough + 0.45 * ink
+    metal = 1 - 0.7 * dust
+    if sign is not None:
+        lost = smooth(1.0, 1.9, small + 0.6 * mid)
+        col = mix(col, np.array([0.70, 0.66, 0.55]) * (1 - 0.35 * lost[..., None]), np.clip(sign * (1 - 0.6 * lost), 0, 1))
+        s = s + np.clip(slopes(-gaussian_filter(sign, 0.5) * 1.2, 1.0), -0.5, 0.5)
+        rough, metal = mix(rough, np.float32(0.6), sign), metal * (1 - sign)
+    return np.clip(col, 0, 1), to_normal(s), np.stack([ao, np.clip(rough, 0.16, 0.9), metal], -1)
 
 
 def wood(base, nor, orm, seed, P, upright=False):
@@ -107,19 +131,19 @@ def wood(base, nor, orm, seed, P, upright=False):
     pores = field(q, (0.0005, 0.0005, 0.012), seed + 2)
     fibre = field(q, (0.0015, 0.0015, 0.05), seed + 3)
     t = np.clip(0.5 + 0.24 * (band - 0.5) + 0.1 * ply + 0.14 * fibre + 0.1 * swirl + detail * 3, 0, 1)
-    t = np.clip(0.5 + (t - 0.5) * 1.25, 0, 1)
-    col = mix(np.array([0.105, 0.05, 0.03]), np.array([0.30, 0.155, 0.085]), t)
+    t = np.clip(0.5 + (t - 0.5) * 1.7, 0, 1)
+    col = mix(np.array([0.115, 0.052, 0.03]), np.array([0.40, 0.205, 0.10]), t)
     col = mix(col, mix(base, l[..., None] * np.ones(3, np.float32), np.full(S, 0.3, np.float32)) * 0.62, np.full(S, 0.25, np.float32))
-    col = col * (1 - 0.14 * smooth(1.2, 2.2, pores))[..., None]
+    col = col * (1 - 0.4 * smooth(1.1, 2.1, pores))[..., None]
     sat = base.max(-1) - base.min(-1)
     scuff = smooth(0.06, 0.02, sat) * smooth(0.2, 0.35, l)
     col = mix(col, np.array([0.42, 0.28, 0.18]), scuff * 0.3)
-    rough = 0.40 + 0.06 * (1 - band) + 0.03 * fibre + 0.12 * smooth(1.2, 2.2, pores) + scuff * 0.15
+    rough = 0.27 + 0.05 * (1 - band) + 0.03 * swirl + 0.22 * smooth(1.2, 2.2, pores) + scuff * 0.3
     ao = 0.45 + 0.55 * orm[..., 0]
     seam = binary_dilation(np.abs(np.diff(P[..., 2], axis=0, prepend=0)) + np.abs(np.diff(P[..., 2], axis=1, prepend=0)) > 0.004, iterations=2)
     h = (band * 0.4 + fibre * 0.3 - smooth(1.2, 2.2, pores) * 0.8)
     s = calm(from_normal(nor), 2, 0.08) * 0.35 + slopes(h, 0.5) * (~seam)[..., None]
-    return col, to_normal(s), np.stack([ao, np.clip(rough, 0.3, 0.8), np.zeros(S)], -1)
+    return col, to_normal(s), np.stack([ao, np.clip(rough, 0.2, 0.8), np.zeros(S)], -1)
 
 
 def irons_maps():
@@ -187,11 +211,12 @@ def main(out):
             maps = wood(b, n, o, i * 10, P, name == 'pistol')
         else:
             bright = cover_soft(bolt.uv, TILE) if i == bolt.mat else None
-            ink = None
+            ink = sign = None
             if i == recv.mat:
                 side = (g[..., 3] < -0.9) & (P[..., 0] < -0.0165)
                 ink = lettering('R-74  07412', (P[..., 2] + 0.030) / 0.046, (P[..., 1] - 0.031) / 0.0072) * side
-            maps = steel(b, n, o, i * 10, P, name == 'handgaurd', bright, creases(whole, TILE), ink)
+                sign = clock((P[..., 2] + 0.006) / 0.0082, (P[..., 1] - 0.0500) / 0.0082, 0.028, 3) * side
+            maps = steel(b, n, o, i * 10, P, name == 'handgaurd', bright, creases(whole, TILE), ink, sign)
         cx, cy = i % GRID, i // GRID
         slots[i] = (cx, cy)
         for a, m in zip(atlas, maps):
@@ -206,10 +231,10 @@ def main(out):
         return m
 
     w = Writer()
-    w.material('carbine', *atlas, quality=(92, 92, 90))
+    w.material('carbine', *atlas, quality=(90, 91, 88))
     w.material('brass', *brass(*src.maps(9)))
     w.material('sights', *irons_maps())
-    w.material('fittings', *(resize(a, 1024) for a in gear.textures(steel=(0.27, 0.285, 0.32))), quality=(88, 90, 86))
+    w.material('fittings', *(resize(a, 1024) for a in gear.textures()), quality=(88, 90, 86))
 
     lab = loose(recv)
     recv = recv.pick(lab != 0)

@@ -4,8 +4,8 @@ import type { Ear } from './contract.ts'
 import { SPECS } from './mix.ts'
 import type { Bus, Spec } from './mix.ts'
 import { ceiling, impulse } from './rooms.ts'
-import { airCut, clamp, falloff, gainOf, OPEN, place, slowCut, slowRate } from './space.ts'
-import type { Rand } from './space.ts'
+import { airCut, clamp, falloff, gainOf, joined, OPEN, place, slowCut, slowRate } from './space.ts'
+import type { Rand, Span } from './space.ts'
 
 interface Play {
   at?: Vec3
@@ -232,7 +232,8 @@ export class Mixer {
     this.dipUntil = this.now + hold
   }
 
-  yieldTo(spans: readonly (readonly [number, number])[], by: number): void {
+  yieldTo(spans: readonly Span[], by: number): void {
+    const quiet = joined(spans, 0.3)
     for (const [node, depth] of [
       [this.under, by],
       [this.groove, by * 1.5],
@@ -240,7 +241,7 @@ export class Mixer {
       const p = node.gain
       p.cancelScheduledValues(this.now)
       p.setTargetAtTime(1, this.now, 0.15)
-      for (const [from, to] of spans) {
+      for (const [from, to] of quiet) {
         p.setTargetAtTime(gainOf(-depth), Math.max(this.now, from - 0.05), 0.04)
         p.setTargetAtTime(1, Math.max(this.now, to), 0.2)
       }

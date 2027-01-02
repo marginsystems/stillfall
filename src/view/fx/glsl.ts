@@ -48,6 +48,23 @@ vec3 flame(float h) {
 }
 `
 
+export const STREAK = `
+float slim(float w, float px) { return clamp(w * .42, px * .85, px * 1.8); }
+vec3 ember(float h) {
+  h = max(h, 0.);
+  vec3 c = mix(vec3(.5, .035, .004), vec3(1., .2, .025), smoothstep(.08, .45, h));
+  c = mix(c, vec3(1., .47, .13), smoothstep(.45, .85, h));
+  c = mix(c, vec3(1., .9, .76), smoothstep(.95, 1.5, h));
+  return c * (h * .8 + 3.2 * h * h * h);
+}
+vec4 needle(float x, float y, float line) {
+  float taper = mix(1., max(smoothstep(0., .6, x) * (1. - smoothstep(.9, 1., x)), .06), line);
+  float body = max(exp(-sq(y / taper) * 2.4) - .09, 0.) * mix(max(1. - sq(x * 2. - 1.), 0.), 1., line);
+  float head = exp(-sq((x - .86) * 11.)) * line;
+  return vec4(body * mix(1., .25 + .75 * x * x, line), head, mix(.85, .5 + .55 * x, line), taper);
+}
+`
+
 export const LIGHT = `
 vec3 flashes(vec3 p) {
   vec3 c = vec3(0.);

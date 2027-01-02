@@ -5,7 +5,7 @@ import type { Chain } from '../arms/recoil.ts'
 import { clamp, smooth } from '../arms/spring.ts'
 import type { Key, Mark, Offset } from '../arms/track.ts'
 
-export const SAW_HIP: Offset = [0.25, -0.295, -0.5, 0.04, 0.22, 0.06]
+export const SAW_HIP: Offset = [0.268, -0.302, -0.5, 0.035, 0.2, 0.04]
 export const SAW_RUN: Offset = [0.13, -0.28, -0.45, -0.1, 0.7, 0.3]
 export const SAW_AIM: Offset = [0.13, -0.275, -0.5, 0.02, 0.15, 0.1]
 

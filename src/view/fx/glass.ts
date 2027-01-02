@@ -1,9 +1,10 @@
 import { Quaternion, Vector3 } from 'three'
-import type { BufferGeometry, Group } from 'three'
+import type { BufferGeometry, Group, ShaderMaterial } from 'three'
 import type { Pane, Vec3 } from '../../sim/level.ts'
 import { Bodies } from './bodies.ts'
 import { fracture } from './fracture.ts'
 import { LIGHT } from './glsl.ts'
+import type { Hang } from './bodies.ts'
 import type { Air } from './light.ts'
 import { overlay, Pool, shape } from './pool.ts'
 
@@ -31,18 +32,22 @@ function prism(): BufferGeometry {
   return shape(p, [])
 }
 
-const VERT = `
+export const SHARD_V = `
+uniform float uBend;
 attribute vec4 iA, iB, iC, iD, iE, iF;
 varying vec3 vPos, vN, vBary, vAmb;
 varying vec4 vHow;
 varying vec2 vLoc;
+varying float vSide;
 vec3 turn(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 vec2 corner(float c) { return c < .5 ? iC.xy : c < 1.5 ? iC.zw : iD.xy; }
 void main() {
   float c = position.x, side = position.y, face = position.z;
-  vec2 k = corner(c) * iA.w;
-  float th = .0014 * iA.w;
-  vec3 l = vec3(k.x, side * th, -k.y);
+  float grow = iA.w * (iF.z > 0. ? clamp(.9 + distance(cameraPosition, iA.xyz) * .04, 1., 1.5) : 1.);
+  vec2 k = corner(c);
+  float own = iF.z > 0. ? 1. : 0.;
+  float th = mix(.0014, .0004, own) * grow;
+  vec3 l = vec3(k.x * grow, side * th, -k.y * grow);
   vec3 n = vec3(0., side, 0.);
   if (face > .5) {
     vec2 a = corner(face - 1.), b = corner(mod(face, 3.));
@@ -50,13 +55,26 @@ void main() {
     n = vec3(e.y, 0., e.x);
   }
   vPos = iA.xyz + turn(iB, l);
-  vN = turn(iB, n);
   vBary = vec3(c < .5 ? 1. : 0., c > .5 && c < 1.5 ? 1. : 0., c > 1.5 ? 1. : 0.);
   vHow = vec4(face > .5 ? 1. : 0., iD.z, iD.w, iE.x);
   vAmb = iE.yzw;
-  vLoc = k + iF.xy;
+  vLoc = (k + iF.xy) / (iF.z > 0. ? iF.z : 1.);
+  if (face < .5 && own > .5) n = side * normalize(vec3(vLoc.x * uBend, 1., -vLoc.y * uBend));
+  vSide = side;
+  vN = turn(iB, n);
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
 }`
+
+export const CHIP = `
+float chip(vec3 b, vec2 at, float seed) {
+  vec3 h = hash3(seed * 61.);
+  vec3 t = b.yzx / max(b.yzx + b.zxy, vec3(1e-4));
+  t = pow(t, .6 + h.zxy);
+  vec3 e = b - 4. * t * (1. - t) * h * h * .22;
+  float nick = max(texture(tNoise, at * 1.3 + seed).g - .6, 0.) * .2;
+  return min(e.x, min(e.y, e.z)) - nick;
+}
+`
 
 const FRAG =
   LIGHT +
@@ -103,7 +121,7 @@ void main() {
     a = .25;
   } else {
     float refl = mix(.5, 1., moving) * (F * .6 + .03 + .08 * fract(seed * 3.7) * var);
-    c = env * refl + vAmb * vec3(.02, .04, .035) + sun * (glint + sparkle * (.3 + .7 * moving)) + fl * (F + .1) * 2.;
+    c = env * refl + vAmb * vec3(.02, .04, .035) + sun * (glint + sparkle * (.3 + .7 * moving)) + fl * (F * 1.5 + .03);
     c += edgeLight * rim * (.5 + .6 * moving);
     float sheen = smoothstep(.55, .8, texture(tNoise, vLoc * .8 + R.xy * .5).g) * .08;
     c += uSky * sheen * open;
@@ -115,20 +133,30 @@ void main() {
 
 const Y = new Vector3(0, 1, 0)
 
+interface Own {
+  material: ShaderMaterial
+  name: string
+  order: number
+}
+
 export class Glass {
   readonly body: Bodies
   readonly pool: Pool
+  readonly form: Float32Array
   private readonly air: Air
-  private readonly form: Float32Array
   private readonly q = new Quaternion()
   private readonly tilt = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2)
 
-  constructor(air: Air, group: Group, count = 2400) {
+  constructor(air: Air, group: Group, count = 2400, own: Own | null = null) {
     this.air = air
     this.body = new Bodies(count, { bounce: 0.22, grip: 0.55, drag: 0.5, rest: 0.4, flat: 'y' })
     this.form = new Float32Array(count * 14)
-    const m = overlay(air.u, VERT, FRAG, { depthWrite: false })
-    this.pool = new Pool(count, 6, prism(), m, { name: 'glass', order: 6 })
+    const { material, name, order } = own ?? {
+      material: overlay({ ...air.u, uBend: { value: 0 } }, SHARD_V, FRAG),
+      name: 'glass',
+      order: 6,
+    }
+    this.pool = new Pool(count, 6, prism(), material, { name, order })
     group.add(this.pool.mesh)
   }
 
@@ -188,10 +216,10 @@ export class Glass {
     }
   }
 
-  update(dt: number): void {
+  update(dt: number, hang?: Hang): void {
     const b = this.body
     if (!b.used && !b.dirty) return
-    b.step(dt)
+    b.step(dt, hang)
     if (!b.dirty) return
     b.dirty = false
     const P = this.pool
@@ -207,7 +235,7 @@ export class Glass {
       P.put(o + 8, f[k], f[k + 1], f[k + 2], f[k + 3])
       P.put(o + 12, f[k + 4], f[k + 5], f[k + 6], f[k + 7])
       P.put(o + 16, b.state[i] === 2 ? 0 : Math.max(0.25, 1 - b.age[i] * 4), f[k + 8], f[k + 9], f[k + 10])
-      P.put(o + 20, f[k + 11], f[k + 12], 0, 0)
+      P.put(o + 20, f[k + 11], f[k + 12], f[k + 13], 0)
     }
     P.show(n)
   }

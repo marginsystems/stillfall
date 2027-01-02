@@ -56,8 +56,8 @@ export function lowDivisor(height: number): number {
 }
 
 export const EYE = {
-  key: 0.27,
-  share: 0.6,
+  key: 0.25,
+  share: 0.45,
   darker: -1.0,
   brighter: 1.5,
   rescue: 5,
@@ -87,7 +87,7 @@ export function anchorLuminance(light: Lighting): number {
   const ambient = Math.max(0, finite(light.ambient))
   const sky = Math.max(0, finite(light.sky))
   const ground = 0.26 * (0.4 * sun + ambient)
-  const guess = sky > 0 ? Math.sqrt(Math.max(ground, 1e-5) * sky * 0.3) * 1.25 : ground * 1.25
+  const guess = sky > 0 ? Math.sqrt(Math.max(ground, 1e-5) * sky * 0.3) * 1.875 : ground * 1.25
   return ground + sky > 1e-5 ? clamp(guess, 1e-3, 1e3) : 0.18
 }
 

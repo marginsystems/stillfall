@@ -1,335 +1,588 @@
 {
- "voice": "YOq2y2Up4RgXP2HyXjE5",
- "name": "Xavier - Dominating, Metalic Announcer",
- "styles": {
-  "a": {
-   "model": "eleven_multilingual_v2",
-   "settings": {
-    "stability": 0.3,
-    "similarity_boost": 0.8,
-    "style": 0.75,
-    "use_speaker_boost": true
-   }
+  "voice": "vsoN0wGCq5iFFokgOrGR",
+  "name": "Clock hall announcer, made with voice design",
+  "styles": {
+    "a": {
+      "model": "eleven_v3",
+      "lead": "[shouting, commanding] ",
+      "settings": {
+        "stability": 0.5
+      }
+    },
+    "b": {
+      "model": "eleven_v3",
+      "lead": "[commanding] ",
+      "settings": {
+        "stability": 0.5
+      }
+    },
+    "c": {
+      "model": "eleven_v3",
+      "lead": "[excited] [booming voice] ",
+      "settings": {
+        "stability": 0.0
+      }
+    }
   },
-  "b": {
-   "model": "eleven_multilingual_v2",
-   "settings": {
-    "stability": 0.4,
-    "similarity_boost": 0.8,
-    "style": 0.6,
-    "use_speaker_boost": true
-   }
-  },
-  "c": {
-   "model": "eleven_v3",
-   "settings": {
-    "stability": 0.5
-   }
-  },
-  "d": {
-   "model": "eleven_v4",
-   "settings": {
-    "stability": 0.5
-   }
+  "lines": {
+    "chain2": {
+      "takes": [
+        "Double kill!",
+        "Double kill!",
+        "Double kill!",
+        "Double kill!",
+        "Double kill!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        1,
+        4,
+        3
+      ]
+    },
+    "chain3": {
+      "takes": [
+        "Triple kill!",
+        "Triple kill!",
+        "Triple kill!",
+        "Triple kill!",
+        "Triple kill!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        3,
+        2,
+        1
+      ]
+    },
+    "chain4": {
+      "takes": [
+        "Quad kill!",
+        "Quad kill!",
+        "Quad kill!",
+        "Quad kill!",
+        "Quad kill!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        2,
+        3,
+        5
+      ]
+    },
+    "chain5": {
+      "takes": [
+        "Final hour!",
+        "Final hour!",
+        "Final hour!",
+        "Final hour!",
+        "Final hour!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        2,
+        3,
+        4
+      ]
+    },
+    "chain6": {
+      "takes": [
+        "Midnight!",
+        "Midnight!",
+        "Midnight!",
+        "Midnight!",
+        "Midnight!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        2,
+        4,
+        3
+      ]
+    },
+    "chain7": {
+      "takes": [
+        "Out of time!",
+        "Out of time!",
+        "Out of time!",
+        "Out of time!",
+        "Out of time!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        4,
+        2,
+        1
+      ]
+    },
+    "first": {
+      "takes": [
+        "First strike!",
+        "First strike!",
+        "First strike!",
+        "First strike!",
+        "First strike!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        1,
+        3,
+        4
+      ]
+    },
+    "head": {
+      "takes": [
+        "Headshot!",
+        "Headshot!",
+        "Headshot!",
+        "Headshot!",
+        "Headshot!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        4,
+        1,
+        5
+      ]
+    },
+    "split": {
+      "takes": [
+        "Split second!",
+        "Split second!",
+        "Split second!",
+        "Split second!",
+        "Split second!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        2,
+        4,
+        3
+      ]
+    },
+    "hands": {
+      "takes": [
+        "All hands down!",
+        "All hands down!",
+        "All hands down!",
+        "All hands down!",
+        "All hands down!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        3,
+        2,
+        4
+      ]
+    },
+    "saw": {
+      "takes": [
+        "Cut short!",
+        "Cut short!",
+        "Cut short!",
+        "Cut short!",
+        "Cut short!",
+        "Cut... short!",
+        "Cut short!",
+        "Cut... short!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b",
+        "6": "a",
+        "7": "a",
+        "8": "b"
+      },
+      "keep": [
+        5,
+        3,
+        8
+      ]
+    },
+    "tools": {
+      "takes": [
+        "Clocked!",
+        "Clocked!",
+        "Clocked!",
+        "Clocked!",
+        "Clocked!",
+        "Clocked!!",
+        "CLOCKED!",
+        "Clocked!!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b",
+        "6": "a",
+        "7": "a",
+        "8": "b"
+      },
+      "keep": [
+        4,
+        8,
+        5
+      ]
+    },
+    "blast": {
+      "takes": [
+        "Time bomb!",
+        "Time bomb!",
+        "Time bomb!",
+        "Time bomb!",
+        "Time bomb!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        4,
+        5,
+        3
+      ]
+    },
+    "slowed": {
+      "takes": [
+        "Stopped dead!",
+        "Stopped dead!",
+        "Stopped dead!",
+        "Stopped dead!",
+        "Stopped dead!",
+        "Stopped, dead!",
+        "Stopped... dead!",
+        "Stopped, dead!",
+        "Stopped. Dead!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b",
+        "6": "a",
+        "7": "a",
+        "8": "b",
+        "9": "b"
+      },
+      "keep": [
+        1,
+        6
+      ]
+    },
+    "bank": {
+      "takes": [
+        "Pendulum!",
+        "Pendulum!",
+        "Pendulum!",
+        "Pendulum!",
+        "Pendulum!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        4,
+        2,
+        5
+      ]
+    },
+    "long": {
+      "takes": [
+        "Long hand!",
+        "Long hand!",
+        "Long hand!",
+        "Long hand!",
+        "Long hand!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        4,
+        5
+      ]
+    },
+    "clash": {
+      "takes": [
+        "In sync!",
+        "In sync!",
+        "In sync!",
+        "In sync!",
+        "In sync!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        4,
+        3,
+        5
+      ]
+    },
+    "glass": {
+      "takes": [
+        "Through the glass!",
+        "Through the glass!",
+        "Through the glass!",
+        "Through the glass!",
+        "Through the glass!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        1,
+        2,
+        4
+      ]
+    },
+    "boss": {
+      "takes": [
+        "The Warden is down!",
+        "The Warden is down!",
+        "The Warden is down!",
+        "The Warden is down!",
+        "The Warden is down!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        1,
+        3,
+        2
+      ]
+    },
+    "streak5": {
+      "takes": [
+        "Like clockwork!",
+        "Like clockwork!",
+        "Like clockwork!",
+        "Like clockwork!",
+        "Like clockwork!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        2,
+        4,
+        1
+      ]
+    },
+    "streak10": {
+      "takes": [
+        "Timeless!",
+        "Timeless!",
+        "Timeless!",
+        "Timeless!",
+        "Timeless!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        4,
+        3,
+        2
+      ]
+    },
+    "start": {
+      "takes": [
+        "The clock is yours.",
+        "The clock is yours.",
+        "The clock is yours.",
+        "The clock is yours.",
+        "The clock is yours."
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        1,
+        4
+      ]
+    },
+    "warn": {
+      "takes": [
+        "The Warden is here!",
+        "The Warden is here!",
+        "The Warden is here!",
+        "The Warden is here!",
+        "The Warden is here!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        4,
+        3
+      ]
+    },
+    "minute": {
+      "takes": [
+        "One minute!",
+        "One minute!",
+        "One minute!",
+        "One minute!",
+        "One minute!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        1,
+        2
+      ]
+    },
+    "win": {
+      "takes": [
+        "Time. Meridian is yours!",
+        "Time. Meridian is yours!",
+        "Time. Meridian is yours!",
+        "Time. Meridian is yours!",
+        "Time. Meridian is yours!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        1,
+        4
+      ]
+    },
+    "lose": {
+      "takes": [
+        "Your time is up.",
+        "Your time is up.",
+        "Your time is up.",
+        "Your time is up.",
+        "Your time is up."
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b"
+      },
+      "keep": [
+        2,
+        3
+      ]
+    }
   }
- },
- "lines": {
-  "chain2": {
-   "takes": [
-    "Double kill!",
-    "DOUBLE KILL!",
-    "Double kill!!"
-   ],
-   "keep": [
-    1,
-    2,
-    3
-   ]
-  },
-  "chain3": {
-   "takes": [
-    "Triple kill!",
-    "TRIPLE KILL!",
-    "Triple kill!!"
-   ],
-   "keep": [
-    1,
-    2,
-    3
-   ]
-  },
-  "chain4": {
-   "takes": [
-    "Quad kill!",
-    "QUAD KILL!",
-    "Quad kill!!"
-   ],
-   "keep": [
-    1,
-    2,
-    3
-   ]
-  },
-  "chain5": {
-   "takes": [
-    "Rampage!",
-    "RAMPAGE!",
-    "Rampage!!"
-   ],
-   "keep": [
-    1,
-    2,
-    3
-   ]
-  },
-  "chain6": {
-   "takes": [
-    "Unstoppable!",
-    "UNSTOPPABLE!",
-    "Unstoppable!!"
-   ],
-   "keep": [
-    1,
-    2,
-    3
-   ]
-  },
-  "first": {
-   "takes": [
-    "First blood!",
-    "FIRST BLOOD!",
-    "First blood!!",
-    "First, blood!",
-    "First Blood!",
-    "FIRST... BLOOD!",
-    "First bludd!",
-    "First blood.",
-    "First Blood!!",
-    "First bludd!!",
-    "FIRST BLUDD!",
-    "First blud!",
-    "First bloodd!",
-    "First bluhd!",
-    "First, bludd!",
-    "First blood!",
-    "[excited] First blood!",
-    "First blood!",
-    "[shouting] First blood!"
-   ],
-   "keep": [
-    16,
-    17
-   ],
-   "style": {
-    "16": "c",
-    "17": "c",
-    "18": "d",
-    "19": "d"
-   }
-  },
-  "head": {
-   "takes": [
-    "Headshot!",
-    "HEADSHOT!",
-    "Headshot!!"
-   ],
-   "keep": [
-    1,
-    2,
-    3
-   ]
-  },
-  "long": {
-   "takes": [
-    "Long shot!",
-    "LONG SHOT!"
-   ],
-   "keep": [
-    1,
-    2
-   ]
-  },
-  "glass": {
-   "takes": [
-    "Through the glass!",
-    "Through the GLASS!"
-   ],
-   "keep": [
-    1,
-    2
-   ]
-  },
-  "slowed": {
-   "takes": [
-    "Time's up!",
-    "Frozen!",
-    "TIME'S UP!",
-    "FROZEN!"
-   ],
-   "keep": [
-    1,
-    2,
-    3,
-    4
-   ]
-  },
-  "blast": {
-   "takes": [
-    "Blown away!",
-    "BLOWN AWAY!"
-   ],
-   "keep": [
-    1,
-    2
-   ]
-  },
-  "saw": {
-   "takes": [
-    "Sliced!",
-    "Buzzkill!",
-    "SLICED!",
-    "Buzz kill!",
-    "Buzz, kill!",
-    "Buzz kill!!"
-   ],
-   "keep": [
-    1,
-    4,
-    3,
-    6
-   ]
-  },
-  "tools": {
-   "takes": [
-    "Bonk!",
-    "Handyman!",
-    "Nailed it!",
-    "Fixer upper!",
-    "BONK!",
-    "Tool time!",
-    "Bonk!!",
-    "Bonk! Bonk!",
-    "Handy man!",
-    "Home improvement!",
-    "Some assembly required!"
-   ],
-   "keep": [
-    5,
-    2,
-    3,
-    6,
-    7,
-    10
-   ]
-  },
-  "bank": {
-   "takes": [
-    "Bank shot!",
-    "BANK SHOT!",
-    "Bank shot!!",
-    "Bank, shot!"
-   ],
-   "keep": [
-    2
-   ]
-  },
-  "boss": {
-   "takes": [
-    "Warden down!",
-    "WARDEN DOWN!",
-    "Warden down!!"
-   ],
-   "keep": [
-    1,
-    2
-   ]
-  },
-  "clash": {
-   "takes": [
-    "Denied!",
-    "Bullet clash!",
-    "DENIED!",
-    "Bullet clash!!",
-    "Denied!!",
-    "Denied."
-   ],
-   "keep": [
-    3,
-    2,
-    6,
-    4
-   ]
-  },
-  "streak5": {
-   "takes": [
-    "Killing spree!",
-    "KILLING SPREE!",
-    "Killing spree!!"
-   ],
-   "keep": [
-    1,
-    2
-   ]
-  },
-  "streak10": {
-   "takes": [
-    "Godlike!",
-    "GODLIKE!",
-    "Godlike!!"
-   ],
-   "keep": [
-    1,
-    2,
-    3
-   ]
-  },
-  "start": {
-   "takes": [
-    "Fight!",
-    "Prepare to fight!",
-    "FIGHT!",
-    "Prepare to fight!!",
-    "Let the hunt begin!"
-   ],
-   "keep": [
-    1,
-    4
-   ]
-  },
-  "win": {
-   "takes": [
-    "Victory!",
-    "VICTORY!"
-   ],
-   "keep": [
-    1,
-    2
-   ]
-  },
-  "lose": {
-   "takes": [
-    "Defeat.",
-    "You lose.",
-    "Defeat!"
-   ],
-   "keep": [
-    1,
-    2
-   ]
-  },
-  "warn": {
-   "takes": [
-    "Warning! The Warden is here!",
-    "The Warden approaches!",
-    "Warning! The Warden is here!",
-    "Warden incoming!",
-    "Here comes the Warden!"
-   ],
-   "keep": [
-    2,
-    4,
-    5
-   ]
-  }
- }
 }

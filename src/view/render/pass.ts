@@ -52,8 +52,11 @@ export function makeTarget(spec: TargetSpec = {}): WebGLRenderTarget {
   })
 }
 
+const passes: ShaderMaterial[] = []
+export const everyPass = (): readonly ShaderMaterial[] => passes
+
 export function makePass(body: string, uniforms: Slots, defines: Record<string, string | number> = {}): ShaderMaterial {
-  return new ShaderMaterial({
+  const pass = new ShaderMaterial({
     uniforms,
     defines,
     vertexShader: SCREEN,
@@ -64,6 +67,8 @@ export function makePass(body: string, uniforms: Slots, defines: Record<string, 
     toneMapped: false,
     fog: false,
   })
+  passes.push(pass)
+  return pass
 }
 
 export function screenGeometry(): BufferGeometry {
@@ -75,6 +80,7 @@ export function screenGeometry(): BufferGeometry {
 export interface Screen {
   renderer: WebGLRenderer
   draw(material: ShaderMaterial, to: WebGLRenderTarget | null): void
+  queue(materials: readonly ShaderMaterial[], to: WebGLRenderTarget | null): void
 }
 
 export function makeScreen(renderer: WebGLRenderer): Screen {
@@ -91,6 +97,12 @@ export function makeScreen(renderer: WebGLRenderer): Screen {
       quad.material = material
       renderer.setRenderTarget(to)
       renderer.render(scene, eye)
+    },
+    queue(materials, to) {
+      const all = new Scene()
+      for (const m of materials) all.add(new Mesh(quad.geometry, m))
+      renderer.setRenderTarget(to)
+      renderer.compile(all, eye)
     },
   }
 }

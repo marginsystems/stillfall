@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { eyeOf, partAt } from '../src/sim/body.ts'
-import { CHAIN, chainName, hurt } from '../src/sim/combat.ts'
+import { AWARDS, chainAward } from '../src/sim/awards.ts'
+import { CHAIN, hurt } from '../src/sim/combat.ts'
 import { nextTool, toss } from '../src/sim/gadgets.ts'
 import type { Vec3 } from '../src/sim/level.ts'
 import { idle } from '../src/sim/player.ts'
@@ -60,7 +61,7 @@ test('a saw blade cuts through two foes in a line', () => {
   )
   assert.equal(events.filter((e) => e.type === 'throw').length, 1)
   assert.ok(!w.actors[1].alive && !w.actors[2].alive)
-  assert.ok(events.some((e) => e.type === 'score' && e.label === 'Clean cut'))
+  assert.ok(events.some((e) => e.type === 'score' && e.label === 'Cut short'))
   assert.ok(events.some((e) => e.type === 'chain' && e.count === 2))
 })
 
@@ -106,8 +107,8 @@ test('kill chains survive short gaps and end after a long one', () => {
   w.real += 8
   slay(w, foe)
   assert.equal(w.chain, 3)
-  assert.equal(chainName(3), 'Triple kill')
-  assert.equal(chainName(20), 'Unstoppable')
+  assert.equal(AWARDS[chainAward(3)].title, 'Triple kill')
+  assert.equal(AWARDS[chainAward(20)].title, 'Out of time')
   w.real += CHAIN + 1
   slay(w, foe)
   assert.equal(w.chain, 1)

@@ -3,10 +3,15 @@ import type { Object3D, Scene, WebGLRenderer, WebGLRenderTarget } from 'three'
 import { ARMS_LAYER, UNMIRRORED_LAYER } from '../assets.ts'
 
 const PINNED = 400
+const LINKED = 0x91b1
+const LOOK_MS = 40
+const PATIENCE_MS = 120000
 const WORLD = 1 | (1 << UNMIRRORED_LAYER)
 
 interface Warmth {
   reset(): void
+  queue(arms: Object3D | null): void
+  settled(share: (done: number) => void): Promise<void>
   before(arms: Object3D | null): boolean
   after(): void
 }
@@ -42,9 +47,29 @@ export function makeWarmth(renderer: WebGLRenderer, scene: Scene, target: WebGLR
     }
   }
 
+  const gl = renderer.getContext()
+  const parallel = gl.getExtension('KHR_parallel_shader_compile') !== null
+  const linked = ({ program }: { program?: unknown }): boolean =>
+    !(program instanceof WebGLProgram) || gl.getProgramParameter(program, LINKED) !== false
+
   return {
     reset() {
       cold = true
+    },
+    queue(arms) {
+      compile(scene, WORLD)
+      if (arms) compile(arms, 1 << ARMS_LAYER)
+    },
+    async settled(share) {
+      if (!parallel) return
+      const began = performance.now()
+      while (performance.now() - began < PATIENCE_MS) {
+        const all = renderer.info.programs ?? []
+        const done = all.filter(linked).length
+        share(done / Math.max(1, all.length))
+        if (done === all.length) return
+        await new Promise((next) => setTimeout(next, LOOK_MS))
+      }
     },
     before(arms) {
       if (!cold) {

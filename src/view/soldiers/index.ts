@@ -1,14 +1,17 @@
 import { Group, Mesh, MeshStandardMaterial, Quaternion, TextureLoader, Vector3 } from 'three'
-import type { BufferGeometry, Scene } from 'three'
+import type { BufferGeometry, PerspectiveCamera, Scene } from 'three'
 import { cast, createField, floorAt } from '../../sim/collide.ts'
 import type { Field } from '../../sim/collide.ts'
 import type { SoldierKind, WeaponId } from '../../sim/kinds.ts'
 import { hasLocal, loadBytes, loadModel, asset, UNMIRRORED_LAYER } from '../assets.ts'
 import type { LoadSoldiers, SoldierPose, Soldiers, WorldView } from '../contract.ts'
+import { clockwork } from './armour-shade.ts'
 import { animate, jointOf, kill, makeAnimator, muzzleOf, shoot, strike } from './animator.ts'
 import type { Animator, Library, Room } from './animator.ts'
 import { age, drill, follow } from './bore.ts'
 import type { Tunnel } from './bore.ts'
+import { jolt, makeTicker, tick as turnClock } from './clock.ts'
+import type { Ticker } from './clock.ts'
 import { makeGaits } from './gait.ts'
 import { watchMirror } from './ghost.ts'
 import { gunSpec, makeHands } from './hold.ts'
@@ -16,10 +19,14 @@ import type { GunSpec, Hands } from './hold.ts'
 import { makeBlob, makeFigure, readBody } from './looks.ts'
 import type { BodyAsset, Figure } from './looks.ts'
 import { parseMotion } from './motion.ts'
+import { createRegulators } from './regulators.ts'
 import { B, COUNT } from './skeleton.ts'
+import { createSteam } from './steam.ts'
+import { thin } from './thin.ts'
 
 interface GunAsset {
   geometry: BufferGeometry
+  levels: BufferGeometry[]
   material: MeshStandardMaterial
   marks: Record<string, number[]>
 }
@@ -41,6 +48,8 @@ interface Soldier {
   loose: number
   glow: number[]
   ghost: boolean
+  clock: Ticker | null
+  level: number
   tunnel?: Tunnel | null
 }
 
@@ -51,6 +60,7 @@ interface SoldierView extends Soldiers {
 
 const KINDS: SoldierKind[] = ['rifleman', 'marksman', 'warden']
 const GUNS: WeaponId[] = ['carbine', 'sniper', 'pistol', 'heavy']
+const STEPS = [3.4, 14.4]
 const FLIP = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI)
 const v = new Vector3()
 const w = new Vector3()
@@ -73,7 +83,7 @@ async function loadMotion(local: boolean): Promise<ArrayBuffer> {
 async function loadBody(kind: SoldierKind): Promise<BodyAsset> {
   const [gltf, other] = await Promise.all([
     loadModel(file(`${kind}.glb`)),
-    kind === 'warden' ? null : new TextureLoader().loadAsync(asset(file(`${kind}1.webp`))),
+    new TextureLoader().loadAsync(asset(file(`${kind}1.webp`))),
   ])
   return readBody(kind, gltf.scene, other)
 }
@@ -91,8 +101,10 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
   for (const id of GUNS) {
     const o = guns.scene.getObjectByName(id)
     if (!(o instanceof Mesh) || !(o.material instanceof MeshStandardMaterial)) throw Error(`guns.glb lacks ${id}`)
+    const geometry = o.geometry as BufferGeometry
     gunOf.set(id, {
-      geometry: o.geometry as BufferGeometry,
+      geometry,
+      levels: [geometry, geometry, thin(geometry, 0.012)],
       material: o.material,
       marks: o.userData as Record<string, number[]>,
     })
@@ -103,6 +115,12 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
   scene.add(layer)
   const live = new Map<number, Soldier>()
   const mirror = watchMirror(scene)
+  const clocks = createRegulators(
+    layer,
+    world,
+    bodies.map((b) => ({ kind: b.kind, chest: b.pieces.map((p) => p.geometry) })),
+  )
+  const steam = createSteam(layer, world)
   let tick = 0
   let field: Field | null = null
   const room: Room = (at, dx, dz, max) => {
@@ -143,6 +161,7 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
     mesh.scale.setScalar(kit.spec.size)
     mesh.castShadow = mesh.receiveShadow = true
     gun.add(mesh)
+    figure.swaps.push({ mesh, levels: gunAsset.levels })
     holder.add(gun)
     layer.add(holder)
     world.light(holder)
@@ -161,7 +180,9 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
       seen: tick,
       loose: 0,
       ghost: false,
+      clock: p.team === 1 ? makeTicker(p.id) : null,
       glow: figure.glow.map((m) => m.emissiveIntensity),
+      level: 1,
     }
   }
 
@@ -172,6 +193,32 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
     s.holder.traverse((o) => {
       if (o instanceof Mesh && o.material instanceof MeshStandardMaterial) o.material.dispose()
     })
+  }
+
+  function detail(s: Soldier, reach: number): void {
+    const past = (k: number): boolean => reach > STEPS[k] * (s.level > k ? 0.94 : 1.06)
+    const level = s.ghost || past(0) ? (past(1) ? 2 : 1) : 0
+    if (level === s.level) return
+    s.level = level
+    for (const { mesh, levels } of s.figure.swaps) mesh.geometry = levels[level]
+  }
+
+  function dress(camera: PerspectiveCamera): void {
+    const eye = camera.getWorldPosition(v)
+    const half = Math.tan((camera.fov * Math.PI) / 360)
+    clocks.begin()
+    for (const s of live.values()) {
+      detail(s, eye.distanceTo(s.anim.at) * half)
+      if (s.clock) clocks.add(s.kind, s.anim, s.clock, s.level > 1)
+    }
+    clocks.end()
+  }
+
+  let lens: PerspectiveCamera | null = null
+  layer.updateMatrixWorld = (force) => {
+    if (lens) dress(lens)
+    lens = null
+    Group.prototype.updateMatrixWorld.call(layer, force)
   }
 
   function show(s: Soldier, time: number): void {
@@ -200,9 +247,10 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
     blob.position.set(v.x, a.at.y + 0.015, v.z)
     blob.rotation.y = spread > 0.05 ? Math.atan2(w.x, w.z) : 0
     blob.scale.set(1.1 * k, 1, 1.1 * k + spread * 2.2)
+    const light = s.clock ? s.clock.light : 1 - 0.85 * a.loose
     figure.glow.forEach((m, i) => {
-      const pulse = m.name === 'coolant' ? 0.85 + 0.15 * Math.sin(time * 3 + a.id) : 1
-      m.emissiveIntensity = s.glow[i] * pulse * (1 - 0.85 * a.loose)
+      const pulse = m.name === 'coolant' ? 0.9 + 0.1 * Math.sin(time * 3 + a.id) : 1
+      m.emissiveIntensity = s.glow[i] * pulse * light
     })
   }
 
@@ -211,6 +259,8 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
     find: (id) => live.get(id)?.anim,
     update(poses, frame) {
       tick++
+      lens = frame.camera
+      clockwork.value = frame.time
       for (const p of poses) {
         let s = live.get(p.id)
         if (s && (s.kind !== p.kind || s.team !== p.team || s.anim.spec.id !== p.weapon)) {
@@ -232,7 +282,10 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
           mirror.holder = s.holder
           mirror.floor = p.pos[1]
         } else if (mirror.holder === s.holder) mirror.holder = null
-        animate(s.anim, p, frame.dt * (p.pace ?? 1))
+        const dt = frame.dt * (p.pace ?? 1)
+        animate(s.anim, p, dt)
+        if (s.clock) turnClock(s.clock, !s.anim.death, frame.slow > 0.5 && !s.anim.death ? 0 : dt)
+        if (s.kind === 'warden') steam.add(s.anim, dt)
         show(s, frame.time)
         if (s.tunnel) age(s.tunnel, frame.real)
       }
@@ -241,6 +294,7 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
           remove(s)
           live.delete(id)
         }
+      steam.end()
     },
     fire(id) {
       const s = live.get(id)
@@ -248,7 +302,9 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
     },
     hit(id, part, dir, strength) {
       const s = live.get(id)
-      if (s) strike(s.anim, part, dir, strength)
+      if (!s) return
+      strike(s.anim, part, dir, strength)
+      if (s.clock) jolt(s.clock, strength)
     },
     die(id, part, dir, force, brisk) {
       const s = live.get(id)
@@ -274,9 +330,17 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
       const s = live.get(id)
       return !!s?.tunnel && follow(s.tunnel, s.anim, at, dir)
     },
+    regulator(id, at, facing) {
+      const s = live.get(id)
+      if (!s?.clock) return false
+      clocks.face(s.kind, s.anim, at, facing)
+      if (s.anim.death) s.clock.broken = true
+      return true
+    },
     clear() {
       for (const s of live.values()) remove(s)
       live.clear()
+      steam.clear()
     },
   }
 }

@@ -56,6 +56,10 @@ class Tape {
     }
     return this
   }
+  hits(t: number, count: number, gap = 0.095): this {
+    for (let i = 0; i < count; i++) this.cue(t + i * gap, { type: 'marker', kill: false, head: false })
+    return this
+  }
   slow(a: number, b: number): this {
     this.cue(a, { type: 'slow', on: true }).ramp(a, 0.2, 'slow', 1)
     return this.cue(b, { type: 'slow', on: false }).ramp(b, 0.33, 'slow', 0)
@@ -112,15 +116,20 @@ export function scenes(): Scene[] {
   one('world', 'boss', 7.5, { type: 'boss', at: ahead(40) })
   one('world', 'death other', 1.8, { type: 'death', at: ahead(5), own: false })
   one('feel', 'marker', 0.5, { type: 'marker', kill: false, head: false })
+  add('feel', 'hits', 1.2, new Tape().hits(0.1, 8))
   one('feel', 'marker head', 0.7, { type: 'marker', kill: false, head: true })
   one('feel', 'marker kill', 1.6, { type: 'marker', kill: true, head: false })
   one('feel', 'marker head kill', 1.6, { type: 'marker', kill: true, head: true })
-  for (let c = 1; c <= 6; c++) add('kills', `kill ${c}`, 3.5, new Tape().kill(0.1, c))
+  for (let c = 1; c <= 7; c++) add('kills', `kill ${c}`, c > 5 ? 5 : 3.5, new Tape().kill(0.1, c))
+  for (const call of ['head', 'saw', 'tools', 'blast', 'slowed', 'split', 'hands', 'boss'] as const)
+    add('feats', `feat ${call}`, call === 'boss' || call === 'slowed' ? 4.5 : 2.5, new Tape().kill(0.1, 1, [call]))
   add('kills', 'kill 3 pierced', 3.5, new Tape().cue(0.1, { type: 'pierce', at: ahead(3) }).kill(0.1, 3))
+  add('kills', 'kill 3 then pierce', 3.5, new Tape().kill(0.1, 3).cue(0.1, { type: 'pierce', at: ahead(3) }))
+  add('fire', 'fire', 2, new Tape().burst(0.1, 'carbine', 14))
+  for (const c of [1, 3, 5, 7]) add('fire', `fire kill ${c}`, 3, new Tape().burst(0.1, 'carbine', 14).kill(0.62, c))
   add('kills', 'kill 3 blast', 3.5, new Tape().kill(0.1, 1, ['blast']).kill(0.1, 2, ['blast']).kill(0.1, 3, ['blast']))
   add('kills', 'hype window', 13.5, new Tape().kill(0.1, 1).kill(0.5, 4))
   add('kills', 'hype cut by death', 6, new Tape().kill(0.1, 4).cue(2, { type: 'death', at: [0, 0, 0], own: true }))
-  add('kills', 'voice head', 3, new Tape().kill(0.1, 1, ['head']))
   add('kills', 'voice streak', 5, new Tape().kill(0.1, 2, [], 5))
   one('kills', 'voice clash', 3, { type: 'kill', chain: 0, streak: 5, calls: ['clash'] })
   one('kills', 'voice clash slowed', 3, { type: 'kill', chain: 0, streak: 5, calls: ['clash'] }, { slow: 1 })
@@ -157,8 +166,11 @@ export function scenes(): Scene[] {
   one('time', 'pierce', 3, { type: 'pierce', at: ahead(3) })
   one('time', 'pierce slowed', 3, { type: 'pierce', at: ahead(3) }, { slow: 1 })
   add('time', 'cinema pierce', 5.5, new Tape().film(0.1, 4).cue(2, { type: 'pierce', at: ahead(3) }))
-  for (const name of ['click', 'start', 'streak', 'win', 'lose'] as const)
-    one('ui', `ui ${name}`, name === 'click' ? 0.4 : name === 'streak' ? 1.8 : 5, { type: 'ui', name })
+  for (const name of ['click', 'start', 'streak', 'minute', 'flap', 'win', 'lose'] as const)
+    one('ui', `ui ${name}`, name === 'click' || name === 'flap' ? 0.6 : name === 'streak' ? 1.8 : 5, {
+      type: 'ui',
+      name,
+    })
   add('air', 'ambience outdoor', 5, new Tape(), true)
   add('air', 'ambience indoor', 5, new Tape({ shelter: 1 }), true)
   add('air', 'ambience thunder', 20, new Tape(), true)
@@ -213,10 +225,10 @@ export function demo(): Scene {
   return { name: 'demo', group: 'demo', seconds: 38.5, tape: t.list, ambience: true }
 }
 
-export const CHAIN_AT: readonly number[] = [1.2, 4.4, 8.6, 12.2, 17.4]
+export const CHAIN_AT: readonly number[] = [1.2, 4.4, 8.6, 12.2, 17.4, 21.6, 25.8]
 
 export function chainDemo(): Scene {
-  const [a, b, c, d, e] = CHAIN_AT
+  const [a, b, c, d, e, f, g] = CHAIN_AT
   const t = new Tape()
   const fell = (at: number, where: Vec3): void => {
     t.cue(at, { type: 'death', at: where, own: false })
@@ -245,5 +257,12 @@ export function chainDemo(): Scene {
   t.shot(e - 0.05, 'pistol')
   fell(e, ahead(16))
   t.kill(e, 5, ['head'], 5)
-  return { name: 'chain', group: 'demo', seconds: e + 13, tape: t.list, ambience: true }
+  t.cue(e + 1.5, { type: 'draw', weapon: 'carbine' })
+  t.burst(f - 0.7, 'carbine', 8)
+  fell(f, ahead(18, -6))
+  t.kill(f, 6, [], 6)
+  t.burst(g - 1.6, 'heavy', 8, ahead(30, 9), 0.11).burst(g - 0.5, 'carbine', 6)
+  fell(g, ahead(22, 5))
+  t.kill(g, 7, [], 7)
+  return { name: 'chain', group: 'demo', seconds: g + 7, tape: t.list, ambience: true }
 }

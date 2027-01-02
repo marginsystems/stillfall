@@ -229,7 +229,16 @@ export type SimEvent =
       surface: Surface
       power: number
     }
-  | { type: 'chain'; count: number; streak: number; kill: Kill; boss: boolean; first: boolean; bank: boolean }
+  | {
+      type: 'chain'
+      count: number
+      streak: number
+      kill: Kill
+      boss: boolean
+      first: boolean
+      bank: boolean
+      felled: number
+    }
   | { type: 'empty' }
   | { type: 'slow'; on: boolean }
   | { type: 'cinema'; on: boolean }

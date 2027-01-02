@@ -9,9 +9,10 @@ sys.path.insert(0, os.path.dirname(__file__))
 import chassis
 import gear
 import scope
+from carbine import creases
 from fetch import channel, polyhaven
 from kit import Source, Writer, join, loose, plot, resize, to_image
-from shape import cover, erase, frame, from_normal, lum, mix, noise, rounded_box, rounder, scratches, section, slopes, smooth, to_normal
+from shape import cover, erase, frame, from_normal, lum, mix, rounded_box, rounder, scratches, section, slopes, smooth, to_normal
 from surface import bake, calm, field, grow
 
 ASSET = 'bolt_action_rifle_7_62'
@@ -19,14 +20,14 @@ ORIGIN = np.array([0, -0.046, 0.098])
 AXIS = (0.052, -0.022)
 SEAT, RINGS = 0.016, (0.036, -0.072)
 WIDE = 1.15
-PAINT = np.array([0.235, 0.245, 0.215], np.float32)
+PAINT = np.array([0.098, 0.100, 0.102], np.float32)
 
 
 def load(path):
     return np.asarray(Image.open(path).convert('RGB'), np.float32) / 255
 
 
-def finish(base, nor, orm, ao, P, brass, iron):
+def finish(base, nor, orm, ao, P, brass, iron, edge):
     S = base.shape[:2]
     metal = orm[..., 2]
     l = lum(base)
@@ -37,37 +38,48 @@ def finish(base, nor, orm, ao, P, brass, iron):
     detail = l - gaussian_filter(l, 6)
     level = np.median(l[(metal > 0.8) & ~iron][::7])
     l = np.where(iron, level, l)
-    worn = smooth(level + 0.08, level + 0.22, l)
-    blued = np.array([0.27, 0.28, 0.305], np.float32) * np.clip(0.75 + 0.25 * l / level, 0.6, 1.3)[..., None]
-    blued = blued + detail[..., None] * 1.2
-    blued = mix(blued, np.array([0.64, 0.64, 0.65]), worn * 0.8)
 
     small = P[::4, ::4]
     cloud = grow(field(small, 0.04, 3), S[0])
-    fleck = grow(field(P[::2, ::2], 0.0012, 4), S[0])
-    grit = noise(S, 1.6, 5)
-    hair = scratches(S, 700, 160, 6, 0.3, 0.8, 2)
+    mid = grow(field(P[::2, ::2], 0.008, 4), S[0])
+    fleck = grow(field(P[::2, ::2], 0.0022, 5), S[0])
+    draw = grow(field(P[::2, ::2], (0.0006, 0.0006, 0.04), 6), S[0])
+    hair = scratches(S, 900, 120, 6, 1.57, 0.4, 1) + scratches(S, 300, 90, 7, 0.0, 0.6, 1)
+
+    thin = smooth(0.12, 0.7, edge + 0.10 * mid + 0.06 * fleck) * smooth(0.02, 0.15, edge)
+    worn = smooth(0.55, 1.0, edge * 0.85 + 0.13 * mid + 0.14 * fleck)
+    blued = np.array([0.222, 0.234, 0.250], np.float32) * (1 + 0.05 * cloud + 0.02 * draw)[..., None]
+    blued = blued + np.clip(detail, -0.1, 0.03)[..., None] * 0.5
+    blued = mix(blued, np.array([0.39, 0.385, 0.38]), thin * 0.7)
+    blued = mix(blued, np.array([0.66, 0.65, 0.635]), np.clip(worn + hair * 0.07, 0, 1))
+    oil = smooth(-0.4, 1.3, cloud + 0.35 * mid)
+    hard = 0.29 - 0.06 * oil + 0.02 * draw + 0.02 * fleck - 0.07 * worn + hair * 0.05
+    dust = smooth(0.62, 0.30, ao) * smooth(-1.2, 0.8, mid + 0.5 * cloud) * (1 - worn)
+    blued = mix(blued, np.array([0.29, 0.262, 0.225]), dust * 0.5)
+    hard = mix(hard, np.float32(0.66), dust * 0.8)
+
     Z, Y = P[..., 2], P[..., 1]
     hold = smooth(0.075, 0.085, Z) * smooth(0.19, 0.18, Z)
     tri = lambda q: 1 - np.abs(q % 1.0 - 0.5) * 2
-    check = np.minimum(tri((Z + Y) / 0.0032), tri((Z - Y) / 0.0032))
-    shell = PAINT * (1 + 0.06 * cloud[..., None] + 0.05 * grit[..., None] + 0.04 * fleck[..., None])
-    shell = shell * (0.8 + 0.2 * smooth(0.3, 0.9, ao))[..., None]
-    shell = mix(shell, np.array([0.36, 0.365, 0.34]), hair * 0.25)
-    rubber = np.array([0.09, 0.09, 0.095], np.float32) * (0.75 + 0.5 * check[..., None])
-    shell = mix(shell, rubber, hold)
-    base = np.where(brass[..., None], base, mix(blued, shell, wood))
+    check = np.minimum(tri((Z + Y) / 0.0030), tri((Z - Y) / 0.0030))
+    grain = gaussian_filter(base, (0.6, 0.6, 0))
+    pale = smooth(0.34, 0.50, lum(grain)) * smooth(0.50, 0.30, sat)
+    walnut = (np.clip(grain, 0, 1) ** 1.15) * np.array([0.66, 0.60, 0.60], np.float32)
+    walnut = mix(walnut, lum(walnut)[..., None] * np.array([1.28, 0.95, 0.72], np.float32), np.full(S, 0.35, np.float32))
+    walnut = mix(walnut, walnut * 0.72, np.clip(pale, 0, 1)) * (1 + 0.05 * cloud)[..., None]
+    walnut = walnut * (0.55 + 0.45 * smooth(0.3, 0.9, ao))[..., None]
+    walnut = mix(walnut, walnut * (0.45 + 0.75 * smooth(0.0, 0.7, check))[..., None], hold)
+    base = np.where(brass[..., None], base, mix(blued, walnut, wood))
 
-    rough = orm[..., 1]
-    hard = np.clip(0.36 + (rough - np.median(rough[metal > 0.8][::7])) * 0.5 - worn * 0.06, 0.24, 0.6)
-    soft = mix(0.55 + 0.04 * cloud + 0.03 * grit - hair * 0.08, 0.74 - 0.06 * check, hold)
+    fibre = np.clip(lum(grain) - gaussian_filter(lum(grain), 5), -0.1, 0.1)
+    soft = mix(0.25 + 0.03 * cloud + 0.03 * mid - 0.5 * fibre + 0.1 * pale, 0.42 - 0.10 * check, hold)
     rough = mix(hard, soft, wood)
     s = from_normal(nor)
     seam = (np.abs(np.gradient(Z)[0]) + np.abs(np.gradient(Z)[1]) < 0.003).astype(np.float32)
-    h = grit * 0.22 * (1 - hold) + check * 3.0 * hold - hair * 0.4
-    s = mix(s, calm(s, 6, 0.25) * 0.25 + slopes(h, 0.8) * seam[..., None], wood)
-    occ = (0.35 + 0.65 * ao) * (1 - 0.3 * hold * (1 - check) * wood)
-    return np.clip(base, 0, 1), to_normal(s), np.stack([occ, rough, np.maximum(metal, 0.2 * wood * (1 - hold))], -1)
+    h = fibre * 7 * (1 - hold) + gaussian_filter(smooth(0.0, 0.8, check), 0.7) * 3.2 * hold
+    s = mix(calm(s, 3, 0.05) * 1.1 - slopes(hair * 0.25, 0.8), calm(s, 6, 0.25) * 0.3 + slopes(h, 0.8) * seam[..., None], wood)
+    occ = (0.30 + 0.70 * ao) * (1 - 0.3 * hold * (1 - check) * wood)
+    return np.clip(base, 0, 1), to_normal(s), np.stack([occ, np.clip(rough, 0.16, 0.9), metal * (1 - 0.6 * dust)], -1)
 
 
 def patch(mesh, orm):
@@ -108,7 +120,7 @@ def main(out):
     whole = join([body, mag, by['bolt_a'], by['bolt_b'], by['trigger'], by['bullet_54mm']])
     g0, _ = bake(whole, whole.pos, 1024)
     brass = cover(by['bullet_54mm'].uv, base.shape[0], 8)
-    maps = finish(base, nor, orm, ao, grow(g0, base.shape[0]), brass, iron)
+    maps = finish(base, nor, orm, ao, grow(g0, base.shape[0]), brass, iron, grow(creases(whole, 2048), base.shape[0]))
     if os.environ.get('ARMS_LOOK'):
         to_image(maps[0]).resize((1024, 1024)).save('work/look/sniper-col.jpg', quality=88)
     w.material('rifle', *maps, quality=(86, 88, 82))
@@ -125,7 +137,7 @@ def main(out):
     bc = (blo + bhi) / 2
     rounds = [bullet.shifted(np.array([0, top + 0.0005, zc]) - bc)]
 
-    w.material('chassis', *gear.textures(tuple(PAINT)), quality=(88, 90, 86))
+    w.material('chassis', *gear.textures(tuple(PAINT), ridges=chassis.RIDGES), quality=(88, 90, 86))
 
     glass_maps = scope.textures()
     if os.environ.get('ARMS_LOOK'):

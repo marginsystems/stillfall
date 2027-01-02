@@ -17,11 +17,20 @@ import type { BufferGeometry, Object3D, Texture } from 'three'
 import type { SoldierKind } from '../../sim/kinds.ts'
 import type { Team } from '../../sim/level.ts'
 import type { Build } from './animator.ts'
+import { plateMaterial, tankMaterial, visorMaterial } from './armour-shade.ts'
+import { lensGeometry, lensMaterial } from './lenses.ts'
+import { refine } from './refine.ts'
 import { B, BONES, COUNT, FINGERS, PARENT } from './skeleton.ts'
+import { without } from './solids.ts'
+import { thin } from './thin.ts'
+import type { Box } from './solids.ts'
+import { dressBody } from './surface.ts'
+import { armourGeometry, tankGeometry, visorGeometry } from './warden.ts'
 
 interface Piece {
   name: string
   geometry: BufferGeometry
+  levels: BufferGeometry[]
   material: MeshStandardMaterial
 }
 
@@ -37,6 +46,11 @@ export interface BodyAsset {
   looks: Map<string, MeshStandardMaterial>
 }
 
+interface Swap {
+  mesh: Mesh
+  levels: readonly BufferGeometry[]
+}
+
 export interface Figure {
   root: Group
   bones: Bone[]
@@ -44,6 +58,7 @@ export interface Figure {
   meshes: SkinnedMesh[]
   skeleton: Skeleton
   glow: MeshStandardMaterial[]
+  swaps: Swap[]
 }
 
 const CORE = new Set<number>([
@@ -60,6 +75,36 @@ const CORE = new Set<number>([
   B.rFoot,
 ])
 
+const SPARE: Record<SoldierKind, readonly Box[]> = {
+  rifleman: [
+    [-0.14, 1.34, 0.11, -0.05, 1.43, 0.17],
+    [-0.135, 1.4, 0.08, -0.07, 1.465, 0.14],
+  ],
+  marksman: [],
+  warden: [
+    [-0.19, 1.8, -0.13, 0.2, 2.23, 0.31],
+    [-0.21, 1.72, -0.15, 0.22, 1.915, 0.25],
+    [-0.215, 1.37, 0.19, 0.2, 1.71, 0.34],
+    [-0.07, 1.19, 0.19, 0.26, 1.4, 0.33],
+    [-0.3, 1.19, 0.12, -0.19, 1.42, 0.25],
+    [0.18, 1.32, 0, 0.41, 1.54, 0.28],
+    [0.21, 1.67, -0.15, 0.48, 1.87, 0.13],
+    [-0.46, 1.67, -0.15, -0.19, 1.87, 0.14],
+    [0.24, 1.19, -0.22, 0.38, 1.43, 0.02],
+    [-0.31, 1.19, -0.3, -0.19, 1.42, -0.18],
+    [-0.28, 1.18, -0.38, 0, 1.47, -0.18],
+    [0.09, 0.77, -0.18, 0.3, 1.09, 0.18],
+    [-0.29, 0.77, -0.18, -0.08, 1.09, 0.18],
+  ],
+}
+
+const FAR_CELL = 0.03
+
+function coarse(a: Vector3, b: Vector3, c: Vector3): boolean {
+  const top = [a, b, c].every((v) => v.y > 1.47 && Math.abs(v.x) < 0.27)
+  return Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) > (top ? 0.014 : 0.03)
+}
+
 const vec = (v: unknown): Vector3 => new Vector3().fromArray(Array.isArray(v) ? (v as number[]) : [0, 0, 0])
 
 function fingerParent(i: number): number {
@@ -73,12 +118,25 @@ export function readBody(kind: SoldierKind, scene: Object3D, other: Texture | nu
   scene.updateMatrixWorld(true)
   scene.traverse((o) => {
     if (o instanceof SkinnedMesh && o.material instanceof MeshStandardMaterial) {
-      pieces.push({ name: o.material.name, geometry: o.geometry as BufferGeometry, material: o.material })
+      pieces.push({ name: o.material.name, geometry: o.geometry as BufferGeometry, levels: [], material: o.material })
       found.push(o.skeleton)
     }
   })
   const skel = found[0]
   if (!skel) throw Error(`${kind} has no skinned mesh`)
+  for (const p of pieces) {
+    if (p.name === 'body') p.geometry = without(p.geometry, SPARE[kind])
+    if (p.name === 'lens') p.geometry = kind === 'warden' ? visorGeometry() : lensGeometry(p.geometry)
+  }
+  const trunk = pieces.find((p) => p.name === 'body')
+  for (const p of pieces) {
+    const plates = p.name === 'tanks' && trunk ? armourGeometry(trunk.geometry) : null
+    if (plates) p.geometry = plates[1]
+    if (p.name === 'coolant') p.geometry = tankGeometry()
+    const full = p.name === 'body' && kind !== 'warden' ? refine(p.geometry, coarse, 2) : (plates?.[0] ?? p.geometry)
+    const small = p.name === 'coolant' || p.name === 'lens' ? p.geometry : thin(p.geometry, FAR_CELL)
+    p.levels = [full, p.geometry, small]
+  }
   const at = (n: string): Vector3 => {
     const b = skel.bones.find((x) => x.name === n)
     if (!b) throw Error(`${kind} lacks bone ${n}`)
@@ -133,33 +191,29 @@ function dress(asset: BodyAsset, piece: Piece, team: Team): MeshStandardMaterial
   if (piece.name === 'body') {
     m.map = asset.skins[team]
     if (m.map) m.map.anisotropy = 8
-  } else if (piece.name === 'lens') {
-    if (team === 1 || asset.kind === 'warden') {
-      m.color.setRGB(0.3, 0.12, 0.02)
-      m.emissive.setRGB(1, 0.32, 0.03)
-      m.emissiveIntensity = asset.kind === 'warden' ? 1.2 : 1.6
-    } else {
-      m.color.setRGB(0.08, 0.1, 0.11)
-      m.metalness = 0.8
-      m.roughness = 0.12
-    }
   } else if (piece.name === 'band') {
     if (team === 0) {
       m.color.setRGB(0.22, 0.55, 0.58)
       m.emissive.setRGB(0.15, 0.6, 0.65)
       m.emissiveIntensity = 0.12
     } else {
-      m.color.setRGB(0.16, 0.02, 0.018)
+      m.color.setRGB(0.05, 0.013, 0.011)
     }
   } else if (piece.name === 'cape' && asset.cape[team]) {
     m.color.copy(asset.cape[team])
-  } else if (piece.name === 'coolant') {
-    m.color.setRGB(0.05, 0.3, 0.4)
-    m.emissive.setRGB(0.05, 0.6, 1)
-    m.emissiveIntensity = 1.4
   }
   asset.looks.set(key, m)
   return m
+}
+
+function own(asset: BodyAsset, piece: Piece, team: Team): MeshStandardMaterial {
+  const warden = asset.kind === 'warden'
+  if (piece.name === 'lens') return warden ? visorMaterial() : lensMaterial(team === 1)
+  if (piece.name === 'tanks') return plateMaterial()
+  if (piece.name === 'coolant') return tankMaterial()
+  const mat = dress(asset, piece, team).clone()
+  if (piece.name === 'body') dressBody(mat, team === 1, team === 1 && !warden)
+  return mat
 }
 
 export function makeFigure(asset: BodyAsset, team: Team): Figure {
@@ -188,11 +242,13 @@ export function makeFigure(asset: BodyAsset, team: Team): Figure {
   })
   const skeleton = new Skeleton(all, asset.inverses)
   const glow: MeshStandardMaterial[] = []
+  const swaps: Swap[] = []
   const meshes = asset.pieces.map((piece) => {
-    const mat = dress(asset, piece, team).clone()
+    const mat = own(asset, piece, team)
     mat.userData.body = true
     if (piece.name === 'coolant' || piece.name === 'lens') glow.push(mat)
-    const mesh = new SkinnedMesh(piece.geometry, mat)
+    const mesh = new SkinnedMesh(piece.levels[1], mat)
+    swaps.push({ mesh, levels: piece.levels })
     mesh.name = piece.name
     mesh.bind(skeleton, mesh.matrixWorld)
     mesh.boundingSphere = new Sphere(new Vector3(0, 1, 0), 2.5)
@@ -200,7 +256,7 @@ export function makeFigure(asset: BodyAsset, team: Team): Figure {
     root.add(mesh)
     return mesh
   })
-  return { root, bones, fingers, meshes, skeleton, glow }
+  return { root, bones, fingers, meshes, skeleton, glow, swaps }
 }
 
 let blob: Mesh<PlaneGeometry, MeshBasicMaterial> | null = null

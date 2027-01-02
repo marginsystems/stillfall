@@ -146,9 +146,9 @@ export const CHIMNEYS: Spot[] = [
   [-200, 160],
   [230, 20],
 ]
-export const COOLERS: [number, number, number][] = [
-  [-330, -260, 80],
-  [-380, -170, 70],
+export const COOLERS: [number, number, number, number][] = [
+  [-330, -260, 80, 32],
+  [-380, -170, 70, 28],
 ]
 
 export const HILLS = {
@@ -344,7 +344,7 @@ function terrace(x: number, z: number, h: number): number {
     const q = h / t.step
     const i = Math.floor(q)
     const stepped = (i + ease(0.4, 1, q - i)) * t.step + t.step * 0.3
-    h = mix(h, stepped, ease(t.r, t.r * 0.6, d) * ease(4, 14, h))
+    h = mix(h, mix(h, stepped, 0.22), ease(t.r, t.r * 0.6, d) * ease(4, 14, h))
   }
   return h
 }

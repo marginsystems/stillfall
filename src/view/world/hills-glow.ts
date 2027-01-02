@@ -86,11 +86,11 @@ void main(){
   vC=aCorner;
   vec4 mv=viewMatrix*vec4(position,1.);
   float l=length(mv.xyz);
-  float px=l/projectionMatrix[1][1]*.01;
-  float s=max(min(aMode.x,px*2.5),px);
+  float px=l/projectionMatrix[1][1]*.0032;
+  float s=max(min(aMode.x*.6,px*2.2),px);
   float on=1.;
   if(aMode.y>0.){float f=fract(hTime/aMode.y+aMode.z);on=.06+.94*smoothstep(0.,.12,f)*(1.-smoothstep(.38,.55,f));}
-  vT=aTint*on*mix(.45,1.,hThrough(l))*clamp(aMode.x/s*1.6,.5,1.);
+  vT=aTint*on*mix(.45,1.,hThrough(l))*clamp(aMode.x/s*.8,.35,1.);
   mv.xyz-=normalize(mv.xyz)*min(s,6.);
   mv.xy+=aCorner*s;
   gl_Position=projectionMatrix*mv;
@@ -165,7 +165,7 @@ void main(){
   float r=length(vC);
   vec2 q=vC*2.2+vS.y*50.;
   float n=ns(q)*.6+ns(q*2.3)*.4;
-  float a=smoothstep(1.,.1,r+(n-.5)*.6)*vS.x*.26;
+  float a=(1. - smoothstep(.1, 1., r+(n-.5)*.6))*vS.x*.26;
   vec3 alb=hTone*vS.z;
   vec3 c=alb*(wSky*.9+wSunLight/3.14159*(.25+.2*vS.w));
   if(wInMirror>.5)c=mix(c,wHaze*.65,min(1.-exp(-max(vL-80.,0.)*.0009),.7));

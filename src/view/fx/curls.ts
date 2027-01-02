@@ -42,7 +42,7 @@ void main() {
   float a = iC.y * smoothstep(0., .08, t) * (1. - smoothstep(.3, 1., u)) * smoothstep(.1, .4, dist);
   vAt = vec4(x, position.y, a, iC.z + age * .05);
   float fwd = min(phase(dot(-eye, uToSun), .6), 5.);
-  vCol = iD.rgb * 1.3 + uSun * iD.w * (.3 + fwd * .35) + tame(flashes(p), .5, 2.) * .5;
+  vCol = iD.rgb * 1.2 + uSun * iD.w * (.16 + fwd * .16) + tame(flashes(p), .5, 2.) * .5;
   vCol *= vec3(.85, .88, .95);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
 }`
@@ -57,8 +57,9 @@ void main() {
   float f1 = exp(-sq((yy - .3 * sin(x * 9. + vAt.w * 20.)) * 3.));
   float f2 = exp(-sq((yy + .35 * sin(x * 6. + vAt.w * 11.)) * 5.));
   float veil = exp(-yy * yy * 3.) * .4;
-  float ends = smoothstep(0., .3, x) * smoothstep(.9, .45, x) * smoothstep(1., .6, abs(y));
-  float a = (f1 * .5 + f2 * .35 + veil) * smoothstep(.2, .8, n.g) * ends * vAt.z;
+  float ends = smoothstep(0., .3, x) * (1. - smoothstep(.45, .9, x)) * (1. - smoothstep(.6, 1., abs(y)));
+  float torn = texture(tNoise, vec2(x * 2.6 - vAt.w * 3., y * .5 + vAt.w * 2.)).b;
+  float a = (f1 * .5 + f2 * .35 + veil) * smoothstep(.25, .85, n.g * .6 + torn * .4) * ends * vAt.z * .55;
   finish(vCol * a, a * .8);
 }`
 

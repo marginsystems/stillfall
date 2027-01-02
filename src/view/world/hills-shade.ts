@@ -3,32 +3,38 @@ import type { IUniform } from 'three'
 import { fieldGeometry } from './hills-field.ts'
 import type { Field } from './hills-field.ts'
 import { patch } from './shade.ts'
+import { SKY_LOOKUP } from './storm-sky.ts'
 import { FAR_LIGHT } from './surfaces.ts'
 
 const HILL_LIGHT = `${FAR_LIGHT}
+uniform sampler2D wSkyPhoto;uniform vec3 wSkySpan;
+#define span wSkySpan
+${SKY_LOOKUP}
 vec3 hAir(vec3 p,vec3 c){
   vec3 v=p-cameraPosition;float l=length(v);
-  float toward=pow(max(dot(v/l,wToSun),0.),4.);
-  vec3 warm=1.+toward*vec3(1.,.7,.35);
   float deep=smoothstep(500.,2300.,l);
   float pool=exp(-max(p.y-10.,0.)/70.)*smoothstep(350.,1100.,l);
-  vec3 air=wHaze*vec3(.6,.63,.68)*warm;
-  c=mix(c,air,min(deep*.24+pool*.12,.32));
+  vec3 air=min(skyBlur(wSkyPhoto,v+vec3(0.,l*.06,0.),6.)*.62,vec3(.4));
+  c*=mix(vec3(1.),vec3(1.04,.86,.64),deep*pow(max(dot(v/l,wToSun),0.),3.));
+  c=mix(c,air,min(deep*.07+pool*.03,.09));
   if(wInMirror>.5){
     float k=min(1.-exp(-max(l-80.,0.)*.0009),.7);
-    c=mix(c,wHaze*.65*warm,k);
+    c=mix(c,air,k);
   }
   return c;
 }
+float hBeam(vec3 p){
+  vec2 q=(p.xz-vec2(250.,-589.))/vec2(210.,170.);
+  float cloud=wNoise(p.xz*.0031+vec2(3.7,8.2))*.65+wNoise(p.xz*.0083+5.)*.35;
+  vec2 t=(p.xz-vec2(-350.,-220.))/130.;
+  return clamp(smoothstep(.46,.66,cloud)+exp(-dot(q,q)*1.4)+exp(-dot(t,t)),.1,1.);
+}
 vec3 hLit(vec3 p,vec3 n,vec3 alb,float vis,float ao){
   float nl=dot(n,wToSun);
-  float sun=max(nl,0.)*vis;
-  vec3 sky=mix(wGroundLight*1.2,wSky*vec3(.92,.98,1.1),n.y*.5+.5);
-  vec3 back=wSunLight/3.14159*vec3(.9,.7,.55)*max(dot(n,normalize(vec3(-wToSun.x,.25,-wToSun.z))),0.)*.07;
-  vec3 c=alb*(sky*.8*ao+back*ao+wSunLight*sun*1.15/3.14159);
-  vec3 toCore=vec3(wCore.x,clamp(p.y,60.,500.),wCore.z)-p;
-  float d=length(toCore);
-  c+=alb*vec3(.45,.9,1.)*max(dot(n,toCore/d)*.8+.2,0.)*2.2/(1.+d*d/30000.);
+  float sun=max(nl,0.)*vis*hBeam(p);
+  vec3 sky=mix(wGroundLight*.9,skyBlur(wSkyPhoto,n+vec3(0.,.5,0.),7.),n.y*.5+.5);
+  vec3 back=wSunLight/3.14159*vec3(.9,.7,.55)*max(dot(n,normalize(vec3(-wToSun.x,.25,-wToSun.z))),0.)*.04;
+  vec3 c=alb*(sky*.85*ao+back*ao+wSunLight*sun*1.15/3.14159);
   return c;
 }`
 
@@ -50,7 +56,7 @@ if(away<1.){
   float st=wNoise(vec2(wPos.y*.25+wNoise(wPos.xz*.01)*4.,wPos.x*.004));
   rk*=mix(vec3(.72,.66,.64),vec3(1.25,1.15,1.05),st);
   vec3 so=mix(texture2D(g_dirt_c,wPos.xz/2.6).rgb*.8,soil,smoothstep(20.,120.,dist))*mix(.75,1.2,broad);
-  float sp=smoothstep(.82,.62,N.y+(breakup-.5)*.3);
+  float sp=(1. - smoothstep(.62, .82, N.y+(breakup-.5)*.3));
   vec3 bt=normalize(N+vec3(bump.x*w.z,bump.y*(w.x+w.z),bump.x*w.x)*sp*.9);
   nearC=wFar(wPos,bt,mix(so*.75,rk,sp));
 }
@@ -65,7 +71,8 @@ if(away>0.){
   vec2 gullyUv=vec2(side.x/70.,side.y/260.);
   vec2 gully=texture2D(g_rock_d,gullyUv).rg*2.-1.;
   vec2 grainN=texture2D(g_steppe_d,wPos.xz/180.).rg*2.-1.;
-  float rills=wNoise(vec2(side.x*.09,side.y*.018))*.6+wNoise(vec2(side.x*.23+7.,side.y*.04))*.4;
+  float rills=wNoise(vec2(side.x*.09+wPos.y*.02,side.y*.034))*.6+wNoise(vec2(side.x*.23+7.,side.y*.10))*.4;
+  float fine=mix(1.,wLum(texture2D(g_rock_c,side/13.).rgb)/.19,1.-smoothstep(600.,1300.,dist));
 
   float sy=wPos.y+wPos.x*.05-wPos.z*.035+broad*30.+breakup*3.;
   float bed=wNoise(vec2(sy*.09,1.7));
@@ -74,7 +81,7 @@ if(away>0.){
   vec3 bedC=mix(vec3(.78,.6,.55),vec3(1.3,1.18,1.02),smoothstep(.25,.75,bed));
   bedC=mix(bedC,vec3(1.05,1.08,1.15),smoothstep(.62,.8,wNoise(vec2(sy*.05,9.1)))*.7);
   vec3 rk=mix(rock,macro,.45)*bedC*(.82+.36*lamina)*(.9+.16*ledge);
-  rk=mix(vec3(wLum(rk)),rk,.9)*(.75+.5*rills);
+  rk=mix(vec3(wLum(rk)),rk,.9)*(.84+.32*rills)*mix(1.,fine,.75);
 
   vec3 so=soil*mix(.72,1.22,broad)*(.8+.2*tone);
   float tuft=wNoise(wPos.xz*.35)*.5+wNoise(wPos.xz*.11+3.)*.5;
@@ -82,21 +89,29 @@ if(away>0.){
   vec3 scrub=vec3(.075,.068,.042)*(.7+.6*tuft);
   float cover=smoothstep(.3,.7,green+(breakup-.5)*.7);
   float bushes=smoothstep(.55,.75,green*.7+wFbm(wPos.xz*.03+11.)*.6+(tuft-.5)*.3);
-  vec3 ground=mix(so*.82,grass,cover*.65);
+  vec3 ground=mix(so*.6,grass*.8,cover*.65);
   ground=mix(ground,scrub,bushes*.6);
+  float clump=wNoise(wPos.xz*.21+3.)*.62+wNoise(wPos.xz*.47+17.)*.38;
+  float sown=wFbm(wPos.xz*.013+21.);
+  float shrubs=smoothstep(.60,.70,clump+(sown-.5)*.34);
+  ground=mix(ground,scrub*.5,shrubs*.9);
+  float wash=abs(wNoise(vec2(side.x*.021+broad*1.3,side.y*.011+2.))*2.-1.);
+  float cut=abs(wNoise(vec2(side.x*.055+breakup*1.1,side.y*.026+6.))*2.-1.);
+  float remote=smoothstep(900.,1500.,dist);
+  float thicket=smoothstep(.46,.60,wFbm(wPos.xz*.011+13.)+(tone-1.)*.10);
+  ground=mix(ground,scrub*.55,thicket*remote*.8);
+  ground*=mix(mix(.62,.42,remote),mix(1.08,1.3,remote),smoothstep(.02,.34,wash))*mix(.78,1.04,smoothstep(.0,.3,cut));
 
-  float steep=smoothstep(.92,.79,N.y+(breakup-.5)*.18+(rills-.5)*.1+(tone-1.)*.04);
+  float steep=(1. - smoothstep(.79, .92, N.y+(breakup-.5)*.18+(rills-.5)*.1+(tone-1.)*.04));
   steep=max(steep,smoothstep(180.,320.,wPos.y+broad*80.)*.8);
-  vec3 alb=mix(ground,rk,steep*(1.-terr));
+  vec3 alb=mix(ground,rk,steep*(1.-terr*.35));
 
-  float riser=smoothstep(.95,.86,N.y+(tuft-.5)*.05);
-  float plot=wHash(vec2(floor((wPos.y+2.)/8.),floor(side.x/30.+breakup)));
-  vec3 crop=mix(vec3(.14,.115,.065),vec3(.2,.145,.09),plot);
-  alb=mix(alb,mix(crop*(.75+.5*tuft),vec3(.27,.21,.16)*(.8+.4*tuft),riser*.7),terr*.7*smoothstep(.25,.5,breakup+terr*.3));
+  float scree=smoothstep(.50,.72,wFbm(vec2(side.x*.045,side.y*.026)+3.)+steep*.12-.06);
+  alb=mix(alb,mix(vec3(wLum(macro)),macro,.6)*(.95+.5*tuft),scree*.55);
 
   vec3 tang=normalize(vec3(-N.z,0.,N.x)+1e-4);
   float relief=(.35+.65*steep)/scale;
-  vec3 bent=normalize(N+vec3(bump.x*w.z,bump.y*(w.x+w.z),bump.x*w.x)*relief*.8+tang*(gully.x*.7+(rills-.5)*.9)*relief+vec3(grainN.x,0.,grainN.y)*.5*(1.-steep)+vec3(0.,(ledge-.5)*.35*steep,0.));
+  vec3 bent=normalize(N+vec3(bump.x*w.z,bump.y*(w.x+w.z),bump.x*w.x)*relief*.8+tang*(gully.x*.8+(rills-.5)*.45+(fine-1.)*.35)*relief+vec3(grainN.x,0.,grainN.y)*.5*(1.-steep)+vec3(0.,(ledge-.5)*.35*steep,0.));
   float occ=clamp((ao-.45)/.5,0.,1.);
   occ=mix(.35,1.08,occ)*(.85+.3*rills*steep+.15*(1.-steep));
   farC=hAir(wPos,hLit(wPos,bent,alb,vis,occ));
@@ -120,10 +135,29 @@ export function terrainMesh(shared: Record<string, IUniform>, maps: Record<strin
   return mesh
 }
 
+const SHELL = `
+vec3 hShell(vec3 alb,float ao){
+  float up=clamp((ao-.55)/.45,0.,1.);
+  float around=atan(abs(dot(vN.xz,vec2(.79,.62))),dot(vN.xz,vec2(-.62,.79)))*32.;
+  float sharp=1.-smoothstep(.25,.9,fwidth(wPos.y));
+  float ring=wPos.y/2.4,row=floor(ring);
+  float seam=smoothstep(.40,.48,abs(fract(ring)-.5))*sharp;
+  float panel=wHash(vec2(row,floor(around/7.+wHash(vec2(row,3.))*.5)));
+  float band=wHash(vec2(row*.37,11.));
+  float broad=wFbm(vec2(around*.035,wPos.y*.03)+4.);
+  float run=wFbm(vec2(around*.22,wPos.y*.012));
+  float thin=wNoise(vec2(around*.9,wPos.y*.02+7.));
+  float wet=smoothstep(.40,.72,run*.72+thin*.28+up*up*.16);
+  alb*=mix(.72,1.2,broad)*(.93+.14*mix(.5,panel,sharp))*(.95+.1*band)*(1.-.22*seam);
+  alb*=mix(1.,.42,wet*smoothstep(.1,.95,up));
+  alb*=mix(vec3(.62,.60,.54),vec3(1.),smoothstep(0.,.32,up+(run-.5)*.3));
+  return alb*mix(1.,.5,smoothstep(.985,.995,up));
+}`
+
 const BUILT = `
 vec3 N=normalize(vN);
 float vis=vAux.x,ao=vAux.y,kind=vAux.z;
-if(!gl_FrontFacing&&kind<.5)N=-N;
+if(!gl_FrontFacing&&(kind<.5||kind>3.5))N=-N;
 vec3 alb=vCol.rgb;
 vec2 side=abs(N.y)>.7?wPos.xz:vec2(wPos.x+wPos.z,wPos.y);
 if(kind<.5){
@@ -135,16 +169,20 @@ if(kind<.5){
   vec3 rk=texture2D(g_rock_c,p.zy).rgb*w.x+texture2D(g_rock_c,p.xz).rgb*w.y+texture2D(g_rock_c,p.xy).rgb*w.z;
   float bed=wNoise(vec2((wPos.y+wPos.x*.05)*.3,1.7));
   alb=rk*alb*mix(vec3(.8,.66,.6),vec3(1.25,1.15,1.02),bed);
+}else if(kind>3.5){
+  alb=hShell(alb,ao);
 }else if(kind<2.5){
   float f=wNoise(side*.9+wPos.y*.7);
   alb*=.65+.7*f;
   N=normalize(N+vec3(f-.5,wNoise(side*1.1+5.)-.3,wNoise(side*.8+9.)-.5)*.9);
 }else{
-  alb*=.85+.3*wFbm(wPos.xz*.25);
+  float broad=wFbm(wPos.xz*.01);
+  vec3 soil=mix(texture2D(g_steppe_c,wPos.xz/25.).rgb,texture2D(g_steppe_c,wPos.zx/97.).rgb,.5);
+  float tread=wFbm(wPos.xz*.25);
+  alb=soil*mix(.66,1.02,broad)*(.82+.3*tread)*mix(vec3(1.),alb/max(wLum(alb),1e-3),.25);
 }
 vec3 c=hLit(wPos,N,alb,vis,ao);
 if(kind>1.5&&kind<2.5)c+=alb*wSunLight/3.14159*vis*.12;
-if(kind>2.5)c=c*.8+alb*wSky*.3;
 c+=vCol.rgb*vCol.a;
 outgoingLight=hAir(wPos,c);
 #include <opaque_fragment>`
@@ -153,10 +191,10 @@ export function builtMaterial(shared: Record<string, IUniform>, maps: Record<str
   const m = new MeshBasicMaterial({ side: DoubleSide })
   patch(m, shared, {
     key: 'hills-built',
-    uniforms: { g_rock_c: maps.g_rock_c },
+    uniforms: { g_rock_c: maps.g_rock_c, g_steppe_c: maps.g_steppe_c },
     vhead: 'attribute vec4 aCol;attribute vec3 aAux;varying vec4 vCol;varying vec3 vAux;varying vec3 vN;',
     vert: 'vCol=aCol;vAux=aAux;vN=normal;',
-    fhead: `${HILL_LIGHT}\nuniform sampler2D g_rock_c;varying vec4 vCol;varying vec3 vAux;varying vec3 vN;`,
+    fhead: `${HILL_LIGHT}\nuniform sampler2D g_rock_c,g_steppe_c;varying vec4 vCol;varying vec3 vAux;varying vec3 vN;${SHELL}`,
     swap: [['#include <opaque_fragment>', BUILT]],
   })
   return m

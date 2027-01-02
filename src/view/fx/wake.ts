@@ -1,5 +1,5 @@
 import type { BufferGeometry } from 'three'
-import { GRAB, HEAT, LIGHT } from './glsl.ts'
+import { GRAB, LIGHT, STREAK } from './glsl.ts'
 import { shape } from './pool.ts'
 
 const BEND = `
@@ -60,7 +60,7 @@ void main() {
 }`
 
 export const TRAIL_F =
-  HEAT +
+  STREAK +
   LIGHT +
   GRAB +
   BEND +
@@ -77,7 +77,7 @@ void main() {
   float alpha = 0.;
   if (slow < .99) {
     float core = exp(-y * y * 30.);
-    float halo = exp(-y * y * 4.) * smoothstep(1., .6, abs(y));
+    float halo = exp(-y * y * 4.) * (1. - smoothstep(.6, 1., abs(y)));
     float tailK = pow(max(1. - s, 0.), 1.8) * smoothstep(0., .04, s);
     vec3 hot = mix(vec3(1., .55, .22), vec3(1., .36, .12), foe);
     vec3 c = mix(hot, vec3(1., .85, .6), core * .6 * (1. - s)) * core * 5.5 + hot * halo * .15;
@@ -91,21 +91,25 @@ void main() {
     vec4 n1 = textureLod(tNoise, vec2(u * .22, y * .18 + seed + age * .5), max(lod - 2., 0.));
     vec4 n2 = textureLod(tNoise, vec2(u * .9, y * .35 + seed * 3.), lod);
     float spread = sat(d / 7.);
-    float yy = y + (n1.r - .5) * .5 * (.2 + spread);
-    float edge = smoothstep(1., .6, abs(y));
+    float yy = y + (n1.r - .5) * mix(.5, .8, foe) * (.2 + spread);
+    float edge = (1. - smoothstep(.6, 1., abs(y)));
     float prof = exp(-yy * yy * 9.) * edge;
     float ends = smoothstep(0., .15, d) * (1. - smoothstep(.2, 1., s));
     float axial = (1. - smoothstep(.8, .97, vMore.w)) * smoothstep(.8, 3., dist);
-    float twist = u * 5. + seed * 6. + n1.g * 2.;
-    float strands = exp(-sq((yy - sin(twist) * .3) * 9.)) * (.5 + .5 * n2.g) * edge * (1. - spread * .8);
+    float twist = u * mix(5., 9., foe) + seed * 6. + n1.g * mix(2., 4., foe);
+    float thin = 10. / max(1., fwidth(y) * 6.);
+    vec2 screw = vec2(sin(twist), cos(twist)) * vec2(.3 + .16 * sat(d * .7), .35);
+    float strands = (exp(-sq((yy - screw.x) * thin)) * (.65 + screw.y) + exp(-sq((yy + screw.x) * thin)) * (.65 - screw.y)) * (.5 + .5 * n2.g) * edge * (1. - spread * .7);
     float wisp = prof * (.55 + .45 * smoothstep(.3, .8, n2.r * .6 + n1.a * .6));
-    float vapor = (wisp * .5 + strands * .3) * ends * mix(1., .5, spread);
-    vec3 lightC = vaporLight(eye, vSide * y, lit, foe);
-    float k = vapor * slow * fade * mix(.35, .4, foe) * power;
-    vec3 warm = vec3(1., .3, .07) * uGain;
-    float line = exp(-y * y * 40.) * ends;
+    float vapor = (wisp * mix(.5, .34, foe) + strands * mix(.3, .7, foe)) * ends * mix(1., .5, spread) * mix(1., smoothstep(0., 1., d + .2), foe);
+    vec3 lightC = vaporLight(eye, vSide * y, lit, 0.);
+    lightC = mix(vec3(luma(lightC)) * vec3(.94, 1., 1.07), lightC, sat(dot(-eye, uToSun) * 1.3 + .1));
+    float k = vapor * slow * fade * mix(.35, .8, foe) * power;
+    float cool = 1. - smoothstep(.12, 1.2, d);
+    float core = exp(-sq(y / max(mix(.08, .15, cool), fwidth(y) * .6))) * smoothstep(0., .06, d);
+    float afar = smoothstep(18., 30., dist) * (1. - smoothstep(.1, .8, s));
     vec3 add = lightC * k;
-    add += warm * foe * slow * fade * (line * (3.2 * exp(-d * .6) + .6 * (1. - spread * .7)) + prof * ends * .06 * (1. - spread * .6));
+    add += (ember(cool * .8) * core + ember(cool * .45) * prof * .2 + vec3(1., .3, .07) * core * afar * .7) * foe * slow * fade * uGain;
     vec2 sd = (mat3(viewMatrix) * vSide).xy;
     sd /= max(length(sd), 1e-3);
     float lens = (-yy * 1.2 + (n2.g - .5) * 2.) * prof;
@@ -124,7 +128,6 @@ const CONE = 0
 const SHOCKCARD = 2
 const STRAND = 3
 const PUFF = 30
-const SHEATH = 20
 
 export function wakeShape(strands: number, puffs: number, segs: number): BufferGeometry {
   const p: number[] = []
@@ -138,7 +141,6 @@ export function wakeShape(strands: number, puffs: number, segs: number): BufferG
         index.push(k, k + 1, k + nu + 2, k, k + nu + 2, k + nu + 1)
       }
   }
-  patch(SHEATH, 24, segs / 2)
   patch(CONE, 48, 10)
   patch(SHOCKCARD, 1, 1)
   for (let i = puffs - 1; i >= 0; i--) patch(PUFF + i, 1, 1)
@@ -183,16 +185,8 @@ void main() {
     rad = side;
     n = side;
     p = head + dir * (size * .53 - d) + side * (v * 2. - 1.) * W;
-    k = (1. - smoothstep(.7, .93, axial)) * mix(.5, 1., iD.z);
+    k = (1. - smoothstep(.7, .93, axial)) * mix(.9, 1., iD.z);
     vMore.x = W;
-  } else if (id > 19.5 && id < 29.5) {
-    d = len * v * v;
-    float a = u * 6.2832;
-    rad = t1 * cos(a) + t2 * sin(a);
-    float r = caliber * 1.2 + size * .12 * sqrt(d / size) + d * .015;
-    p = head - dir * (d + size * .45) + rad * r;
-    n = rad;
-    vMore.x = flown - d;
   } else if (id < 9.5) {
     float i = id - 3.;
     vec3 h = hash3(i * 7.1 + seed * 13.);
@@ -210,8 +204,8 @@ void main() {
     vec3 eye = normalize(toEye);
     vec3 tang = normalize(-dir + cross(dir, rad) * r * pitch / sqrt(1. + d / (size * 6.)));
     vec3 side = safeNorm(cross(tang, eye) + vec3(0., 1e-5, 0.));
-    float w = size * (.025 + .02 * h.y) * (1. + grow * .35);
-    w = max(w, uPix * length(toEye) * 1.2);
+    float w = size * (.013 + .012 * h.y) * (1. + grow * .3);
+    w = max(w, uPix * length(toEye) * 1.1);
     p = c + side * (v * 2. - 1.) * w;
     n = side;
     extra = h.x;
@@ -279,10 +273,10 @@ void main() {
   vec3 toEye = cameraPosition - vPos;
   float dist = length(toEye);
   vec3 eye = toEye / dist;
-  fade *= uFocus > 0. ? smoothstep(.06, .25, dist) : smoothstep(.3, 1.5, dist);
+  fade *= uFocus > 0. ? smoothstep(.06, .25, dist) : mix(smoothstep(.3, 1.5, dist), smoothstep(.1, .35, dist), uSlow);
   if (fade < .003) discard;
   vec3 n = safeNorm(vN);
-  vec3 lightC = vaporLight(eye, vRad, lit, foe);
+  vec3 lightC = vaporLight(eye, vRad, lit, id < 2.5 ? 0. : foe * (1. - smoothstep(.15, 1.2, d)));
   vec3 warm = vec3(1., .45, .15) * uGain;
   vec2 sn = (mat3(viewMatrix) * n).xy;
   float scale = clamp(.35 / dist, .2, 1.3);
@@ -299,54 +293,33 @@ void main() {
     float fv = (v - .3 - (nz - .5) * .12) * 12.;
     float front = exp(-fv * fv) * axial * smoothstep(.3, .7, nz + .1);
     float k = (body * (.5 + nz) + front * .6) * fade;
-    vec2 off = sn * (.015 + .03 * graze + .03 * fv * exp(-fv * fv) * axial) * k * scale;
-    vec3 add = lightC * (graze * .14 + front * .12 + .008) * k;
-    o = bend(off, sat(k * 1.5) * .8, add, front * .06 * fade);
+    float free_ = mix(smoothstep(size * 1.2, size * 1.9, d), 1., axial);
+    vec2 off = sn * (.004 + .01 * graze + .012 * fv * exp(-fv * fv) * axial) * k * scale * free_;
+    vec3 add = lightC * (graze * .1 + front * .07) * k;
+    o = bend(off, sat(k * 1.5) * .8 * free_, add, front * .05 * fade);
   } else if (id < 2.5) {
     float slope = vMore.z;
     float W = vMore.x;
     float y = (v * 2. - 1.) * W;
-    float ay = abs(y);
-    float L = size * 3.;
-    float x = d / L;
-    float nz = texture(tNoise, vec2(d * 6. - mod(uNow * 20., 64.), y * 6. + seed)).r;
-    float fine = texture(tNoise, vec2(d * 20. - mod(uNow * 40., 64.), y * 14.)).b;
-    float e1 = (ay - d * slope) / size;
-    float d2 = d - size * .95;
-    float e2 = (ay - max(d2, 0.) * slope * .92 - size * .12) / size;
-    float d3 = d - size * .5;
-    float e3 = (ay - max(d3, 0.) * slope * 1.05 - size * .13) / size;
-    float wdt = .014 + x * .06;
-    float f1 = pow(max(1. - x, 0.), 2.2) * step(0., d);
-    float f2 = pow(max(1. - d2 / (L * .7), 0.), 2.) * step(0., d2);
-    float f3 = pow(max(1. - d3 / (L * .4), 0.), 2.) * step(0., d3) * .4;
-    e1 += (nz - .5) * .04 * x;
-    float s1 = (exp(-sq(e1 / wdt)) - .9 * exp(-sq((e1 + wdt * 2.) / (wdt * 1.5)))) * f1;
-    float s2 = (exp(-sq(e2 / wdt)) - .9 * exp(-sq((e2 + wdt * 2.) / (wdt * 1.5)))) * f2 * .7;
-    float s3 = exp(-sq(e3 / wdt)) * f3;
-    float sch = (s1 + s2 + s3) * (.5 + nz);
-    float inside = smoothstep(.02, -.08, e1) * exp(min(e1, 0.) * 3.) * f1;
-    float waves = .5 + .5 * sin(e1 * 30. + nz * 5.);
-    float haze = inside * (.3 + .7 * fine) * (.6 + .4 * waves);
-    float sgn = sign(y);
-    vec2 off = sn * sgn * (sch * .02 + haze * (nz - .2) * .012) * scale * fade;
-    float bright = max(sch, 0.), dark = max(-sch, 0.);
-    vec3 add = (lightC + uSky * .3) * (bright * .15 + haze * .02) * fade;
-    float cover = sat(abs(sch) * 1.5 + haze * 1.2) * .85 * fade;
-    o = bend(off, cover, add, dark * .3 * fade);
-  } else if (id > 19.5 && id < 29.5) {
-    float facing = abs(dot(n, eye));
-    float a = u * 6.2832;
-    vec2 ring = vec2(cos(a), sin(a));
-    float along = d / size * .05 + vMore.x * .2;
-    vec4 n1 = textureLod(tNoise, ring * .2 + vec2(along, along * .6) + seed, 1.);
-    vec4 n2 = textureLod(tNoise, ring * .45 + vec2(along * 2.5 - uNow * 3., seed), 1.);
-    float s = d / max(vMore.y, 1e-3);
-    float k = smoothstep(0., size, d) * (1. - smoothstep(.1, .6, s)) * fade * smoothstep(.15, .4, dist);
-    float soft = smoothstep(.05, .7, facing);
-    vec2 off = ((n2.rg - .5) * 2. + (n1.rg - .5) * 2.) * .007 * k * soft * scale;
-    float mist = smoothstep(.5, .85, n1.r * .6 + n2.a * .5) * soft * k;
-    o = bend(off, soft * k * .85, lightC * mist * .05, 0.);
+    float ay = abs(y) / size;
+    float q = max(d / size, 0.);
+    float x = q / 3.;
+    float nz = textureLod(tNoise, vec2(d * 5. - mod(uNow * 20., 64.), y * 5. + seed), 1.).r;
+    float line = max(.0035 + x * .012, uPix * dist / size * 1.05);
+    float q2 = max(q - 1.02, 0.), q3 = max(q - .56, 0.);
+    float e1 = (ay - slope * sqrt(q * q + .05 * q) - (nz - .5) * .02 * x) / line;
+    float e2 = (ay - .09 - slope * .96 * q2) / (line * 1.25);
+    float e3 = (ay - .13 - slope * 1.04 * q3) / line;
+    float f1 = pow(max(1. - x, 0.), 2.6) * step(0., d);
+    float f2 = pow(max(1. - q2 / 1.9, 0.), 1.8) * smoothstep(0., .08, q2) * .6;
+    float f3 = pow(max(1. - q3 / 1.1, 0.), 2.) * smoothstep(0., .06, q3) * .22;
+    float crest = exp(-sq(e1)) * f1 + exp(-sq(e2)) * f2 + exp(-sq(e3)) * f3;
+    float trough = exp(-sq((e1 + 2.1) / 1.3)) * f1 + exp(-sq((e2 + 2.1) / 1.3)) * f2;
+    float clear_ = smoothstep(.16, .26, ay);
+    vec2 off = sn * sign(y) * (crest - trough * .6) * .0055 * scale * fade * clear_;
+    vec3 air_ = lightC * .35 + uSky * .6;
+    vec3 add = mix(air_, vec3(luma(air_)) * vec3(.93, 1., 1.06), .7) * crest * .13 * (.4 + .9 * nz) * fade;
+    o = bend(off, sat(crest + trough) * .9 * fade * clear_, add, trough * .2 * fade);
   } else if (id < 9.5) {
     float y = v * 2. - 1.;
     float s = sat(d / max(vMore.y, 1e-3));
@@ -354,7 +327,7 @@ void main() {
     vec4 nz = textureLod(tNoise, vec2(along + seed * 3., y * .1 + seed), 1.);
     vec4 fine = textureLod(tNoise, vec2(along * 2.3, y * .25 + seed * 5. + nz.r * .4), 1.);
     float yy = y + (nz.g - .5) * .6;
-    float edge = smoothstep(1., .3, abs(y));
+    float edge = (1. - smoothstep(.3, 1., abs(y)));
     float prof = exp(-yy * yy * 3.5) * edge;
     float lod = clamp(log2(max(fwidth(yy) * 120., 1.)), 0., 5.);
     float fil = textureLod(tNoise, vec2(along * .6 + seed, yy * .45 + nz.g * .8), lod + 1.).g;
@@ -363,8 +336,8 @@ void main() {
     float broken = smoothstep(.4 + s * .2, .8 + s * .15, nz.r * .7 + fine.g * .45);
     float k = prof * (.45 + .55 * broken) * (.5 + .6 * threads) * smoothstep(0., size * 1.5, d) * pow(1. - s, 2.5) * fade;
     vec2 off = sn * yy * .01 * k * scale;
-    vec3 add = lightC * k * .28 + warm * foe * k * exp(-d * 1.6) * .7;
-    o = bend(off, sat(k * 1.5) * .3, add, k * .05);
+    vec3 add = mix(lightC, vec3(luma(lightC)), .6) * k * .1 + warm * foe * k * exp(-d * d * 3.) * .5;
+    o = bend(off, sat(k * 1.5) * .3, add, k * .03);
   } else {
     vec2 warp = textureLod(tNoise, vec2(u, v) * .5 + seed * 7., 1.).rg - .5;
     vec3 ws = wispAt(vec2(u, v) + warp * .12, floor(vMore.x + .5));
@@ -372,8 +345,8 @@ void main() {
     float k = ws.x * fade * (1. - smoothstep(.7, 1., max(e.x, e.y)));
     if (k < .004) discard;
     float shadeK = .5 + .9 * ws.z * (.6 + .4 * sat(dot(vRad, uToSun) + .5)) + .3 * ws.y;
-    vec3 add = lightC * shadeK * k * .16 + warm * foe * k * exp(-d * 1.5) * .3;
-    o = vec4(add, k * .06);
+    vec3 add = lightC * shadeK * k * .07 + warm * foe * k * exp(-d * d * 3.) * .2;
+    o = vec4(add, k * .03);
   }
   finish(o.rgb, o.a);
 }`

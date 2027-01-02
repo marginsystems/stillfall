@@ -3,18 +3,19 @@ from multiprocessing import Pool
 import numpy as np
 import dsp
 from dsp import *
-import air, feel, gadgets, guns, gen, hype, voice, hits as world
+import air, clock, feel, gadgets, guns, gen, hype, match, still, voice, hits as world
 from gen import or_else, count
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 OUT = os.environ.get('AUDIO_OUT', os.path.join(ROOT, 'public/audio'))
 ONLY = os.environ.get('AUDIO_ONLY')
 SYNC, GAP, WRAP = 0.25, 0.12, 0.25
-BANKS = {'guns': (1, '128k'), 'world': (1, '112k'), 'wide': (2, '128k'), 'air': (2, '112k'), 'hype': (2, '128k'), 'kit': (1, '112k'), 'voice': (2, '96k')}
-JOBS = []
+BANKS = {'guns': (1, '128k'), 'world': (1, '112k'), 'wide': (2, '128k'), 'air': (2, '112k'), 'hype': (2, '128k'), 'clock': (2, '112k'), 'kit': (1, '112k'), 'voice': (1, '96k')}
+JOBS, NAMES = [], set()
 
 
 def job(bank, name, count, fn, *args, looped=False, crest=20):
+    NAMES.add(name)
     if ONLY and bank not in ONLY.split(','):
         return
     JOBS.append((bank, name, count, fn, args, looped, crest))
@@ -42,23 +43,19 @@ job('world', 'explode', count('explode', 3, 3), or_else('explode', gen.explode, 
 job('world', 'land', 3, world.land)
 job('world', 'fall', 3, world.fall)
 job('world', 'clash', count('clash', 3, 3), or_else('clash', gen.clash, world.clash), crest=16)
-job('world', 'marker', count(('marker', 'marker_b'), 3, 3), or_else(('marker', 'marker_b'), gen.marker, feel.marker), crest=18)
-job('world', 'head', count('head', 3, 3), or_else('head', gen.head, feel.head), crest=18)
+job('clock', 'marker', 4, clock.marker, crest=15)
+job('clock', 'head', 3, clock.head, crest=18)
 job('wide', 'pierce', 3, gen.pierce, crest=13)
 job('world', 'hurt', 4, feel.hurt, crest=15)
 job('world', 'heart', 1, or_else('heart', gen.heart, feel.heart), crest=16)
 job('world', 'down', 1, feel.down, crest=15)
-job('world', 'boss', 1, or_else('boss', gen.boss, feel.boss), crest=14)
+job('clock', 'boss', 1, match.warden, crest=14)
 job('world', 'ui.click', 1, gen.ui_job('click'), crest=22)
-for u in ('start', 'win', 'lose', 'streak'):
-    job('wide', f'ui.{u}', 1, gen.ui_job(u))
-ON, OFF = ('slow_in_b', 'slow_on'), ('slow_out_b', 'slow_off')
-job('wide', 'slow.on', count(ON, 2, 1), or_else(ON, gen.slow_on, feel.slow_on), crest=15)
-job('wide', 'slow.off', count(OFF, 2, 1), or_else(OFF, gen.slow_off, feel.slow_off), crest=16)
+for u, k in (('start', 1), ('win', 1), ('lose', 1), ('streak', 1), ('flap', 3)):
+    job('clock', f'ui.{u}', k, getattr(match, u))
 job('wide', 'cinema.on', 1, or_else(('cine_launch', 'fly_b', 'cine_fly'), gen.cinema_on, feel.cinema_on))
 job('wide', 'cinema.off', count('cine_off', 2, 1), or_else('cine_off', gen.cinema_off, feel.cinema_off))
 job('wide', 'thunder', 3, or_else('thunder', gen.thunder, air.thunder), crest=16)
-job('air', 'slow.drone', 1, feel.drone, looped=True)
 job('air', 'cinema.hold', 1, or_else('cine_hold', gen.cinema_hold, feel.cinema_hold), looped=True)
 job('air', 'rain', 1, or_else('rain', gen.rain, feel.rain), looped=True)
 job('air', 'roof', 1, or_else('roof', gen.roof, air.roof), looped=True)
@@ -66,14 +63,14 @@ job('air', 'hum', 1, or_else(('hum_b', 'hum'), gen.hum, air.hum), looped=True)
 job('air', 'storm', 1, gen.storm, looped=True)
 for nm in ('wind', 'room', 'music'):
     job('air', nm, 1, getattr(air, nm), looped=True)
-job('hype', 'kill', 3, hype.crunch, crest=12)
-job('hype', 'kill.tone', 1, hype.tone, crest=14)
-job('kit', 'kill.sub', 1, hype.sub, crest=12)
-job('hype', 'kill.slam', 2, hype.slam, crest=13)
-job('hype', 'kill.spark', 1, hype.spark, crest=16)
-job('hype', 'kill.braam', 2, hype.braam, crest=13)
-job('hype', 'kill.crash', 2, hype.crash, crest=15)
-job('hype', 'kill.roar', 2, hype.roar, crest=15)
+job('clock', 'kill', 4, clock.strike, crest=13)
+for nm, k, c in (('works', 4, 18), ('small', 3, 16), ('drum', 2, 13), ('brass', 2, 13), ('tower', 2, 15), ('midnight', 1, 14), ('wild', 2, 15), ('crystal', 3, 16),
+                 ('blade', 2, 15), ('iron', 2, 15), ('fuse', 2, 18), ('cracked', 1, 14), ('frozen', 2, 15)):
+    job('clock', f'kill.{nm}', k, getattr(clock, nm), crest=c)
+job('clock', 'kill.bell', 3, clock.chime, crest=16)
+for nm, k, c in (('on', 1, 15), ('off', 1, 15), ('tick', 2, 20)):
+    job('clock', f'slow.{nm}', k, getattr(still, nm if nm != 'tick' else 'beat'), crest=c)
+job('clock', 'slow.drone', 1, still.hold, looped=True)
 for nm in ('pulse', 'groove', 'blaze'):
     job('hype', f'hype.{nm}', 1, getattr(hype, nm), looped=True)
 for nm, k, c in (('fire', 3, 14), ('draw', 2, 18), ('reload', 2, 18), ('rip', 3, 14), ('grind', 2, 15), ('ricochet', 3, 15)):
@@ -127,7 +124,7 @@ def main():
     if ONLY and os.path.exists(os.path.join(OUT, 'bank.json')):
         old = json.load(open(os.path.join(OUT, 'bank.json')))
         files = old['files']
-        table = {k: v for k, v in old['sounds'].items() if files[v[0][0]][:-4] not in ONLY.split(',')}
+        table = {k: v for k, v in old['sounds'].items() if k in NAMES and files[v[0][0]][:-4] not in ONLY.split(',')}
         used = {u for u in open(listing).read().split() if not (ONLY == 'voice' and u.startswith('gen/vo_'))}
     for bank, (ch, rate) in BANKS.items():
         if not any(JOBS[j][0] == bank for j, _, _ in done):

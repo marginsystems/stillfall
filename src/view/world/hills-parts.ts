@@ -1,13 +1,14 @@
 import type { Glows } from './hills-glow.ts'
 import { add } from '../../sim/vec.ts'
+import { KIND } from './hills-kit.ts'
 import type { Kit, Paint, V } from './hills-kit.ts'
 
 const paint = (r: number, g: number, b: number, glow = 0): Paint => ({ c: [r, g, b], glow })
 
 export const P = {
   concrete: paint(0.36, 0.34, 0.31),
-  pale: paint(0.52, 0.5, 0.46),
-  white: paint(0.68, 0.67, 0.64),
+  pale: paint(0.4, 0.38, 0.35),
+  white: paint(0.5, 0.49, 0.47),
   sand: paint(0.46, 0.37, 0.27),
   ochre: paint(0.46, 0.3, 0.16),
   brick: paint(0.3, 0.14, 0.09),
@@ -19,12 +20,14 @@ export const P = {
   roof: paint(0.14, 0.13, 0.13),
   red: paint(0.5, 0.09, 0.05),
   glass: paint(0.04, 0.05, 0.06),
-  lit: paint(1, 0.62, 0.28, 3),
-  dim: paint(1, 0.7, 0.4, 1.6),
+  lit: paint(1, 0.55, 0.2, 0.75),
+  dim: paint(1, 0.6, 0.28, 0.3),
 }
 
+const SHELL: Paint = { c: [0.34, 0.32, 0.29], kind: KIND.shell }
+
 export const BEACON: V = [5, 0.5, 0.25]
-export const LAMP: V = [2.2, 1.3, 0.55]
+export const LAMP: V = [1.1, 0.56, 0.19]
 
 export interface Site {
   k: Kit
@@ -40,7 +43,7 @@ function windows(s: Site, x0: number, x1: number, y: number, z: number, floors: 
       const c = x0 + (i + 0.5) * step
       const wy = y + 1.3 + f * 3.6
       const r = s.rnd()
-      const m = r < share * 0.6 ? P.lit : r < share ? P.dim : P.glass
+      const m = r < share * 0.18 ? P.lit : r < share * 0.4 ? P.dim : P.glass
       const hw = step * 0.3
       s.k.quad(
         m,
@@ -268,9 +271,9 @@ export function stack(s: Site, x: number, z: number, h: number): V {
 export function lamp(s: Site, p: V, lit = true): void {
   const k = s.k
   k.place(p[0], p[1], p[2], 0, 1, k.vis, 8)
-  k.post(P.steel, 0, -2, 0, 11, 0.35, 0.25, 4, false)
-  k.box(P.lit, -0.7, 9, -0.7, 0.7, 9.8, 0.7)
-  if (lit) s.glow.add([p[0], p[1] + 9.4, p[2]], LAMP, 3.5)
+  k.post(P.steel, 0, -2, 0, 8, 0.22, 0.16, 4, false)
+  k.box(P.lit, -0.35, 6, -0.35, 0.35, 6.4, 0.35)
+  if (lit) s.glow.add([p[0], p[1] + 6.2, p[2]], LAMP, 3)
 }
 
 export function station(s: Site, w: number): void {
@@ -309,4 +312,26 @@ export function truck(k: Kit, body: Paint): void {
   k.box(body, -1.6, 1.2, -4.6, 1.6, 4.2, 1.8)
   k.box(P.teal, -1.5, 1.2, 2.1, 1.5, 3.6, 4.6)
   k.quad(P.lit, [-1.3, 1.5, 4.7], [1.3, 1.5, 4.7], [1.3, 2.1, 4.7], [-1.3, 2.1, 4.7])
+}
+
+export function cooler(k: Kit, h: number, r: number): void {
+  const foot = 0.08
+  const legs = 30
+  const wide = (t: number): number => r * (0.62 + 0.38 * ((t - 0.72) / 0.72) ** 2)
+  const wall: [number, number][] = []
+  for (let i = 0; i <= 20; i++) {
+    const t = foot + ((1 - foot) * i) / 20
+    wall.push([wide(t), t * h])
+  }
+  const lip = wide(1)
+  wall.push([lip + 0.9, h + 0.3], [lip + 0.9, h + 1.5], [lip - 2.6, h + 1.5], [lip - 4, h - 4])
+  k.lathe(SHELL, [0, 0, 0], wall, 64)
+  k.post(P.dark, 0, -3, 0, foot * h + 3.5, wide(0) * 0.9, wide(foot) * 0.9, 32, false)
+  k.vis = 0
+  const spot = (i: number, t: number, y: number): V => {
+    const a = (i / legs) * Math.PI * 2
+    return [Math.cos(a) * wide(t), y, Math.sin(a) * wide(t)]
+  }
+  for (let i = 0; i < legs; i++)
+    for (const side of [0, 1]) k.beam(P.concrete, spot(i + 0.5, 0, -3), spot(i + side, foot, foot * h + 0.4), 0.6)
 }

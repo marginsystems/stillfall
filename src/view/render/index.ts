@@ -28,7 +28,8 @@ import { FILM } from './film.ts'
 import { makeFocus } from './focus.ts'
 import { makeGlow } from './glow.ts'
 import { GRADE } from './grade-glsl.ts'
-import { makePass, makeScreen, makeTarget, mapSlot, screenGeometry, slot } from './pass.ts'
+import { everyPass, makePass, makeScreen, makeTarget, mapSlot, screenGeometry, slot } from './pass.ts'
+import { makeTide } from './pulse.ts'
 import { makeSkyProbe } from './sky.ts'
 import { makeSplitter } from './split.ts'
 import { makeWarmth } from './warm.ts'
@@ -152,22 +153,25 @@ export const createStage: CreateStage = (canvas) => {
     jolt: slot(new Vector4()),
     film: slot(new Vector4(1, FILM.bloom, FILM.sharpen, 0)),
     drift: slot(new Vector2()),
-    pulse: slot(new Vector2(0, 9)),
+    pulse: slot(new Vector4(9, 0, 0, 0)),
     place: slot(new Vector2()),
   }
   const grade = makePass(GRADE, post)
+  const tide = makeTide()
 
   let world: WorldView | null = null
   let arms: Arms | null = null
   let spots: Vector3[] = []
   let anchor = 0.18
   let clock = 0
+  let lastTime = 0
   let frames = 0
   let cut = true
   let sized = false
   let calls = 0
   let triangles = 0
   let shelter = 0
+  let rehearsal = false
   const toSun = new Vector3(0, 1, 0)
   const eye = new Vector3()
   const lastEye = new Vector3()
@@ -272,7 +276,23 @@ export const createStage: CreateStage = (canvas) => {
     }
   }
 
+  const rehearse = (): void => {
+    rehearsal = false
+    warmth.queue(arms?.root ?? null)
+    const idle = (m: ShaderMaterial): boolean =>
+      m === grade || (m === copyDepth && !depthCopy) || 'VARIANCE' in m.defines
+    screen.queue(
+      everyPass().filter((m) => !idle(m)),
+      target,
+    )
+    screen.queue([grade], null)
+  }
+
   const draw = (frame: Frame): void => {
+    if (rehearsal) {
+      rehearse()
+      return
+    }
     const cam = frame.camera
     const real = cleanStep(frame.real)
     clock = (clock + real) % 3600
@@ -366,12 +386,11 @@ export const createStage: CreateStage = (canvas) => {
     shakeOffset(clock, now.shake, offset)
     shakeOffset(clock + 0.012, now.shake, ahead2)
     post.jolt.value.set(offset[0], offset[1], (ahead2[0] - offset[0]) * 3, (ahead2[1] - offset[1]) * 3)
-    const pulse = post.pulse.value
-    if (now.slow > 0.02) {
-      if (pulse.x === 0) pulse.y = 0
-      pulse.x += Math.max(real, 1e-4)
-      pulse.y = Math.min(9, pulse.y + real * 1.4)
-    } else pulse.set(0, 9)
+    const passed = frame.dt > 1e-6 ? ((frame.time - lastTime) * real) / frame.dt : real
+    lastTime = frame.time
+    tide.step(now.slow, Math.max(real, passed))
+    const { front, force, inner, outer } = tide.pulse
+    post.pulse.value.set(front, force, inner, outer)
     post.mood.value.set(now.slow, now.hurt, now.flash, now.scope)
     post.lensFx.value.set(now.cinema, now.shake, now.fade, clock)
     post.place.value.set(world ? shelter : 0, world && on.fog ? 1 : 0)
@@ -409,6 +428,10 @@ export const createStage: CreateStage = (canvas) => {
       warmth.reset()
       cut = true
     },
+    rehearse() {
+      rehearsal = true
+    },
+    settled: (share) => warmth.settled(share),
     draw,
     resize,
     report: () => ({

@@ -59,7 +59,7 @@ test('a sniper round carries on into the foe behind', () => {
   const events = shoot(w, spots)
   assert.equal(kills(events), 2)
   assert.ok(w.actors[3].alive)
-  assert.ok(events.some((e) => e.type === 'score' && e.label === 'One shot, two down'))
+  assert.ok(events.some((e) => e.type === 'score' && e.label === 'Split second'))
 })
 
 test('the bullet camera follows one round through three foes', () => {

@@ -16,19 +16,24 @@ import { parseLevel } from '../../sim/parse.ts'
 import { UNMIRRORED_LAYER } from '../assets.ts'
 import type { LoadWorld } from '../contract.ts'
 import type { LightInfo, MeshInfo, PropLibrary, SceneInfo, SkyInfo, SurfaceInfo } from './format.ts'
-import { trimCrown } from './core.ts'
-import { createGround, groundMaps } from './ground.ts'
-import { createHorizon } from './horizon.ts'
+import { createClocks } from './clock.ts'
+import { CORE_FOOT, trimCrown } from './core.ts'
+import { createDress, liftPlates } from './dress.ts'
+import { sweep } from './dress-stone.ts'
+import { createGround, groundMaps, nearGround } from './ground.ts'
+import { createHorizon, loadStorm } from './horizon.ts'
 import { createLoader } from './load.ts'
 import { createMirror } from './mirror.ts'
 import { createPanes } from './panes.ts'
 import { createProbes } from './probes.ts'
 import { loadProps } from './props.ts'
-import { APPLY, NORMAL_W, patch } from './shade.ts'
+import { patch } from './shade.ts'
 import { createSky } from './sky.ts'
 import {
+  BLOCKS,
   decalMaterial,
   farMaterial,
+  FOUND,
   glowMaterial,
   leafMaterial,
   loadSurfaces,
@@ -37,6 +42,8 @@ import {
 } from './surfaces.ts'
 
 const LOOK = { outdoor: 1.0, indoor: 1.1, floor: 0.004 }
+const CANTEEN = 4
+const CLOCKWORK = ['brass', 'enamel']
 const BODY = `{
   vec3 bv=normalize(vViewPosition);
   float rim=pow(1.-clamp(dot(normal,bv),0.,1.),3.);
@@ -94,7 +101,8 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
   ])
   if (lightInfo.stamp !== info.stamp)
     console.warn(`world light ${lightInfo.stamp} was baked for another scene than ${info.stamp}`)
-  load.expect(info.layers.length * 2 + 30)
+  const skins = [...info.layers, ...CLOCKWORK]
+  load.expect(skins.length * 2 + 37)
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy())
 
   const shared: Record<string, IUniform> = {}
@@ -114,6 +122,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
     wRange: { value: new Vector2(lightInfo.range, lightInfo.power) },
     wCore: { value: new Vector3(...info.core) },
     wHaze: { value: new Color(...skyInfo.haze) },
+    wBlocks: { value: info.groups.slice(0, BLOCKS).map((b) => new Vector4(b[0], b[2], b[3], b[5])) },
   })
 
   const blank = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)
@@ -129,34 +138,45 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
     load.packed('probes.bin'),
     load.texture('light.webp', false),
     load.texture('groundlight.webp', false),
-    load.texture('sky.jpg', true, true),
+    load.texture('sky.webp', false, true),
     load.hdr('sky.hdr'),
     load.texture('decals.webp', true),
     load.texture('leaves.webp', true),
-    loadSurfaces(load, renderer, info.layers, surfaces, aniso),
+    loadSurfaces(load, renderer, skins, surfaces, aniso),
     groundMaps(load, ['asphalt', 'dirt', 'paving'], aniso),
     groundMaps(load, ['rock', 'steppe'], 4),
+    Promise.all([
+      load.texture('dial_c.webp', true),
+      load.texture('dial_d.jpg', false),
+      load.texture('litter.webp', true),
+      nearGround(load, renderer, aniso),
+    ]),
+    loadStorm(load),
   ])
-  const [buf, mask, probeData, atlas, groundLight, photo, env, decals, leaves, set, gmaps, fmaps] = await pending
+  const [buf, mask, probeData, atlas, groundLight, photo, env, decals, leaves, set, gmaps, fmaps, close, storm] =
+    await pending
+  const [face, faceData, litter, near] = close
   const probes = createProbes(lightInfo, probeData, info.zones)
   Object.assign(shared, probes.uniforms, { wLight: { value: flat(atlas) } })
   ;(shared.wGain.value as Vector4).set(LOOK.outdoor, LOOK.indoor, lightInfo.open, LOOK.floor)
   const props = await loadProps(load, renderer, library, info.props, shared, aniso)
 
-  const sky = createSky(renderer, scene, skyInfo, photo, env)
+  const sky = createSky(renderer, scene, skyInfo, photo, env, shared)
   holder.ready = () => sky.sun.shadow.map !== null
 
   const root = new Group()
   root.name = 'world'
-  decals.anisotropy = leaves.anisotropy = aniso
+  decals.anisotropy = leaves.anisotropy = face.anisotropy = aniso
+  const probed = probedMaterial(shared, set)
   const mats: Record<MeshInfo['kind'], Material> = {
     map: mappedMaterial(shared, set),
-    probe: probedMaterial(shared, set),
+    probe: probed,
     far: farMaterial(shared, set),
     glow: glowMaterial(shared),
     decal: decalMaterial(shared, decals),
     leaf: leafMaterial(shared, leaves),
   }
+  const stones = new Map<string, [number, number]>()
   const interiors = new Map<number, Object3D[]>()
   const keepInside = (g: number, o: Object3D): void => {
     interiors.set(g, [...(interiors.get(g) ?? []), o])
@@ -164,7 +184,9 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
   }
   for (const m of info.meshes) {
     const mesh = new Mesh(geometry(m, buf, set.remap), mats[m.kind])
-    if (m.kind === 'far' || m.kind === 'glow') trimCrown(mesh.geometry, info.core)
+    if (m.kind === 'far' || m.kind === 'glow') trimCrown(mesh.geometry, info.core, CORE_FOOT)
+    if (m.kind === 'probe' && m.group < 0) sweep(mesh.geometry, stones)
+    if (m.kind === 'probe' && m.group === CANTEEN) liftPlates(mesh.geometry)
     mesh.name = `${m.kind}${m.group}`
     mesh.matrixAutoUpdate = false
     mesh.castShadow = m.kind === 'map' || (m.kind === 'probe' && m.group > -100)
@@ -177,6 +199,31 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
   }
   for (const [g, o] of props.indoor) keepInside(g, o)
   root.add(props.group)
+  const clocks = createClocks({
+    shared,
+    body: probed,
+    layer: (name) => set.remap[skins.indexOf(name)],
+    face,
+    data: faceData,
+    groups: info.groups,
+    zoneAt: (x, y, z) => probes.zoneAt(x, y, z),
+  })
+  for (const [g, o] of clocks.indoor) keepInside(g, o)
+  root.add(clocks.group)
+
+  const dress = createDress({
+    shared,
+    body: probed,
+    leaves: mats.leaf,
+    decals: mats.decal,
+    litter,
+    layer: (name) => set.remap[skins.indexOf(name)],
+    panes: level.panes,
+    stones,
+    zoneAt: (x, y, z) => probes.zoneAt(x, y, z),
+  })
+  root.add(dress.group, dress.board)
+  keepInside(CANTEEN, dress.board)
 
   const ground = createGround(
     shared,
@@ -187,8 +234,9 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
     info.ground.size,
     flat(groundLight),
     info.groups,
+    near,
   )
-  const horizon = createHorizon(shared, { ...fmaps, g_dirt_c: gmaps.g_dirt_c }, info.ground.half)
+  const horizon = createHorizon(shared, { ...fmaps, g_dirt_c: gmaps.g_dirt_c }, info.ground.half, storm)
   const panes = createPanes(level.panes, shared)
   root.add(ground, horizon.group, panes.mesh)
   scene.add(root)
@@ -201,18 +249,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
     const body = m.userData.body === true
     patch(m, shared, {
       key: body ? 'body' : 'dynamic',
-      swap: [
-        [
-          '#include <lights_fragment_maps>',
-          `${NORMAL_W}
-          vec3 wG=inverseTransformDirection(nonPerturbedNormal,viewMatrix);
-          int zone=wFind(wPos+wG*.15);
-          float inside=zone>=0?1.:0.;
-          vec3 baked=wIrradiance(wCell(wPos+wG*mix(.3,.15,inside),zone),inside,wN);
-          ${APPLY('baked', 'inside', 'wSwitch.y')}
-          ${body ? BODY : ''}`,
-        ],
-      ],
+      swap: [[FOUND[0], body ? `${FOUND[1]}\n${BODY}` : FOUND[1]]],
     })
   }
 
@@ -267,11 +304,12 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
       eye.setFromMatrixPosition(frame.camera.matrixWorld)
       frame.camera.getWorldDirection(ahead)
       sky.follow(eye, ahead)
-      horizon.update(frame.time)
+      horizon.update(frame)
       const reach = frame.camera.fov < 30 ? 2.5 : 1
       for (const [g, list] of interiors) {
         const b = info.groups[g]
         const d = Math.hypot(Math.max(b[0] - eye.x, 0, eye.x - b[3]), Math.max(b[2] - eye.z, 0, eye.z - b[5])) / reach
+        clocks.show(g, d < 50)
         for (const o of list) {
           o.visible = d < 50
           o.traverse((c) => {
@@ -281,6 +319,8 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
           })
         }
       }
+      clocks.update(frame.real, frame.slow)
+      dress.update(eye.z, reach)
       mirror.render(r, scene, frame.camera)
     },
     toggle(layer, on) {

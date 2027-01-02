@@ -32,6 +32,8 @@ const NAMES: [string[], string[]] = [
   ['Kessler', 'Marsh', 'Dorn', 'Sable', 'Rook', 'Voss', 'Crane', 'Hale', 'Stroud', 'Ferro', 'Quill', 'Ashe'],
 ]
 
+export const lastMinute = (w: World): boolean => !w.over && w.rules.length > 60 && w.rules.length - w.clock <= 60
+
 export interface Ground {
   level: Level
   field: Field

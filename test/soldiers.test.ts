@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Vector3 } from 'three'
 import type { SoldierPose } from '../src/view/contract.ts'
 import { animate, jointOf, kill, makeAnimator, muzzleOf, shoot, strike } from '../src/view/soldiers/animator.ts'
 import type { Animator, Build, Library } from '../src/view/soldiers/animator.ts'
+import { jolt, makeTicker, tick } from '../src/view/soldiers/clock.ts'
+import { causeOf } from '../src/view/soldiers/fall.ts'
 import { DIRS, makeGaits, pickOctant, ringWeights } from '../src/view/soldiers/gait.ts'
 import { gunSpec, makeHands } from '../src/view/soldiers/hold.ts'
 import { advance, measureFlow, measureSlide, stand, walk } from '../src/view/soldiers/measure.ts'
 import { clipOf, makePose, parseMotion, sample } from '../src/view/soldiers/motion.ts'
 import { chooseDeath, DEATHS } from '../src/view/soldiers/react.ts'
 import type { DeathName } from '../src/view/soldiers/react.ts'
+import { refine } from '../src/view/soldiers/refine.ts'
 import { B, BONES, COUNT } from '../src/view/soldiers/skeleton.ts'
+import { thin } from '../src/view/soldiers/thin.ts'
+import { armourGeometry } from '../src/view/soldiers/warden.ts'
 
 interface Node {
   name: string
@@ -296,4 +301,166 @@ test('the warden stands taller on the same clips', () => {
   const a = soldier(libs[0], p, build('warden'))
   run(a, p, 0.3)
   assert.ok(jointOf(a, 'head', new Vector3()).y > 1.75)
+})
+
+interface Accessor {
+  bufferView: number
+  byteOffset?: number
+  componentType: 5121 | 5123 | 5125 | 5126
+  count: number
+  type: 'SCALAR' | 'VEC2' | 'VEC3' | 'VEC4'
+}
+interface Mesh {
+  materials: { name: string }[]
+  accessors: Accessor[]
+  bufferViews: { byteOffset?: number; byteStride?: number }[]
+  meshes: { primitives: { material: number; indices: number; attributes: Record<string, number> }[] }[]
+}
+
+const WIDTH = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }
+
+function geometryOf(kind: string): BufferGeometry {
+  const raw = readFileSync(`public/soldiers/${kind}.glb`)
+  const d = JSON.parse(raw.subarray(20, 20 + raw.readUInt32LE(12)).toString()) as Mesh
+  const base = 28 + raw.readUInt32LE(12)
+  const read = (i: number): BufferAttribute => {
+    const a = d.accessors[i]
+    const view = d.bufferViews[a.bufferView]
+    const size = WIDTH[a.type]
+    const bytesEach = a.componentType === 5121 ? 1 : a.componentType === 5123 ? 2 : 4
+    const step = view.byteStride ?? size * bytesEach
+    const out = new Float32Array(a.count * size)
+    for (let k = 0; k < out.length; k++) {
+      const at =
+        base + (view.byteOffset ?? 0) + (a.byteOffset ?? 0) + Math.floor(k / size) * step + (k % size) * bytesEach
+      if (a.componentType === 5126) out[k] = raw.readFloatLE(at)
+      else if (a.componentType === 5125) out[k] = raw.readUInt32LE(at)
+      else out[k] = a.componentType === 5123 ? raw.readUInt16LE(at) : raw.readUInt8(at)
+    }
+    return new BufferAttribute(out, size)
+  }
+  const all = d.meshes.flatMap((m) => m.primitives)
+  const prim = all.find((x) => d.materials[x.material].name === 'body')
+  assert.ok(prim)
+  const g = new BufferGeometry()
+  const names = {
+    POSITION: 'position',
+    NORMAL: 'normal',
+    TEXCOORD_0: 'uv',
+    JOINTS_0: 'skinIndex',
+    WEIGHTS_0: 'skinWeight',
+  }
+  for (const [from, to] of Object.entries(names)) g.setAttribute(to, read(prim.attributes[from]))
+  const weight = g.getAttribute('skinWeight')
+  const full = weight.getX(0) + weight.getY(0) + weight.getZ(0) + weight.getW(0)
+  for (let i = 0; i < weight.array.length; i++) weight.array[i] /= full
+  g.setIndex(Array.from(read(prim.indices).array))
+  return g
+}
+
+const faces = (g: BufferGeometry): number => (g.getIndex()?.count ?? 0) / 3
+
+function sound(g: BufferGeometry, name: string): void {
+  const count = g.getAttribute('position').count
+  for (const [n, a] of Object.entries(g.attributes)) assert.ok(a.array.every(Number.isFinite), `${name} ${n}`)
+  const index = g.getIndex()
+  assert.ok(index)
+  assert.ok(
+    Array.from(index.array).every((i) => i < count),
+    `${name} index`,
+  )
+  const w = g.getAttribute('skinWeight')
+  for (let i = 0; i < count; i += 7)
+    assert.ok(Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 0.02, `${name} weights of ${i}`)
+}
+
+function openEdge(g: BufferGeometry): number {
+  const pos = g.getAttribute('position')
+  const index = g.getIndex()
+  assert.ok(index)
+  const key = (i: number): string => [pos.getX(i), pos.getY(i), pos.getZ(i)].map((v) => Math.round(v * 5e3)).join()
+  const uses = new Map<string, { n: number; long: number }>()
+  const a = new Vector3()
+  const b = new Vector3()
+  for (let t = 0; t < index.count; t += 3)
+    for (const k of [0, 1, 2]) {
+      const [i, j] = [index.getX(t + k), index.getX(t + ((k + 1) % 3))]
+      const name = [key(i), key(j)].sort().join('|')
+      const long = a.fromBufferAttribute(pos, i).distanceTo(b.fromBufferAttribute(pos, j))
+      uses.set(name, { n: (uses.get(name)?.n ?? 0) + 1, long })
+    }
+  return [...uses.values()].reduce((sum, e) => sum + (e.n === 1 ? e.long : 0), 0)
+}
+
+test('the round close-up body has no new gaps and the far body is light', () => {
+  for (const kind of ['rifleman', 'marksman']) {
+    const g = geometryOf(kind)
+    const fine = refine(g, (a, b) => a.y > 1.3 && a.distanceTo(b) > 0.02, 2)
+    const far = thin(g, 0.03)
+    for (const [name, x] of Object.entries({ g, fine, far })) sound(x, `${kind} ${name}`)
+    const up = far.getAttribute('normal')
+    for (let i = 0; i < up.count; i++) {
+      const long = Math.hypot(up.getX(i), up.getY(i), up.getZ(i))
+      assert.ok(Math.abs(long - 1) < 1e-3, `${kind} far normal ${i} is ${long} long`)
+    }
+    assert.ok(faces(fine) > faces(g) * 1.3, `${kind} fine ${faces(fine)}`)
+    assert.ok(faces(far) < faces(g) * 0.5, `${kind} far ${faces(far)} of ${faces(g)}`)
+    const [before, after] = [openEdge(g), openEdge(fine)]
+    assert.ok(after < before * 1.02, `${kind} open edge ${before.toFixed(2)} m, then ${after.toFixed(2)} m`)
+  }
+})
+
+test('the armour fits the body and has a lighter level', () => {
+  const [near, light] = armourGeometry(geometryOf('warden'))
+  sound(near, 'near')
+  sound(light, 'light')
+  assert.ok(faces(light) < faces(near) * 0.75, `${faces(light)} of ${faces(near)}`)
+  near.computeBoundingBox()
+  const box = near.boundingBox
+  assert.ok(box)
+  assert.ok(box.max.y > 2.2 && box.max.y < 2.35, `helmet ends at ${box.max.y}`)
+  assert.ok(box.min.y > 0.1, `greaves end at ${box.min.y}`)
+})
+
+test('the force of a hit tells its cause', () => {
+  assert.deepEqual([1, 1.2, 2.5, 3, 4.5, 5].map(causeOf), ['shot', 'shot', 'shot', 'saw', 'tool', 'blast'])
+})
+
+test('a regulator runs true, stops with its owner and fades like a filament', () => {
+  const t = makeTicker(4)
+  const [second, minute] = [t.second, t.minute]
+  for (let i = 0; i < 600; i++) tick(t, true, 1 / 60)
+  assert.ok(Math.abs((t.second - second) / (t.minute - minute) - 60) < 1e-6)
+  const held = t.second
+  let last = 1
+  let worst = 0
+  for (let i = 0; i < 240; i++) {
+    tick(t, false, 1 / 120)
+    if (i > 8) worst = Math.max(worst, last - t.light)
+    last = t.light
+  }
+  assert.equal(t.second, held)
+  assert.ok(t.light < 0.02 && worst < 0.12, `light ${t.light}, largest step ${worst}`)
+})
+
+test('a lamp that flickers from a hit does not jump when its owner dies', () => {
+  const t = makeTicker(4)
+  jolt(t, 1)
+  tick(t, true, 1 / 240)
+  const before = t.light
+  assert.ok(before < 0.85, `flicker ${before}`)
+  tick(t, false, 1 / 240)
+  assert.ok(Math.abs(t.light - before) < 0.12, `${before} then ${t.light}`)
+})
+
+test('the same fall does not come back at once', () => {
+  const lib = libs[0]
+  delete lib.recent
+  for (let id = 0; id < 12; id++) {
+    const p = stand(20 + id)
+    const a = soldier(lib, p)
+    kill(a, 'chest', [0, 0, 1], 1)
+    const list: readonly string[] = lib.recent ?? []
+    assert.ok(new Set(list.slice(-2)).size === Math.min(2, list.length), list.join(' '))
+  }
 })

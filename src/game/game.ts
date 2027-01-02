@@ -7,7 +7,7 @@ import { createPilot, pilot } from '../sim/pilot.ts'
 import type { Pilot } from '../sim/pilot.ts'
 import { idle } from '../sim/player.ts'
 import type { Controls, Rules, SimEvent, World } from '../sim/types.ts'
-import { heading, wrap } from '../sim/vec.ts'
+import { clamp, heading, wrap } from '../sim/vec.ts'
 import { createWorld, deploy, step, STEP, warm } from '../sim/world.ts'
 import type { Ground } from '../sim/world.ts'
 import { createPresenter } from './present.ts'
@@ -33,6 +33,8 @@ export interface Game {
   frame(dt: number): void
   advance(seconds: number, render?: boolean): void
 }
+
+const TITLE = { clock: 0.048, side: 0.27, sway: 0.05, push: 2, fov: 55 } as const
 
 export const SILENT: Sound = { play() {}, listen() {}, mute() {}, resume() {} }
 
@@ -138,12 +140,14 @@ export function createGame(ground: Ground, parts: Parts): Game {
     if (game.attract) {
       drift += dt
       const o = w.level.opening
-      const yaw = o.yaw + Math.sin(drift * 0.05) * 0.35 - 0.12
+      const { aspect } = parts.stage.camera
+      const side = TITLE.side * clamp((aspect - 0.8) / 0.9, 0, 1) * Math.tan((TITLE.fov * Math.PI) / 360) * aspect
+      const yaw = TITLE.clock + Math.atan(side) + Math.sin(drift * 0.06) * TITLE.sway
       const f = heading(o.yaw)
-      const along = 1.5 + Math.sin(drift * 0.04) * 1.5
+      const along = TITLE.push * (1 - Math.cos(drift * 0.04))
       const pos: Vec3 = [o.at[0] + f[0] * along, o.at[1] + 1.9, o.at[2] + f[2] * along]
       const d = heading(yaw, 0.04)
-      view.free = { pos, at: [pos[0] + d[0] * 10, pos[1] + d[1] * 10, pos[2] + d[2] * 10], fov: 55 }
+      view.free = { pos, at: [pos[0] + d[0] * 10, pos[1] + d[1] * 10, pos[2] + d[2] * 10], fov: TITLE.fov }
     } else if (game.auto || game.driver) {
       view.turnX = wrap(view.yaw - lastYaw)
       view.turnY = view.pitch - lastPitch

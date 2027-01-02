@@ -1,5 +1,5 @@
-import { Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
-import type { BufferGeometry, Object3D } from 'three'
+import { Group, Matrix4, Mesh, Quaternion, Vector3 } from 'three'
+import type { BufferGeometry, MeshStandardMaterial, Object3D } from 'three'
 import type { HeldId } from '../../sim/kinds.ts'
 import type { MarkName, PartName } from '../arms/grips.ts'
 import type { Model, Part } from '../arms/model.ts'
@@ -43,6 +43,8 @@ function model(id: HeldId, root: Group, parts: Map<PartName, Part>, marks: Map<s
   }
 }
 
+export const THIN = 0.6
+
 export interface Ripper {
   model: Model
   marks: Map<string, Vector3>
@@ -54,6 +56,20 @@ export interface Ripper {
   stack: Shape[]
   gear: Shape
   pitch: number
+  dial(turns: number): void
+}
+
+function pointer(hand: Object3D, way: readonly number[]): (turns: number) => void {
+  const z = new Vector3(way[0], way[1], way[2]).normalize()
+  const x = new Vector3(0, 1, 0).cross(z).normalize()
+  const rest = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, new Vector3().crossVectors(z, x), z))
+  const axis = new Vector3(0, 0, 1)
+  const spin = new Quaternion()
+  const turn = (turns: number): void => {
+    hand.quaternion.copy(rest).multiply(spin.setFromAxisAngle(axis, -turns * 2 * Math.PI))
+  }
+  turn(0)
+  return turn
 }
 
 export function buildRipper(scenes: Scenes): Ripper {
@@ -95,22 +111,29 @@ export function buildRipper(scenes: Scenes): Ripper {
   const spare = (gun.userData.spare as number) / BLADE_RADIUS
   head.rotation.set(tilt, 0, cant, 'ZYX')
   const live = copyOf(blade, true)
-  live.scale.setScalar(held)
+  live.scale.set(held, held * THIN, held)
   head.add(live)
   root.add(head)
-  const cold = blade.material instanceof MeshStandardMaterial ? blade.material.clone() : blade.material
-  cold.emissiveIntensity = 0.5
   const mag = parts.get('mag')!.node
+  const hand = mag.getObjectByName('hand')
+  const ring = mag.getObjectByName('spacer')
+  if (!hand || !(ring instanceof Mesh)) throw Error('ripper.glb has no dial hand or no spacer')
+  ring.removeFromParent()
+  const dial = pointer(hand, gun.userData.dial as number[])
   const stack: Shape[] = []
   for (let i = 0; i < 5; i++) {
-    const b = new Mesh(blade.geometry, cold)
-    b.scale.setScalar(spare)
+    const b = copyOf(blade)
+    b.scale.set(spare, spare * THIN, spare)
     b.position.y = i * pitch
     b.rotation.y = i * 0.7
+    const s = new Mesh(ring.geometry as BufferGeometry, ring.material as MeshStandardMaterial)
+    s.scale.set(1 / spare, 1 / (spare * THIN), 1 / spare)
+    s.position.y = -pitch / (2 * spare * THIN)
+    b.add(s)
     mag.add(b)
     stack.push(b)
   }
-  return { model: model('carbine', root, parts, marks), marks, live, head, cant, tilt, spare, stack, gear, pitch }
+  return { model: model('carbine', root, parts, marks), marks, live, head, cant, tilt, spare, stack, gear, pitch, dial }
 }
 
 export interface Toolbox {

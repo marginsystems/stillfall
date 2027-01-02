@@ -1,11 +1,13 @@
 import { Color } from 'three'
 import { ARMS_LAYER, loadJson, loadModel, setLayer } from '../assets.ts'
 import type { LoadArms } from '../contract.ts'
+import { MOVEMENT } from './chrono.ts'
 import { handShadows } from './contact.ts'
 import { FEEL, HELD } from './feel.ts'
 import { createLook } from './look.ts'
 import type { Baked } from './reach.ts'
 import { createRig } from './rig.ts'
+import { loadRoom } from './room.ts'
 import { clamp, ease } from './spring.ts'
 
 const rooted = (path: string): string =>
@@ -16,7 +18,9 @@ export const loadArms: LoadArms = async (scene, world) => {
     (b) => b as Baked,
     () => ({}),
   )
+  const room = loadRoom(rooted('arms/room.webp'))
   const [skin, ...guns] = await Promise.all(['arms', ...HELD].map((n) => loadModel(rooted(`arms/${n}.glb`))))
+  await room
   const rig = createRig(
     skin.scene,
     guns.map((g) => g.scene),
@@ -54,6 +58,7 @@ export const loadArms: LoadArms = async (scene, world) => {
     camera,
     update(state, frame) {
       const dt = clamp(frame.dt || 0, 0, 0.1)
+      MOVEMENT.step(state.charge ?? 1, frame.slow, clamp(frame.real || 0, 0, 0.1))
       look.flash.value = ease(look.flash.value, 0, 40, dt)
       if (!rig.update(state, dt, frame.camera)) {
         lit = false

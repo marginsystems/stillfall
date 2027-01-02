@@ -98,7 +98,7 @@ def main():
     with ThreadPoolExecutor(12) as ex:
         jobs = []
         if 'sky' in what:
-            jobs.append((CACHE / 'sky.hdr', api('files', sky)['hdri']['4k']['hdr']))
+            jobs.append((CACHE / 'storm.hdr', api('files', sky)['hdri']['8k']['hdr']))
         if 'surfaces' in what:
             jobs += [j for js in ex.map(surface_jobs, SOURCES['surfaces']) for j in js]
         if 'props' in what:

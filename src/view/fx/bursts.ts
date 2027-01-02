@@ -12,15 +12,15 @@ import type { Rgb } from './util.ts'
 
 type Gun = [flash: number, reach: number, light: number, smoke: number, life: number]
 const GUNS: Record<WeaponId, Gun> = {
-  pistol: [0.1, 0.18, 8, 0.6, 0.05],
-  carbine: [0.15, 0.34, 12, 1, 0.055],
-  sniper: [0.22, 0.55, 22, 1.8, 0.07],
-  heavy: [0.24, 0.55, 22, 1.2, 0.07],
+  pistol: [0.1, 0.2, 10, 0.6, 0.044],
+  carbine: [0.15, 0.36, 16, 1, 0.046],
+  sniper: [0.22, 0.6, 30, 1.8, 0.058],
+  heavy: [0.22, 0.55, 28, 1.2, 0.05],
 }
-const CANNON: Gun = [0.2, 0.5, 26, 2, 0.085]
+const CANNON: Gun = [0.21, 0.56, 34, 2, 0.05]
 
 const FIRE: Rgb = [1, 0.9, 0.8]
-const BLAZE: Rgb = [1, 0.62, 0.28]
+const BLAZE: Rgb = [1, 0.8, 0.58]
 const GUNSMOKE: Rgb = [0.7, 0.72, 0.76]
 const SOOT: Rgb = [0.045, 0.043, 0.042]
 const ASH: Rgb = [0.09, 0.085, 0.08]
@@ -37,8 +37,8 @@ const other = new Vector3()
 const UP = new Vector3(0, 1, 0)
 
 const POWDER = shower(SPARK, [6, 0.25, 6, 22, 0.12, 0.0025, 6, 4, 0.012, 0.95])
-const EMBERS = shower(EMBER, [50, 1.4, 3, 16, 2.2, 0.012, 1.6, 2.5, 0.03, 0.95])
-const BLASTSPARKS = shower(SPARK, [90, 1.5, 8, 40, 0.9, 0.012, 1.8, 9.8, 0.035, 1])
+const EMBERS = shower(EMBER, [50, 1.2, 3, 16, 2.2, 0.008, 1.6, 2.5, 0.022, 0.9])
+const BLASTSPARKS = shower(SPARK, [130, 1.25, 8, 44, 0.9, 0.009, 1.8, 9.8, 0.028, 1.15])
 const CLODS = shower(GRIT, [80, 1.2, 4, 18, 2.2, 0.015, 0.8, 9.8, 0.02, 1], [0.12, 0.1, 0.08])
 const STEP = shower(WATER, [30, 1, 0.8, 2.8, 0.8, 0.004, 1, 9.8, 0.02, 1])
 const CLASH = shower(SPARK, [120, 0, 2, 18, 0.6, 0.004, 3.5, 6, 0.035, 0.95])
@@ -121,16 +121,16 @@ const BILLOW: Cloud = {
 }
 const SKIRT: Cloud = {
   kind: ROLL,
-  speed: [3.5, 5],
+  speed: [4.5, 6.5],
   life: [1.4, 2.2],
   s0: 0.5,
-  s1: 1.1,
-  solid: 0.4,
+  s1: 1.25,
+  solid: 0.62,
   tint: DUST,
-  drag: 3,
+  drag: 2.6,
   grow: 4,
   near: 0.5,
-  long: 1.4,
+  long: 1.5,
   mode: 2,
 }
 const SKIRTHAZE: Cloud = {
@@ -208,7 +208,7 @@ export function muzzle(k: Kit, weapon: WeaponId, pos: Vec3, travel: Vec3, own: b
   dir.set(travel[0], travel[1], travel[2]).normalize()
   const slow = k.air.slow
   const scale = (cannon ? 0.9 : own ? 0.75 : 1.15 - slow * 0.4) * d.range(0.8, 1.2)
-  const power = cannon ? 0.7 : own ? 0.9 : 1.5
+  const power = cannon ? 1 : own ? 1.1 : 1.5
   const flame = cannon ? BLAZE : FIRE
   const life = life0 * d.range(0.85, 1.2) * (1 - 0.6 * slow)
   const size = flash * scale
@@ -238,12 +238,12 @@ export function muzzle(k: Kit, weapon: WeaponId, pos: Vec3, travel: Vec3, own: b
         power * 0.7,
       )
     k.flashes.add(CORE, o.x, o.y, o.z, 0, 1, 0, life * 0.8, size * 0.28, size * 0.4, power * 0.45, BLAZE, near)
-    k.flashes.add(HALO, o.x, o.y, o.z, 0, 1, 0, life * 1.3, size * 1.8, size * 2.4, 0.22, BLAZE, near)
+    k.flashes.add(HALO, o.x, o.y, o.z, 0, 1, 0, life, size * 1.5, size * 2, 0.1, WARM, near)
   }
-  if (!own) k.flashes.add(HALO, o.x, o.y, o.z, 0, 1, 0, life * 1.3, size * 2.5, size * 3, 0.25, WARM, 0.3)
+  if (!own) k.flashes.add(HALO, o.x, o.y, o.z, 0, 1, 0, life, size * 2, size * 2.5, 0.14, WARM, 0.3)
   o.copy(at).addScaledVector(dir, 0.35)
   const fade = (cannon ? 28 : 45) + slow * 40
-  k.air.flash(o.x, o.y + 0.05, o.z, 1, 0.6, 0.3, light * (own ? 0.45 : 1), 10 + light * 0.3, fade)
+  k.air.flash(o.x, o.y + 0.05, o.z, 1, 0.6, 0.3, light * (own ? 0.7 : 1), 10 + light * 0.3, fade)
 
   const floor = k.air.ground.floor(at.x, at.y, at.z)
   k.bits.floor = floor
@@ -253,23 +253,23 @@ export function muzzle(k: Kit, weapon: WeaponId, pos: Vec3, travel: Vec3, own: b
   const S = k.smoke
   S.site(at.x, at.y, at.z, floor)
   const m = (0.5 + smoke * 0.5) * (cannon ? 0.85 : own ? 0.7 : 1)
-  const thick = (cannon ? 1.8 : 0.6) * (1 - slow * 0.5)
+  const thick = (cannon ? 0.7 : own ? 0.42 : 0.48) * (1 - slow * 0.5)
   if (weapon !== 'sniper' && !cannon && d.next() < 0.5) return
-  const jet = cloud(k, S, GUNJET, cannon ? o.copy(at).addScaledVector(dir, 0.25) : at, dir, m)
+  const drift = other.copy(dir)
+  if (own) drift.multiplyScalar(0.55).addScaledVector(side, 0.6).addScaledVector(UP, 0.25).normalize()
+  const jet = cloud(k, S, GUNJET, cannon ? o.copy(at).addScaledVector(drift, 0.2) : at, drift, m)
   jet.solid *= thick
-  if (cannon) jet.life *= 1.4
   S.emit()
   const count = 1 + Math.round(smoke)
   for (let i = 0; i < count; i++) {
-    o.copy(at).addScaledVector(dir, (cannon ? 0.2 : 0.05) + (i / count) * 0.6 * m)
-    v.copy(dir).addScaledVector(side, d.signed() * (cannon ? 0.7 : 0.4))
-    v.y += d.range(cannon ? 0.3 : 0, cannon ? 0.8 : 0.5)
+    o.copy(at).addScaledVector(drift, (cannon ? 0.2 : 0.05) + (i / count) * 0.6 * m)
+    v.copy(drift).addScaledVector(side, own ? d.range(0.1, 0.8) : d.signed() * 0.4)
+    v.y += d.range(own ? 0.3 : 0, own ? 0.9 : 0.5)
     const wisp = cloud(k, S, GUNWISP, o, v.normalize(), m, i * 0.03)
     wisp.solid *= thick
     if (cannon) {
-      wisp.lift = 0.7
-      wisp.life *= 1.2
-      wisp.solid *= 1.2
+      wisp.lift = 0.8
+      wisp.life *= 0.8
     }
     S.emit()
   }
@@ -325,10 +325,10 @@ export class Blasts {
     k.bits.floor = floor
     k.bits.lit = 1
 
-    k.flashes.add(CORE, at.x, at.y, at.z, 0, 1, 0, 0.14, F * 1.2, F * 2.2, 1.4, FIRE, F)
-    k.flashes.add(HALO, at.x, at.y, at.z, 0, 1, 0, 0.45, F * 4, F * 6, 0.5, WARM, F)
+    k.flashes.add(CORE, at.x, at.y, at.z, 0, 1, 0, 0.1, F * 1.1, F * 2.1, 1.5, FIRE, F)
+    k.flashes.add(HALO, at.x, at.y, at.z, 0, 1, 0, 0.3, F * 3, F * 5, 0.28, WARM, F)
     k.flashes.add(SHOCK, at.x, at.y, at.z, 0, 1, 0, 0.45, F * 0.5, R * 1.8, 1, [0.4, 0.36, 0.32], F)
-    k.air.flash(at.x, at.y + F * 0.6, at.z, 1, 0.5, 0.18, 220 * F, R * 6, 5, 0.05, 0.25)
+    k.air.flash(at.x, at.y + F * 1.4, at.z, 1, 0.6, 0.3, 120 * F, R * 6, 5, 0.05, 0.25)
 
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * 6.283 + d.signed() * 0.3
@@ -345,11 +345,11 @@ export class Blasts {
       cloud(k, S, FIRECORE, o, v, F, d.range(0, 0.15)).heat *= d.range(0.7, 1.2)
       S.emit()
     }
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 14; i++) {
       v.copy(ball(d))
-      v.y = Math.abs(v.y) + 0.5
-      o.copy(at).addScaledVector(v.normalize(), F * 0.5)
-      const p = cloud(k, S, BILLOW, o, v, F, d.range(0.2, 0.7))
+      v.y = Math.abs(v.y) + 0.35
+      o.copy(at).addScaledVector(v.normalize(), F * (i < 5 ? 0.8 : 0.5))
+      const p = cloud(k, S, BILLOW, o, v, F, i < 5 ? d.range(0.08, 0.2) : d.range(0.25, 0.75))
       if (i % 3 === 0) p.tint = ASH
       p.lift *= d.range(0.7, 1.3)
       S.emit()
@@ -382,7 +382,13 @@ export class Blasts {
       const size = wood ? 0.1 + f * 0.1 : 0.025 + f * f * 0.07
       k.debris.throw(wood, at.x, at.y, at.z, v.x, v.y + 2, v.z, size, i % 3 ? CHAR : [0.25, 0.22, 0.2], floor, 10)
     }
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 11; i++) {
+      v.copy(cone(d, UP, 1.05)).multiplyScalar(d.range(3.5, 9))
+      const size = d.range(0.1, 0.22) * Math.sqrt(amount)
+      o.copy(at).addScaledVector(v, 0.06)
+      k.debris.throw(i % 4 === 1, o.x, o.y, o.z, v.x, v.y + 2.5, v.z, size, i % 2 ? CHAR : [0.3, 0.27, 0.24], floor, 11)
+    }
+    for (let i = 0; i < 5; i++) {
       v.copy(cone(d, UP, 1.1)).multiplyScalar(d.range(9, 15))
       for (let j = 1; j < 10; j++) {
         const t = j * 0.055

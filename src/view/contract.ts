@@ -61,6 +61,7 @@ export interface Soldiers {
   die(id: number, part: Part, dir: Vec3, force: number, brisk?: boolean): void
   muzzle(id: number, out: Vector3): boolean
   joint(id: number, part: Part, out: Vector3): boolean
+  regulator?(id: number, at: Vector3, facing: Vector3): boolean
   clear(): void
 }
 
@@ -78,7 +79,9 @@ export interface ArmsState {
   reload: number
   cycle: number
   draw: number
+  leave?: number | undefined
   ammo: number
+  charge?: number
   hidden: boolean
 }
 
@@ -145,6 +148,7 @@ export interface Effects {
   casing(weapon: WeaponId, at: Vec3, vel: Vec3, floor: number): void
   splash(at: Vec3, power: number): void
   clash(at: Vec3): void
+  regulator?(at: Vec3, facing: Vec3, dir: Vec3, boss: boolean): void
   rounds(list: readonly Round[], frame: Frame): void
   update(frame: Frame): void
   clear(): void
@@ -171,6 +175,8 @@ export interface Stage {
   camera: PerspectiveCamera
   look: Look
   attach(world: WorldView, arms: Arms | null): void
+  rehearse(): void
+  settled(share: (done: number) => void): Promise<void>
   draw(frame: Frame): void
   resize(width: number, height: number, ratio: number): void
   report(): Record<string, number | string>

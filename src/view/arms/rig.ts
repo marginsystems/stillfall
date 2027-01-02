@@ -2,6 +2,7 @@ import { Euler, Group, PerspectiveCamera } from 'three'
 import type { Object3D, Vector3 } from 'three'
 import type { HeldId } from '../../sim/kinds.ts'
 import type { ArmsState } from '../contract.ts'
+import { createAway } from './away.ts'
 import { HELD } from './feel.ts'
 import type { MarkName } from './grips.ts'
 import type { Fitted } from './hand/fitting.ts'
@@ -12,10 +13,11 @@ import { createMotion } from './motion.ts'
 import type { Motion } from './motion.ts'
 import { reproject } from './project.ts'
 import { createReach } from './reach.ts'
-import type { Baked, Reach } from './reach.ts'
+import type { Baked, Reach, Stance } from './reach.ts'
 import { clamp, lerp } from './spring.ts'
 
 const ARMS_FOV = 46
+const PUT_AWAY = 0.34
 
 export interface Rig {
   root: Group
@@ -38,6 +40,7 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
   const reach = createReach(skin)
   const motion = createMotion()
   const heading = createHeading()
+  const away = createAway()
   const models = new Map<HeldId, Model>()
   const fitted: Rig['fitted'] = {}
   HELD.forEach((id, i) => {
@@ -56,6 +59,13 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
   let eye = camera
   let stale = true
   const turn = new Euler()
+
+  function hold(dt: number, id: HeldId, stance: Stance): true {
+    reach.frame(dt, id, stance)
+    root.updateMatrixWorld(true)
+    reach.watch.place(camera.matrixWorldInverse, true)
+    return true
+  }
 
   return {
     root,
@@ -96,17 +106,23 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
         aspect: eye.aspect,
       })
 
+      const model = models.get(motion.weapon)!
+      const changed = model !== shown
+      const going = state.leave ?? (changed ? state.draw / PUT_AWAY : 1)
+      if (going < 1 && !stale && !state.hidden && away.step(shown.root, going)) {
+        root.visible = true
+        return hold(dt, shown.id, away.stance)
+      }
+      if (changed) {
+        shown.root.visible = false
+        model.root.visible = true
+        shown = model
+      }
       const fov = ARMS_FOV * lerp(1, motion.feel.zoom, motion.aim)
       if (camera.aspect !== eye.aspect || camera.fov !== fov) {
         camera.aspect = eye.aspect
         camera.fov = fov
         camera.updateProjectionMatrix()
-      }
-      const model = models.get(motion.weapon)!
-      if (model !== shown) {
-        shown.root.visible = false
-        model.root.visible = true
-        shown = model
       }
       const o = motion.at
       model.root.position.set(o[0], o[1], o[2])
@@ -120,18 +136,17 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
         heading.reset()
         return false
       }
-      reach.frame(dt, model.id, {
+      const stance = {
         left: motion.pose.left,
         right: motion.pose.right,
         t: motion.pose.t,
         pull: motion.pull,
         aim: motion.aim,
         busy: motion.busy,
-        fresh: motion.fresh || stale,
-      })
+        fresh: motion.fresh || stale || changed,
+      }
       stale = false
-      root.updateMatrixWorld(true)
-      return true
+      return hold(dt, model.id, away.keep(stance))
     },
   }
 }

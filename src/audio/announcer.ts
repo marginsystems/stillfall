@@ -1,7 +1,7 @@
 import type { Callout } from './contract.ts'
 
-type ChainLine = 'chain2' | 'chain3' | 'chain4' | 'chain5' | 'chain6'
-export type Line = Callout | ChainLine | 'streak5' | 'streak10' | 'start' | 'win' | 'lose' | 'warn'
+type ChainLine = 'chain2' | 'chain3' | 'chain4' | 'chain5' | 'chain6' | 'chain7'
+export type Line = Callout | ChainLine | 'streak5' | 'streak10' | 'start' | 'win' | 'lose' | 'warn' | 'minute'
 
 interface Rule {
   rank: number
@@ -25,32 +25,33 @@ interface Turn {
 
 type Lengths = (line: Line) => readonly number[]
 
-const CHAIN_LINES: readonly ChainLine[] = ['chain2', 'chain3', 'chain4', 'chain5', 'chain6']
-const STREAKS: ReadonlyMap<number, Line> = new Map<number, Line>([
-  [5, 'streak5'],
-  [10, 'streak10'],
-])
+const CHAIN_LINES: readonly ChainLine[] = ['chain2', 'chain3', 'chain4', 'chain5', 'chain6', 'chain7']
 export const QUIET = 4
 const BREATH = 0.12
 const KEPT = 3.5
 const DEPTH = 3
 
 const big = (rank: number, rest = 0, wait = KEPT): Rule => ({ rank, rest, wait, common: false })
+const feat = (rank: number, rest = 0): Rule => ({ rank, rest, wait: 0.8, common: false })
 const rare = (rank: number, rest: number): Rule => ({ rank, rest, wait: 1.2, common: false })
 const common = (rank: number, rest: number): Rule => ({ rank, rest, wait: 0, common: true })
 
 const RULES: Record<Line, Rule> = {
   win: big(100),
   lose: big(100),
-  chain6: big(86, 5, 0.8),
-  chain5: big(85, 0, 0.8),
-  chain4: big(84, 0, 0.8),
-  chain3: big(83, 0, 0.8),
-  chain2: big(82, 0, 0.8),
-  boss: big(70),
-  streak10: big(66),
-  streak5: big(65),
+  boss: big(96),
+  hands: feat(92),
+  split: feat(90),
+  chain7: feat(88, 5),
+  chain6: feat(86),
+  chain5: feat(84),
+  chain4: feat(82),
+  chain3: feat(80),
+  chain2: feat(78),
+  streak10: big(72),
+  streak5: big(70),
   first: big(60),
+  minute: big(58, 10),
   warn: big(55, 10),
   start: big(50, 0, 0),
   bank: rare(40, 8),
@@ -66,6 +67,10 @@ const RULES: Record<Line, Rule> = {
 
 export const LINES = Object.keys(RULES) as Line[]
 export const rankOf = (line: Line): number => RULES[line].rank
+const isMajor = (line: Line): boolean => RULES[line].rank >= 50
+
+const streakLine = (streak: number): Line | null =>
+  streak > 0 && streak % 10 === 0 ? 'streak10' : streak === 5 ? 'streak5' : null
 
 export const chainLine = (chain: number): Line | null =>
   chain >= 2 ? CHAIN_LINES[Math.min(Math.floor(chain), CHAIN_LINES.length + 1) - 2] : null
@@ -74,15 +79,13 @@ export function linesFor(chain: number, streak: number, calls: readonly Callout[
   const out: Line[] = []
   if (chain >= 1) {
     const multi = chainLine(chain)
-    const spree = STREAKS.get(streak)
+    const spree = streakLine(streak)
     if (multi) out.push(multi)
     if (spree) out.push(spree)
   }
   for (const c of calls) if (Object.hasOwn(RULES, c) && !out.includes(c)) out.push(c)
   return out
 }
-
-const isChain = (line: Line): boolean => line.startsWith('chain')
 
 export class Announcer {
   private lengths: Lengths
@@ -174,7 +177,7 @@ export class Announcer {
       if (rule.rank >= 100) return true
       for (const s of old) {
         const heard = (now - s.start) / (s.end - s.start)
-        if (RULES[s.line].wait < KEPT || isChain(s.line) || heard > 0.6) continue
+        if (RULES[s.line].wait < KEPT || heard > 0.6) continue
         tail = this.place(s.line, s.take, tail.end + BREATH, turn)
       }
       return true
@@ -190,7 +193,7 @@ export class Announcer {
   say(lines: readonly Line[], now: number, delay = 0): Turn {
     this.settle(now)
     const turn: Turn = { cut: [], play: [] }
-    const major = lines.filter((l) => RULES[l].wait >= KEPT || isChain(l)).sort((a, b) => rankOf(b) - rankOf(a))
+    const major = lines.filter(isMajor).sort((a, b) => rankOf(b) - rankOf(a))
     let spoke = false
     for (const l of major) if (this.offer(l, now, delay, turn)) spoke = true
     if (!spoke) for (const l of lines) if (!major.includes(l) && this.offer(l, now, delay, turn)) break

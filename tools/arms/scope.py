@@ -58,6 +58,7 @@ RING_PROFILE = [(0.0085, TUBE), (0.0085, 0.0160), (0.0077, 0.0168), (0.004, 0.01
                 (-0.004, 0.0168), (-0.0077, 0.0168), (-0.0085, 0.0160), (-0.0085, TUBE)]
 SCREW = [(0.0, 0.0030), (0.0016, 0.0030), (0.0022, 0.0024), (0.0022, 0.0013), (0.0012, 0.0012), (0.0012, 0.0)]
 NUT = [(0.0, 0.0045), (0.004, 0.0045), (0.0048, 0.0037), (0.0048, 0.0)]
+ENAMEL = np.array([0.098, 0.100, 0.102], np.float32)
 
 
 def outward(points):
@@ -231,21 +232,23 @@ def textures():
     hair = scratches(S, 220, 120, 7, 0.0, 0.5) + scratches(S, 120, 80, 8, 1.57, 0.6)
     bare = np.clip(bare + hair * 0.2 + smooth(0.7, 1.0, knurl) * 0.3, 0, 1) * (1 - dark) * (1 - rubber)
 
-    steel = np.array([0.32, 0.335, 0.365], np.float32)
-    col = steel * (1 + 0.04 * broad[..., None] + 0.035 * brush[..., None])
-    col = mix(col, np.array([0.66, 0.66, 0.67]), bare)
+    film = smooth(0.3, 2.0, broad + 0.5 * mid)
+    col = ENAMEL * (1 + 0.05 * broad[..., None] + 0.03 * mid[..., None])
+    col = mix(col, np.array([0.24, 0.215, 0.18]), film * 0.16)
+    col = mix(col, np.array([0.33, 0.265, 0.17]), smooth(0.10, 0.45, bare) * 0.8)
+    col = mix(col, np.array([0.70, 0.55, 0.33]) * (1 + 0.05 * mid[..., None]), smooth(0.35, 0.62, bare))
     col = mix(col, np.array([0.78, 0.62, 0.36]), gold)
     col = mix(col, np.array([0.04, 0.04, 0.04]), dark)
     col = mix(col, np.array([0.075, 0.075, 0.08]) * (1 + 0.15 * mid[..., None]), rubber)
     ink = paint * smooth(-1.8, -0.6, mid + fine * 0.3)
     col = mix(col, np.array([0.86, 0.84, 0.78]), ink * 0.95)
-    rough = 0.34 + 0.02 * broad + 0.025 * brush
-    rough = mix(rough, np.float32(0.26), bare)
+    rough = 0.24 + 0.025 * broad + 0.15 * film
+    rough = mix(rough, np.float32(0.30), smooth(0.35, 0.62, bare))
     rough = mix(rough, np.float32(0.8), dark)
     rough = mix(rough, 0.62 + 0.05 * mid, rubber)
     rough = mix(rough, np.float32(0.55), ink)
-    metal = (1 - ink) * (1 - dark * 0.8) * (1 - rubber)
-    height = brush * 0.04 + fine * (0.02 + 0.25 * rubber) - hair * 0.5 - cut * 3 - ink * 0.6 + knurl * 2.5
+    metal = smooth(0.35, 0.62, np.maximum(bare, gold)) * (1 - ink) * (1 - dark) * (1 - rubber)
+    height = brush * 0.012 - smooth(0.3, 0.6, bare) * 0.6 + fine * (0.02 + 0.25 * rubber) - hair * 0.5 - cut * 3 - ink * 0.6 + knurl * 2.5
     nor = to_normal(slopes(height, 0.8))
     ao = 1 - dark * 0.6 - cut * 0.4 - ((knurl > 0) * (1 - knurl)) * 0.3
 
@@ -253,14 +256,14 @@ def textures():
     h, w = ys.stop - ys.start, xs.stop - xs.start
     v, u = (np.mgrid[0:h, 0:w].astype(np.float32) + 0.5) / np.array([h, w], np.float32)[:, None, None] * 2 - 1
     r = np.hypot(u, v) / 0.96
-    g = mix(np.array([0.10, 0.20, 0.22]), np.array([0.22, 0.14, 0.30]), smooth(0.15, 0.65, r))
-    g = mix(g, np.array([0.30, 0.23, 0.12]), smooth(0.65, 0.88, r) * 0.6)
-    for rr, c, k in ((0.32, (0.2, 0.45, 0.42), 0.25), (0.55, (0.45, 0.25, 0.55), 0.22), (0.74, (0.55, 0.42, 0.18), 0.25)):
+    g = mix(np.array([0.07, 0.15, 0.13]), np.array([0.13, 0.22, 0.17]), smooth(0.15, 0.65, r))
+    g = mix(g, np.array([0.25, 0.21, 0.12]), smooth(0.65, 0.88, r) * 0.6)
+    for rr, c, k in ((0.32, (0.2, 0.45, 0.34), 0.22), (0.55, (0.35, 0.45, 0.25), 0.18), (0.74, (0.50, 0.40, 0.18), 0.22)):
         g = g + np.array(c) * (np.exp(-((r - rr) / 0.025) ** 2) * k)[..., None]
     g = g * (0.55 + 0.45 * smooth(0.0, 0.3, r))[..., None]
     arc = np.exp(-((np.hypot(u - 0.15, v + 0.2) - 0.62) / 0.07) ** 2) * smooth(0.0, 0.6, v - u * 0.6)
-    g = g + np.array([0.35, 0.5, 0.6]) * arc[..., None] * 0.4
-    g = g + np.array([0.5, 0.35, 0.6]) * np.exp(-(((u - 0.3) ** 2 + (v + 0.35) ** 2) / 0.01))[..., None] * 0.5
+    g = g + np.array([0.42, 0.52, 0.48]) * arc[..., None] * 0.4
+    g = g + np.array([0.45, 0.50, 0.42]) * np.exp(-(((u - 0.3) ** 2 + (v + 0.35) ** 2) / 0.01))[..., None] * 0.5
     g = g * (1 - 0.9 * smooth(0.86, 1.0, r))[..., None]
     col[ys, xs] = g
     rough[ys, xs] = 0.04 + 0.05 * smooth(1.0, 2.0, mid[ys, xs])

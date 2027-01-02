@@ -12,7 +12,7 @@ Lettering in `decals.webp` was rasterised with the DejaVu Sans Bold font (Bitstr
 
 | File | Source | Author | Licence | Changes |
 | --- | --- | --- | --- | --- |
-| `sky.jpg`, `sky.hdr` | [table_mountain_1_puresky](https://polyhaven.com/a/table_mountain_1_puresky) | Greg Zaal, Jarod Guest | CC0 | Sun disc replaced, panorama mirrored and rotated, sun lifted from 12.9 to 18 degrees, colour graded, lower half replaced, re-encoded |
+| `sky.webp`, `sky.hdr` | [cedar_bridge_sunset_1](https://polyhaven.com/a/cedar_bridge_sunset_1) | Dario Barresi | CC0 | Mirrored and turned, sun lifted to 18 degrees, sun disc and skyline removed, cloud relief strengthened, violet cast taken out, re-encoded |
 
 ### Surfaces
 
@@ -133,7 +133,7 @@ Geometry lives in `props.bin` and textures in the shared sheets under `props/`. 
 | --- | --- | --- | --- | --- |
 | `public/soldiers/rifleman.glb`, `rifleman1.webp`, `marksman.glb`, `marksman1.webp` | [antiradiation suit - ozk](https://sketchfab.com/3d-models/antiradiation-suit-ozk-2e815542505d48d8be91e9f7dbebfd0a), through Objaverse | [sanyaork](https://sketchfab.com/sanyaork) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | This work is based on "antiradiation suit - ozk" by sanyaork, licensed under CC BY 4.0. Rebound to a shared humanoid skeleton in a T-pose and scaled to 1.82 m. Torso weights spread over four spine bones. Wrist computer and striped arm ribbon removed; the marksman also loses the backpack, harness and chest filters. Textures recoloured per team and packed into one atlas, roughness lowered slightly. Lenses split off, cloth arm bands added. |
 | `public/soldiers/marksman.glb` (cape) | [Sniper](https://sketchfab.com/3d-models/sniper-911961c499f04440a1ad9a953df282ff), through Objaverse | [tnnv](https://sketchfab.com/tnnv) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | This work is based on "Sniper" by tnnv, licensed under CC BY 4.0. Only the ghillie cape is used. Refitted to the suit, reweighted, desaturated and tinted per team, with generated normal and roughness maps. |
-| `public/soldiers/warden.glb` | [Speznaz1K](https://sketchfab.com/3d-models/speznaz1k-e92cf8059df143f4b41d90bc751b5605), through Objaverse | [sanyaork](https://sketchfab.com/sanyaork) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | This work is based on "Speznaz1K" by sanyaork, licensed under CC BY 4.0. Rebound to the shared skeleton, widened 8 percent and scaled to 2.2 m. Visor closed, unweighted armour pieces bound, textures recoloured and packed. Coolant tanks and their frame are made here. |
+| `public/soldiers/warden.glb`, `warden1.webp` | [Speznaz1K](https://sketchfab.com/3d-models/speznaz1k-e92cf8059df143f4b41d90bc751b5605), through Objaverse | [sanyaork](https://sketchfab.com/sanyaork) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | This work is based on "Speznaz1K" by sanyaork, licensed under CC BY 4.0. Rebound to the shared skeleton, widened 8 percent and scaled to 2.2 m. Visor closed, unweighted armour pieces bound, textures recoloured and packed. Coolant tanks and their frame are made here. |
 
 ### Weapons
 
@@ -208,6 +208,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ## Credits for hills
 
 The hills add no asset files. Terrain, structures, vegetation, glows and smoke are generated in code by `src/view/world/hills*.ts`.
+
+### Sky, lightning and the broken clock
+
+| File | Source | Author | Licence |
+| --- | --- | --- | --- |
+| `public/world/sky.webp`, `sky.hdr` | [Cedar Bridge Sunset 1](https://polyhaven.com/a/cedar_bridge_sunset_1), turned, regraded and cleaned by `tools/world/sky.py` | Dario Barresi, Poly Haven | CC0 |
+| `public/world/sky.bolt.webp` | Grown by `tools/hills/bolt.py` | made for Stillfall | as the game |
+| `public/world/sky.core.webp` | Modelled and rendered by `tools/hills/core.py` with the game's own concrete and steel surfaces, listed in `docs/credits-world.md` | made for Stillfall | as the game |
+
+### Surfaces
 
 The terrain and rock shaders reuse three surfaces that the world already ships in `public/world/surfaces`. See `docs/credits-world.md`.
 
@@ -310,9 +320,11 @@ Names are those of the recordings in `Raw Master Tracks.zip`. They do not appear
 | `W_27.wav` | Tikka | gunshot, near distance, front of shooter |
 | `W_29.wav` | Tikka | gunshot, near distance, front of shooter |
 
-## Font
+## Fonts
 
 `public/ui/saira.woff2` is [Saira](https://fonts.google.com/specimen/Saira), Copyright 2020 The Saira Project Authors, under the [SIL Open Font License 1.1](https://openfontlicense.org). The license text is in `public/ui/saira-ofl.txt`.
+
+`public/ui/archivo.woff2` is [Archivo](https://fonts.google.com/specimen/Archivo), Copyright 2020 The Archivo Project Authors, under the SIL Open Font License 1.1. The license text is in `public/ui/archivo-ofl.txt`.
 
 ## Code
 

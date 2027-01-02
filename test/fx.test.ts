@@ -1,10 +1,34 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Quaternion, Vector3 } from 'three'
+import {
+  Color,
+  DirectionalLight,
+  Group,
+  InstancedBufferGeometry,
+  Light,
+  Mesh,
+  PerspectiveCamera,
+  Quaternion,
+  Scene,
+  Texture,
+  Vector3,
+  WebGLCoordinateSystem,
+} from 'three'
+import type { BufferGeometry, WebGLRenderer } from 'three'
 import type { Level } from '../src/sim/level.ts'
+import type { Frame, Round, WorldView } from '../src/view/contract.ts'
 import { Bodies } from '../src/view/fx/bodies.ts'
+import { balance, bezel, bridge, hand, jewel, mainspring, pinion, screw, wheel } from '../src/view/fx/clockwork.ts'
 import { buildCover, coverAt, Ground } from '../src/view/fx/cover.ts'
 import { fracture } from '../src/view/fx/fracture.ts'
+import { Air } from '../src/view/fx/light.ts'
+import { bulletRings } from '../src/view/fx/metal.ts'
+import { Rain } from '../src/view/fx/rain.ts'
+import { crackDisc } from '../src/view/fx/regulator.ts'
+import { Rehearsal } from '../src/view/fx/rehearsal.ts'
+import { Rounds } from '../src/view/fx/rounds.ts'
+import { Smoke, WISP } from '../src/view/fx/smoke.ts'
+import { Town } from '../src/view/fx/town.ts'
 import { Dice } from '../src/view/fx/util.ts'
 
 const level: Level = {
@@ -84,4 +108,233 @@ test('decals only stick to solids and the ground', () => {
   assert.equal(g.room(20, 1.5, 1, 1, 0, 0), -1)
   assert.equal(g.room(20, 0, 1, 0, 1, 0), Infinity)
   assert.equal(g.room(-13, 1, 0, 1, 0, 0), -1)
+})
+
+const world: WorldView = {
+  level,
+  sun: new DirectionalLight(0xffffff, 3),
+  toSun: new Vector3(0.9, 0.4, 0),
+  sunColor: new Color(3, 2.4, 1.8),
+  skyColor: new Color(0.4, 0.45, 0.5),
+  groundColor: new Color(0.1, 0.09, 0.08),
+  light: () => undefined,
+  ambient: (_at, out) => out.setRGB(0.3, 0.3, 0.3),
+  shelter: () => 0,
+  setPane: () => undefined,
+  setHazard: () => undefined,
+  prepare: () => undefined,
+  toggle: () => undefined,
+}
+
+interface Range {
+  rounds: Rounds
+  frame: Frame
+  shot: (id: number, far: number, hero?: boolean) => Round
+}
+
+const blank = new Texture()
+const books = { solid: blank, litA: blank, litB: blank, liquid: blank }
+
+function range(): Range {
+  const group = new Group()
+  const air = new Air(world, group)
+  air.slow = 1
+  const rounds = new Rounds(air, new Rain(air, group), books, new Town(level), group)
+  const camera = new PerspectiveCamera()
+  camera.updateMatrixWorld()
+  const frame: Frame = { dt: 0.001, real: 1 / 60, time: 0, slow: 1, camera }
+  const shot = (id: number, far: number, hero = false): Round => ({
+    id,
+    weapon: 'sniper',
+    team: 1,
+    from: [0, 1, -far - 10],
+    pos: [0, 1, -far],
+    vel: [0, 0, 400],
+    age: 0.02,
+    hero,
+  })
+  return { rounds, frame, shot }
+}
+
+test('the followed round is drawn when more rounds fly than there are slots', () => {
+  const { rounds, frame, shot } = range()
+  const crowd = Array.from({ length: 60 }, (_, i) => shot(i, 2 + i))
+  rounds.set(crowd, frame)
+  rounds.draw(0.001)
+  assert.equal(rounds.heroOn, false)
+  const all = [...crowd, shot(99, 1, true)]
+  for (let i = 0; i < 3; i++) {
+    rounds.set(all, frame)
+    rounds.draw(0.001)
+    assert.equal(rounds.heroOn, true)
+    assert.equal(rounds.heroSlug.mesh.geometry.instanceCount, 1)
+  }
+  assert.ok(rounds.slugs.mesh.geometry.instanceCount >= 46, 'the near rounds keep their slots')
+})
+
+test('the followed round takes the slot of a round that just ended, not of one in the air', () => {
+  const { rounds, frame, shot } = range()
+  const crowd = Array.from({ length: 48 }, (_, i) => shot(i, 2 + i))
+  rounds.set(crowd, frame)
+  rounds.draw(0.001)
+  assert.equal(rounds.slugs.mesh.geometry.instanceCount, 48)
+  rounds.set([...crowd.filter((r) => r.id !== 20), shot(99, 1, true)], frame)
+  rounds.draw(0.001)
+  assert.equal(rounds.heroSlug.mesh.geometry.instanceCount, 1)
+  assert.equal(rounds.slugs.mesh.geometry.instanceCount, 47)
+})
+
+test('the followed round claims before the others, so none of them loses its slot to it', () => {
+  const { rounds, frame, shot } = range()
+  const crowd = Array.from({ length: 48 }, (_, i) => shot(i, 2 + i))
+  rounds.set(crowd, frame)
+  rounds.draw(0.001)
+  const flying = crowd.filter((r) => r.id !== 20)
+  rounds.set([...flying, shot(70, 30.5), shot(99, 1, true)], frame)
+  rounds.draw(0.001)
+  const { mesh, data } = rounds.slugs
+  const drawn = Array.from({ length: mesh.geometry.instanceCount }, (_, i) => data[i * 16 + 2])
+  assert.deepEqual(
+    flying.map((r) => r.pos[2]).filter((z) => !drawn.includes(z)),
+    [],
+  )
+  assert.equal(rounds.heroSlug.mesh.geometry.instanceCount, 1)
+})
+
+test('other rounds keep a short trail from the first frame of the bullet camera on', () => {
+  const { rounds, frame, shot } = range()
+  const lone = shot(1, 12)
+  const reach = (list: readonly Round[]): number => {
+    rounds.set(list, frame)
+    rounds.draw(0.001)
+    return rounds.trails.data[7]
+  }
+  assert.ok(reach([lone]) > 5)
+  assert.ok(reach([lone, shot(2, 1, true)]) < 0.7)
+  const after = reach([lone])
+  assert.ok(after < 1, `the trail grows back slowly, not to ${after} in one frame`)
+})
+
+test('red mist is gone after a moment of real time while the clock stands still', () => {
+  const group = new Group()
+  const smoke = new Smoke(new Air(world, group), books, group, 8, false)
+  for (const rush of [0, 1]) {
+    const p = smoke.begin(WISP, 0, 1, 0)
+    p.life = 0.3
+    p.rush = rush
+    smoke.emit()
+  }
+  smoke.flush()
+  assert.equal(smoke.live, 2)
+  for (let i = 0; i < 20; i++) smoke.flush(1 / 60)
+  assert.equal(smoke.live, 1)
+})
+
+test('the town is captured without switching off a light', () => {
+  const group = new Group()
+  const air = new Air(world, group)
+  const mesh = new Mesh()
+  group.add(mesh)
+  const lights = group.children.filter((o) => o instanceof Light)
+  assert.equal(lights.length, air.u.uFlashAt.value.length)
+  const seen: boolean[] = []
+  const renderer = {
+    coordinateSystem: WebGLCoordinateSystem,
+    autoClear: true,
+    shadowMap: { autoUpdate: true },
+    getRenderTarget: () => null,
+    setRenderTarget: () => undefined,
+    render: () => seen.push(!mesh.visible && lights.every((l) => l.visible)),
+  } as unknown as WebGLRenderer
+  const town = new Town(level)
+  for (let i = 0; i < 20; i++) town.look(renderer, new Scene(), group)
+  assert.deepEqual(seen, Array<boolean>(6).fill(true))
+  assert.ok(mesh.visible)
+  assert.equal(town.uniforms.uTown.value, 1)
+})
+
+test('every hidden effect is drawn twice while loading and hidden again', () => {
+  const group = new Group()
+  const geometry = new InstancedBufferGeometry()
+  geometry.instanceCount = 0
+  const mesh = new Mesh(geometry)
+  mesh.visible = false
+  group.add(mesh)
+  const rehearsal = new Rehearsal(group)
+  const state = (): string => `${mesh.visible} ${geometry.instanceCount}`
+  const shown = Array.from({ length: 4 }, () => {
+    rehearsal.end()
+    const rest = state()
+    rehearsal.begin()
+    return [rest, state()]
+  })
+  const [off, on] = ['false 0', 'true 1']
+  assert.deepEqual(shown, [
+    [off, on],
+    [off, on],
+    [off, off],
+    [off, off],
+  ])
+})
+
+test('the bullet is a smooth ogive without dents', () => {
+  const rings = bulletRings(48)
+  const nose = rings.filter((r) => r[1] >= -0.03)
+  for (let i = 1; i < nose.length; i++) {
+    assert.ok(nose[i][0] <= nose[i - 1][0] + 1e-9, `the radius grows again at ${nose[i][1]}`)
+    assert.ok(nose[i][1] > nose[i - 1][1], `the outline runs back at ${nose[i][1]}`)
+  }
+  const slope = (i: number): number => (nose[i][0] - nose[i - 1][0]) / (nose[i][1] - nose[i - 1][1])
+  for (let i = 2; i < 48; i++) assert.ok(slope(i) < slope(i - 1) + 1e-9, 'the curve bends one way only')
+  assert.ok(nose[nose.length - 1][0] < 1e-6, 'the tip is closed')
+})
+
+test('every clock part is a closed lit shape of its own size', () => {
+  const parts: [string, BufferGeometry, number][] = [
+    ['wheel', wheel({ teeth: 34, depth: 0.09, spokes: 5, rim: 0.12 }), 1],
+    ['pinion', pinion(), 1.9],
+    ['balance', balance(), 1.08],
+    ['screw', screw(), 2.06],
+    ['jewel', jewel(), 1.34],
+    ['bezel', bezel(), 1],
+    ['hand', hand(), 1],
+    ['bridge', bridge(), 1.02],
+  ]
+  for (const [name, g, reach] of parts) {
+    const p = g.getAttribute('position')
+    const n = g.getAttribute('normal')
+    let far = 0
+    for (let i = 0; i < p.count; i++) {
+      const l = Math.hypot(n.getX(i), n.getY(i), n.getZ(i))
+      assert.ok(Math.abs(l - 1) < 1e-3, `${name} has a normal of length ${l}`)
+      far = Math.max(far, Math.abs(p.getX(i)), Math.abs(p.getY(i)), Math.abs(p.getZ(i)))
+    }
+    assert.ok(Math.abs(far - reach) < 0.03, `${name} reaches ${far}`)
+    assert.ok(p.count / 3 < 4500, `${name} has ${p.count / 3} triangles`)
+  }
+  assert.equal(mainspring(10).getIndex()?.count, 10 * 4 * 6)
+})
+
+test('the dial breaks into pieces that fill it', () => {
+  for (let seed = 1; seed < 20; seed++) {
+    let area = 0
+    for (const [a, b, c] of crackDisc(new Dice(seed), seed % 3))
+      area += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
+    assert.ok(area > Math.PI * 0.97 && area < Math.PI * 1.15, `seed ${seed} covers ${area}`)
+  }
+})
+
+test('a part that flies at a wall comes back from it', () => {
+  const b = new Bodies(1, { bounce: 0.36, grip: 0.6, drag: 0.5, rest: 0.4, flat: 'disc' })
+  const i = b.add(0, 1.3, 0, 4, 1, 0, 0, 0.01, 20, 10, new Dice(5))
+  b.wall.set([-1, 0, -0.8], i * 3)
+  let far = 0
+  for (let n = 0; n < 900; n++) {
+    b.step(1 / 120)
+    far = Math.max(far, b.pos[0])
+  }
+  assert.ok(far > 0.7 && far < 0.84, `went to ${far}`)
+  assert.equal(b.state[i], 2)
+  const axis = new Vector3(0, 0, 1).applyQuaternion(new Quaternion().fromArray(b.rot, 0))
+  assert.ok(Math.abs(axis.y) > 0.999, 'a wheel lies flat')
 })

@@ -1,10 +1,10 @@
-import { InstancedBufferAttribute, Vector4 } from 'three'
+import { InstancedBufferAttribute, Vector2, Vector4 } from 'three'
 import type { Group } from 'three'
 import { COVER, DROP, GRAB, LIGHT } from './glsl.ts'
 import type { Air } from './light.ts'
 import { instanced, overlay, quad } from './pool.ts'
 import type { FxMesh } from './pool.ts'
-import { Dice } from './util.ts'
+import { clamp, Dice } from './util.ts'
 
 export const TUNNELS = 8
 const NEAR = 1100
@@ -13,6 +13,12 @@ const FAR = 4200
 const SHELL = 2400
 const CROWNS = 500
 const MOTES = 700
+const FRONT = 34
+const RESUME = 0.5
+const QUICK = 0.2
+const HELD = 0.84
+
+const lag = (t: number): number => (HELD / (QUICK * 2)) * Math.min(t, QUICK) ** 2 + HELD * Math.max(t - QUICK, 0)
 
 const VERT =
   COVER +
@@ -24,9 +30,13 @@ uniform vec4 uTunA[${TUNNELS}];
 uniform vec4 uTunB[${TUNNELS}];
 uniform vec4 uTunC[${TUNNELS}];
 uniform int uTunnels;
+uniform vec4 uHalt, uHold, uGust;
+uniform vec2 uBlow;
 varying vec2 vQ;
 varying vec4 vLook;
 varying vec3 vSun, vEye, vExtra;
+
+float lag(float t) { float q = clamp(t, 0., ${QUICK.toFixed(2)}); return ${(HELD / (QUICK * 2)).toFixed(3)} * q * q + ${HELD.toFixed(2)} * max(t - ${QUICK.toFixed(2)}, 0.); }
 
 void main() {
   vQ = position.xy; vLook = vec4(0.); vSun = vEye = vExtra = vec3(0.);
@@ -36,8 +46,8 @@ void main() {
   float kind = iSeed.w;
   float speed = mix(6.5, 9.5, h.x);
   vec3 vel = vec3(uWind.x * 1.4 + (h2.y - .5) * .5, -speed, uWind.z * 1.4 + (h2.z - .5) * .5);
-  float r = mix(.0011, .0026, h.x * h.x) * mix(1., 2., uSlow);
-  float alpha = 1.;
+  float alpha = 1., held = uSlow, pulse = 0.;
+  float r = mix(.0011, .0026, h.x * h.x);
   float glint = mix(.45, 3., pow(h.y, 5.)) * (.65 + .35 * sin(uFall * 9. + h.z * 80.));
   vec3 p;
   float pushed = 0.;
@@ -75,13 +85,22 @@ void main() {
     vec3 fwd = -vec3(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z);
     vec3 mid = cameraPosition + fwd * box.x * lead;
     vec3 moved = iSeed.xyz * box + vel * uFall;
+    if (uHold.x > .5) {
+      vec2 spot = mid.xz + mod(moved.xz - mid.xz + box.xz * .5, box.xz) - box.xz * .5;
+      float arrive = min(.7, .02 + distance(spot, uHalt.xz) / ${FRONT.toFixed(1)});
+      float since = uHalt.w - arrive;
+      float own = lag(since < 0. ? uHalt.w : arrive + .07 * (1. - exp(-since / .07)));
+      moved += vel * mix(own, uHold.z, uHold.y);
+      held *= mix(smoothstep(0., .2, since), 1., uHold.y);
+      pulse = exp(-sq((since - .05) / .055)) * (1. - uHold.y);
+    }
     moved.x += sin(uFall * .7 + iSeed.z * 40.) * .05;
     vec3 rel = mod(moved - mid + box * .5, box) - box * .5;
     p = mid + rel;
     vec3 e = abs(rel) / (box * .5);
     alpha = 1. - smoothstep(.7, 1., max(e.x, max(e.y, e.z)));
-    if (kind < .5) alpha *= mix(.25, 1., uSlow);
-    else alpha *= mix(1., smoothstep(.2, .3, h2.z), uSlow);
+    if (kind < .5) alpha *= held;
+    else alpha *= mix(1., smoothstep(.2, .3, h2.z), held);
     if (kind > 1.5) { r *= 1.3; alpha *= .5; }
     for (int i = 0; i < ${TUNNELS}; i++) {
       if (i >= uTunnels) break;
@@ -103,6 +122,14 @@ void main() {
       pushed = max(pushed, open * (1. - smoothstep(R, R * 2., dist)));
     }
   }
+  if (kind < 2.5) {
+    r *= mix(1., 2., held);
+    if (uBlow.x > .001) {
+      vec3 out_ = p - uGust.xyz;
+      float far_ = length(out_);
+      p += out_ / max(far_, .05) * uBlow.x * smoothstep(0., uBlow.y * .25, uGust.w - far_) * exp(-far_ / uBlow.y);
+    }
+  }
   vec4 c = coverAt(p.xz);
   if (p.y < c.r) { gl_Position = GONE; return; }
   vec4 mv = viewMatrix * vec4(p, 1.);
@@ -119,13 +146,14 @@ void main() {
     float hush = smoothstep(0., .25, uHush);
     alpha *= mix(1., kind > 2.5 ? .15 : step(.55, h2.y) * .4, hush);
   }
-  blur = max(blur, (1. - smoothstep(.15, .6, depth)) * .7) * uSlow;
-  r = min(r, depth * .0065);
+  blur = max(blur, (1. - smoothstep(.12, .4, depth)) * .7) * held;
+  r = min(r, depth * mix(.0065, .02, held));
   float rr = r * (1. + blur * 1.5);
-  float w = max(rr, px * mix(.75, 1.05, uSlow));
+  float w = max(rr, px * mix(.75, 1.05, held));
   float cover = min(1., (rr * rr) / (w * w) * 2. + .3);
   vec3 v = (viewMatrix * vec4(vel, 0.)).xyz;
-  float open = .018 * uShut * mix(.6, 1.25, h.z) * (kind > 2.5 ? 0. : 1.) * (1. - smoothstep(.6, .95, uSlow));
+  float shut = mix(.03, 1., (1. - held) * (1. - held)) * (1. + pulse * 1.5 + uHold.w * 1.2);
+  float open = .018 * shut * mix(.6, 1.25, h.z) * (kind > 2.5 ? 0. : 1.) * (1. - smoothstep(.6, .95, held));
   vec2 way = v.xy * open * clamp(uPix / .0008, .25, 1.);
   float len = length(way);
   vec2 dir = len > 1e-5 ? way / len : vec2(0., -1.);
@@ -134,13 +162,13 @@ void main() {
   vec2 side = vec2(-dir.y, dir.x);
   vec2 off = side * position.x * w + dir * position.y * half_;
   mv.xy += off;
-  float nearFade = smoothstep(mix(.6, .2, uSlow), mix(2., .7, uSlow), depth);
+  float nearFade = smoothstep(mix(.6, .16, held), mix(2., .5, held), depth);
   float lit = sunAt(p, c);
   vSun = uSun * lit;
   vEye = normalize(cameraPosition - p);
-  vExtra = tame(flashes(p), .5, 2.);
-  float energy = mix(min(1., r / w * 1.3 + .3) * (.35 + .75 * h2.x * h2.x), cover, uSlow) / (1. + blur * 2.5);
-  vLook = vec4(alpha * nearFade * energy, streak, smoothstep(1.4, 3.8, rr / px) * .85 * (1. - blur * .7), glint * (1. + pushed * .4));
+  vExtra = tame(flashes(p), .5, 2.) + vec3(.3, .72, 1.) * pulse * 1.3 * uGain;
+  float energy = mix(min(1., r / w * 1.3 + .3) * (.35 + .75 * h2.x * h2.x), cover, held) / (1. + blur * 2.5) * (1. + pulse * 1.5);
+  vLook = vec4(alpha * nearFade * energy, streak, smoothstep(1.3, 3., rr / px) * (1. - blur * .6), glint * (1. + pushed * .4));
   vQ = vec2(position.x, -position.y);
   if (streak < .5) {
     mv.xy -= off;
@@ -174,7 +202,7 @@ void main() {
   float r = length(vQ);
   float aa = max(fwidth(r), .02);
   if (r > 1.) discard;
-  float mask = smoothstep(1., 1. - max(aa * 1.5, mix(.9, .3, sharp)), r);
+  float mask = (1. - smoothstep(1. - max(aa * 1.5, mix(.9, .14, sharp)), 1., r));
   vec3 right = vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x);
   vec3 up = vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y);
   vec4 d = droplet(vQ, right, up, eye, vSun, uAmb, sharp, glint);
@@ -182,10 +210,18 @@ void main() {
   float cover = d.a;
   if (uGrab.z > .5 && sharp > .05) {
     vec2 uv = gl_FragCoord.xy * uGrab.xy;
-    vec3 seen = min(behind(uv - vQ * vec2(.06, .1)), vec3(4. * uGain));
-    float edge = smoothstep(.5, 1., r);
-    c = mix(c, c * .9 + seen * (.7 - edge * .5), sharp);
-    cover = mix(cover, mix(.5, .7, edge), sharp);
+    vec2 wide = -vQ * (1. + .9 * r * r) * vec2(.15, .26);
+    vec2 step_ = vec2(.016, .028);
+    vec3 seen = min(behind(uv + wide + step_ * vec2(.5, .2)), vec3(4. * uGain));
+    seen += min(behind(uv + wide + step_ * vec2(-.2, .5)), vec3(4. * uGain));
+    seen += min(behind(uv + wide + step_ * vec2(-.5, -.2)), vec3(4. * uGain));
+    seen += min(behind(uv + wide + step_ * vec2(.2, -.5)), vec3(4. * uGain));
+    float edge = smoothstep(.62, 1., r);
+    vec2 toward = vec2(dot(uToSun, right), dot(uToSun, up));
+    vec2 spot = vQ - toward / max(length(toward), .3) * .5;
+    vec3 lens = seen * .27 * (1. - edge * .8) + vSun * exp(-dot(spot, spot) * 90.) * 7. + uSky * edge * sat(.3 - vQ.y) * .35;
+    c = mix(c, lens + vExtra * .5, sharp);
+    cover = mix(cover, .96, sharp);
   }
   float k = mask * a;
   c = tame(c, 4. * uGain, 10. * uGain);
@@ -269,8 +305,8 @@ void main() {
     }
     float wall = abs(abs(q.x) - (.2 + .35 * t + q.y * .5));
     float hgt = .45 * sin(min(t * 1.6, 1.) * 3.1416);
-    k += exp(-wall * 18.) * smoothstep(hgt, 0., q.y) * .6 * (.5 + vnoise(vec2(q.x * 12., seed)));
-    k += exp(-sq(q.x * 14.)) * smoothstep(.7 * sin(t * 3.1416), 0., q.y) * .5;
+    k += exp(-wall * 18.) * (1. - smoothstep(0., hgt, q.y)) * .6 * (.5 + vnoise(vec2(q.x * 12., seed)));
+    k += exp(-sq(q.x * 14.)) * (1. - smoothstep(0., .7 * sin(t * 3.1416), q.y)) * .5;
     k *= 1. - t * t;
   }
   k = min(k, 1.5) * vLook.w;
@@ -366,6 +402,12 @@ export class Rain {
   readonly tunC = Array.from({ length: TUNNELS }, () => new Vector4())
   readonly tunnels = { value: 0 }
   private readonly fall = { value: 0 }
+  private readonly halt = new Vector4()
+  private readonly hold = new Vector4()
+  private readonly puff = new Vector4()
+  private readonly blow = new Vector2()
+  private was = 0
+  private back = 0
   private readonly rain: FxMesh
   private readonly motes: FxMesh | null = null
   private readonly air: Air
@@ -381,6 +423,10 @@ export class Rain {
       uTunB: { value: this.tunB },
       uTunC: { value: this.tunC },
       uTunnels: this.tunnels,
+      uHalt: { value: this.halt },
+      uHold: { value: this.hold },
+      uGust: { value: this.puff },
+      uBlow: { value: this.blow },
     }
     const total = NEAR + MID + FAR + SHELL
     this.rain = instanced(base, overlay(uniforms, VERT, FRAG), { name: 'rain', order: 40 })
@@ -454,7 +500,49 @@ export class Rain {
     return out
   }
 
-  update(dt: number): void {
+  clear(): void {
+    this.hold.set(0, 0, 0, 0)
+    this.blow.set(0, 1)
+    this.was = this.back = 0
+  }
+
+  gust(x: number, y: number, z: number, strength: number, reach: number): void {
+    if (this.blow.x > strength) return
+    this.puff.set(x, y, z, 0)
+    this.blow.set(strength, reach)
+  }
+
+  private stop(real: number): void {
+    const { slow, eye } = this.air
+    const { halt, hold } = this
+    const step = slow - this.was
+    this.was = slow
+    if (hold.x < 0.5) {
+      if (step <= 0 || step > 0.6) return
+      hold.set(1, 0, 0, 0)
+      halt.set(eye.x, eye.y, eye.z, 0)
+      this.back = 0
+    }
+    if (this.back <= 0 && step >= 0) {
+      halt.w = Math.min(halt.w + real, 1)
+      return
+    }
+    if (this.back <= 0) hold.z = lag(Math.min(halt.w, 0.72) + 0.08)
+    this.back += real / RESUME
+    const left = 1 - clamp(this.back)
+    hold.y = 1 - left * left
+    hold.w = left * left
+    if (left > 0) return
+    this.fall.value += hold.z
+    hold.set(0, 0, 0, 0)
+  }
+
+  update(dt: number, real: number): void {
+    if (real > 0) this.stop(Math.min(real, 0.1))
+    if (this.blow.x > 0.001) {
+      this.puff.w += dt * 26
+      this.blow.x *= Math.exp(-dt * 2.4)
+    }
     this.fall.value = (this.fall.value + dt) % 3600
     const slow = this.air.slow > 0.02
     this.rain.geometry.instanceCount = !slow

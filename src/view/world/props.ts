@@ -25,6 +25,8 @@ interface Part {
   layer: number
 }
 
+const MUTED: Partial<Record<string, number>> = { table: 15, table2: 17, table3: 13, bench: 15, pot: 17 }
+
 class Pile {
   nv = 0
   ni = 0
@@ -70,6 +72,7 @@ class Pile {
         tint[o * 4 + 3] = Math.min(255, y * p.scale * 255)
         info[o * 4] = Math.max(0, part.layer)
         info[o * 4 + 1] = p.room + 1
+        info[o * 4 + 2] = MUTED[p.prop] ?? 0
       }
       for (let i = 0; i < part.idx.length; i++) idx[t + i] = part.idx[i] + v
       v += n
@@ -161,7 +164,10 @@ vec3 alb=pTex(0,pdx,pdy).rgb*vTint.rgb;
 vec3 dat=pTex(1,pdx,pdy).rgb;
 float met=pTex(2,pdx,pdy).r;
 float contact=mix(mix(.55,.4,vInfo.y),1.,smoothstep(0.,mix(.35,.5,vInfo.y),vTint.a))*mix(1.,vNear,.7);
+alb=mix(alb,vec3(1.16,.97,.8)*wLum(alb),vInfo.z);
 diffuseColor.rgb=alb*(1.-.2*(1.-vInfo.y));`
+
+const STAND_IN = 'clock'
 
 interface PropSet {
   group: Group
@@ -235,6 +241,7 @@ export async function loadProps(
   const q = new Quaternion()
   const e = new Euler()
   for (const p of placed) {
+    if (p.prop === STAND_IN) continue
     const info = lib.props[p.prop]
     const list = parts.get(p.prop)
     if (!list) continue

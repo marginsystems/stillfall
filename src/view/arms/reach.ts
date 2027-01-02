@@ -1,6 +1,8 @@
 import { Euler, Group, Matrix4, Quaternion, Vector3 } from 'three'
 import type { Object3D, SkinnedMesh } from 'three'
 import type { HeldId } from '../../sim/kinds.ts'
+import { wearWatch } from './chrono.ts'
+import type { Watch } from './chrono.ts'
 import { GRIPS } from './grips.ts'
 import type { PartName, Take, Takes } from './grips.ts'
 import { createArm } from './hand/arm.ts'
@@ -19,15 +21,18 @@ const LEVEL = new Quaternion()
 
 type Pair = Record<Side, P>
 const SHOULDERS: Record<'hip' | 'aim' | 'work', Pair> = {
-  hip: { left: [-0.2, -0.32, -0.14], right: [0.2, -0.38, 0.05] },
+  hip: { left: [-0.12, -0.38, -0.2], right: [0.2, -0.38, 0.05] },
   aim: { left: [-0.2, -0.38, -0.06], right: [0.15, -0.5, -0.05] },
   work: { left: [-0.2, -0.32, 0.02], right: [0.24, -0.38, 0.06] },
 }
 interface Carry extends Pair {
-  out: number
+  out: Readonly<Record<Side, number>>
 }
-const CARRY: Partial<Record<HeldId, Carry>> = {
-  pistol: { left: [-0.16, -0.36, -0.08], right: [0.2, -0.4, 0.02], out: 0.5 },
+const LEVEL_ARM: Carry = { ...SHOULDERS.hip, out: { left: 2.2, right: 0.35 } }
+const CARRY: Record<HeldId, Carry> = {
+  sniper: { ...LEVEL_ARM, left: [-0.14, -0.345, -0.2] },
+  carbine: LEVEL_ARM,
+  pistol: { left: [-0.16, -0.36, -0.08], right: [0.2, -0.4, 0.02], out: { left: 0.5, right: 0.5 } },
 }
 
 interface Hand {
@@ -55,6 +60,7 @@ export interface Stance {
   aim: number
   busy: number
   fresh: boolean
+  carry?: Carry
 }
 
 export interface BakedGrip {
@@ -69,6 +75,7 @@ export interface Reach {
   meshes: SkinnedMesh[]
   left: Arm
   right: Arm
+  watch: Watch
   add(model: Model, table?: Takes, baked?: Baked): Record<string, Fitted>
   bake(): Baked
   frame(dt: number, id: HeldId, stance: Stance): void
@@ -93,6 +100,7 @@ export function createReach(scene: Object3D): Reach {
   const root = new Group()
   root.name = 'hands'
   root.add(file)
+  const watch = wearWatch(file)
 
   const known = new Map<HeldId, Known>()
   const last: Record<Side, Ask> = { left: { keys: null, t: 0 }, right: { keys: null, t: 0 } }
@@ -229,14 +237,13 @@ export function createReach(scene: Object3D): Reach {
     store[pose] = { key, pose: arm.save(pose), told: k.told[`${side} ${name}`] }
   }
 
-  function shoulders(id: HeldId, aim: number, busy: number): void {
-    const own = CARRY[id]
-    const out = lerp(own?.out ?? 0.35, 0.75, busy)
+  function shoulders(own: Carry, aim: number, busy: number): void {
     for (const side of SIDES) {
-      const x = (own ?? SHOULDERS.hip)[side],
+      const x = own[side],
         y = SHOULDERS.aim[side],
         z = SHOULDERS.work[side]
       const mix = (i: 0 | 1 | 2): number => lerp(lerp(x[i], y[i], aim), z[i], busy)
+      const out = lerp(lerp(own.out[side], Math.min(own.out[side], 0.5), aim), 0.75, busy)
       arms[side].shoulder.set(mix(0), mix(1), mix(2))
       arms[side].pole.set(side === 'left' ? -out : out, -1, 0).normalize()
     }
@@ -247,6 +254,7 @@ export function createReach(scene: Object3D): Reach {
     meshes,
     left,
     right,
+    watch,
     bake: () => store,
     add(model, table = GRIPS[model.id], baked) {
       const k: Known = { model, takes: { left: new Map(), right: new Map() }, told: {} }
@@ -260,7 +268,7 @@ export function createReach(scene: Object3D): Reach {
     frame(dt, id, s) {
       const k = known.get(id)
       if (!k) return
-      shoulders(id, s.aim, s.busy)
+      shoulders(s.carry ?? CARRY[id], s.aim, s.busy)
       k.model.root.updateMatrix()
       gun.copy(k.model.root.matrix)
       gunTurn.copy(k.model.root.quaternion)

@@ -22,7 +22,6 @@ export const FLASH = 0
 export const RING = 1
 export const WAVE = 2
 export const DUST = 3
-export const SLASH = 4
 
 export interface Shower {
   count: number
@@ -60,6 +59,7 @@ interface Glow extends Uniforms {
 }
 
 const WHITE: Rgb = [1, 1, 1]
+const BITE = { heat: 1.5, cool: 9, near: 4 }
 const peak = (c: Color): number => Math.max(c.r, c.g, c.b)
 
 export function glowGain(sun: Color, intensity: number, sky: Color): number {
@@ -70,7 +70,6 @@ export function glowGain(sun: Color, intensity: number, sky: Color): number {
 export class Effects {
   readonly dice = new Dice(909)
   readonly ground: Ground
-  readonly gain: number
   private readonly trails: Pool
   private readonly halos: Pool
   now = 1
@@ -84,6 +83,8 @@ export class Effects {
   private readonly t1 = new Vector3()
   private readonly t2 = new Vector3()
   private readonly v = new Vector3()
+  private readonly bitten = new Vector3()
+  private bit = -9
   private trailCount = 0
   private haloCount = 0
 
@@ -91,14 +92,14 @@ export class Effects {
     this.world = world
     this.ground = new Ground(world.level)
     const { sunColor, sun, skyColor } = world
-    this.gain = glowGain(sunColor, sun.intensity, skyColor)
+    const glow = glowGain(sunColor, sun.intensity, skyColor)
     const k = (peak(sunColor) > 1.25 ? 1 : clamp(sun.intensity, 1, 12)) / Math.PI
     this.u = {
       uNow: { value: this.now },
       uSlow: { value: 0 },
       uShut: { value: 1 },
       uPix: { value: 0.0018 },
-      uGain: { value: this.gain },
+      uGain: { value: glow },
       uSun: { value: new Vector3(sunColor.r * k, sunColor.g * k, sunColor.b * k) },
       uAmb: { value: new Vector3(0.3, 0.3, 0.3) },
       tNoise: { value: noiseTexture() },
@@ -196,6 +197,11 @@ export class Effects {
     this.trails.put(o + 12, run, head.distanceTo(tail), 0, 0)
   }
 
+  bite(at: Vector3): void {
+    this.bitten.copy(at)
+    this.bit = this.now
+  }
+
   halo(
     at: Vector3,
     x: Vector3,
@@ -208,7 +214,9 @@ export class Effects {
   ): void {
     if (this.haloCount >= this.halos.count) return
     const o = this.haloCount++ * this.halos.stride
-    this.halos.put(o, at.x, at.y, at.z, power)
+    const near = !round && at.distanceTo(this.bitten) < BITE.near
+    const hot = near ? BITE.heat * Math.exp((this.bit - this.now) * BITE.cool) : 0
+    this.halos.put(o, at.x, at.y, at.z, power + hot)
     this.halos.put(o + 4, x.x, x.y, x.z, size)
     this.halos.put(o + 8, z.x, z.y, z.z, spin)
     this.halos.put(o + 12, blur, round ? 1 : 0, 0, 0)
@@ -235,6 +243,7 @@ export class Effects {
 
   clear(): void {
     for (const p of [this.sparks, this.puffs, this.trails, this.halos]) p.clear()
+    this.bit = -9
     this.trailCount = this.haloCount = 0
   }
 }

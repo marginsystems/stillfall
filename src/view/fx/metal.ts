@@ -2,6 +2,7 @@ import { BufferGeometry, Float32BufferAttribute, FrontSide, ShaderMaterial } fro
 import { LIGHT } from './glsl.ts'
 import { fragment, vertex } from './pool.ts'
 import type { Uniforms } from './pool.ts'
+import { TOWN } from './town.ts'
 
 type Ring = readonly [radius: number, along: number, part: number]
 
@@ -61,30 +62,47 @@ export function lathe(rings: readonly Ring[], sides: number): BufferGeometry {
   return g
 }
 
+const GIRTH = 0.128
+const NOSE = 0.53
+const SHOULDER = -0.03
+
+function ogive(along: number): number {
+  const arc = (GIRTH * GIRTH + NOSE * NOSE) / (2 * GIRTH)
+  return Math.sqrt(arc * arc - along * along) + GIRTH - arc
+}
+
 export function bulletRings(detail: number): Ring[] {
-  const R = 0.135
+  const R = GIRTH
   const rings: Ring[] = [
-    [0, -0.49, 1],
-    [R * 0.45, -0.49, 1],
-    [R * 0.5, -0.5, 0],
-    [R * 0.74, -0.5, 0],
-    [R * 0.8, -0.492, 0],
-    [R * 0.97, -0.37, 0],
-    [R, -0.35, 0],
-    [R, -0.2, 0],
-    [R * 0.95, -0.19, 2],
-    [R * 0.95, -0.15, 2],
-    [R, -0.14, 0],
-    [R, -0.02, 0],
+    [0, -0.485, 1],
+    [R * 0.5, -0.485, 1],
+    [R * 0.56, -0.492, 0],
+    [R * 0.62, -0.5, 0],
+    [R * 0.72, -0.5, 0],
+    [R * 0.78, -0.494, 0],
+    [R * 0.8, -0.484, 0],
+    [R * 0.985, -0.372, 0],
+    [R, -0.356, 0],
+    [R, -0.215, 0],
+    [R * 0.99, -0.208, 2],
+    [R * 0.945, -0.202, 2],
+    [R * 0.945, -0.162, 2],
+    [R * 0.99, -0.156, 2],
+    [R, -0.149, 0],
+    [R, SHOULDER, 0],
   ]
-  const steps = detail
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps
-    const z = -0.02 + t * 0.52
-    const r = R * Math.sqrt(Math.max(0, 1 - t * t * 0.985)) * (1 - 0.12 * t * t)
-    rings.push([Math.max(r, R * 0.1), z, 0])
+  const tip = 0.87
+  for (let i = 1; i <= detail; i++) {
+    const t = (i / detail) * tip
+    rings.push([ogive(t * NOSE), SHOULDER + t * NOSE, 0])
   }
-  rings.push([R * 0.06, 0.503, 0], [0, 0.504, 0])
+  const mouth = ogive(tip * NOSE)
+  const z = SHOULDER + tip * NOSE
+  rings.push([mouth * 0.93, z + 0.002, 3])
+  for (let i = 1; i <= 8; i++) {
+    const a = (i / 8) * Math.PI * 0.5
+    rings.push([mouth * 0.93 * Math.cos(a), z + 0.002 + Math.sin(a) * 0.052, 3])
+  }
   return rings
 }
 
@@ -130,6 +148,7 @@ void main() {
 
 const FRAG =
   LIGHT +
+  TOWN +
   `
 uniform vec3 uAlloy;
 uniform float uKind;
@@ -142,83 +161,67 @@ void main() {
   vec3 eye = normalize(cameraPosition - vPos);
   vec3 T = normalize(vT), A = normalize(vAx);
   float lit = vHow.x, heat = vHow.y, detail = vHow.z, seed = vHow.w;
+  float size = length(fwidth(vLocal));
+  float close_ = (1. - smoothstep(.004, .02, size));
   vec3 alloy = uAlloy;
   float rough = .28;
   float metal = 1.;
   float z = vLocal.z;
   float ang = atan(vLocal.y, vLocal.x) / 6.2832 + .5;
-  float fine = texture(tNoise, vec2(ang * 2., z * 9.) + seed).b;
-  float broad = texture(tNoise, vec2(ang, z * 1.3) + seed * 3.).r;
-  float lines = texture(tNoise, vec2(ang * .5, z * 40.)).g;
+  float coarse = max(log2(size * 1200.), 0.);
+  float broad = textureLod(tNoise, vec2(ang, z * 1.3) + seed * 3., coarse).r;
+  float fine = textureLod(tNoise, vec2(ang * 2., z * 5.) + seed, coarse + 1.).b;
   if (uKind < .5) {
-    float groove = fract(ang * 6. + z * 1.6);
-    float zone = smoothstep(-.4, -.34, z) * smoothstep(.1, .0, z);
-    float cut = smoothstep(.0, .06, groove) * smoothstep(.42, .36, groove) * zone;
-    float lip = (exp(-sq((groove - .03) * 30.)) - exp(-sq((groove - .39) * 30.))) * zone;
-    float scratch = texture(tNoise, vec2(ang * 12. + z * 3.2, z * .6)).b;
-    n = normalize(n + T * lip * .9 * detail + A * (lines - .5) * .12 * detail + T * (scratch - .5) * .25 * cut * detail);
-    rough = mix(.2, .38, cut) + (broad - .5) * .12;
-    alloy *= mix(vec3(.9, .82, .78), vec3(1.08, 1.12, 1.15), cut);
-    alloy *= .85 + .3 * fine;
-    float soot = smoothstep(-.25, -.5, z) * (.5 + .5 * broad);
-    alloy = mix(alloy, vec3(.12, .08, .06), soot * .6);
-    rough += soot * .2;
-    if (vPart > 1.5) {
-      float knurl = sin(ang * 6.2832 * 48.);
-      n = normalize(n + T * knurl * .5 * detail);
-      alloy *= .6;
-      rough = .5;
-    } else if (vPart > .5) {
-      alloy = vec3(.13, .13, .14) * (.7 + .6 * fine);
-      rough = .5;
+    rough = .1 + .1 * broad;
+    alloy *= .9 + .2 * fine;
+    float bare = (1. - smoothstep(.8, .97, length(vLocal.xy) / .128));
+    if (vPart < .5) {
+      float zone = smoothstep(-.37, -.33, z) * (1. - smoothstep(-.05, .02, z));
+      float lane = fract(ang * 6. + z * .9);
+      float soft = max(.03, size * 9.);
+      float cut = smoothstep(.12 - soft, .12 + soft, lane) * (1. - smoothstep(.46 - soft, .46 + soft, lane)) * zone;
+      float lip = (exp(-sq((lane - .12) / soft)) - exp(-sq((lane - .46) / soft))) * zone * .03 / soft;
+      n = normalize(n + T * lip * .5 * detail);
+      alloy *= mix(vec3(1.), vec3(.86, .8, .78), cut * .8);
+      rough += cut * .12;
+      float soot = (1. - smoothstep(-.5, -.3, z)) * (.35 + .65 * broad);
+      alloy = mix(alloy, vec3(.2, .12, .08), soot * .55);
+      rough += soot * .18;
+      alloy *= mix(vec3(1.), vec3(1.02, 1.08, 1.12), bare * smoothstep(0., .3, z) * .5);
+    } else if (vPart < 1.5) {
+      alloy = vec3(.2, .19, .19) * (.7 + .6 * fine);
+      rough = .42;
+    } else if (vPart < 2.5) {
+      float knurl = sin(ang * 6.2832 * 34.);
+      n = normalize(n + T * knurl * .3 * detail * close_);
+      alloy *= .74 + .1 * knurl * close_;
+      rough = .26;
+    } else {
+      alloy = vec3(.47, .47, .48) * (.85 + .3 * broad);
+      rough = .17 + .1 * fine;
     }
   } else {
-    rough = .3 + (broad - .5) * .15;
-    alloy *= .85 + .25 * lines;
-    alloy = mix(alloy, vec3(.2, .14, .08), smoothstep(.2, .5, z) * .5 * broad);
+    rough = .2 + .14 * broad;
+    alloy *= .85 + .3 * fine;
+    alloy = mix(alloy, vec3(.3, .18, .09), smoothstep(.2, .5, z) * .5 * broad);
     if (vPart > 1.5) { alloy = vec3(.03); metal = 0.; rough = .9; }
     else if (vPart > .5) alloy = vec3(.6, .58, .55);
   }
-  rough = clamp(rough, .08, 1.);
+  rough = clamp(rough + (1. - close_) * .06, .06, 1.);
   float ndv = max(dot(n, eye), 1e-3);
-  vec3 R = reflect(-eye, n);
-  vec3 F = alloy + (1. - alloy) * pow(1. - ndv, 5.) * .45 * (1. - rough * .7);
-  float indoor = sat(luma(vAmb) / max(luma(uSky), .05) * 1.6);
-  float bw = .03 + rough * .25;
-  float hz = R.y + .05;
-  float az = atan(R.z, R.x);
-  float blocks = textureLod(tNoise, vec2(az * .6, .21), 1.).r;
-  float skyline = (blocks - .45) * .5;
-  vec3 upper = mix(vec3(luma(uSky)) * 1.5 + uSun * .3, uSky * .45, smoothstep(.0, .6, hz));
-  upper *= .6 + .8 * textureLod(tNoise, R.xz / (abs(R.y) + .3) * .25, 1. + rough * 3.).g;
-  float toS = max(dot(R, uToSun), 0.);
-  upper += uSun * (pow(toS, 8.) * 1.2 + pow(toS, 60.) * 6.) * (.3 + .7 * lit);
-  vec3 lower = uEarth * mix(.18, .7, smoothstep(-.05, -.8, hz)) + uSun * .05 * lit * smoothstep(-.6, -.1, hz);
-  vec3 env = mix(lower, upper, smoothstep(-bw, bw, hz - skyline));
-  env += (vec3(luma(uSky)) + uSun * .6) * exp(-sq((hz - skyline - .06) * 14.)) * .5;
-  vec3 room = vAmb * mix(.25, 1.8, smoothstep(-.3, .6, R.y)) * (.4 + 1.2 * smoothstep(.4, .7, textureLod(tNoise, vec2(az * .5, R.y * .5), 1.).b));
-  env = mix(room, env, .3 + .7 * indoor);
+  float star = mix(.7, 1., step(.9, detail)) * step(uKind, .5);
+  alloy = mix(alloy, pow(alloy, vec3(1.15)), star);
+  vec3 F = alloy + (1. - alloy) * pow(1. - ndv, 5.) * (1. - rough) * mix(1., .4, star);
   vec3 sun = uSun * lit;
-  vec3 H = safeNorm(uToSun + eye);
-  float a2 = rough * rough * rough * rough + .0005;
-  float nh = max(dot(n, H), 0.);
-  float D = a2 / (3.1416 * sq(nh * nh * (a2 - 1.) + 1.));
-  float nl = max(dot(n, uToSun), 0.);
-  vec3 spec = sun * 3.1416 * min(D * .25 / max(ndv, .2), 60.) * nl * F;
-  vec3 c = (env * F * 1.2 + spec) * metal + alloy * (vAmb + sun * nl) * (1. - metal * .95);
-  for (int i = 0; i < 4; i++) {
-    vec3 l = uFlashAt[i].xyz - vPos;
-    float d2 = dot(l, l);
-    vec3 L = l / sqrt(d2 + 1e-4);
-    c += tame(uFlashCol[i] / (d2 + .2), 2., 6.) * alloy * (pow(max(dot(n, safeNorm(L + eye)), 0.), 30.) * 3. + max(dot(n, L), 0.) * .3);
-  }
-  float rim = pow(1. - ndv, 3.);
-  c += alloy * (uSky * .3 + sun * .5) * rim * detail;
-  if (heat > 0.) {
-    float tail = smoothstep(-.3, -.5, z);
-    c += vec3(1., .38, .1) * heat * (tail * 6. + rim * 2. + .1) * uGain;
-  }
-  finish(c, 1.);
+  vec3 seen = town(reflect(-eye, n), rough, vAmb);
+  vec3 calm = mix(seen, vec3(luma(seen)), .4) * mix(.5, 1.05, lit);
+  seen = mix(seen, tame(calm, mix(.35, .9, lit) * uGain, mix(1.5, 4., lit) * uGain), star);
+  F *= mix(1., mix(.5, 1., smoothstep(0., .32, ndv)), star);
+  vec3 c = (seen * F + sunSpark(n, eye, ndv, rough) * lit * F) * metal;
+  c += alloy * (vAmb + sun * max(dot(n, uToSun), 0.)) * (1. - metal * .96);
+  c += lampSpark(vPos, n, eye, 30.) * alloy;
+  if (heat > 0.) c += (vec3(1., .42, .12) * (1. - smoothstep(-.5, -.4, z)) * 4. + vec3(1., .2, .03) * ((1. - smoothstep(-.5, .1, z)) * .5 + .04)) * heat * uGain;
+  finish(tame(c, 5. * uGain, 24. * uGain), 1.);
 }`
 
 export function metal(u: Uniforms, alloy: [number, number, number], kind: number): ShaderMaterial {

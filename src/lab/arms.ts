@@ -30,6 +30,8 @@ interface Shot {
   turn?: number
   land?: boolean
   bare?: boolean
+  stop?: number
+  watch?: number
 }
 
 function sky(toSun: Vector3): DataTexture {
@@ -103,6 +105,19 @@ for (const weapon of HELD) {
   SHOTS.set(`${weapon}-bare`, { weapon, view: [-1, 0.25, 0.35, d], bare: true })
   SHOTS.set(`${weapon}-bare-r`, { weapon, view: [1, 0.3, -0.4, d], bare: true })
 }
+for (const weapon of HELD) {
+  SHOTS.set(`${weapon}-watch`, { weapon, watch: 0.13 })
+  SHOTS.set(`${weapon}-stopped`, { weapon, stop: 1.2, set: { charge: 0.62 } })
+}
+SHOTS.set('carbine-watch-stopped', { weapon: 'carbine', watch: 0.13, stop: 1.2, set: { charge: 0.62 } })
+SHOTS.set('carbine-watch-side', { weapon: 'carbine', watch: -0.16 })
+for (const t of [0.03, 0.08, 0.14, 0.22, 0.34, 0.5, 0.8])
+  SHOTS.set(`carbine-brake-${Math.round(t * 100)}`, {
+    weapon: 'carbine',
+    watch: 0.1,
+    stop: t,
+    set: { charge: 1 - t * 0.2 },
+  })
 SHOTS.set('carbine-burst', { weapon: 'carbine', fire: 0.03, shots: 6 })
 SHOTS.set('carbine-adsfire', { weapon: 'carbine', set: { aim: 1 }, fire: 0.03 })
 SHOTS.set('carbine-walk', { weapon: 'carbine', set: { speed: 4 } })
@@ -156,8 +171,10 @@ runBench(async (canvas) => {
   let yaw = 0
   const report: Record<string, unknown> = {}
 
+  let slow = 0
   function tick(dt: number): void {
     stage.step(dt)
+    frame.slow = slow
     yaw += (shot.turn ?? 0) * dt
     state.turnX = (shot.turn ?? 0) * dt
     arms.kick(kick)
@@ -207,6 +224,24 @@ runBench(async (canvas) => {
       renderer.setClearColor(0x556070)
       renderer.clear()
     }
+    if (shot.watch) {
+      const face = rig.reach.root.getObjectByName('chrono_face')!
+      focus.set(0, 0, 0.006)
+      face.localToWorld(focus)
+      const far = Math.abs(shot.watch)
+      cam.position.set(
+        shot.watch < 0 ? -far * 0.3 : far * 0.1,
+        -far * (shot.watch < 0 ? 0.95 : 0.35),
+        far * (shot.watch < 0 ? 0.45 : 1),
+      )
+      face.localToWorld(cam.position)
+      cam.up.set(0, 1, 0).applyQuaternion(face.getWorldQuaternion(cam.quaternion.clone()))
+      cam.lookAt(focus)
+      cam.up.set(0, 1, 0)
+      cam.updateMatrixWorld()
+      renderer.setClearColor(0x556070)
+      renderer.clear()
+    }
     cam.layers.set(ARMS_LAYER)
     rig.reach.root.visible = !shot.bare
     renderer.render(scene, cam)
@@ -239,10 +274,16 @@ runBench(async (canvas) => {
         draw: 1,
         ammo: 10,
         hidden: false,
+        charge: 1,
       })
       Object.assign(state, shot.set)
       rig.reset()
+      slow = 0
       run(0.8)
+      if (shot.stop !== undefined) {
+        slow = 1
+        run(shot.stop)
+      }
       if (shot.land) {
         state.grounded = false
         run(0.6)

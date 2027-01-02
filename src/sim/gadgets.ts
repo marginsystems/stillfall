@@ -1,5 +1,6 @@
 import { eyeOf, GRAVITY, gunOf, muzzleOf, partAt, rayBody } from './body.ts'
 import { cast, clear, rayCylinder, rayPane } from './collide.ts'
+import { AWARDS } from './awards.ts'
 import { actorById, award, breakPane, hear, hurt, scatter } from './combat.ts'
 import type { GadgetId, Part } from './kinds.ts'
 import type { Surface, Vec3 } from './level.ts'
@@ -164,9 +165,9 @@ function fly(w: World, t: Thrown, dt: number): void {
     t.struck.push(v.id)
     hurt(w, v, by, damage(t, v, part), part, copy(t.pos), d, t.kind, t)
     if (!v.alive && by?.human) {
-      if (t.kind === 'tools') award(w, 50, 'Bonk')
-      else if (t.bounces > 0) award(w, 75, 'Bank shot')
-      else if (t.struck.length > 1) award(w, 75, 'Clean cut')
+      if (t.kind === 'tools') award(w, 50, AWARDS.tools.title)
+      else if (t.bounces > 0) award(w, 75, AWARDS.bank.title)
+      else if (t.struck.length > 1) award(w, 75, AWARDS.saw.title)
     }
     clank(w, t, scale(d, -1), d, v.kind === 'warden' ? 'armor' : 'flesh', 1)
     if (t.kind === 'saw' && t.pierce > 0 && !v.alive) {

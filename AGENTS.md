@@ -24,6 +24,8 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `src/sim` | the rules in fixed steps, 60 a second: collision, navigation, ballistics, bots, time. No Three.js, no DOM, no clock, no `Math.random` |
 | `src/view` | what is drawn. It reads the simulation and never changes it. `contract.ts` and `docs/contract.md` define the seams |
 | `src/view/world`, `soldiers`, `arms`, `fx`, `render`, `hud` | the town and its baked light, the soldiers, the first-person weapons, effects, post-processing, the overlay |
+| `src/ui` | the menus: clock, split flaps, controls, springs. See `docs/menus.md` |
+| `src/view/badge` | the kill badges: one medal, one emblem for each award |
 | `src/audio` | sound, live and offline for recordings |
 | `src/game` | ties simulation, view and sound together; staged takes for captures |
 | `src/lab`, `lab` | test benches for single parts |

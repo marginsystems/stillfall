@@ -66,3 +66,15 @@ export function cleanEar(ear: Ear, last: Ear): Ear {
     health: clamp(finite(ear.health, 1), 0, 1),
   }
 }
+
+export type Span = readonly [from: number, to: number]
+
+export function joined(spans: readonly Span[], gap: number): Span[] {
+  const out: Span[] = []
+  for (const [from, to] of [...spans].sort((a, b) => a[0] - b[0])) {
+    const last = out.at(-1)
+    if (last && from - last[1] <= gap) out[out.length - 1] = [last[0], Math.max(last[1], to)]
+    else out.push([from, to])
+  }
+  return out
+}

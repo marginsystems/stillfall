@@ -1,24 +1,32 @@
 import { Euler, Group, PerspectiveCamera, Vector3 } from 'three'
 import type { Object3D } from 'three'
-import type { GadgetId } from '../../sim/kinds.ts'
+import type { GadgetId, HeldId } from '../../sim/kinds.ts'
+import { createAway } from '../arms/away.ts'
 import type { Fitted } from '../arms/hand/fitting.ts'
 import { createHeading } from '../arms/heading.ts'
 import { reproject } from '../arms/project.ts'
 import { createReach } from '../arms/reach.ts'
-import type { Baked, Reach } from '../arms/reach.ts'
+import type { Baked, Reach, Stance } from '../arms/reach.ts'
 import { clamp, lerp, smooth } from '../arms/spring.ts'
 import type { Key } from '../arms/track.ts'
 import type { GadgetState } from '../contract.ts'
 import { HELD_SCALE } from './flight.ts'
 import { SAW_GRIPS, takeOf, TOOL_GRIPS } from './grips.ts'
 import { TOOLS } from './kit.ts'
-import { buildRipper, buildToolbox } from './models.ts'
+import { buildRipper, buildToolbox, THIN } from './models.ts'
 import type { Ripper, Scenes, Toolbox } from './models.ts'
 import { createGadgetMotion } from './motion.ts'
 import type { GadgetMotion } from './motion.ts'
 import { fed, FEED_FROM, FEED_TO, THROW_HAND, THROW_TIME } from './moves.ts'
 
 const FOV = 52
+const DIAL_GEAR = 5
+const PUT_AWAY = { saw: 0.34, tools: 0.2 }
+const SAW_CARRY: Stance['carry'] = {
+  left: [-0.34, -0.2, -0.28],
+  right: [0.2, -0.38, 0.05],
+  out: { left: 1.3, right: 0.35 },
+}
 
 export interface GadgetRig {
   root: Group
@@ -40,6 +48,7 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
   const reach = createReach(skin)
   const motion = createGadgetMotion()
   const heading = createHeading()
+  const away = createAway()
   const ripper = buildRipper(scenes)
   const box = buildToolbox(scenes)
   const fitted: Record<string, Fitted> = {}
@@ -62,6 +71,7 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
   let eye = camera
   let stale = true
   let shown: GadgetId | null = null
+  let held: GadgetId | null = null
 
   function work(): void {
     const { pose, since } = motion
@@ -78,15 +88,16 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
     from.copy(mag.home)
     head.position.lerpVectors(from, liveAt, feeding ? f : 1)
     head.rotation.set(ripper.tilt * (feeding ? f : 1), 0, ripper.cant * (feeding ? f : 1), 'ZYX')
-    ripper.live.scale.setScalar(lerp(ripper.spare, HELD_SCALE, feeding ? f : 1))
+    const wide = lerp(ripper.spare, HELD_SCALE, feeding ? f : 1)
+    ripper.live.scale.set(wide, wide * THIN, wide)
     if (feeding) head.position.y += Math.sin(f * Math.PI) * 0.03
     ripper.live.rotation.y = motion.spin
-    ripper.live.material.emissiveIntensity = 2 + motion.rate * 0.45
     ripper.stack.forEach((b, i) => {
       b.visible = i < motion.stack
       b.position.y = (i + (feeding ? 1 - f : 0)) * ripper.pitch
     })
     ripper.gear.rotation.y = motion.spin * 0.5
+    ripper.dial(motion.spin / (2 * Math.PI * DIAL_GEAR))
   }
 
   function follow(view: PerspectiveCamera): void {
@@ -96,6 +107,13 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
       view.getWorldQuaternion(o.quaternion)
     }
     camera.updateMatrixWorld()
+  }
+
+  function hold(dt: number, id: HeldId, stance: Stance, both: boolean): true {
+    reach.frame(dt, id, stance)
+    root.updateMatrixWorld(true)
+    reach.watch.place(camera.matrixWorldInverse, both)
+    return true
   }
 
   return {
@@ -124,6 +142,7 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
         stale = true
         heading.reset()
         motion.kick.step(clamp(seconds || 0, 0, 0.1))
+        held = null
         if (!state.weapon) shown = null
         return false
       }
@@ -137,6 +156,12 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
       heading.step(root.position, root.quaternion, dt)
       motion.step({ state, dt, aspect: view.aspect, rise: heading.rise, side: heading.side })
 
+      if (held && (held !== state.weapon || state.leave !== undefined)) {
+        const last = held === 'saw' ? ripper.model : box.model
+        const going = state.leave ?? state.draw / PUT_AWAY[held]
+        if (away.step(last.root, going)) return hold(dt, last.id, away.stance, held === 'saw')
+      }
+      held = state.weapon
       const saw = motion.kind === 'saw'
       const fov = FOV * lerp(1, saw ? 1.08 : 1.04, motion.aim)
       if (camera.aspect !== eye.aspect || camera.fov !== fov) {
@@ -164,7 +189,7 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
         t = throwing ? motion.since : 0
       }
       root.visible = true
-      reach.frame(dt, model.id, {
+      const stance = {
         left: saw ? motion.pose.left : null,
         right,
         t,
@@ -172,10 +197,10 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
         aim: saw ? smooth(motion.aim) * 0.4 : 0,
         busy: motion.busy,
         fresh: motion.fresh || stale,
-      })
+        ...(saw && { carry: SAW_CARRY }),
+      }
       stale = false
-      root.updateMatrixWorld(true)
-      return true
+      return hold(dt, model.id, away.keep(stance), saw)
     },
   }
 }

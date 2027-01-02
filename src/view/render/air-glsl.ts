@@ -386,7 +386,7 @@ void main() {
     vec3 real = horizon(dir) * mixAir.w;
     float level = luma(skyTint);
     vec3 cool = skyTint * (luma(real) / max(level, 1e-6));
-    ambient = mix(skyTint, mix(cool, real, 0.15), mixAir.y);
+    ambient = mix(skyTint, mix(cool, real, 0.92), mixAir.y);
   }
   ambient *= mix(0.8, 1.0, sunShare);
 

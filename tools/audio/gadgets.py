@@ -3,7 +3,7 @@ from dsp import *
 from gen import L, balance, before_peak, cutl, one, take, trim
 from guns import cloth
 from hits import flesh, pick
-from hype import layer
+from gen import layer
 
 METAL = ['bfh/bfh1_metal_hit_02', 'bfh/bfh1_metal_hit_04', 'bfh/bfh1_metal_hit_05', 'bfh/bfh1_metal_hit_06', 's2/sfx100v2_metal_hit_01']
 RATTLE = ['wm/tools_05', 'wm/tools_08', 's1/tools_05', 'wm/keys_02', 'wm/keys_03']

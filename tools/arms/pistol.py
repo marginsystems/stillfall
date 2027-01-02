@@ -2,11 +2,11 @@ import os
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
 from scipy.ndimage import binary_dilation, distance_transform_edt, gaussian_filter, map_coordinates
 
 sys.path.insert(0, os.path.dirname(__file__))
 from fetch import pistol
+from mark import clock, text_mask
 from kit import Mesh, Source, Writer, join, plot, resize, to_image, unit
 from shape import facing, fbm, frame, from_normal, lathe, lum, mix, noise, rounded_box, rounder, scratches, section, slopes, smooth, to_normal
 from surface import bake, field, grow, lines
@@ -93,14 +93,6 @@ def wipe(maps, box, seed):
         a[to] = c + (new - c) * k
 
 
-def text_mask(words, size=96, bold=3):
-    font = ImageFont.load_default(size=size)
-    l, t, r, b = font.getbbox(words, stroke_width=bold)
-    im = Image.new('L', (r - l + 16, b - t + 16), 0)
-    ImageDraw.Draw(im).text((8 - l, 8 - t), words, fill=255, font=font, stroke_width=bold, stroke_fill=255)
-    return np.asarray(im, np.float32) / 255
-
-
 def stamp(mask, u, v):
     h, w = mask.shape
     return map_coordinates(mask, [(1 - v) * (h - 1), u * (w - 1)], order=1, cval=0.0)
@@ -158,22 +150,25 @@ def finish(src, ms, mat):
     control = gaussian_filter((part == CONTROL).astype(np.float32), 1.0)
     level = np.median(l[(part == SHELL) & hit])
     tone = np.clip(l / level, 0.45, 1.6)
-    target = 0.70 if mat == 0 else 0.60
-    steel = np.array([0.985, 1.0, 1.03], np.float32) * target
-    col = steel * (0.35 + 0.65 * tone)[..., None] * (1 + 0.035 * brush[..., None] + 0.025 * broad[..., None])
-    col = col + detail[..., None] * 0.8
-    worn = smooth(0.06, 0.16, detail)
-    col = mix(col, np.array([0.86, 0.86, 0.87]), np.clip(worn * 0.7 + hair * 0.2, 0, 1))
-    gun = np.array([0.27, 0.275, 0.29], np.float32) * (0.6 + 0.4 * tone)[..., None] + detail[..., None]
+    target = 0.315 if mat == 0 else 0.285
+    steel = np.array([0.975, 1.0, 1.035], np.float32) * target
+    small = grow(field(half, 0.22, 17 + mat), N)
+    col = steel * (0.5 + 0.5 * tone)[..., None] * (1 + 0.025 * brush[..., None] + 0.05 * broad[..., None])
+    col = col + np.clip(detail, -0.12, 0.02)[..., None] * 0.6
+    edge = smooth(0.035, 0.13, detail)
+    worn = smooth(0.45, 0.95, edge * (1.0 + 0.25 * broad) + 0.14 * small)
+    col = mix(col, np.array([0.40, 0.39, 0.385]), edge * 0.55)
+    col = mix(col, np.array([0.70, 0.69, 0.675]), np.clip(worn * 0.85 + hair * 0.06, 0, 1))
+    gun = np.array([0.235, 0.24, 0.255], np.float32) * (0.6 + 0.4 * tone)[..., None] + detail[..., None]
     col = mix(col, mix(gun, np.array([0.62, 0.62, 0.63]), worn * 0.6), control)
 
     r0 = orm[..., 1]
-    rough = 0.30 + (r0 - np.median(r0[hit])) * 0.6 + 0.035 * brush + 0.02 * broad + 0.01 * fine + hair * 0.06
+    rough = 0.255 + (r0 - np.median(r0[hit])) * 0.5 + 0.015 * brush - 0.035 * broad + 0.02 * small + hair * 0.05
     rough = mix(rough, np.float32(0.36) + 0.03 * brush, control)
     rough = mix(rough, np.float32(0.24), worn * 0.6)
     metal = np.clip(0.85 + 0.15 * orm[..., 2], 0, 1)
     ao = np.clip(0.55 + 0.45 * smooth(0.4, 1.0, gaussian_filter(tone, 6)), 0, 1)
-    st = s * 1.15 + slopes(brush * 0.05 - hair * 0.5, 0.8)
+    st = s * 1.15 + slopes(-hair * 0.3, 0.8)
     height = np.zeros(S, np.float32)
 
     if mat == 0:
@@ -181,11 +176,23 @@ def finish(src, ms, mat):
         name = stamp(text_mask('H-50  MAUL', bold=2), (Z + 4.2) / 5.6, (Y - 22.0) / 0.74) * flank * (X < 0)
         cal = stamp(text_mask('12.7 MM   No. 05017', bold=2), (2.4 - Z) / 6.0, (Y - 22.1) / 0.55) * flank * (X > 0)
         ink = np.maximum(name, cal)
-        height -= ink * 3.0
-        col = mix(col, np.array([0.12, 0.12, 0.13]), ink * 0.75)
+        height -= ink * 5.0
+        rim = np.clip(gaussian_filter(ink, 2.2) - ink, 0, 1)
+        col = mix(col, np.array([0.58, 0.575, 0.565]), np.clip(rim * 1.6, 0, 0.7))
+        col = mix(col, np.array([0.05, 0.05, 0.055]), ink * 0.85)
         rough = rough + ink * 0.2
         metal = metal - ink * 0.5
-        ao = ao * (1 - 0.4 * ink)
+        ao = ao * (1 - 0.6 * ink)
+        u, v = (Z - 2.75) / 0.62, (Y - 22.36) / 0.62
+        r = np.hypot(u, v)
+        disc = smooth(1.06, 1.0, r) * flank * (X < 0)
+        sign = clock(u / 0.9, v / 0.9, 0.05) * disc
+        brass = np.array([0.80, 0.61, 0.33]) * (1 + 0.03 * brush + 0.06 * small - 0.25 * smooth(0.4, 1.6, broad + 0.5 * small))[..., None]
+        brass = mix(brass, np.array([0.07, 0.055, 0.045]), sign * 0.92)
+        col = mix(col * (1 - 0.75 * np.exp(-(((r - 1.07) / 0.05) ** 2)) * flank * (X < 0))[..., None], brass, disc)
+        rough = mix(rough, 0.24 + 0.05 * small + 0.3 * sign, disc)
+        metal = mix(metal, 1 - 0.6 * sign, disc)
+        height += disc * 2.0 - sign * 3.5 + np.exp(-(((r - 0.97) / 0.05) ** 2)) * 2.0 * disc
         back = ((part == SHELL) & (Nn[..., 2] > 0.5) & (Z > 12.0) & (np.abs(X) > 0.6)).astype(np.float32)
         rib = lines(Y, 0.16, 0.5, 0.4) * back
         height -= rib * 1.5
@@ -193,13 +200,22 @@ def finish(src, ms, mat):
         rough = rough + back * 0.08
     else:
         pebble = noise(S, 1.6, 21)
-        rcol = np.array([0.07, 0.072, 0.078], np.float32) * (1 + 0.12 * pebble[..., None] + 0.08 * broad[..., None])
+        panel = gaussian_filter((np.abs(Nn[..., 0]) > 0.72).astype(np.float32), 5)
+        lay = lambda a: np.abs((a % 1.0) - 0.5) * 2
+        lean = np.radians(32)
+        cut = np.minimum(lay((Z * np.cos(lean) + Y * np.sin(lean)) / 0.19), lay((Z * np.cos(lean) - Y * np.sin(lean)) / 0.19))
+        check = smooth(0.0, 0.7, cut)
+        grain = grow(field(half, (0.5, 3.2, 0.22), 23), N)
+        fibre = grow(field(half, (0.3, 1.6, 0.06), 25), N)
+        nut = mix(np.array([0.10, 0.052, 0.032]), np.array([0.315, 0.175, 0.095]), np.clip(0.5 + 0.28 * grain + 0.22 * fibre, 0, 1))
+        rcol = nut * (0.5 + 0.5 * check * panel + 0.5 * (1 - panel))[..., None]
+        rcol = mix(rcol, np.array([0.40, 0.25, 0.15]), smooth(0.8, 1.0, check) * panel * smooth(-0.6, 1.2, broad) * 0.35)
         rcol = rcol + np.clip(detail, -0.05, 0.1)[..., None] * 0.5
         col = mix(col, rcol, grip)
-        rough = mix(rough, 0.68 + 0.05 * pebble + 0.03 * broad, grip)
+        rough = mix(rough, 0.34 + 0.16 * panel * (1 - check) + 0.02 * pebble, grip)
         metal = metal * (1 - grip)
         ao = mix(ao, np.ones(S, np.float32), grip)
-        st = mix(st, s * 1.3 + slopes(pebble * 0.25, 1.0), grip)
+        st = mix(st, s * 1.1 + slopes(gaussian_filter(check, 0.7) * panel * 4.5 + fibre * 0.15, 1.0), grip)
 
     iron = gaussian_filter((part == IRON).astype(np.float32), 1.0)
     col = mix(col, np.array([0.16, 0.165, 0.175]) * (0.7 + 0.3 * tone)[..., None], iron)
@@ -292,7 +308,7 @@ def main(out):
         if os.environ.get('ARMS_LOOK'):
             for kind, a in zip(('col', 'nor', 'orm'), maps):
                 to_image(a).resize((1024, 1024)).save(f'work/look/pistol-{name}-{kind}.jpg', quality=88)
-        w.material(name, *maps, quality=(90, 90, 86), doubleSided=True)
+        w.material(name, *maps, quality=(88, 89, 84), doubleSided=True)
     w.material('magazine', *plain(src, 2, 1.0, 0.9), doubleSided=True)
     w.material('brass', *plain(src, 3, 1.1, 1.0))
     w.material('sights', *sight_maps())

@@ -158,6 +158,7 @@ function wristFor(spec: GunSpec, hands: Hands, held: Held, k: number, out: Vecto
   if (k) out.copy(hands.seat)
   else if (spec.id === 'pistol') out.set(0.022, -0.055, -0.005)
   else out.copy(spec.fore)
+  if (!k && spec.id === 'heavy') out.y += 0.026 * spec.size
   out.applyQuaternion(held.q)
   return out.add(held.pos).sub(v.copy(hands.palm[k]).applyQuaternion(hq))
 }

@@ -274,6 +274,104 @@ runBench(async (canvas) => {
       })
     },
   }
+  const GUN_OF: Record<SoldierPose['kind'], SoldierPose['weapon']> = {
+    rifleman: 'carbine',
+    marksman: 'sniper',
+    warden: 'heavy',
+  }
+  const guard = (id: number, kind: SoldierPose['kind'], aim: number, team: SoldierPose['team'] = 1): SoldierPose => {
+    const p = put(stand(id, kind, team, GUN_OF[kind]))
+    p.aim = aim
+    reset(p)
+    step(0.4, 1 / 30)
+    return p
+  }
+  const dialCell = (id: number, dist: number, side: number, fov = 30): Cell => {
+    const at = new Vector3()
+    const facing = new Vector3()
+    view.regulator?.(id, at, facing)
+    const eye = at.clone().addScaledVector(facing, dist)
+    eye.x += side * dist
+    eye.y += 0.22 * dist
+    return { at, eye, fov }
+  }
+  shots.clock = () => {
+    const kinds = ['rifleman', 'marksman', 'warden', 'rifleman'] as const
+    strip(4, 2, (i) => {
+      const k = kinds[i % 4]
+      const p = guard(i + 1, k, 0)
+      if (i > 3) {
+        view.die(p.id, 'chest', [0, 0, -1], 1)
+        p.alive = false
+        step(0.12, 1 / 120)
+        dialCell(p.id, 1, 0)
+        step([0.03, 0.2, 0.5, 1][i - 4], 1 / 120)
+      }
+      return dialCell(p.id, k === 'warden' ? 0.62 : 0.42, i % 4 === 3 ? 0.9 : 0.25)
+    })
+  }
+  shots.chest = () => {
+    const kinds = ['rifleman', 'marksman', 'warden'] as const
+    strip(6, 1, (i) => {
+      const k = kinds[i % 3]
+      const p = guard(i + 1, k, i < 3 ? 1 : 0)
+      const s = k === 'warden' ? 1.24 : 1
+      return orbit(centre(p, 1.36 * s), i < 3 ? 0.15 : 0.6, 2.1 * s, 0.1, 26)
+    })
+  }
+  shots.mask = () => {
+    const cases: [SoldierPose['kind'], SoldierPose['team'], number][] = [
+      ['rifleman', 1, 0.35],
+      ['marksman', 1, -0.5],
+      ['warden', 1, 0.4],
+      ['rifleman', 0, 0.35],
+    ]
+    strip(4, 1, (i) => {
+      const [k, t, angle] = cases[i]
+      const p = guard(i + 1, k, 0, t)
+      const at = jointOf(anim(p.id), 'head', new Vector3())
+      return orbit(at, angle, k === 'warden' ? 1.35 : 1, 0.02, 26)
+    })
+  }
+  shots.boss = () => {
+    const views: [Part, number, number, number, number][] = [
+      ['gut', 0.35, 5.2, 0.1, 27],
+      ['gut', Math.PI - 0.6, 5.2, 0.3, 27],
+      ['head', 0.3, 1.7, -0.02, 30],
+      ['chest', Math.PI - 0.5, 2, 0.2, 30],
+    ]
+    strip(4, 1, (i) => {
+      const [part, angle, far, up, fov] = views[i]
+      const p = guard(1, 'warden', i === 0 ? 0 : 1)
+      return orbit(jointOf(anim(p.id), part, new Vector3()), angle, far, up, fov)
+    })
+  }
+  const BLOWS: [string, Part, number, number, Partial<SoldierPose>][] = [
+    ['fall-chest', 'chest', 1, 1, {}],
+    ['fall-chest2', 'chest', 1, 4, {}],
+    ['fall-gut', 'gut', 2.4, 6, {}],
+    ['fall-pistol', 'chest', 2.4, 9, {}],
+    ['fall-saw', 'gut', 3, 2, {}],
+    ['fall-tool', 'head', 4.5, 3, {}],
+    ['fall-tool2', 'chest', 4.5, 8, {}],
+    ['fall-blast', 'chest', 5, 5, {}],
+    ['fall-head', 'head', 2.5, 7, {}],
+    ['fall-warden', 'chest', 2.5, 11, { kind: 'warden', weapon: 'heavy' }],
+  ]
+  for (const [name, part, force, id, extra] of BLOWS)
+    shots[name] = () => {
+      const p = put(Object.assign(stand(id, 'rifleman', 1), extra))
+      p.aim = 1
+      reset(p)
+      step(0.3, 1 / 30)
+      view.die(id, part, [0, 0, -1], force)
+      p.alive = false
+      strip(6, 3, (i) => {
+        step(i ? 1 / 14 : 1 / 60, 1 / 120)
+        const far = force >= 4 ? 1.75 : 1
+        return { eye: V(O.x + 5.4 * far, 1.5, O.z - 0.7 * far), at: V(O.x, 0.85, O.z - 0.7 * far), fov: 30 }
+      })
+    }
   for (const name of DEATHS)
     shots[name] = () => {
       const p = put(stand(1, 'rifleman', 1))

@@ -1,5 +1,5 @@
 import type { Group } from 'three'
-import { DROP, HEAT, LIGHT, MOTION } from './glsl.ts'
+import { DROP, LIGHT, MOTION, STREAK } from './glsl.ts'
 import type { Air } from './light.ts'
 import { overlay, Pool, strip } from './pool.ts'
 import type { Rgb } from './util.ts'
@@ -14,6 +14,7 @@ export const GLINT = 5
 const VERT =
   MOTION +
   LIGHT +
+  STREAK +
   `
 attribute vec4 iA, iB, iC, iD, iE;
 varying vec3 vAt;
@@ -25,7 +26,7 @@ void main() {
   if (t < 0. || u >= 1. || life <= 0.) { gl_Position = GONE; return; }
   float kind = iD.x, seed = iD.y, floorY = iD.z;
   bool hot = kind < 1.5;
-  float tail = iC.w * (hot ? max(uShut, .22) : uShut);
+  float tail = iC.w * (hot ? mix(.42, 1., uShut) : uShut);
   float s = max(t - tail * (1. - position.x), 0.);
   vec3 head = path(iA.xyz, iB.xyz, iC.y, iC.z, t);
   vec3 p = path(iA.xyz, iB.xyz, iC.y, iC.z, s);
@@ -61,29 +62,33 @@ void main() {
   vec3 sd = safeNorm(cross(dv, ev) + vec3(0., 1e-5, 0.));
   vec3 along = cross(ev, sd);
   float px = uPix * depth;
-  float w0 = iC.x;
-  if (hot) w0 *= 1. - .4 * u;
+  float w0 = hot ? slim(iC.x * (1. - .4 * u), px) : iC.x;
   float far = length(d) * abs(dot(dv, along)) * min(tail, t) / max(w0, px);
   float line = sat(far * .2);
-  float w = w0 * (hot ? mix(mix(1., .35, line), 1., position.x) : 1.);
-  float ww = max(w, px * (hot ? 1.1 : .9));
+  float w = w0;
+  float ww = hot ? w0 * 1.5 : max(w, px * .9);
   if (kind > 4.5) ww = max(w * 2.5, px * 3.);
   mv.xyz += sd * position.y * ww + along * (position.x * 2. - 1.) * ww;
-  float cover = min(w / ww, 1.);
-  float fade = smoothstep(1., hot ? .8 : .7, u) * smoothstep(.06, .25, depth);
+  float cover = hot ? min(iC.x / w0, 1.) : min(w / ww, 1.);
+  float fade = (1. - smoothstep(hot ? .8 : .7, 1., u)) * smoothstep(.06, .25, depth);
   vEye = normalize(cameraPosition - p);
   vSun = uSun * iE.w;
   float power = iD.w;
   if (hot) {
     float flick = .65 + .7 * vnoise(vec2(seed * 91., uNow * 30. + seed * 17.));
-    power *= (1. - pow(u, 1.3) * .75);
+    power *= 1.3 - 1.05 * pow(u, .75);
     vCol = iE.rgb;
     fade *= flick * max(cover, .5);
   } else {
     vCol = iE.rgb;
     vec3 fl = tame(flashes(p), 1., 3.);
-    if (kind < 2.5) vCol = iE.rgb * (uAmb * 1.1 + vSun * (.55 + .25 * phase(dot(-vEye, uToSun), .5)) + fl);
-    else if (kind < 3.5) vCol = fl;
+    if (kind < 2.5) {
+      vec3 rays = (viewMatrix * vec4(uToSun, 0.)).xyz;
+      vCol = iE.rgb * (uAmb * 1.1 + fl);
+      float tiny = smoothstep(.12, .34, px / ww);
+      vSun *= iE.rgb * mix(1., (.55 + .25 * phase(dot(-vEye, uToSun), .5)) / .62, tiny);
+      vEye = vec3(dot(rays, along), dot(rays, sd), -dot(rays, ev));
+    } else if (kind < 3.5) vCol = fl;
     else if (kind < 4.5) vCol = iE.rgb * (uAmb * 1.2 + vSun * .7 + fl);
     else {
       float tw = pow(max(sin(uNow * (9. + seed * 14.) + seed * 90.), 0.), 8.);
@@ -97,9 +102,9 @@ void main() {
 }`
 
 const FRAG =
-  HEAT +
   LIGHT +
   DROP +
+  STREAK +
   `
 varying vec3 vAt;
 varying vec4 vHow;
@@ -108,30 +113,35 @@ void main() {
   float px = fwidth(vAt.y);
   float kind = vHow.x, power = vHow.y, fade = vHow.z, n = vHow.w + 2.;
   float line = sat(vHow.w * .22);
+  if (kind < 1.5) {
+    vec4 s = needle(vAt.x, abs(vAt.y) * 1.5, line);
+    vec3 c = ember(power * s.z) * s.x + ember(power * 1.25) * s.y * s.x * 1.4;
+    finish(c * vCol * fade * uGain * mix(1., .4, step(.001, uFocus)), 0.);
+    return;
+  }
   vec2 q = vec2(max(1. - (1. - vAt.x) * n, 0.) - max(1. - vAt.x * n, 0.), vAt.y);
   float r2 = dot(q, q);
   if (r2 > 1.) discard;
-  if (kind < 1.5) {
-    float a = max(exp(-r2 * 3.6) - .03, 0.);
-    float big = smoothstep(.4, .12, px);
-    a = mix(a, exp(-r2 * 18.) + .15 * a, big);
-    float l = mix(1., smoothstep(0., .4, vAt.x) * mix(.35, 1., vAt.x * vAt.x), line);
-    float h = power * (.7 + .3 * vAt.x);
-    vec3 c = flame(h * 1.05) * vec3(1., .9, .8) * (h * 1.5 + 6. * h * h * h) * vCol;
-    finish(c * a * l * fade * uGain, 0.);
-    return;
-  }
   float edge = 1. - smoothstep(1. - max(px * 1.5, .15), 1., sqrt(r2));
   if (kind < 2.5) {
-    float a = edge * fade * power;
-    finish(vCol * (.75 + .35 * q.y) * a, a);
+    float near = (1. - smoothstep(.12, .34, px)), moving = (1. - smoothstep(.45, .95, px)) * line;
+    float len = sqrt(r2), x = vAt.x * 2. - 1.;
+    float chip = vnoise(q / max(len, 1e-3) * 1.8 + vAt.z * 61.) * .6 + vnoise(q * 3.1 + vAt.z * 37.) * .4;
+    float rim = mix(1., .58 + .5 * chip, near);
+    float still = 1. - smoothstep(rim - max(px * 1.5, .1), rim, len);
+    float blur = exp(-sq(vAt.y) * 2.6) * sq(1. - x * x) * clamp(3.4 / n, .1, 1.);
+    float a = mix(still, blur, moving) * fade * power;
+    vec2 rough = vec2(chip, vnoise(q * 3.7 + vAt.z * 91.)) - .5;
+    vec3 face = safeNorm(vec3(q / rim + rough * 1.3, sqrt(max(1. - r2, .06))));
+    float sun = mix(.62, max(dot(face, vEye), 0.) * 1.15, near * (1. - moving));
+    finish((vCol * mix(1., .35 + 1.05 * chip, near * (1. - moving)) + vSun * sun) * a, a);
     return;
   }
   vec3 eye = normalize(vEye);
   vec3 right = vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x);
   vec3 up = vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y);
   if (kind < 3.5) {
-    float sharp = smoothstep(.6, .2, px) * (1. - line * .7);
+    float sharp = (1. - smoothstep(.2, .6, px)) * (1. - line * .7);
     vec4 d = droplet(q, right, up, eye, vSun, uAmb, sharp, 1. + fract(vAt.z * 7.) * 1.5);
     float k = edge * fade * power;
     finish((d.rgb * 1.4 + (uAmb + uSky * .5) * .6 + vSun * .15 + vCol * .5) * k, max(d.a, .25) * k);
@@ -144,9 +154,7 @@ void main() {
     finish((vCol * (.6 + .5 * (1. - r2)) + vSun * spec * .8 + uSky * pow(r2, 3.) * .08) * a, a);
     return;
   }
-  vec2 b = abs(q);
-  float star = exp(-r2 * 30.) + .35 * (exp(-b.y * 30.) + exp(-b.x * 30.)) * (1. - sqrt(r2));
-  finish(vCol * star * fade * power, 0.);
+  finish(vCol * 1.3 * max(exp(-r2 * 11.) - .002, 0.) * fade * power, 0.);
 }`
 
 export class Bits {

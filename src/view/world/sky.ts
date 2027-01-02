@@ -1,6 +1,8 @@
 import { Color, DirectionalLight, EquirectangularReflectionMapping, PMREMGenerator, Vector3 } from 'three'
-import type { DataTexture, Scene, Texture, WebGLRenderer } from 'three'
+import type { DataTexture, IUniform, Scene, Texture, WebGLRenderer } from 'three'
 import type { SkyInfo } from './format.ts'
+import { skyDome } from './storm-sky.ts'
+import { stormUniforms } from './storm.ts'
 
 const SHADOW_SPAN = 40
 const SHADOW_SIZE = 4096
@@ -11,12 +13,17 @@ interface Sky {
   follow(eye: Vector3, ahead: Vector3): void
 }
 
-export function createSky(renderer: WebGLRenderer, scene: Scene, info: SkyInfo, photo: Texture, env: DataTexture): Sky {
-  photo.mapping = EquirectangularReflectionMapping
-  photo.anisotropy = 4
-  scene.background = photo
-  scene.backgroundIntensity = info.range
-  scene.backgroundBlurriness = 0
+export function createSky(
+  renderer: WebGLRenderer,
+  scene: Scene,
+  info: SkyInfo,
+  photo: Texture,
+  env: DataTexture,
+  shared: Record<string, IUniform>,
+): Sky {
+  Object.assign(shared, stormUniforms())
+  scene.background = null
+  scene.add(skyDome(photo, shared))
   env.mapping = EquirectangularReflectionMapping
   const pmrem = new PMREMGenerator(renderer)
   scene.environment = pmrem.fromEquirectangular(env).texture

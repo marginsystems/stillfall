@@ -64,7 +64,7 @@ void main() {
   float e = max(fwidth(v), .02);
   float nz = texture(tNoise, at * 2.3 + me).b;
   float cut = .5 + .6 * smoothstep(-.1, .1, vOne.z * 1.25 - .12 - nz) + vCut.x * (.55 + .9 * nz) + .14 * old * smoothstep(.4, .7, texture(tNoise, vAt + me).r);
-  cut += .4 * smoothstep(.25 * old + .01, 0., r);
+  cut += .4 * (1. - smoothstep(0., .25 * old + .01, r));
   float a = sat((v - cut) / e + .5);
   if (dot(go, go) * 65536. > 1.) {
     for (int i = 1; i < 4; i++) a += sat((both(at - go * float(i) * .3, gx, gy) - cut) / e + .5);

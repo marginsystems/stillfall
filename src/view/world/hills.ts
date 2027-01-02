@@ -9,7 +9,7 @@ import { Kit } from './hills-kit.ts'
 import type { Paint, V } from './hills-kit.ts'
 import { CHIMNEYS, COOLERS, HILLS, PADS, dice, onHill, polar } from './hills-land.ts'
 import type { Pad, Spot } from './hills-land.ts'
-import { poplar, scatter, tree } from './hills-nature.ts'
+import { poplar, ridge, scatter, tree } from './hills-nature.ts'
 import type { Keep } from './hills-nature.ts'
 import * as part from './hills-parts.ts'
 import { along, cable, road, switchback, viaduct, way } from './hills-ways.ts'
@@ -87,10 +87,10 @@ export function createHills(shared: Record<string, IUniform>, skins: Skins, inne
         const { p, d } = along(w, back ? w.total * 2 - u : u)
         return { p, yaw: Math.atan2(d[0], d[2]) + (back ? Math.PI : 0) }
       },
-      1.5,
+      1,
     )
-    m.lamps.push({ i: glow.add([0, 0, 0], [3, 2.4, 1.6], 5), at: [0, 3, 8] })
-    m.lamps.push({ i: glow.add([0, 0, 0], [2, 0.2, 0.1], 3.5), at: [0, 2.5, -8] })
+    m.lamps.push({ i: glow.add([0, 0, 0], [1.5, 1.1, 0.7], 3.5), at: [0, 1.9, 5.2] })
+    m.lamps.push({ i: glow.add([0, 0, 0], [0.9, 0.08, 0.04], 2.5), at: [0, 1.7, -5.2] })
   }
   const radar = (x: number, z: number, h: number, w: number, rate: number): void => {
     const top = part.radarTower(s, x, z, h)
@@ -130,9 +130,8 @@ export function createHills(shared: Record<string, IUniform>, skins: Skins, inne
   part.block(s, 14, 4, 18, 10, 2, P.sand, 0.1, 0.55)
   part.observatory(s, -24, 8, 5.5)
   part.mast(s, 26, -10, 46, 5, 0.1)
-  const climb = lay(switchback(obs, -225, -70, 5, 85, [polar(8, 240), polar(11, 300), polar(13, 360)]), 11, 8)
+  const climb = lay(switchback(obs, -225, -70, 5, 85, [polar(8, 240), polar(11, 300), polar(13, 360)]), 11, 3)
   drive(climb, 9, 0.3)
-  drive(climb, 8, 0.62, P.sand)
 
   sit(PADS.outpost, 1.6)
   part.block(s, 0, 6, 20, 10, 3, P.pale, 0, 0.6)
@@ -143,7 +142,7 @@ export function createHills(shared: Record<string, IUniform>, skins: Skins, inne
   part.waterTower(s, 14, -10)
   plumes.push({ at: part.stack(s, -16, -10, 28), size: 5, rise: 60, puffs: 22, tone: 0.8 })
   grove(PADS.outpost, 8, true)
-  lay([onHill(obs, 62, -133), onHill(HILLS.bench, -70, -70), onHill(HILLS.bench, -45, -35)], 8, 2)
+  lay([onHill(obs, 62, -133), onHill(HILLS.bench, -70, -70), onHill(HILLS.bench, -45, -35)], 8, 1)
 
   lay(
     [
@@ -253,7 +252,7 @@ export function createHills(shared: Record<string, IUniform>, skins: Skins, inne
   part.radome(s, 14, -4, 9, 8)
   part.block(s, 4, 12, 16, 8, 1, P.concrete, 0, 0.6)
   part.mast(s, -24, -8, 40, 5, 0.8)
-  lay(switchback(HILLS.passW, -230, -55, 5, 70, [polar(181, 380)]), 10, 6)
+  lay(switchback(HILLS.passW, -230, -55, 5, 70, [polar(181, 380)]), 10, 2)
 
   const bridge = viaduct(s, f, HILLS.abutmentW.at, HILLS.abutmentE.at, 52)
   const [e0, e1] = bridge.pts
@@ -268,7 +267,7 @@ export function createHills(shared: Record<string, IUniform>, skins: Skins, inne
   part.observatory(s, 0, 0, 9)
   part.block(s, -18, 4, 14, 9, 2, P.ochre, -0.2, 0.5)
   part.mast(s, 18, -8, 50, 5, 0.2)
-  const westWay = lay(switchback(HILLS.west, -210, -55, 5, 75), 10, 6)
+  const westWay = lay(switchback(HILLS.west, -210, -55, 5, 75), 10, 2)
   drive(westWay, 8, 0.4)
 
   sit(PADS.westFoot, 1.35)
@@ -287,14 +286,18 @@ export function createHills(shared: Record<string, IUniform>, skins: Skins, inne
   part.mast(s, 0, 0, 50, 6, 0.9)
   part.radome(s, 16, 0, 7, 5)
 
-  for (const [x, z, h] of COOLERS)
+  for (const [x, z, h, r] of COOLERS) {
+    k.place(x, height(x, z) - 2, z, 0, 1, 1, h)
+    part.cooler(k, h, r)
     plumes.push({ at: [x, height(x, z) + h - 6, z], size: 18, rise: 110, puffs: 24, tone: 1.1 })
+  }
   const [cx, cz] = CHIMNEYS[2]
   plumes.push({ at: [cx, 72, cz], size: 5, rise: 60, puffs: 22, tone: 0.6 })
   for (const [x, z] of [...CHIMNEYS, ...COOLERS]) keep.push({ a: [x, z], b: [x, z], r: 45 })
   keep.push({ a: [-110, -110], b: [-142, -870], r: 20 })
 
   scatter(k, f, rnd, keep)
+  ridge(k, f, rnd, keep)
 
   const time = { value: 0 }
   const built = new Mesh(k.geometry(), skins.built)

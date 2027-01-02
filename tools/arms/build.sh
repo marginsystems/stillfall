@@ -12,5 +12,7 @@ code=0
 for pid in "${pids[@]}"; do wait "$pid" || code=1; done
 for p in $parts; do echo "== $p"; cat "work/look/$p.log"; done
 [ $code = 0 ] || exit $code
+"$PY" -B tools/arms/chrono.py
+[ -f public/arms/room.webp ] || "$PY" -B tools/arms/room.py
 node tools/arms/bake.ts
 du -sh public/arms

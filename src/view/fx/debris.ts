@@ -7,8 +7,10 @@ import {
   InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
+  Vector3,
 } from 'three'
-import type { Group } from 'three'
+import type { Group, Texture } from 'three'
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { WeaponId } from '../../sim/kinds.ts'
 import { UNMIRRORED_LAYER } from '../assets.ts'
 import { Bodies } from './bodies.ts'
@@ -16,21 +18,37 @@ import type { Feel } from './bodies.ts'
 import type { Air } from './light.ts'
 import { CASING, lathe, metal } from './metal.ts'
 import { Pool } from './pool.ts'
-import { hash2 } from './util.ts'
+import { grainTexture } from './textures.ts'
+import type { Town } from './town.ts'
+import { Dice, hash2 } from './util.ts'
 import type { Rgb } from './util.ts'
 
 function chunk(): BufferGeometry {
-  const g = new IcosahedronGeometry(1, 0)
+  const g = new IcosahedronGeometry(1, 2)
+  const dice = new Dice(77)
+  const breaks = Array.from({ length: 11 }, () => ({
+    side: new Vector3(dice.signed(), dice.signed(), dice.signed()).normalize(),
+    depth: dice.range(0.52, 0.86),
+  }))
   const p = g.getAttribute('position')
+  const v = new Vector3()
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i)
-    const y = p.getY(i)
-    const z = p.getZ(i)
-    const k = 0.65 + 0.6 * hash2(Math.round(x * 100), Math.round(y * 100 + z * 37), 5)
-    p.setXYZ(i, x * k, y * k * 0.6, z * k * 0.85)
+    v.fromBufferAttribute(p, i).normalize()
+    let reach = 1.05
+    for (const { side, depth } of breaks) reach = Math.min(reach, depth / Math.max(v.dot(side), 0.05))
+    reach *= 0.95 + 0.1 * hash2(Math.round(v.x * 100), Math.round(v.y * 100 + v.z * 37), 5)
+    p.setXYZ(i, v.x * reach, v.y * reach * 0.66, v.z * reach * 0.88)
   }
   g.computeVertexNormals()
-  return g
+  const n = g.getAttribute('normal')
+  const uv = g.getAttribute('uv')
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [Math.abs(n.getX(i)), Math.abs(n.getY(i)), Math.abs(n.getZ(i))]
+    const top = y >= x && y >= z
+    const flank = !top && x >= z
+    uv.setXY(i, (flank ? p.getZ(i) : p.getX(i)) * 0.4, (top ? p.getZ(i) : p.getY(i)) * 0.4)
+  }
+  return toCreasedNormals(g, 0.55)
 }
 
 function splinter(): BufferGeometry {
@@ -52,8 +70,11 @@ function splinter(): BufferGeometry {
     const B1 = [b[0] * 0.8, b[1] * 0.8, 0.3]
     out.push(...A0, ...B0, ...A1, ...B0, ...B1, ...A1, ...A1, ...B1, ...tipA, ...B0, ...A0, ...tipB)
   }
+  const fibres: number[] = []
+  for (let i = 0; i < out.length; i += 3) fibres.push((out[i] + out[i + 1]) * 3, out[i + 2] * 0.12)
   const g = new BufferGeometry()
   g.setAttribute('position', new Float32BufferAttribute(out, 3))
+  g.setAttribute('uv', new Float32BufferAttribute(fibres, 2))
   g.computeVertexNormals()
   return g
 }
@@ -64,9 +85,15 @@ class Heap {
   private readonly m = new Matrix4()
   private readonly c = new Color()
 
-  constructor(air: Air, group: Group, g: BufferGeometry, count: number, feel: Feel, name: string) {
+  constructor(air: Air, group: Group, g: BufferGeometry, count: number, feel: Feel, name: string, grain: Texture) {
     this.body = new Bodies(count, feel)
-    const mat = new MeshStandardMaterial({ roughness: 0.85, metalness: 0, flatShading: true })
+    const mat = new MeshStandardMaterial({
+      roughness: 0.9,
+      metalness: 0,
+      map: grain,
+      bumpMap: grain,
+      bumpScale: 2.5,
+    })
     this.mesh = new InstancedMesh(g, mat, count)
     this.mesh.name = `fx ${name}`
     this.mesh.frustumCulled = false
@@ -112,8 +139,9 @@ export class Debris {
   private readonly brass: Pool
   private readonly light: Float32Array
 
-  constructor(air: Air, group: Group) {
+  constructor(air: Air, town: Town, group: Group) {
     this.air = air
+    const grain = grainTexture()
     this.chips = new Heap(
       air,
       group,
@@ -121,6 +149,7 @@ export class Debris {
       700,
       { bounce: 0.32, grip: 0.6, drag: 0.4, rest: 0.5, flat: 'y' },
       'chips',
+      grain,
     )
     this.slivers = new Heap(
       air,
@@ -129,9 +158,13 @@ export class Debris {
       300,
       { bounce: 0.25, grip: 0.5, drag: 1.2, rest: 0.5, flat: 'z' },
       'splinters',
+      grain,
     )
     this.cases = new Bodies(96, { bounce: 0.38, grip: 0.65, drag: 0.3, rest: 0.35, flat: 'z' })
-    this.brass = new Pool(96, 4, lathe(CASING, 14), metal(air.u, [0.91, 0.68, 0.36], 1), { name: 'casings', order: 0 })
+    this.brass = new Pool(96, 4, lathe(CASING, 14), metal(town.with(air.u), [0.91, 0.68, 0.36], 1), {
+      name: 'casings',
+      order: 0,
+    })
     this.light = new Float32Array(96 * 4)
     group.add(this.brass.mesh)
   }

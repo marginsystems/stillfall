@@ -12,6 +12,7 @@ interface Shot {
   set?: Partial<GadgetState>
   fire?: number
   view?: readonly [number, number, number, number]
+  dial?: boolean
   fly?: number
   slow?: number
   side?: boolean
@@ -32,6 +33,8 @@ for (const r of [0.14, 0.24, 0.45, 0.54, 0.78])
 add('saw-left', { weapon: 'saw', view: [-1, 0.35, 0.2, 0.9] })
 add('saw-right', { weapon: 'saw', view: [1, 0.3, -0.3, 0.9] })
 add('saw-grip', { weapon: 'saw', view: [-1, 0.1, 0.3, 0.5] })
+add('saw-dial', { weapon: 'saw', view: [-0.62, 0.52, 0.72, 0.17], dial: true })
+add('saw-dial-side', { weapon: 'saw', view: [-1, 0.1, 0.25, 0.17], dial: true })
 for (let i = 0; i < 5; i++) add(`tool${i}-hip`, { weapon: 'tools', set: { variant: i } })
 add('tool0-aim', { weapon: 'tools', set: { aim: 1 } })
 add('tool0-sprint', { weapon: 'tools', set: { sprint: 1, speed: 6.5 } })
@@ -108,7 +111,10 @@ runBench(async (canvas) => {
     if (shot.view) {
       const saw = shot.weapon === 'saw'
       const model = saw ? rig.ripper.model.root : rig.box.model.root
-      const focus = model.localToWorld(new Vector3(0, saw ? 0.03 : 0.1, saw ? -0.15 : 0))
+      const hand = shot.dial ? model.getObjectByName('hand') : undefined
+      const focus = hand
+        ? hand.getWorldPosition(new Vector3())
+        : model.localToWorld(new Vector3(0, saw ? 0.03 : 0.1, saw ? -0.15 : 0))
       const [x, y, z, d] = shot.view
       cam.position
         .set(x, y, z)

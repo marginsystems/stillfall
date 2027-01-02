@@ -20,7 +20,7 @@ export function value(x: number, y: number, s = 0): number {
   return p + (q - p) * b
 }
 
-export function rough(x: number, y: number, octaves = 5): number {
+function rough(x: number, y: number, octaves = 5): number {
   let s = 0
   let a = 0.5
   let t = 0

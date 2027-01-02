@@ -1,14 +1,20 @@
 import { Announcer, linesFor } from './announcer.ts'
 import type { Line, Spoken } from './announcer.ts'
-import { Chain, confirmFor, envelope, hypeFor, BEDS } from './chain.ts'
+import { BEDS, Chain, confirmFor, envelope, hypeFor, RUBY, TOP, UNISON } from './chain.ts'
+import type { Layer } from './chain.ts'
 import type { Callout } from './contract.ts'
 import type { Bed, Mixer, Voice } from './mixer.ts'
 import { finite, seeded } from './space.ts'
+import type { Span } from './space.ts'
 
 const SAME = 0.08
-const LEAD = 0.22
+const AFTER = 0.01
+const LEAD = RUBY + 0.04
+const RELEASE = 1.1
 const YIELD = 4
+const BADGE: Span = [0.08, 0.52]
 const SWELL = 0.6
+const isList = (calls: unknown): calls is readonly Callout[] => Array.isArray(calls)
 
 export class Spree {
   private mixer: Mixer
@@ -19,9 +25,9 @@ export class Spree {
   private shape: { at: number; levels: number[]; from: number[] } | null = null
   private marked: Voice[] = []
   private markedAt = -10
-  private markedDelay = 0
   private confirmedAt = -10
   private confirmed: Voice[] = []
+  private calls: readonly Callout[] = []
 
   constructor(mixer: Mixer, seed: number) {
     this.mixer = mixer
@@ -35,23 +41,24 @@ export class Spree {
     this.beds = BEDS.map((name) => this.mixer.bed(name, true))
   }
 
-  private confirm(chain: number, delay: number, pierced: boolean): Voice[] {
-    const c = confirmFor(chain, pierced)
-    const out: Voice[] = []
-    for (const l of c.layers) {
-      const v = this.mixer.play(l.name, { rate: l.rate, more: l.more, delay: delay + l.delay })
-      if (v) out.push(v)
-    }
-    if (!pierced) this.mixer.duck(c.duck, 0.3 + 0.1 * c.step)
-    return out
+  private ring(layers: readonly Layer[]): Voice[] {
+    return layers.flatMap((l) => {
+      const v = this.mixer.play(l.name, { rate: l.rate, more: l.more, pan: l.pan, delay: AFTER + l.delay })
+      return v ? [v] : []
+    })
   }
 
-  mark(delay: number): void {
+  private confirm(chain: number, calls: readonly Callout[], pierced: boolean): Voice[] {
+    const c = confirmFor(chain, calls, pierced)
+    if (!pierced) this.mixer.duck(c.duck, 0.3 + 0.1 * c.step)
+    return this.ring(c.layers)
+  }
+
+  mark(head: boolean): void {
     const now = this.mixer.now
     if (now - this.confirmedAt < SAME) return
-    this.marked = this.confirm(1, delay, false)
+    this.marked = this.confirm(1, head ? ['head'] : [], false)
     this.markedAt = now
-    this.markedDelay = delay
   }
 
   forget(): void {
@@ -61,26 +68,27 @@ export class Spree {
 
   pierce(): void {
     if (this.mixer.now - this.markedAt < SAME) this.forget()
-    if (this.mixer.now - this.confirmedAt < SAME) {
-      for (const v of this.confirmed) this.mixer.stop(v, 0.02)
-    }
+    this.mixer.hush(['kill'], SAME)
   }
 
   kill(chain: number, streak: number, calls: readonly Callout[], pierced: boolean): void {
     const m = this.mixer
     const now = m.now
     const count = Math.floor(finite(chain, 0))
-    const list = Array.isArray(calls) ? calls : []
+    const list = isList(calls) ? calls : []
     if (count >= 1) {
-      const fresh = now - this.markedAt < SAME
-      if (fresh) this.forget()
-      if (now - this.confirmedAt < SAME) for (const v of this.confirmed) m.stop(v, 0.02)
-      this.confirmed = this.confirm(count, fresh ? this.markedDelay : 0.025, pierced)
+      if (now - this.markedAt < SAME) this.forget()
+      const again = now - this.confirmedAt < SAME
+      if (again) for (const v of this.confirmed) m.stop(v, 0.02)
+      this.calls = again ? [...new Set([...this.calls, ...list])] : list
+      this.confirmed = this.confirm(count, this.calls, pierced)
       this.confirmedAt = now
       const from = this.now()
       if (this.chain.hit(count, now)) this.swell(count, from)
     }
-    this.say(linesFor(count, Math.floor(finite(streak, 0)), list), LEAD)
+    if (list.includes('clash')) this.ring(UNISON)
+    this.make()
+    this.say(linesFor(count, Math.floor(finite(streak, 0)), list), count >= TOP ? RELEASE : LEAD)
   }
 
   say(lines: readonly Line[], delay: number): void {
@@ -107,10 +115,9 @@ export class Spree {
     const busy = this.announcer.busy(m.now)
     const live = new Set(busy.map((s) => s.id))
     for (const id of this.voices.keys()) if (!live.has(id)) this.voices.delete(id)
-    m.yieldTo(
-      busy.filter((s) => this.voices.has(s.id)).map((s) => [s.start, s.end] as const),
-      YIELD,
-    )
+    const speech = busy.filter((s) => this.voices.has(s.id)).map((s): Span => [s.start, s.end])
+    const badge: Span = [this.confirmedAt + BADGE[0], this.confirmedAt + BADGE[1]]
+    m.yieldTo(badge[1] > m.now ? [badge, ...speech] : speech, YIELD)
   }
 
   private now(): number[] {

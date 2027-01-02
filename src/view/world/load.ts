@@ -82,6 +82,28 @@ export interface Slice {
   y: number
 }
 
+export async function stack(
+  load: Loader,
+  renderer: WebGLRenderer,
+  names: readonly string[],
+  kind: 'c' | 'd',
+  size: number,
+  anisotropy: number,
+): Promise<DataArrayTexture> {
+  const images = await Promise.all(
+    names.map((n) => load.bitmap(`surfaces/${n}_${kind}.${kind === 'c' ? 'webp' : 'jpg'}`)),
+  )
+  const t = layers(
+    renderer,
+    size,
+    images.map((image) => ({ image, x: 0, y: 0 })),
+    kind === 'c',
+    anisotropy,
+  )
+  images.forEach((i) => i.close())
+  return t
+}
+
 export function layers(
   renderer: WebGLRenderer,
   size: number,

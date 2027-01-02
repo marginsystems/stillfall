@@ -1,8 +1,9 @@
 import { Group } from 'three'
 import type { Callout } from '../audio/contract.ts'
+import { FAR } from '../sim/awards.ts'
 import { isGadget } from '../sim/kinds.ts'
 import type { ArmId, WeaponId } from '../sim/kinds.ts'
-import type { Kill } from '../sim/types.ts'
+import type { SimEvent } from '../sim/types.ts'
 import type { Arms, Gadgets } from '../view/contract.ts'
 
 export const gunFor = (id: ArmId): WeaponId => (isGadget(id) ? (id === 'saw' ? 'carbine' : 'pistol') : id)
@@ -22,15 +23,18 @@ export function bothHands(arms: Arms, gadgets: Gadgets): Arms {
   }
 }
 
-export function callouts(k: Kill, boss: boolean, first: boolean, bank: boolean): Callout[] {
+export function callouts(e: Extract<SimEvent, { type: 'chain' }>): Callout[] {
+  const k = e.kill
   const out: Callout[] = []
-  if (boss) out.push('boss')
-  if (first) out.push('first')
-  if (bank) out.push('bank')
+  if (e.boss) out.push('boss')
+  if (e.felled >= 3) out.push('hands')
+  else if (e.felled === 2) out.push('split')
+  if (e.first) out.push('first')
+  if (e.bank) out.push('bank')
   if (k.cause !== 'blast' && isGadget(k.cause)) out.push(k.cause)
   if (k.cause === 'blast') out.push('blast')
   if (k.head) out.push('head')
-  if (k.distance >= 50) out.push('long')
+  if (k.distance >= FAR) out.push('long')
   if (k.glass) out.push('glass')
   if (k.slowed) out.push('slowed')
   return out

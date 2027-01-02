@@ -3,75 +3,119 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
     <title>Stillfall</title>
     <link rel="icon" href="data:," />
+    <link rel="preload" href="./ui/archivo.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="./ui/saira.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body data-screen="load">
     <canvas id="game" aria-label="Stillfall"></canvas>
     <canvas id="hud"></canvas>
+    <canvas id="veil" aria-hidden="true" hidden></canvas>
 
-    <section id="load" class="screen">
-      <h1>STILLFALL</h1>
-      <div class="bar"><i id="fill"></i></div>
-      <p id="status" role="status">Loading Meridian</p>
-    </section>
-
-    <section id="title" class="screen side">
-      <div class="panel">
-        <p class="eyebrow">Meridian exclusion zone</p>
-        <h1>STILLFALL</h1>
-        <p class="lede">The storm over Meridian never finished. Drop into the fight, stop time, and walk between the bullets.</p>
-        <button id="go" class="primary">Deploy</button>
+    <section id="title" class="screen" aria-label="Stillfall" hidden>
+      <div class="shade"></div>
+      <div class="panel" tabindex="-1">
+        <h1 id="name" class="board wide"><span class="sr">Stillfall</span></h1>
+        <p class="lede">The storm over Meridian stopped at 7:42. <b>Stop time. Walk between the bullets.</b></p>
+        <div class="act">
+          <button id="go" class="primary">Deploy <kbd aria-hidden="true">Enter</kbd></button>
+        </div>
+        <p class="needs">
+          <svg viewBox="0 0 46 22" aria-hidden="true">
+            <path d="M2 4h26v14H2zM6 8h2m3 0h2m3 0h2m3 0h2M9 14h12M38 1a5 5 0 0 1 5 5v10a5 5 0 0 1-10 0V6a5 5 0 0 1 5-5zm0 4v4" />
+          </svg>
+          Stillfall needs a keyboard and a mouse. Open it on a computer to play.
+        </p>
         <dl class="keys" id="keys"></dl>
-        <button class="ghost" data-controls>Change controls</button>
+        <button class="plain" data-controls>Change controls</button>
       </div>
     </section>
 
-    <section id="pause" class="screen side">
-      <div class="panel">
-        <p class="eyebrow">Paused</p>
-        <h2>Hold position</h2>
-        <button id="resume" class="primary">Resume</button>
-        <label class="row">Mouse sensitivity <input id="sens" type="range" min="0.2" max="3" step="0.05" value="1" /></label>
-        <label class="row">Render scale <input id="scale" type="range" min="0.5" max="1" step="0.05" value="1" /></label>
-        <label class="row"><span>Bullet camera</span><input id="cine" type="checkbox" checked /></label>
-        <label class="row"><span>Sound</span><input id="sound" type="checkbox" checked /></label>
-        <button class="ghost" data-controls>Change controls</button>
-        <button id="quit" class="ghost">Leave match</button>
+    <section id="pause" class="screen" aria-label="Paused" hidden>
+      <div class="shade"></div>
+      <div class="panel" tabindex="-1">
+        <h2 id="held" class="board"><span class="sr">Paused</span></h2>
+        <div class="act"><button id="resume" class="primary">Resume</button></div>
+        <div class="fields">
+          <div class="field">
+            <span id="sens-name">Mouse sensitivity</span>
+            <div id="sens" class="slider" aria-labelledby="sens-name"></div>
+          </div>
+          <div class="field">
+            <span id="scale-name">Render scale</span>
+            <div id="scale" class="slider" aria-labelledby="scale-name"></div>
+          </div>
+          <div class="field">
+            <span id="cine-name">Bullet camera</span>
+            <button id="cine" class="switch" aria-labelledby="cine-name"></button>
+          </div>
+          <div class="field">
+            <span id="sound-name">Sound</span>
+            <button id="sound" class="switch" aria-labelledby="sound-name"></button>
+          </div>
+        </div>
+        <div class="row">
+          <button class="plain" data-controls>Change controls</button>
+          <button id="quit" class="plain">Leave match</button>
+        </div>
       </div>
     </section>
 
-    <section id="over" class="screen side">
-      <div class="panel">
-        <p class="eyebrow" id="verdict">Match over</p>
-        <h2 id="outcome">Victory</h2>
-        <p class="points"><b id="points">0</b> points</p>
-        <dl class="stats" id="stats"></dl>
-        <button id="again" class="primary">Deploy again</button>
+    <section id="over" class="screen" aria-label="Match over" hidden>
+      <div class="shade"></div>
+      <div class="panel" tabindex="-1">
+        <h2 id="outcome" class="board"><span class="sr">Victory</span></h2>
+        <p id="verdict" class="score"></p>
+        <dl id="stats" class="stats"></dl>
+        <p class="sum"><b id="points">0</b> points <span id="rest"></span></p>
+        <div class="act"><button id="again" class="primary">Deploy again</button></div>
       </div>
     </section>
-    <section id="controls" hidden role="dialog" aria-label="Controls">
-      <div class="sheet">
-        <p class="eyebrow">Controls</p>
-        <p id="bindnote" role="status"></p>
+
+    <section id="controls" class="screen" role="dialog" aria-label="Controls" hidden>
+      <div class="shade"></div>
+      <div class="panel" tabindex="-1">
+        <h2 class="head">Controls</h2>
+        <p id="bindnote" class="note" role="status"></p>
         <div id="binds"></div>
-        <div class="opts">
-          <label>Aiming
-            <select id="aimmode">
-              <option value="keys">Key toggles, mouse holds</option>
-              <option value="toggle">Always toggle</option>
-              <option value="hold">Always hold</option>
-            </select>
-          </label>
-          <label><input id="wheel" type="checkbox" checked /> Scroll switches weapon</label>
+        <div class="fields">
+          <div class="field">
+            <span id="aim-name">Aiming</span>
+            <div id="aimmode" class="segments" aria-labelledby="aim-name"></div>
+          </div>
+          <p id="aimnote" class="note"></p>
+          <div class="field">
+            <span id="wheel-name">Mouse wheel changes weapon</span>
+            <button id="wheel" class="switch" aria-labelledby="wheel-name"></button>
+          </div>
         </div>
-        <div class="opts">
-          <button id="binddone" class="primary">Done</button>
-          <button id="bindreset" class="ghost">Reset to defaults</button>
+        <div class="row">
+          <button id="binddone" class="primary small">Done</button>
+          <button id="bindreset" class="plain">Reset to defaults</button>
         </div>
       </div>
+    </section>
+
+    <section id="load">
+      <div class="night"></div>
+      <div id="clock" role="progressbar" aria-label="Loading Stillfall" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="inner">
+          <i class="face"></i>
+          <i class="wheel" id="balance"></i>
+          <i class="cock"></i>
+          <span class="cast low"><i class="hour dark"></i></span>
+          <i class="hour"></i>
+          <span class="cast"><i class="minute dark"></i></span>
+          <i class="minute"></i>
+          <i class="nut"></i>
+          <i class="glass"></i>
+        </div>
+        <i class="ring"></i>
+      </div>
+      <p id="status" role="status">Loading the town</p>
     </section>
     <script type="module" src="/src/main.ts"></script>
   </body>

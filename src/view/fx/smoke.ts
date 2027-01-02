@@ -1,5 +1,5 @@
 import type { Group } from 'three'
-import { HEAT, MOTION } from './glsl.ts'
+import { HEAT, MOTION, STREAK } from './glsl.ts'
 import type { Air } from './light.ts'
 import { grid, overlay, Pool } from './pool.ts'
 import type { Books } from './textures.ts'
@@ -104,6 +104,7 @@ void main() {
 
 const FRAG =
   HEAT +
+  STREAK +
   `
 uniform sampler2D tSolid, tLitA, tLitB;
 varying vec4 vCell, vMix, vAt, vUse, vWall;
@@ -123,7 +124,7 @@ void main() {
   float thin = smoothstep(0., 1., vMix.y);
   float tear = age * mix(.85, 1.3, big) - .25 + (n.x - .5) * .6;
   float k = vMix.z * thin * smoothstep(tear, tear + mix(.8, .55, big), sqrt(a.r) + (m.y - .5) * .35 + (g.x - .5) * .2 * big);
-  k *= mix(1., smoothstep(-.005, .02, vAt.y) * smoothstep(0., .05 + .12 * n.x, vAt.y - .1 * smoothstep(.4, .66, m.x)) * smoothstep(.98, .5, vAt.y + (n.z - .5) * .5), low);
+  k *= mix(1., smoothstep(-.005, .02, vAt.y) * smoothstep(0., .05 + .12 * n.x, vAt.y - .1 * smoothstep(.4, .66, m.x)) * (1. - smoothstep(.5, .98, vAt.y + (n.z - .5) * .5)), low);
   if (a.r * k < .003 && (vHot.x <= 0. || a.r * vMix.z < .01)) discard;
   float raw = a.r;
   a.r = mix(a.r, smoothstep(.04, .7, a.r * (1. + (m.y - .5) * .6 + (g.y - .5) * .4)), big * mix(.45, .8, vWall.y));
@@ -151,11 +152,12 @@ void main() {
     float fold = texture(tNoise, q * vec2(1.3, 2.9) + vAt.wz * 5.).x;
     fold = 1. - min(abs(fold - .5) * 3., 1.);
     h *= .7 + .6 * fold * fold;
+    float seam = smoothstep(.36, .7, billow + (veins - .5) * .7 + (g.x - .5) * .25);
+    h *= mix(1., .12 + 1.25 * seam, .35 + .6 * smoothstep(.03, .4, age));
     float cap = mix(1.15, .9, smoothstep(.02, .3, age));
     h = cap * (1. - exp(-h * 1.3 / cap));
-    float burn = smoothstep(.1, .4, h) * thin * min(vMix.z * 1.5, 1.);
-    vec3 ember = flame(h * .8) * vec3(1., .85, .6);
-    fire = ember * (h * h * h * 1.5 + h * h * .35) * burn * vHot.x * 3.2 * uGain;
+    float burn = smoothstep(.06, .34, h) * thin * min(vMix.z * 1.5, 1.);
+    fire = ember(h * 1.1) * burn * vHot.x * 1.05 * uGain;
     body = max(body, burn * .9 * sat(raw * 3.));
     c *= 1. - burn * .8;
     c += flame(.35) * vHot.x * vHot.y * raw * .15 * uGain * (.3 + inner);
@@ -195,6 +197,7 @@ export interface Puff {
   wx: number
   wy: number
   wz: number
+  rush: number
 }
 
 const DEFAULTS: Puff = {
@@ -228,6 +231,7 @@ const DEFAULTS: Puff = {
   wx: 0,
   wy: 0,
   wz: 0,
+  rush: 0,
 }
 
 export class Smoke {
@@ -238,6 +242,7 @@ export class Smoke {
   private readonly store: Float32Array
   private readonly keys: Float32Array
   private readonly order: Uint16Array
+  private readonly rush: Float32Array
   private next = 0
   private until = -1
   private ar = 0.3
@@ -257,6 +262,7 @@ export class Smoke {
     this.store = new Float32Array(count * this.pool.stride)
     this.keys = new Float32Array(count)
     this.order = new Uint16Array(count)
+    this.rush = new Float32Array(count)
     group.add(this.pool.mesh)
   }
 
@@ -284,6 +290,7 @@ export class Smoke {
     const d = this.store
     const r = this.air.dice
     const o = this.next * this.pool.stride
+    this.rush[this.next] = p.rush
     this.next = (this.next + 1) % this.pool.count
     const t = this.air.now + p.wait
     this.until = Math.max(this.until, t + p.life)
@@ -304,7 +311,7 @@ export class Smoke {
     put(32, p.wx, p.wy, p.wz, p.long)
   }
 
-  flush(): void {
+  flush(lag = 0): void {
     const now = this.air.now
     if (now > this.until) {
       this.live = 0
@@ -318,6 +325,7 @@ export class Smoke {
     for (let i = 0; i < this.pool.count; i++) {
       const j = i * s
       const life = d[j + 7]
+      if (this.rush[i]) d[j + 3] -= lag * this.rush[i]
       const t = now - d[j + 3]
       if (life <= 0 || t < 0 || t >= life) continue
       const k = d[j + 16]

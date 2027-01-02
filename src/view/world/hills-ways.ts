@@ -80,16 +80,14 @@ export function switchback(h: Hill, from: number, to: number, legs: number, widt
   return ctrl
 }
 
-const GRAVEL: Paint = { c: [0.33, 0.26, 0.19], kind: KIND.road }
-const KERB: Paint = { c: [0.22, 0.17, 0.13], kind: KIND.road }
-const CUT: Paint = { c: [0.16, 0.115, 0.08], kind: KIND.road }
+const GRAVEL: Paint = { c: [0.21, 0.175, 0.135], kind: KIND.road }
 
 export function road(s: Site, f: Field, ctrl: Spot[], width = 9, lamps = 0): Way {
   const k = s.k
   const line = smooth(ctrl, 4)
   const pts: V[] = line.map(([x, z]) => [x, f.at(x, z) + 0.7, z])
   k.place(0, 0, 0)
-  const hw = width * 0.4
+  const hw = width * 0.26
   let prev = -1
   for (let i = 0; i < pts.length; i++) {
     const a = pts[Math.max(0, i - 1)]
@@ -104,26 +102,13 @@ export function road(s: Site, f: Field, ctrl: Spot[], width = 9, lamps = 0): Way
       const ez = z + nz * o
       return [ex, Math.max(f.at(ex, ez), y - 0.7 - Math.abs(o) * 0.6) + dy, ez]
     }
-    const L = edge(-hw, 0.9)
-    const R = edge(hw, 0.9)
-    const up = norm([(f.at(x - 6, z) - f.at(x + 6, z)) * 0.6, 12, (f.at(x, z - 6) - f.at(x, z + 6)) * 0.6])
-    const i0 = k.vert(edge(-hw - 1.5, -3), norm([-nx, 1, -nz]), KERB, 0.85)
-    k.vert(L, norm([-nx, 1, -nz]), KERB, 1)
-    k.vert(L, up, GRAVEL, 1)
-    k.vert(R, up, GRAVEL, 1)
-    k.vert(R, norm([nx, 1, nz]), KERB, 1)
-    k.vert(edge(hw + 1.5, -3), norm([nx, 1, nz]), KERB, 0.85)
-    const outer = (o: number): V => {
-      const ex = x + nx * o
-      const ez = z + nz * o
-      return [ex, f.at(ex, ez) + 0.3, ez]
-    }
-    k.vert(outer(-hw - 2), up, CUT, 0.9)
-    k.vert(outer(-hw), up, CUT, 0.9)
-    k.vert(outer(hw), up, CUT, 0.9)
-    k.vert(outer(hw + 2), up, CUT, 0.9)
+    const up = norm([(f.at(x - 6, z) - f.at(x + 6, z)) * 0.8, 12, (f.at(x, z - 6) - f.at(x, z + 6)) * 0.8])
+    const i0 = k.vert(edge(-hw - 1.2, -0.6), up, GRAVEL, 0.95)
+    k.vert(edge(-hw, 0.25), up, GRAVEL, 1)
+    k.vert(edge(hw, 0.25), up, GRAVEL, 1)
+    k.vert(edge(hw + 1.2, -0.6), up, GRAVEL, 0.95)
     if (prev >= 0)
-      for (const j of [0, 2, 4, 6, 8]) k.idx.push(prev + j, i0 + j, prev + j + 1, prev + j + 1, i0 + j, i0 + j + 1)
+      for (const j of [0, 1, 2]) k.idx.push(prev + j, i0 + j, prev + j + 1, prev + j + 1, i0 + j, i0 + j + 1)
     prev = i0
   }
   const w = way(pts)

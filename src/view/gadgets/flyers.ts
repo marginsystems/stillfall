@@ -78,6 +78,9 @@ export function createFlyers(world: WorldView, scenes: Scenes): Flyers {
   for (const s of slots) {
     s.mesh.castShadow = true
     s.mesh.visible = false
+    if (s.kind !== 'saw') continue
+    s.mesh.material.color.setScalar(0.55)
+    s.mesh.material.roughness = 0.75
   }
   const fx = new Effects(world, group)
   const byId = new Map<number, Slot>()
@@ -154,17 +157,15 @@ export function createFlyers(world: WorldView, scenes: Scenes): Flyers {
     if (t.settle > 0) q.slerp(restFrame(t.yaw, 'y', r), smooth(t.settle))
     m.quaternion.copy(q).multiply(r.setFromAxisAngle(UP, s.spin))
     m.scale.setScalar(scale)
-    m.material.emissiveIntensity = heat * 9 * fx.gain
     const R = BLADE_RADIUS * scale
     ax.set(1, 0, 0).applyQuaternion(q)
     az.set(0, 0, 1).applyQuaternion(q)
-    if (heat > 0.03)
-      fx.halo(m.position, ax, az, R / 0.62, heat * (f.live ? 1.6 : 0.8), -s.spin * 0.35, 1 - slow * 0.7, false)
+    if (heat > 0.03) fx.halo(m.position, ax, az, R / 0.62, heat * 0.22, -s.spin * 0.35, 1 - slow * 0.7, false)
     if (!f.live) return
-    fx.halo(m.position, ax, az, R * 2.6, 0.22, 0, 0, true)
+    fx.halo(m.position, ax, az, R * 2.6, 0.03, 0, 0, true)
     const span = trailSpan(slow, true)
     s.trail.push(pos, fx.now, span)
-    streak(s, span, R * 1.05, lerp(1.5, 1.2, slow), 0)
+    streak(s, span, R * 1.05, lerp(0.7, 0.55, slow), 0)
     const moved = s.last.distanceTo(pos)
     s.owed += Math.min(moved, 6) * lerp(7, 12, slow)
     if (s.owed >= 1) {

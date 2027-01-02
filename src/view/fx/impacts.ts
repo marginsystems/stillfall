@@ -57,7 +57,7 @@ const grit = shower(GRIT, [30, 0.7, 1.5, 9, 1.2, 0.0045, 1.8, 9.8, 0.015, 1])
 const HOT: Rgb = [1, 0.7, 0.45]
 const SMOKY: Rgb = [0.55, 0.55, 0.57]
 const MIST: Rgb = [0.85, 0.92, 1]
-const RED: Rgb = [0.11, 0.018, 0.015]
+const RED: Rgb = [0.05, 0.007, 0.006]
 const SAWDUST: Rgb = [0.52, 0.42, 0.3]
 const SAND: Rgb = [0.66, 0.56, 0.42]
 const EARTH: Rgb = [0.3, 0.26, 0.22]
@@ -200,6 +200,7 @@ const tmp = new Vector3()
 function emit(k: Kit, c: Cloud, from: Vector3, v: Vector3, s: number, tint?: Rgb, amount = 1, wait = 0): void {
   const p: Puff = cloud(k, k.smoke, c, from, v, s, wait)
   if (tint) p.tint = tint
+  p.rush = c === BLEED || (c === HAZE && !tint) ? 1 : 0
   p.solid = Math.min(1, p.solid * amount)
   p.floor = k.bits.floor
   if (n.y < 0.7 && c !== BLEED && c !== HAZE) {
@@ -361,11 +362,10 @@ export function impact(k: Kit, pos: Vec3, normal: Vec3, travel: Vec3, surface: S
     case 'flesh': {
       const exit = tmp.copy(at).addScaledVector(dir, 0.2)
       const b = Math.min(s, 1.6)
-      emit(k, BLEED, exit, dir, b)
-      emit(k, HAZE, o, out, b * 0.6)
-      emit(k, HAZE, exit, dir, b)
+      emit(k, BLEED, exit, dir, b * 0.8)
+      emit(k, HAZE, exit, dir, b * 0.8)
       spray(k, exit, dir, GORE, b)
-      spray(k, o, out, GORE, b * 0.3)
+      spray(k, o, out, GORE, b * 0.25)
       k.sheets.add(true, exit.x, exit.y, exit.z, dir.x, dir.y, dir.z, 2.2 * b, 0.35, JET, 0.28, 0.45, floor, lit)
       return
     }

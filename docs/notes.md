@@ -26,6 +26,10 @@ The hand cannon (`pistol`) deals 55 damage and its round passes through one body
 
 Kills less than 12 seconds apart form a chain, which ends when the player dies. The window is long on purpose, so that the rising pitch of the kill sound and the announcer carry across a lull. Each kill sends a `chain` event with the count.
 
+## Names of kills
+
+Meridian's reference clock broke at 7:42 and the storm has stood still since, so a kill is named after time. `src/sim/awards.ts` holds every name once. `awardsFor` turns a `chain` event into the awards it earned, the most important first. The overlay and the points read from it. The announcer speaks recorded lines, so `callouts` in `src/game/carry.ts` maps the same event to its own keys: a renamed kill also needs a new line in `tools/audio/lines.json`. The `chain` event carries `felled`, the number of enemies the same round has killed. [badges.md](badges.md) describes how a kill is shown.
+
 ## Bullet camera
 
 When the player fires, the path is traced ahead. If the round will kill and the shot is notable, the round is guided to its target and time is scaled so the flight takes 1.5 to 2.6 seconds. At most one every 22 seconds.

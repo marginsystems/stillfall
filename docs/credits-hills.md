@@ -2,6 +2,16 @@
 
 The hills add no asset files. Terrain, structures, vegetation, glows and smoke are generated in code by `src/view/world/hills*.ts`.
 
+## Sky, lightning and the broken clock
+
+| File | Source | Author | Licence |
+| --- | --- | --- | --- |
+| `public/world/sky.webp`, `sky.hdr` | [Cedar Bridge Sunset 1](https://polyhaven.com/a/cedar_bridge_sunset_1), turned, regraded and cleaned by `tools/world/sky.py` | Dario Barresi, Poly Haven | CC0 |
+| `public/world/sky.bolt.webp` | Grown by `tools/hills/bolt.py` | made for Stillfall | as the game |
+| `public/world/sky.core.webp` | Modelled and rendered by `tools/hills/core.py` with the game's own concrete and steel surfaces, listed in `docs/credits-world.md` | made for Stillfall | as the game |
+
+## Surfaces
+
 The terrain and rock shaders reuse three surfaces that the world already ships in `public/world/surfaces`. See `docs/credits-world.md`.
 
 | Surface | Source | Author | Licence |

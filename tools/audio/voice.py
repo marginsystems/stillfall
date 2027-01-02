@@ -3,6 +3,7 @@ import numpy as np
 import dsp, screen
 from dsp import *
 
+DEEPER = 0.95
 BOOK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lines.json')))
 
 
@@ -40,34 +41,30 @@ def squeeze(x, over=-18.0, ratio=3.0):
     return norm(x * db(-cut))
 
 
-def arena(r, x, sec, side):
-    wet = verb(r, hp(x, 220), sec, (5500, 1400), 250, 0.028)
-    out = np.zeros(len(wet))
-    add(out, wet)
-    slap = band(x, 350, 3200)
-    for at, g in ((0.11, 0.5), (0.23, 0.3), (0.36, 0.16)):
-        add(out, slap, g * rms(wet[:len(x)]) / rms(slap) * 1.6, at + (0.017 if side else 0))
-    return out
+def speakers(x):
+    y = band(x, 420, 3400)
+    y = shelf(shelf(y, 950, 4, 0.5), 2100, 4, 0.5)
+    return norm(drive(norm(y), 3.2))
 
 
 def speak(r, line, i):
     name = takes(line)[i]
     dsp.USED.add(f'gen/{name}')
-    x = hp(screen.load(name).mean(1), 70)
-    x = trim(norm(x))[:n(4.5)]
-    x = shelf(x, 130, 2.5, 0.9)
-    x = shelf(x, 380, -2.5, 1.2)
-    x = shelf(x, 3200, 3.5, 0.9)
-    x = shelf(x, 7500, -1.5, 1.5)
-    x = squeeze(x)
+    x = hp(screen.load(name).mean(1), 60)
+    x = pitch(trim(norm(x))[:n(4.5)], DEEPER)
+    x = shelf(x, 125, 3.0, 0.9)
+    x = shelf(x, 330, -2.5, 1.0)
+    x = shelf(x, 3000, 3.5, 0.9)
+    x = squeeze(x, -20.0, 3.5)
     x = norm(0.8 * x + 0.2 * norm(drive(x, 2.5)))
-    big = line in ('chain4', 'chain5', 'chain6', 'streak10', 'boss', 'win')
-    sec, amt = (1.2, 0.28) if big else (0.8, 0.2)
     ref = rms(x)
-    chans = []
-    for side in (0, 1):
-        w = arena(r, x, sec, side)
-        w = w * (ref * amt / rms(w[:len(x)]))
-        chans.append(mix((x, 1), (w, 1)))
-    out = stereo(*chans)[:len(x) + n(sec * 0.8)]
-    return fade(out, 0.004, sec * 0.4), len(x) / RATE
+    horn = speakers(x)
+    horn *= ref / rms(horn)
+    out = mix((x, 1), (horn, 0.3))
+    wet = verb(r, horn, 0.5, (4200, 1400), 300, 0.02)
+    tail = np.zeros(len(x) + n(0.55))
+    add(tail, out)
+    add(tail, wet[:len(tail)], 0.1 * ref / rms(wet[:len(x)]))
+    for at, g in ((0.083, 0.13), (0.171, 0.07), (0.268, 0.035)):
+        add(tail, horn, g, at)
+    return fade(tail, 0.004, 0.25), len(x) / RATE

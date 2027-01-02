@@ -1,12 +1,13 @@
 {
   "sky": {
-    "asset": "table_mountain_1_puresky",
-    "azimuth": -128,
-    "mirror": true,
+    "asset": "cedar_bridge_sunset_1",
+    "azimuth": -128.01,
     "elevation": 18,
-    "sky": 1.25,
-    "sun": [1.0, 0.66, 0.38],
-    "strength": 5.0
+    "sky": 0.62,
+    "gap": 0.17,
+    "back": 0.42,
+    "plume": -66,
+    "quality": 96
   },
   "surfaces": {
     "plaster": {

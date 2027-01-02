@@ -1,5 +1,9 @@
-import { ACTIONS, aimMode, bindable, defaultBinds, firstKey, keyName, keysFor, rebind } from '../binds.ts'
+import { ACTIONS, aimMode, bindable, defaultBinds, keyName, rebind } from '../binds.ts'
 import type { Action, AimMode, Binds } from '../binds.ts'
+import { keyTable } from '../ui/caps.ts'
+import { el, find } from '../ui/dom.ts'
+import { createSegments, createSwitch } from '../ui/fields.ts'
+import { createLabel } from '../ui/label.ts'
 
 interface Prefs {
   binds: Binds
@@ -11,102 +15,101 @@ interface KeyMenu {
   readonly open: boolean
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag)
-  if (cls) e.className = cls
-  if (text) e.textContent = text
-  return e
+interface Slot {
+  a: Action
+  slot: number
+  label: string
+  button: HTMLButtonElement
+  write: (text: string) => void
 }
 
-function find<T extends Element>(id: string, type: new () => T): T {
-  const e = document.getElementById(id)
-  if (!(e instanceof type)) throw Error(`The page has no #${id}`)
-  return e
-}
+const HINT = 'Click a slot, then press a key or a mouse button. Backspace clears it, Esc cancels.'
+const AIMING = [
+  { id: 'keys', label: 'Mixed', says: 'A key switches aiming on and off, a mouse button aims while held.' },
+  { id: 'toggle', label: 'Toggle', says: 'Press once to aim and again to lower the weapon.' },
+  { id: 'hold', label: 'Hold', says: 'Aim for as long as the button is held.' },
+] as const
 
-export function createKeyMenu(prefs: Prefs, changed: () => void): KeyMenu {
-  const sheet = find('controls', HTMLElement)
+export function createKeyMenu(prefs: Prefs, changed: () => void, show: (on: boolean) => void): KeyMenu {
   const grid = find('binds', HTMLElement)
   const list = find('keys', HTMLElement)
-  const mode = find('aimmode', HTMLSelectElement)
-  const wheel = find('wheel', HTMLInputElement)
-  const note = find('bindnote', HTMLElement)
-  const HINT = 'Click a slot, then press a key or click again with a mouse button. Backspace clears, Esc cancels.'
+  const note = createLabel(find('bindnote', HTMLElement), HINT)
+  const says = (id: AimMode): string => AIMING.find((m) => m.id === id)?.says ?? ''
+  const aimNote = createLabel(find('aimnote', HTMLElement), says(prefs.aim))
+  const slots: Slot[] = []
   let open = false
-  let waiting: { a: Action; slot: number } | null = null
-
-  const summary = (): void => {
-    const b = prefs.binds
-    const rows: [string, string][] = [
-      [(['forward', 'left', 'back', 'right'] as const).map((a) => firstKey(b, a)).join(' '), 'Move'],
-      [firstKey(b, 'fire'), 'Fire'],
-      [keysFor(b, 'aim'), 'Aim'],
-      [firstKey(b, 'slow'), 'Stop time'],
-      [firstKey(b, 'sprint'), 'Sprint / hold breath'],
-      [(['slot1', 'slot2', 'slot3', 'slot4', 'slot5'] as const).map((a) => firstKey(b, a)).join(' '), 'Switch weapon'],
-      [firstKey(b, 'reload'), 'Reload'],
-      [firstKey(b, 'crouch'), 'Crouch'],
-      [firstKey(b, 'jump'), 'Jump / skip'],
-      [firstKey(b, 'board'), 'Scoreboard'],
-    ]
-    list.replaceChildren(
-      ...rows.map(([k, v]) => {
-        const d = el('div')
-        d.append(el('dt', '', k), el('dd', '', v))
-        return d
-      }),
-    )
-  }
+  let waiting: Slot | null = null
 
   const draw = (): void => {
-    grid.replaceChildren(
-      ...ACTIONS.map(([a, label]) => {
-        const row = el('div', 'bind')
-        row.append(el('span', '', label))
-        prefs.binds[a].forEach((code, slot) => {
-          const on = waiting?.a === a && waiting.slot === slot
-          const btn = el('button', on ? 'slot wait' : 'slot', on ? 'Press…' : keyName(code))
-          btn.dataset.bind = `${a}${slot}`
-          btn.setAttribute('aria-label', `${label}, slot ${slot + 1}: ${code ? keyName(code) : 'empty'}`)
-          btn.onclick = () => {
-            waiting = { a, slot }
-            btn.blur()
-            draw()
-          }
-          row.append(btn)
-        })
-        return row
-      }),
-    )
-    mode.value = prefs.aim
-    wheel.checked = prefs.wheel
-    summary()
+    for (const s of slots) {
+      const code = prefs.binds[s.a][s.slot] ?? ''
+      const on = s === waiting
+      s.write(on ? 'Press…' : keyName(code))
+      s.button.classList.toggle('wait', on)
+      s.button.classList.toggle('empty', !on && !code)
+      s.button.setAttribute('aria-label', `${s.label}, slot ${s.slot + 1}: ${code ? keyName(code) : 'empty'}`)
+    }
+  }
+  const wait = (s: Slot | null): void => {
+    waiting = s
+    draw()
   }
 
-  const commit = (): void => {
-    waiting = null
-    draw()
+  grid.replaceChildren(
+    ...ACTIONS.map(([a, label]) => {
+      const row = el('div', 'bind')
+      row.append(el('span', '', label))
+      prefs.binds[a].forEach((code, slot) => {
+        const button = el('button', 'slot')
+        button.type = 'button'
+        button.dataset.bind = `${a}${slot}`
+        const s: Slot = { a, slot, label, button, write: createLabel(button, keyName(code)) }
+        button.onclick = () => wait(s)
+        slots.push(s)
+        row.append(button)
+      })
+      return row
+    }),
+  )
+
+  const mode = createSegments(find('aimmode', HTMLElement), AIMING, prefs.aim, (v) => {
+    prefs.aim = aimMode(v)
+    commit()
+  })
+  const wheel = createSwitch(find('wheel', HTMLButtonElement), prefs.wheel, (on) => {
+    prefs.wheel = on
+    commit()
+  })
+
+  function commit(): void {
+    wait(null)
+    mode.value = prefs.aim
+    wheel.value = prefs.wheel
+    aimNote(says(prefs.aim))
+    keyTable(list, prefs.binds)
     changed()
+  }
+
+  const cancel = (): void => {
+    note(HINT)
+    wait(null)
   }
 
   const assign = (code: string): void => {
     if (!waiting) return
     if (code && !bindable(code)) {
-      note.textContent = `${keyName(code)} is reserved. Esc and P pause, M mutes. Pick another key.`
+      note(`${keyName(code)} is taken. Esc and P pause, M mutes. Pick another key.`)
       return
     }
-    note.textContent = HINT
+    note(HINT)
     prefs.binds = rebind(prefs.binds, waiting.a, waiting.slot, code)
     commit()
   }
 
-  const show = (on: boolean): void => {
+  const turn = (on: boolean): void => {
     open = on
-    waiting = null
-    note.textContent = HINT
-    sheet.hidden = !on
-    document.body.classList.toggle('binding', on)
-    if (on) draw()
+    cancel()
+    show(on)
   }
 
   addEventListener(
@@ -117,15 +120,20 @@ export function createKeyMenu(prefs: Prefs, changed: () => void): KeyMenu {
         e.preventDefault()
         e.stopImmediatePropagation()
         if (e.repeat) return
-        if (e.code === 'Escape') {
-          waiting = null
-          note.textContent = HINT
-          draw()
-        } else assign(e.code === 'Backspace' || e.code === 'Delete' ? '' : e.code)
+        if (e.code === 'Escape') cancel()
+        else assign(e.code === 'Backspace' || e.code === 'Delete' ? '' : e.code)
       } else if (e.code === 'Escape') {
         e.preventDefault()
-        show(false)
+        turn(false)
       }
+    },
+    true,
+  )
+  addEventListener(
+    'keyup',
+    (e) => {
+      if (open && e.code === 'Space' && e.target instanceof HTMLButtonElement && e.target.matches('.slot'))
+        e.preventDefault()
     },
     true,
   )
@@ -134,9 +142,7 @@ export function createKeyMenu(prefs: Prefs, changed: () => void): KeyMenu {
     (e) => {
       if (!open || !waiting) return
       if (e.button === 0 && !(e.target instanceof Node && grid.contains(e.target))) {
-        waiting = null
-        note.textContent = HINT
-        draw()
+        cancel()
         return
       }
       e.preventDefault()
@@ -155,27 +161,17 @@ export function createKeyMenu(prefs: Prefs, changed: () => void): KeyMenu {
     true,
   )
 
-  mode.onchange = () => {
-    prefs.aim = aimMode(mode.value)
-    commit()
-  }
-  wheel.onchange = () => {
-    prefs.wheel = wheel.checked
-    commit()
-  }
   find('bindreset', HTMLButtonElement).onclick = () => {
     prefs.binds = defaultBinds()
     prefs.aim = 'keys'
     prefs.wheel = true
+    note(HINT)
     commit()
   }
-  find('binddone', HTMLButtonElement).onclick = () => show(false)
-  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-controls]'))
-    b.onclick = () => {
-      b.blur()
-      show(true)
-    }
-  summary()
+  find('binddone', HTMLButtonElement).onclick = () => turn(false)
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-controls]')) b.onclick = () => turn(true)
+  draw()
+  keyTable(list, prefs.binds)
   return {
     get open() {
       return open

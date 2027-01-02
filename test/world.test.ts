@@ -10,7 +10,7 @@ import { createPilot, pilot } from '../src/sim/pilot.ts'
 import { AFTERMATH, idle, LINGER } from '../src/sim/player.ts'
 import type { Actor, Controls, SimEvent, World } from '../src/sim/types.ts'
 import { dist, norm, pitchOf, sub, yawOf } from '../src/sim/vec.ts'
-import { callBoss, createWorld, deploy, prepare, RULES, step, STEP, warm } from '../src/sim/world.ts'
+import { callBoss, createWorld, deploy, lastMinute, prepare, RULES, step, STEP, warm } from '../src/sim/world.ts'
 import { yard } from '../src/sim/yard.ts'
 
 const ground = prepare(yard())
@@ -185,4 +185,16 @@ test('a hit shoves the player along the shot', () => {
   w.player.vel = [0, 0, 0]
   hurt(w, w.player, foe, 9, 'chest', w.player.pos, [0, 0, 1], 'carbine')
   assert.ok(w.player.vel[2] > 1.5)
+})
+
+test('the last minute is announced in a match, but not in a short round or after the end', () => {
+  const w = createWorld(ground, 1)
+  w.clock = RULES.length - 61
+  assert.equal(lastMinute(w), false)
+  w.clock = RULES.length - 59
+  assert.equal(lastMinute(w), true)
+  w.over = true
+  assert.equal(lastMinute(w), false)
+  const brief = createWorld(ground, 1, { length: 45 })
+  assert.equal(lastMinute(brief), false)
 })

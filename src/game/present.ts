@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import type { Cue, Ear, Sound } from '../audio/contract.ts'
 import { eyeOf, gunOf, partAt } from '../sim/body.ts'
+import { awardsFor } from '../sim/awards.ts'
 import { crossing } from '../sim/collateral.ts'
 import { cast } from '../sim/collide.ts'
 import { nextTool } from '../sim/gadgets.ts'
@@ -10,6 +11,8 @@ import type { Vec3 } from '../sim/level.ts'
 import { LINGER, lingerOf, SLOW_SELF } from '../sim/player.ts'
 import type { Actor, SimEvent, World } from '../sim/types.ts'
 import { add, clamp, damp, dist, heading, lerp3, mix, norm, rightOf, sub, wrap, yawOf } from '../sim/vec.ts'
+import { lastMinute } from '../sim/world.ts'
+import { createBadge } from '../view/badge/index.ts'
 import { createRig } from '../view/camera.ts'
 import type { Rig } from '../view/camera.ts'
 import type {
@@ -27,6 +30,7 @@ import type {
 } from '../view/contract.ts'
 import type { Hud } from '../view/hud/hud.ts'
 import { callouts, gunFor } from './carry.ts'
+import { createSwap } from './swap.ts'
 
 export interface Parts {
   stage: Stage
@@ -100,10 +104,13 @@ const poseOf = (a: Actor, alpha: number): SoldierPose => ({
 
 export function createPresenter(parts: Parts): Presenter {
   const { stage, world, soldiers, arms, gadgets, fx, hud } = parts
-  let carrying = false
+  const badge = createBadge(stage.renderer)
+  badge.warm()
+  const swap = createSwap()
   let lastHeld: HeldId = 'carbine'
   const rig = createRig()
   const bone = new Vector3()
+  const facing = new Vector3()
   rig.joint = (id: number, part: Part): Vec3 | null => (soldiers.joint(id, part, bone) ? arr(bone) : null)
   const aim = new Vector3()
   rig.bore = (id) => (soldiers.bored?.(id, bone, aim) ? { at: arr(bone), dir: arr(aim) } : null)
@@ -125,6 +132,7 @@ export function createPresenter(parts: Parts): Presenter {
   let cine = 0
   let slowLook = 0
   let time = 0
+  let warned = false
   const cue = (c: Cue): void => parts.sound.play(c)
 
   function casing(w: World, id: WeaponId): void {
@@ -203,8 +211,13 @@ export function createPresenter(parts: Parts): Presenter {
           type: 'kill',
           chain: e.count,
           streak: e.streak,
-          calls: callouts(e.kill, e.boss, e.first, e.bank),
+          calls: callouts(e),
         })
+        badge.award(awardsFor(e)[0], e.count, e.kill.slowed)
+        if (soldiers.regulator?.(e.kill.victim, bone, facing)) {
+          const way = w.actors.find((a) => a.id === e.kill.by)
+          fx.regulator?.(arr(bone), arr(facing), way ? norm(sub(arr(bone), eyeOf(way))) : [0, 0, 0], e.boss)
+        }
         break
       case 'impact': {
         const at = struck && (e.surface === 'flesh' || e.surface === 'armor') ? struck : e.at
@@ -374,8 +387,9 @@ export function createPresenter(parts: Parts): Presenter {
       pierced = false
       fx.clear()
       gadgets?.clear()
-      carrying = false
+      swap.reset()
       hud.reset()
+      badge.reset()
       offsets.clear()
       later = []
       w.panes.forEach((s, i) => world.setPane(i, s === 0))
@@ -383,10 +397,16 @@ export function createPresenter(parts: Parts): Presenter {
       rig.snap()
       hurt = flash = cine = slowLook = 0
       fade = 1
+      warned = lastMinute(w)
     },
     draw(w, alpha, dt, view, render = true) {
       const p = w.player
       const cam = stage.camera
+      if (!warned && lastMinute(w)) {
+        warned = true
+        cue({ type: 'ui', name: 'minute' })
+        hud.minute(w)
+      }
       const wdt = dt * w.scale
       time += wdt
       frame.dt = wdt
@@ -427,8 +447,8 @@ export function createPresenter(parts: Parts): Presenter {
       }
       soldiers.update(poses, frame)
 
-      if (carrying && gadgets) gadgets.kick(kick)
-      else arms.kick(kick)
+      arms.kick(kick)
+      if (gadgets) kick.add(gadgets.kick(v))
       rig.update(w, cam, alpha, dt, view.yaw, view.pitch, kick, view.steady)
       if (view.free) {
         cam.position.set(...view.free.pos)
@@ -441,7 +461,7 @@ export function createPresenter(parts: Parts): Presenter {
       const g = p.guns.length ? gunOf(p) : null
       const hidden = !g || !p.alive || !!w.cinema || !!view.free
       const gadget = g && isGadget(g.id) ? g.id : null
-      carrying = gadget !== null
+      const hands = swap.step(gadget, p.draw, hidden)
       if (g && !isGadget(g.id)) lastHeld = held(g.id)
       const state: ArmsState = {
         weapon: lastHeld,
@@ -454,15 +474,15 @@ export function createPresenter(parts: Parts): Presenter {
         turnY: view.turnY + rig.jolt.pitch * 0.6,
         reload: p.reload,
         cycle: p.cycle,
-        draw: p.draw,
         ammo: g?.ammo ?? 0,
-        hidden: hidden || carrying,
+        charge: w.charge,
+        ...hands.gun,
       }
       arms.root.visible = !state.hidden
       arms.update(state, self)
       if (gadgets) {
-        gadgets.hold({ ...state, weapon: gadget, variant: nextTool(w), hidden: hidden || !carrying }, self)
-        gadgets.root.visible = !hidden && carrying
+        gadgets.hold({ ...state, ...hands.gadget, variant: nextTool(w) }, self)
+        gadgets.root.visible = !hands.gadget.hidden
       }
 
       const rounds: Round[] = w.bullets.map((b) => {
@@ -551,7 +571,10 @@ export function createPresenter(parts: Parts): Presenter {
       }
       parts.sound.listen(ear, dt)
       hud.draw(w, cam, dt, view.board)
-      if (render) stage.draw(frame)
+      badge.step(dt, frame.slow)
+      if (!render) return
+      stage.draw(frame)
+      if (hud.visible && !view.free) badge.draw(hud.spot(), hud.canvas.width, hud.canvas.height)
     },
   }
 }

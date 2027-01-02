@@ -21,3 +21,11 @@
 - To give the hood a believable length, the windshield stands about 0.4 m behind the front of the cab collider.
 - Across the whole town these changes raise probe-lit geometry from about 274,000 to 471,000 triangles and `scene.bin` from 5.5 to 8.3 MB.
 - Only the olive military crates carry the white stencil `B-04`. Plain wooden crates stay unmarked.
+
+## Changes at load time
+
+`scene.bin`, `props.bin` and the light bake stay as they are. These corrections happen when the level loads, so nothing has to be baked again.
+
+- `props.ts` skips the old wall clock prop, which showed ten past ten. The clocks of `clock-places.ts` hang there instead.
+- `MUTED` in `props.ts` takes colour out of single props: the table legs and boards of the canteen glowed orange red, and the pots showed red spots.
+- `liftPlates` in `dress.ts` raises the canteen's plates by 14 mm. The tablecloth rose through them and left only white rings.

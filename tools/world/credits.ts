@@ -6,11 +6,14 @@ const surfaces = readJson<Record<string, SurfaceInfo>>(`${OUT}/surfaces.json`)
 const lib = readJson<PropLibrary>(`${OUT}/props.json`)
 const sky = readJson<SkyInfo>(`${OUT}/sky.json`)
 const link = (a: string): string => `[${a}](https://polyhaven.com/a/${a})`
+const source = ({ asset, authors }: SurfaceInfo): string =>
+  authors[0] === 'ambientCG' ? `[${asset}](https://ambientcg.com/view?id=${asset})` : link(asset)
+const own = Object.keys(surfaces).filter((k) => surfaces[k].authors[0] === 'Stillfall')
 
 const lines = [
   '# World credits',
   '',
-  'Every third-party asset in `public/world` comes from [Poly Haven](https://polyhaven.com) and is released under [CC0 1.0](https://polyhaven.com/license).',
+  'Every third-party asset in `public/world` comes from [Poly Haven](https://polyhaven.com/license) or [ambientCG](https://docs.ambientcg.com/license/) and is released under CC0 1.0.',
   'All other content in `public/world` (architecture, terrain, the breached core, signs, posters, decals, foliage cards, facade details, baked light and light probes) was generated for this project by the scripts in `tools/world`.',
   'Lettering in `decals.webp` was rasterised with the DejaVu Sans Bold font (Bitstream Vera licence, which permits use in images). No font file is shipped.',
   '',
@@ -18,7 +21,7 @@ const lines = [
   '',
   '| File | Source | Author | Licence | Changes |',
   '| --- | --- | --- | --- | --- |',
-  `| \`sky.jpg\`, \`sky.hdr\` | ${link(sky.asset)} | Greg Zaal, Jarod Guest | CC0 | Sun disc replaced, panorama mirrored and rotated, sun lifted from 12.9 to 18 degrees, colour graded, lower half replaced, re-encoded |`,
+  `| \`sky.webp\`, \`sky.hdr\` | ${link(sky.asset)} | Dario Barresi | CC0 | Mirrored and turned, sun lifted to 18 degrees, sun disc and skyline removed, cloud relief strengthened, violet cast taken out, re-encoded |`,
   '',
   '## Surfaces',
   '',
@@ -26,10 +29,18 @@ const lines = [
   '',
   '| File | Source | Author | Licence |',
   '| --- | --- | --- | --- |',
-  ...Object.entries(surfaces).map(
-    ([k, s]) =>
-      `| \`surfaces/${k}_c.webp\`, \`surfaces/${k}_d.jpg\` (${s.size} px) | ${link(s.asset)} | ${s.authors.join(', ')} | CC0 |`,
-  ),
+  ...Object.entries(surfaces)
+    .filter(([k]) => !own.includes(k))
+    .map(
+      ([k, s]) =>
+        `| \`surfaces/${k}_c.webp\`, \`surfaces/${k}_d.jpg\` (${s.size} px) | ${source(s)} | ${s.authors.join(', ')} | CC0 |`,
+    ),
+  '',
+  '## Clocks, leaves and papers',
+  '',
+  `\`dial_c.webp\`, \`dial_d.jpg\` and the surfaces ${own.map((k) => `\`${k}\``).join(' and ')} are painted by \`tools/world/dial.py\`, \`litter.webp\` by \`tools/world/litter.py\`. Nothing in them comes from a photo or from another work.`,
+  'Lettering was rasterised with the STIX fonts (SIL Open Font License 1.1) and DejaVu Sans Bold (Bitstream Vera licence), which ship with matplotlib. No font file is shipped.',
+  'Clock cases, hands, brackets, kerb stones, rubble and loose roof sheets are built in code by `src/view/world/clock*.ts` and `dress*.ts`.',
   '',
   '## Props',
   '',

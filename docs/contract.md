@@ -46,13 +46,13 @@ Metres, y up. The outdoor ground of the playable area is flat at y = 0. `level.h
 
 ## Soldiers
 
-`update` gets every soldier that should be visible. Unknown ids appear, missing ids disappear. `pos` is at the feet. `vel` is in world m/s. `crouch` and `aim` run 0..1. `reload` is -1 when not reloading, else 0..1. `die` is called once before the pose reports `alive: false`. `force` is about 1 for a carbine round, 2.5 for a sniper round, 5 for a blast. `dir` is the travel direction of the round. `brisk` asks for a fall that reads within about a second, for the bullet camera. `joint` gives a world position for effects and the bullet camera. `bore`, called before `die`, opens a hole through that body part and returns where it enters and leaves, aimed at `toward` when given; `bored` then gives its centre and direction as the body moves. A pose marked `ghost` is the player's own body, seen only in shadows and reflections. `pace` scales the speed of one body's animation.
+`update` gets every soldier that should be visible. Unknown ids appear, missing ids disappear. `pos` is at the feet. `vel` is in world m/s. `crouch` and `aim` run 0..1. `reload` is -1 when not reloading, else 0..1. `die` is called once before the pose reports `alive: false`. `force` is about 1 for a carbine round, 2.5 for a sniper round, 5 for a blast. `dir` is the travel direction of the round. `brisk` asks for a fall that reads within about a second, for the bullet camera. `joint` gives a world position for effects and the bullet camera. `bore`, called before `die`, opens a hole through that body part and returns where it enters and leaves, aimed at `toward` when given; `bored` then gives its centre and direction as the body moves. `regulator` gives the place and the outward direction of the brass clock on a custodian's chest, also just after his death, and false for anyone without one. A pose marked `ghost` is the player's own body, seen only in shadows and reflections. `pace` scales the speed of one body's animation.
 
 ## Arms
 
 `root` is in the main scene with every mesh on `ARMS_LAYER`. `camera` is the camera the arms are drawn with; the stage clears depth and draws `ARMS_LAYER` with it after the world. `Arms.update` places `root` and `camera` from `frame.camera`.
 
-`aim`, `sprint`, `crouch` run 0..1. `speed` is m/s. `turnX`, `turnY` are look deltas in radians this frame. `reload` and `cycle` (working the bolt) are -1 when idle, else 0..1. `draw` runs 0..1 while raising a weapon and is 1 when ready. `kick` returns the view kick in radians (x pitch up, y yaw, z roll) for the game to add to the camera. `muzzle` and `eject` return world positions that line up on screen with the drawn weapon as seen by `frame.camera`.
+`aim`, `sprint`, `crouch` run 0..1. `speed` is m/s. `turnX`, `turnY` are look deltas in radians this frame. `reload` and `cycle` (working the bolt) are -1 when idle, else 0..1. `draw` runs 0..1 while raising a weapon and is 1 when ready. `charge` is how much stopped time is left, 0..1, for the clock on the player's wrist. `kick` returns the view kick in radians (x pitch up, y yaw, z roll) for the game to add to the camera. `muzzle` and `eject` return world positions that line up on screen with the drawn weapon as seen by `frame.camera`.
 
 ## Gadgets
 
@@ -60,7 +60,7 @@ Metres, y up. The outdoor ground of the playable area is flat at y = 0. `level.h
 
 ## Effects
 
-`rounds` is called every frame with all live rounds. `hero` marks the round the bullet camera follows. `own` marks the player's shot. `pierce` plays where a round passes through a body; `held` says the bullet camera is watching up close.
+`rounds` is called every frame with all live rounds. `hero` marks the round the bullet camera follows. `own` marks the player's shot. `pierce` plays where a round passes through a body; `held` says the bullet camera is watching up close. `regulator` plays the clock on a custodian's chest bursting when the player kills him; `facing` points out of the chest, `dir` is the way the shot travelled.
 
 ## Stage
 

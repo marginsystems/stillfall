@@ -92,6 +92,13 @@ def one(prefix, i):
     return p[i % len(p)] if p else None
 
 
+def must(prefix, i):
+    name = one(prefix, i)
+    if name is None:
+        raise FileNotFoundError(f'no usable take of {prefix} in {screen.GEN}, set GEN_DIR to the folder with the generated takes')
+    return name
+
+
 def or_else(prefixes, make, fallback):
     prefixes = (prefixes,) if isinstance(prefixes, str) else prefixes
     return (lambda r, i: make(r, i)) if pool(*prefixes) else fallback
@@ -380,3 +387,19 @@ def hum(r, i):
     if h:
         low = low + level(loop(hp(take(h, 2), 40)[:m + n(2)], 2.0), 0.04)
     return level(x) + low
+
+
+def layer(parts, names, i, g, dur, bal=(-4, 0, -1, -8), lead=0.006, at=0.0, k=1.0, ch=1, thresh=0.5, shape=None, dense=0.0):
+    t = one(names, i)
+    if not t:
+        return False
+    x = cutl(before_peak(pitch(take(t, ch), k), lead, thresh), dur, dur * 0.35)
+    if x.ndim == 2 and np.corrcoef(x[:, 0], x[:, 1])[0, 1] < 0.2:
+        x = st(mono(x))
+    x = balance(x, *bal)
+    if dense:
+        x = lift(x, dense, 0.01, 0.01)
+    if shape:
+        x = env(x, *shape)
+    parts.append((L(x, g), 1, at))
+    return True

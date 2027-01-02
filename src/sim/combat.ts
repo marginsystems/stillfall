@@ -1,3 +1,4 @@
+import { AWARDS, chainAward, FAR } from './awards.ts'
 import { eyeOf, GRAVITY, gunOf, muzzleOf, partAt, rayBody } from './body.ts'
 import { behind, CARRY, crossing, legShare, legTime, lineUp, screened } from './collateral.ts'
 import { cast, clear, rayCylinder, rayPane } from './collide.ts'
@@ -271,16 +272,23 @@ export function hurt(
   w.events.push({ type: 'kill', kill })
   if (v.kind === 'warden') {
     w.boss = 'down'
-    award(w, 1500, 'Warden down')
+    award(w, 1500, AWARDS.boss.title)
   }
-  if (killer.human && v !== killer) reward(w, kill, v, !!b && 'bounces' in b && b.bounces > 0)
+  if (killer.human && v !== killer)
+    reward(w, kill, v, {
+      bank: !!b && 'bounces' in b && b.bounces > 0,
+      felled: 1 + (b && 'felled' in b ? (b.felled?.length ?? 0) : 0),
+    })
 }
 
 export const CHAIN = 12
-export const CHAINS = ['Double kill', 'Triple kill', 'Quad kill', 'Rampage', 'Unstoppable']
-export const chainName = (n: number): string => CHAINS[Math.min(n, CHAINS.length + 1) - 2] ?? 'Kill'
 
-function reward(w: World, k: Kill, v: Actor, bank: boolean): void {
+interface Manner {
+  bank: boolean
+  felled: number
+}
+
+function reward(w: World, k: Kill, v: Actor, how: Manner): void {
   const p = w.player
   w.charge = Math.min(1, w.charge + (k.head ? 0.4 : 0.28))
   for (const g of p.guns) g.reserve = Math.min(WEAPONS[g.id].reserve, g.reserve + Math.ceil(WEAPONS[g.id].mag * 0.4))
@@ -288,22 +296,22 @@ function reward(w: World, k: Kill, v: Actor, bank: boolean): void {
   w.stats.best = Math.max(w.stats.best, p.streak)
   w.multi = w.real - w.multiAt < 5 ? w.multi + 1 : 1
   w.multiAt = w.real
-  if (v.kind !== 'warden') award(w, 100, 'Kill')
-  if (k.head) award(w, 50, 'Headshot')
-  if (k.distance >= 50) award(w, 25 + Math.round(k.distance / 2), `Long shot ${k.distance} m`)
-  if (k.glass) award(w, 50, 'Through glass')
-  if (k.slowed) award(w, 50, 'In stopped time')
-  if (k.cause === 'blast') award(w, 75, 'Blown away')
+  if (v.kind !== 'warden') award(w, 100, AWARDS.kill.title)
+  if (k.head) award(w, 50, AWARDS.head.title)
+  if (k.distance >= FAR) award(w, 25 + Math.round(k.distance / 2), `${AWARDS.long.title} ${k.distance} m`)
+  if (k.glass) award(w, 50, AWARDS.glass.title)
+  if (k.slowed) award(w, 50, AWARDS.slowed.title)
+  if (k.cause === 'blast') award(w, 75, AWARDS.blast.title)
   w.chain = w.real - w.chainAt < CHAIN ? w.chain + 1 : 1
   w.chainAt = w.real
-  if (w.chain >= 2) award(w, Math.min(300, 50 * w.chain), chainName(w.chain))
+  if (w.chain >= 2) award(w, Math.min(300, 50 * w.chain), AWARDS[chainAward(w.chain)].title)
   w.events.push({
     type: 'chain',
     count: w.chain,
     streak: p.streak,
     kill: k,
     boss: v.kind === 'warden',
-    bank,
+    ...how,
     first: w.feed.length === 1 && w.score[0] + w.score[1] <= (v.kind === 'warden' ? 5 : 1),
   })
 }
@@ -398,7 +406,7 @@ function clash(w: World, b: Bullet, d: Vec3, l: number): boolean {
       o.dead = b.dead = true
       w.stats.clashes++
       w.events.push({ type: 'clash', at: copy(o.pos) })
-      award(w, 250, 'Round intercepted')
+      award(w, 250, AWARDS.clash.title)
       w.charge = Math.min(1, w.charge + 0.3)
       return true
     }
@@ -441,8 +449,8 @@ function strike(w: World, b: Bullet, v: Actor, part: Part, d: Vec3): void {
 function fell(w: World, b: Bullet, v: Actor): void {
   b.felled = [...(b.felled ?? []), v.id]
   const n = b.felled.length
-  if (n === 2) award(w, 150, 'One shot, two down')
-  if (n === 3) award(w, 250, 'One shot, three down')
+  if (n === 2) award(w, 150, AWARDS.split.title)
+  if (n === 3) award(w, 250, AWARDS.hands.title)
 }
 
 function cross(w: World, b: Bullet, c: Cinema): void {

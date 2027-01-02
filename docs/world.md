@@ -51,13 +51,15 @@ The canteen's main sign hangs on the tall wall under the high side of its shed r
 - `surfaces.json`, `surfaces/`: `_c.webp` colour and `_d.jpg` (normal x, normal y, roughness). 2048 px for hero surfaces, 1024 px otherwise.
 - `ground.bin`: 1024 x 1024 mask over 160 m (road, paving, puddle, track).
 - `light.webp`, `groundlight.webp`, `probes.bin`, `light.json`: baked light.
-- `sky.jpg` (4096 x 2048), `sky.hdr` (1024 x 512), `sky.json`, `decals.webp`, `leaves.webp`.
+- `sky.webp` (8192 x 2048), `sky.hdr`, `sky.json`, `decals.webp`, `leaves.webp`.
+- `dial_c.webp`, `dial_d.jpg`: the one clock dial, 1024 px (colour and lamp glow, normal and roughness).
+- `litter.webp`: eight leaves, four sheets of paper, the letters of the split flap board and its header, 1024 px.
 
 ## Sky and sun
 
-`table_mountain_1_puresky` was chosen over `table_mountain_2_puresky` (7.2 degrees), `wasteland_clouds_puresky` (7.6), `qwantani_sunset_puresky` (6.2) and `kloofendal_28d_misty_puresky` (28.7, no cloud structure). Its sun is at 12.9 degrees. The panorama is mirrored, turned and stretched so the sun stands 18 degrees up and 38 degrees west of -z. The rotation is baked into the pixels, so `backgroundRotation` stays 0.
+The sky is `cedar_bridge_sunset_1`, prepared by `tools/world/sky.py`: mirrored and turned so that the sun stands 18 degrees up and 38 degrees west of -z, with the skyline, the sun disc and the violet cast taken out. The light was baked with the sun and the sky of an earlier panorama, and `sky.json` still holds those values. Changing the direction, colour or strength of the sun means a new bake.
 
-`sky.jpg` stores sRGB(light / range) and `scene.backgroundIntensity` restores the range. `sky.hdr` has no sun disc and feeds both `scene.environment` and the Cycles world.
+`sky.webp` covers -3 to 90 degrees of elevation in a logarithmic code (`light = 0.01 * 2 ^ (9 * code)`), because sRGB steps showed as patches in the dark cloud. `sky.hdr` has no sun disc and feeds `scene.environment`.
 
 The sun is a `DirectionalLight` with a 4096 shadow map over 80 x 80 m, centred 24 m ahead of the camera and snapped to texels. It reaches about 64 m ahead across the sun and much further along it. `sun.shadow.bias` is -0.00012, a depth-only offset in the shadow map's depth units. `sun.shadow.normalBias` is 0.025 m (2.5 cm), pushing the lookup along the surface normal. The normal bias sets the shadow offset; an earlier 12.8 cm value detached the shadows of small overhangs. `sun.shadow.map` and `sun.shadow.matrix` are the standard three.js ones. `toggle('shadows')` changes `shadow.intensity` so the map stays allocated.
 
@@ -114,7 +116,7 @@ Puddles share one planar reflection at y = 0, full resolution, half float, 4x MS
 
 The puddle channel of the ground mask is blurred at load. Shores follow that field plus one slow wave and are antialiased with `fwidth`. Surface blends use a blurred mip of the albedo, never single texels. Asphalt has reduced relief and albedo contrast, a roughness floor that rises with distance and compressed direct specular, which removes sparkle.
 
-The broken rings above the core are cut from the `far` and `glow` index buffers at load (`core.ts`) and replaced by two gently tilted rings and 28 slabs in small clusters (`horizon.ts`). Nothing in `public/world` changed.
+The broken rings above the core are cut from the `far` and `glow` index buffers at load (`core.ts`). The broken reference clock stands there instead (`regulator-core.ts`).
 
 `prepare` must run before the main pass. If a render target is bound, the reflection takes its size.
 
@@ -131,6 +133,70 @@ Measured in the lab at 1280 x 720. "View" is the main pass alone; "frame" adds t
 The facade pass adds about 11,000 triangles and no draw calls. In the game at 960 x 540, `inside` went from 145 to 146 calls and `open` from 225 to 226.
 
 Before the culling was tightened, the worst of all 18 shots was 69 calls and 1.71M triangles in view, and 120 calls and 3.39M triangles per frame. Loading took 7 to 10 s on the capture machine. Frame times on a GPU were not measured.
+
+## Stopped clocks
+
+Meridian kept the time for a whole country, and at 7:42 the reference clock broke. Every clock in town stands at 7:42. `clock-places.ts` is the only list of them: kind, position, direction and radius. Yaw 0 faces +z, which is what a camera looking up the street sees.
+
+| File | Role |
+| --- | --- |
+| `clock-places.ts` | Where the 21 places with 38 dials are |
+| `clock-drive.ts` | The movement of the second hands, no Three.js in it, tested in `test/clocks.test.ts` |
+| `clock-forge.ts` | Mesh builder for lathes, tubes, boxes and grids with real bevels |
+| `clock-cases.ts`, `clock-hands.ts` | Cases, column, brackets, rails, panels; dial, hands and glass |
+| `clock-skin.ts` | Materials of dial, hands and glass |
+| `clock.ts` | Puts it together: one merged mesh outdoors, one per room, three instanced meshes for all dials, hands and glasses |
+
+- Normal time: a second hand is pulled toward the next mark by a spring with little damping, shivers there for 0.16 to 0.28 s, falls back and bounces once. Every clock draws its own waits and its own weak tries, so no two move together for long. It never passes the next mark.
+- Stopped time: all second hands sweep together at 75 degrees per second, the minute and hour hands turn with them in the right ratio, and the lamp behind the enamel goes up by 55 percent. Both ease in over about half a second. When time returns, a damped spring takes the hands back to 7:42 in about 1.5 s.
+- The drive runs in steps of at most 1/240 s that add up to the frame time, up to `LONGEST` (0.2 s). A longer frame counts as 0.2 s, and the game loop already cuts it at 0.1 s, so after a hitch or a tab in the background the hands go on from where they were and do not catch up. No clock falls out of step with another, because all of them share one turn. Rounding to whole steps made the clocks run a third too slow at 165 Hz and stand still above 480 Hz.
+- The hands are real geometry 8 to 15 mm in front of the dial. Their shadow on the dial is computed from the sun's direction in the dial's own space, because the shadow map has 2 cm texels and would lose a 9 mm hand.
+- Dials of rooms that are not drawn hide with their case (`show`), and indoor dials never appear in the puddle mirror. Without that, dials floated in front of closed walls.
+- The old wall clock prop is skipped in `props.ts`. It showed ten past ten.
+
+## Ground near the player
+
+The street used one 2048 px asphalt scan and one soil scan, 3 m per tile. At eye height that is a soft noise. Within 17 m three more scans join in, read from two texture arrays (`gNearC`, `gNearD`): `trail` (stony soil), `grit` (loose gravel) and `broken` (cracked asphalt). The fourth channel of the colour is the height.
+
+- Soil turns into `trail` between 17 and 9 m, with two parallax steps below 9 m. The steps read one mip by `textureLod`, which is much cheaper than a full anisotropic read and looks the same.
+- Each scan is read only where its weight can be above zero. Reading all of them everywhere cost about 0.8 ms at 1080p on an M4 Max.
+- Gravel gathers where wind and rain leave it: along the kerbs, at the foot of walls (`gFoot`, distance to the building boxes), around the heaps and in the worst cracks.
+- The road edge and a few patches are `broken`. Its cracks are darker and lower than the slabs, so water and gravel stay in them.
+- Puddles: the level of the mask is moved by three octaves of warped noise and by the height of the stones, the shore is a wide damp zone instead of a pale line, and the asphalt around it is darker and smoother. Where the ground is wet but not flooded it shows a blurred copy of the mirror picture (mip 3 to 4.6).
+- The relief of the asphalt is read 1.1 mips softer than its colour (last argument of `gTap`), and the extra fine relief ends at 5 m. In the low sun, grain of one pixel crawled while the camera moved slowly: after lining up two frames, 14.7 grey levels were left in the sunlit asphalt at 3 m. Now it is 9.2, with the start version at 7.1 and two thirds of today's contrast.
+- The wet sheen needs the mirror even when no puddle is in view. `WET` in `mirror.ts` holds two boxes for the road and the plaza, so that the sheen does not switch off in one frame.
+
+## Kerbs, rubble and litter
+
+`scene.bin` still holds the old kerbs and heaps. `sweep` in `dress-stone.ts` takes their triangles out of the index while loading and notes where kerb stones stood. The collision boxes are unchanged.
+
+- Kerbs: metre long stones with a rounded front edge, two to six chips cut by spheres, broken ends cut by planes, and their own height, lean and shade.
+- Only the stones within 14 m of the camera are drawn with their chips (596 triangles each), the others as plain blocks (32). Pebbles and cartridge cases are drawn within 24 m. `dress-window.ts` sorts the pieces by z and moves a draw range over the index buffer, so nothing is rebuilt and no buffer is uploaded. Both distances grow by 2.5 behind a scope. At those distances a chip is about one pixel. Both kinds of a stone read the same piece of the texture (`seed`, `runs`): without that the plain stones were up to half brighter, and every stone changed its brightness in one frame at 14 m.
+- Heaps: a mound of gravel with broken slabs, bricks and bent bars on top.
+- 46 cartridge cases, leaves and papers lie along the kerbs and walls, weeds grow at wall feet and in kerb joints. Everything is one of eight merged meshes.
+
+## Shift board
+
+`dress-flaps.ts` hangs a split flap board above the serving hatch of the canteen: 2.2 x 0.88 m, its top centre at (19.5, 3.235, 28.45), just below the ceiling beam, facing -x. It lists the staff shifts of Meridian, all of them at 07:42.
+
+- Every letter is an upper and a lower half with a slit between them. Where the old and the new entry differ, a third half hangs on the hinge: its front carries the old letter, its back the new one.
+- The last digit of every row hangs between 2 and 3. The third row stopped while it changed from REPAIR to ARCHIVE, and the flaps are further round on the left than on the right.
+- The letters are 64 x 76 px cells of `litter.webp` in the order of `GLYPHS`. `GLYPHS` in `tools/world/litter.py` must stay the same string.
+- The frame uses the probe material and the flaps the decal material of the litter, so no new shader is compiled. Both belong to the canteen's interior and are hidden with it. They add two draw calls and about 1,000 triangles.
+- Three roof sheets of the dormitory have come loose at z 17.1, 22.9 and 28.3.
+
+## Worn surfaces
+
+- Roofs: sheets of 0.96 m with their own shade, rows of screws, missing screws with a rust run below, rust at the laps and along the eaves, and dents that bend the light.
+- Plaster: chips at the corners of buildings, along the foot and in patches (the noise offset 166 puts two of them beside the dormitory entrance), with the bricks of the `worn` scan inside and a shaded edge; rain streaks below sills and eaves.
+- Indoor wood: the warm grade of the rooms turns any warm brown into orange. Props in `MUTED` are pulled toward a neutral brown by the given share (20 is all of it).
+- Terrazzo is laid in two tones, 0.48 m tiles, with lighter wear in the middle of the room.
+
+## Cost of clocks, stones and near ground
+
+- Download: 4.67 MB (near ground scans 3.48, brass and enamel 0.52, dials 0.57, litter and letters 0.07, decals 0.03).
+- Stones, heaps, pebbles, weeds, papers, the board and all clocks together: about 480,000 triangles and 30 draw calls over all passes, and 0.5 to 0.7 ms of GPU time at 1920 x 1080 on an Apple M4 Max, found by hiding the two groups. Runs on that machine differ by about 0.5 ms. It was not measured on other hardware.
+- The cost of the ground and wall shaders cannot be found by hiding something. Compare two builds for that.
 
 ## Lab
 
@@ -153,4 +219,7 @@ Before the culling was tightened, the worst of all 18 shots was 69 calls and 1.7
 - `asset()` returns a relative path. The world loader resolves it against the site root when the page is under `lab/`.
 - `steel_frame_shelves_01` ships at ten times its size.
 - Fetch the outputs in the same run as the bake when building on a remote machine.
+- A surface made with `Forge.grid` faces along d/du x d/dv. Leaves and papers were invisible until their grid was turned around, because the materials cull back faces.
+- `Forge.quad` takes its winding from the first three corners. A ring whose first three points lie on a line turns black. Use `lid`.
+- Never read `dFdx` inside a branch that depends on the pixel. Scale the derivatives taken before the branch.
 - The lab adds its own fog and ACES curve. The world itself sets no fog and no tone mapping. The lab uses exposure 1.0 outdoors and 1.6 indoors.

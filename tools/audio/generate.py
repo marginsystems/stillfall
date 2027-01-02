@@ -58,7 +58,7 @@ def effect(p):
 
 
 def lines():
-    path = f'{HERE}/lines.json'
+    path = os.environ.get('VOICE_LINES', f'{HERE}/lines.json')
     return json.load(open(path)) if os.path.exists(path) else dict(lines={})
 
 
@@ -70,7 +70,7 @@ def speeches():
         for i, text in enumerate(line['takes'], 1):
             key = f'vo_{name}_{i}'
             style = book['styles'].get(line.get('style', {}).get(str(i)), styles[(i - 1) % 2])
-            body = dict(text=text, model_id=style['model'], voice_settings=style['settings'], seed=zlib.crc32(key.encode()))
+            body = dict(text=style.get('lead', '') + text, model_id=style['model'], voice_settings=style['settings'], seed=zlib.crc32(key.encode()))
             out[key] = (f'text-to-speech/{book["voice"]}', body)
     return out
 

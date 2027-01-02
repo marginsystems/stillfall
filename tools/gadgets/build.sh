@@ -14,6 +14,7 @@ for pid in "${pids[@]}"; do wait "$pid" || fail=1; done
 for p in $parts; do echo "== $p"; cat "work/gadgets-look/$p.log"; done
 grep -q FAILED work/gadgets-look/*.log && exit 1
 [ "$fail" -eq 0 ] || exit 1
+"$PY" -B tools/gadgets/repaint.py $parts || exit 1
 "$PY" -B tools/gadgets/ripper.py || exit 1
 node tools/gadgets/bake.ts || exit 1
 du -sh public/gadgets

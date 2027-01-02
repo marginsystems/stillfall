@@ -18,6 +18,8 @@ bodies() {
   get $OBJ/000-090/e92cf8059df143f4b41d90bc751b5605.glb "$CACHE/src/heavy.glb"
   get $OBJ/000-119/911961c499f04440a1ad9a953df282ff.glb "$CACHE/src/sniper.glb"
   $PY $T/bodies.py "$CACHE/src" $OUT
+  $PY $T/repaint.py $OUT $OUT
+  $PY $T/slim.py $OUT/warden.glb tanks coolant lens
 }
 
 guns() {

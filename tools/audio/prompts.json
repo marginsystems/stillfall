@@ -1,1241 +1,1962 @@
 {
- "slow_on_1": {
-  "text": "Cinematic slow motion activation: a sudden deep inhale of air sucked inward, then a massive sub bass drop and a descending whoosh as time slows down, dark and weighty, trailer sound design",
-  "seconds": 2.5,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "fx"
- },
- "slow_on_2": {
-  "text": "Cinematic slow motion activation: a sudden deep inhale of air sucked inward, then a massive sub bass drop and a descending whoosh as time slows down, dark and weighty, trailer sound design",
-  "seconds": 2.5,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "fx"
- },
- "slow_off_1": {
-  "text": "Cinematic exit from slow motion: a fast rising rush of air that snaps back to full speed with a sharp punchy impact and a short airy release, trailer sound design",
-  "seconds": 1.5,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "fx"
- },
- "slow_off_2": {
-  "text": "Cinematic exit from slow motion: a fast rising rush of air that snaps back to full speed with a sharp punchy impact and a short airy release, trailer sound design",
-  "seconds": 1.5,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "fx"
- },
- "slow_drone": {
-  "text": "Deep muffled underwater sub bass drone, suspended time, slow breathing pressure rumble, dark and smooth, constant, no melody",
-  "seconds": 8,
-  "influence": 0.5,
-  "loop": true,
-  "kind": "loop"
- },
- "cine_launch_1": {
-  "text": "Cinematic bullet camera launch: a huge slowed down rifle blast stretching into a deep booming pressure wave and a rushing whoosh as the camera follows the bullet",
-  "seconds": 2.0,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "fx"
- },
- "cine_launch_2": {
-  "text": "Cinematic bullet camera launch: a huge slowed down rifle blast stretching into a deep booming pressure wave and a rushing whoosh as the camera follows the bullet",
-  "seconds": 2.0,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "fx"
- },
- "cine_fly_1": {
-  "text": "Slow motion bullet flying through the air, rising swirling wind whoosh, building pressure and a tense high ringing shimmer, cinematic sound design",
-  "seconds": 3.0,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "fx"
- },
- "cine_fly_2": {
-  "text": "Slow motion bullet flying through the air, rising swirling wind whoosh, building pressure and a tense high ringing shimmer, cinematic sound design",
-  "seconds": 3.0,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "fx"
- },
- "cine_hold": {
-  "text": "Sustained slow motion air rush of a spinning bullet in flight, steady swirling wind with low pressure rumble and a faint tense ring, constant",
-  "seconds": 6,
-  "influence": 0.5,
-  "loop": true,
-  "kind": "loop"
- },
- "cine_off_1": {
-  "text": "Cinematic transition back to real time: a quick reverse whoosh into a deep soft boom that fades out, trailer sound design",
-  "seconds": 1.8,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "fx"
- },
- "cine_off_2": {
-  "text": "Cinematic transition back to real time: a quick reverse whoosh into a deep soft boom that fades out, trailer sound design",
-  "seconds": 1.8,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "fx"
- },
- "marker_1": {
-  "text": "One single crisp dry hitmarker tick for a modern military shooter game, short tight percussive tick, clean, no reverb",
-  "seconds": 0.5,
-  "influence": 0.7,
-  "loop": false,
-  "kind": "hit"
- },
- "marker_2": {
-  "text": "One single crisp dry hitmarker tick for a modern military shooter game, short tight percussive tick, clean, no reverb",
-  "seconds": 0.5,
-  "influence": 0.7,
-  "loop": false,
-  "kind": "hit"
- },
- "marker_3": {
-  "text": "One single crisp dry hitmarker tick for a modern military shooter game, short tight percussive tick, clean, no reverb",
-  "seconds": 0.5,
-  "influence": 0.7,
-  "loop": false,
-  "kind": "hit"
- },
- "head_1": {
-  "text": "One single headshot confirmation sound for a modern military shooter game: sharp crunchy crack on a helmet with a short bright metallic ping, punchy and clean",
-  "seconds": 0.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "head_2": {
-  "text": "One single headshot confirmation sound for a modern military shooter game: sharp crunchy crack on a helmet with a short bright metallic ping, punchy and clean",
-  "seconds": 0.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "head_3": {
-  "text": "One single headshot confirmation sound for a modern military shooter game: sharp crunchy crack on a helmet with a short bright metallic ping, punchy and clean",
-  "seconds": 0.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "kill_1": {
-  "text": "One single kill confirmation sound for a modern military shooter game: deep punchy thump with a tight crunchy snap and a short low impact tail, satisfying",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "kill_2": {
-  "text": "One single kill confirmation sound for a modern military shooter game: deep punchy thump with a tight crunchy snap and a short low impact tail, satisfying",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "kill_3": {
-  "text": "One single kill confirmation sound for a modern military shooter game: deep punchy thump with a tight crunchy snap and a short low impact tail, satisfying",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "clash_1": {
-  "text": "Two bullets collide in mid air in slow motion: one sharp bright metallic clang with sparks and a long ringing steel resonance, cinematic",
-  "seconds": 1.6,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "hit"
- },
- "clash_2": {
-  "text": "Two bullets collide in mid air in slow motion: one sharp bright metallic clang with sparks and a long ringing steel resonance, cinematic",
-  "seconds": 1.6,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "hit"
- },
- "clash_3": {
-  "text": "Two bullets collide in mid air in slow motion: one sharp bright metallic clang with sparks and a long ringing steel resonance, cinematic",
-  "seconds": 1.6,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "hit"
- },
- "boss_1": {
-  "text": "Ominous arrival of a huge armoured enemy: a deep distorted industrial horn blast and an old mechanical air raid siren rising, with a heavy cinematic boom, dark and menacing",
-  "seconds": 6.0,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "fx"
- },
- "boss_2": {
-  "text": "Ominous arrival of a huge armoured enemy: a deep distorted industrial horn blast and an old mechanical air raid siren rising, with a heavy cinematic boom, dark and menacing",
-  "seconds": 6.0,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "fx"
- },
- "ui_start": {
-  "text": "Restrained cinematic menu start stinger: a heavy analogue switch clunk, a deep soft boom and a short dark low synth swell that fades, military game",
-  "seconds": 2.5,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "ui"
- },
- "ui_win": {
-  "text": "Restrained cinematic victory stinger: warm low strings and soft brass resolving to a hopeful major chord over a deep drum hit, serious modern military score, instrumental",
-  "seconds": 4.0,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "ui"
- },
- "ui_lose": {
-  "text": "Restrained cinematic defeat stinger: a low somber string chord descending over a muffled deep drum hit, fading into darkness, serious modern score, instrumental",
-  "seconds": 4.0,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "ui"
- },
- "ui_streak": {
-  "text": "Short restrained reward stinger for a kill streak in a modern military game: two quick rising muted metallic tones with a soft low pulse, tasteful",
-  "seconds": 1.5,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "ui"
- },
- "ui_click": {
-  "text": "One single soft tactile click of a vintage analogue toggle switch, short and clean, user interface",
-  "seconds": 0.5,
-  "influence": 0.7,
-  "loop": false,
-  "kind": "ui"
- },
- "heart": {
-  "text": "Slow heavy human heartbeat heard from inside the chest, deep thumping lub dub beats, close and dry, no music",
-  "seconds": 3.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "multi"
- },
- "pierce_1": {
-  "text": "Cinematic slow motion sniper bullet punching through a helmet: one massive deep bass thump with a sharp hard crack, then a short airy whoosh flying away, clean and powerful, dry, no gore",
-  "seconds": 2.0,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "hit"
- },
- "pierce_2": {
-  "text": "Cinematic slow motion sniper bullet punching through a helmet: one massive deep bass thump with a sharp hard crack, then a short airy whoosh flying away, clean and powerful, dry, no gore",
-  "seconds": 2.0,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "hit"
- },
- "pierce_3": {
-  "text": "Cinematic slow motion sniper bullet punching through a helmet: one massive deep bass thump with a sharp hard crack, then a short airy whoosh flying away, clean and powerful, dry, no gore",
-  "seconds": 2.0,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "hit"
- },
- "visor_1": {
-  "text": "One single sharp crack of a thick glass visor and hard helmet shell being struck, crisp brittle snap with a few tiny fragments, close and dry",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "visor_2": {
-  "text": "One single sharp crack of a thick glass visor and hard helmet shell being struck, crisp brittle snap with a few tiny fragments, close and dry",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "boom": {
-  "text": "One single deep cinematic sub bass impact thump, heavy punchy trailer hit with a short rumbling decay",
-  "seconds": 1.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "exit": {
-  "text": "One short fast airy whoosh of a projectile flying away into the distance, clean air swish",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "fx"
- },
- "sniper_body_1": {
-  "text": "One single massive heavy caliber sniper rifle shot, extremely punchy deep low end body and chest thump, close, dry, modern military game sound design",
-  "seconds": 1.5,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "sniper_body_2": {
-  "text": "One single massive heavy caliber sniper rifle shot, extremely punchy deep low end body and chest thump, close, dry, modern military game sound design",
-  "seconds": 1.5,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "sniper_tail_1": {
-  "text": "The long rolling echo tail of one heavy sniper rifle shot across a wide canyon and a town, booming reflections rolling away into the distance",
-  "seconds": 5.0,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "tail"
- },
- "sniper_tail_2": {
-  "text": "The long rolling echo tail of one heavy sniper rifle shot across a wide canyon and a town, booming reflections rolling away into the distance",
-  "seconds": 5.0,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "tail"
- },
- "carbine_body_1": {
-  "text": "One single assault rifle shot, tight punchy low mid body with crisp mechanical bolt action clack, close and dry, modern military game sound design",
-  "seconds": 0.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "carbine_body_2": {
-  "text": "One single assault rifle shot, tight punchy low mid body with crisp mechanical bolt action clack, close and dry, modern military game sound design",
-  "seconds": 0.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "carbine_body_3": {
-  "text": "One single assault rifle shot, tight punchy low mid body with crisp mechanical bolt action clack, close and dry, modern military game sound design",
-  "seconds": 0.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "carbine_tail_1": {
-  "text": "The outdoor echo tail of one rifle shot reflecting off concrete buildings in an empty town, natural decay",
-  "seconds": 2.5,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "tail"
- },
- "carbine_tail_2": {
-  "text": "The outdoor echo tail of one rifle shot reflecting off concrete buildings in an empty town, natural decay",
-  "seconds": 2.5,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "tail"
- },
- "pistol_body_1": {
-  "text": "One single pistol shot, punchy snappy body with a crisp metallic slide clack, close and dry, modern military game sound design",
-  "seconds": 0.7,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "pistol_body_2": {
-  "text": "One single pistol shot, punchy snappy body with a crisp metallic slide clack, close and dry, modern military game sound design",
-  "seconds": 0.7,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "pistol_body_3": {
-  "text": "One single pistol shot, punchy snappy body with a crisp metallic slide clack, close and dry, modern military game sound design",
-  "seconds": 0.7,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "pistol_tail": {
-  "text": "The short outdoor echo tail of one pistol shot bouncing off distant walls, natural decay",
-  "seconds": 2.0,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "tail"
- },
- "mech_1": {
-  "text": "One single crisp metallic clack of a rifle bolt cycling, close mechanical detail, dry",
-  "seconds": 0.6,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "mech_2": {
-  "text": "One single crisp metallic clack of a rifle bolt cycling, close mechanical detail, dry",
-  "seconds": 0.6,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "explode_1": {
-  "text": "One huge cinematic explosion of a fuel tank nearby: violent crack, massive deep boom, roaring fireball, falling metal and rubble debris, long rumbling tail",
-  "seconds": 5.0,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "hit"
- },
- "explode_2": {
-  "text": "One huge cinematic explosion of a fuel tank nearby: violent crack, massive deep boom, roaring fireball, falling metal and rubble debris, long rumbling tail",
-  "seconds": 5.0,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "hit"
- },
- "explode_3": {
-  "text": "One huge cinematic explosion of a fuel tank nearby: violent crack, massive deep boom, roaring fireball, falling metal and rubble debris, long rumbling tail",
-  "seconds": 5.0,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "hit"
- },
- "whiz_1": {
-  "text": "One single supersonic bullet whizzing past very close to the ear: sharp crack and a fast zip by, realistic",
-  "seconds": 0.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "fx"
- },
- "whiz_2": {
-  "text": "One single supersonic bullet whizzing past very close to the ear: sharp crack and a fast zip by, realistic",
-  "seconds": 0.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "fx"
- },
- "whiz_3": {
-  "text": "One single supersonic bullet whizzing past very close to the ear: sharp crack and a fast zip by, realistic",
-  "seconds": 0.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "fx"
- },
- "whiz_4": {
-  "text": "One single supersonic bullet whizzing past very close to the ear: sharp crack and a fast zip by, realistic",
-  "seconds": 0.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "fx"
- },
- "glass_1": {
-  "text": "A large window pane shatters from a bullet: one sharp crash of breaking glass and shards raining onto concrete, realistic",
-  "seconds": 2.5,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "glass_2": {
-  "text": "A large window pane shatters from a bullet: one sharp crash of breaking glass and shards raining onto concrete, realistic",
-  "seconds": 2.5,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "glass_3": {
-  "text": "A large window pane shatters from a bullet: one sharp crash of breaking glass and shards raining onto concrete, realistic",
-  "seconds": 2.5,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "rain": {
-  "text": "Steady heavy rain falling on wet concrete and puddles in an empty town, rich detailed natural stereo field recording, constant, no thunder, no voices, no music",
-  "seconds": 16,
-  "influence": 0.5,
-  "loop": true,
-  "kind": "loop"
- },
- "roof": {
-  "text": "Heavy rain drumming on a roof heard from inside a concrete room, muffled steady patter and drips, constant, no thunder, no music",
-  "seconds": 12,
-  "influence": 0.5,
-  "loop": true,
-  "kind": "loop"
- },
- "storm": {
-  "text": "Distant thunderstorm rolling continuously on the horizon, low deep rumble and far away wind, steady, no rain, no voices, no music",
-  "seconds": 14,
-  "influence": 0.5,
-  "loop": true,
-  "kind": "loop"
- },
- "thunder_1": {
-  "text": "One long distant thunder roll rumbling slowly across the sky and fading away, deep and natural",
-  "seconds": 7,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "tail"
- },
- "thunder_2": {
-  "text": "One long distant thunder roll rumbling slowly across the sky and fading away, deep and natural",
-  "seconds": 7,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "tail"
- },
- "hum": {
-  "text": "Eerie low electrical hum of a breached experimental reactor core far away, deep slowly pulsing drone with faint unstable resonance, ominous, constant, no melody, no beat",
-  "seconds": 14,
-  "influence": 0.5,
-  "loop": true,
-  "kind": "loop"
- },
- "slow_in_b_1": {
-  "text": "Time slowing down transition, a sharp intake of breath followed by a descending airy whoosh and a tape slowing to a stop",
-  "seconds": 2.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "fx"
- },
- "slow_in_b_2": {
-  "text": "Time slowing down transition, a sharp intake of breath followed by a descending airy whoosh and a tape slowing to a stop",
-  "seconds": 2.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "fx"
- },
- "slow_out_b_1": {
-  "text": "Fast reverse whoosh rushing upward and ending in a crisp snap, time speeding back up",
-  "seconds": 1.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "fx"
- },
- "slow_out_b_2": {
-  "text": "Fast reverse whoosh rushing upward and ending in a crisp snap, time speeding back up",
-  "seconds": 1.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "fx"
- },
- "fly_b": {
-  "text": "Long rising wind whoosh building in intensity, air rushing past a fast moving object, cinematic riser",
-  "seconds": 3.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "fx"
- },
- "win_b": {
-  "text": "Short orchestral victory fanfare sting, French horns and violins playing a resolved major chord, cinematic",
-  "seconds": 3,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "ui"
- },
- "lose_b": {
-  "text": "Short sad orchestral defeat sting, cellos and violins playing a slow descending minor phrase, cinematic",
-  "seconds": 3,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "ui"
- },
- "start_b": {
-  "text": "Cinematic menu confirm sting, a metallic switch click followed by a short swelling string chord",
-  "seconds": 2.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "ui"
- },
- "marker_b": {
-  "text": "Single short crisp wooden tick, video game hit marker sound",
-  "seconds": 0.5,
-  "influence": 0.7,
-  "loop": false,
-  "kind": "hit"
- },
- "pistol_b_1": {
-  "text": "Single loud 9mm handgun gunshot, close range, punchy",
-  "seconds": 0.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "pistol_b_2": {
-  "text": "Single loud 9mm handgun gunshot, close range, punchy",
-  "seconds": 0.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "sniper_b": {
-  "text": "Single powerful .50 caliber sniper rifle gunshot with a heavy punch, close range",
-  "seconds": 2.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "hum_b": {
-  "text": "Eerie sci-fi ambience of a large unstable energy field, humming electrical drone with slowly shifting overtones, steady",
-  "seconds": 9,
-  "influence": 0.6,
-  "loop": true,
-  "kind": "loop"
- },
- "storm_b": {
-  "text": "Continuous distant thunder rumbling in a stormy sky, steady ambience",
-  "seconds": 7,
-  "influence": 0.6,
-  "loop": true,
-  "kind": "loop"
- },
- "pierce_b_1": {
-  "text": "Slow motion bullet smashing through a motorcycle helmet visor, hard punch impact, glass cracking, debris flying",
-  "seconds": 1.5,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "pierce_b_2": {
-  "text": "Slow motion bullet smashing through a motorcycle helmet visor, hard punch impact, glass cracking, debris flying",
-  "seconds": 1.5,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "hit"
- },
- "swish_b": {
-  "text": "Quick airy swish of an arrow flying past",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "fx"
- },
- "crunch_1": {
-  "text": "One single massive crunchy kill confirmation sound for a video game: a violent crisp bone and armor crunch with a deep punchy bass slam and a short gritty tail, extremely satisfying, close and dry",
-  "seconds": 1.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "crunch_2": {
-  "text": "One single massive crunchy kill confirmation sound for a video game: a violent crisp bone and armor crunch with a deep punchy bass slam and a short gritty tail, extremely satisfying, close and dry",
-  "seconds": 1.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "crunch_3": {
-  "text": "One single massive crunchy kill confirmation sound for a video game: a violent crisp bone and armor crunch with a deep punchy bass slam and a short gritty tail, extremely satisfying, close and dry",
-  "seconds": 1.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "crunch_4": {
-  "text": "One single massive crunchy kill confirmation sound for a video game: a violent crisp bone and armor crunch with a deep punchy bass slam and a short gritty tail, extremely satisfying, close and dry",
-  "seconds": 1.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "crunch_b_1": {
-  "text": "Single heavy crunchy impact, a hard shell cracking and crushing under a powerful punch, tight and gritty, video game sound effect",
-  "seconds": 1.0,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "crunch_b_2": {
-  "text": "Single heavy crunchy impact, a hard shell cracking and crushing under a powerful punch, tight and gritty, video game sound effect",
-  "seconds": 1.0,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "crunch_b_3": {
-  "text": "Single heavy crunchy impact, a hard shell cracking and crushing under a powerful punch, tight and gritty, video game sound effect",
-  "seconds": 1.0,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "slam_1": {
-  "text": "One single huge cinematic trailer impact hit, punchy distorted kick drum slam with a deep booming decay and a metallic crack, instant attack",
-  "seconds": 1.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "slam_2": {
-  "text": "One single huge cinematic trailer impact hit, punchy distorted kick drum slam with a deep booming decay and a metallic crack, instant attack",
-  "seconds": 1.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "slam_3": {
-  "text": "One single huge cinematic trailer impact hit, punchy distorted kick drum slam with a deep booming decay and a metallic crack, instant attack",
-  "seconds": 1.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "braam_1": {
-  "text": "One single aggressive distorted brass and synth stab hit, huge hybrid trailer braam, short and powerful, instant attack, epic and triumphant",
-  "seconds": 2.2,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "swell"
- },
- "braam_2": {
-  "text": "One single aggressive distorted brass and synth stab hit, huge hybrid trailer braam, short and powerful, instant attack, epic and triumphant",
-  "seconds": 2.2,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "swell"
- },
- "braam_3": {
-  "text": "One single aggressive distorted brass and synth stab hit, huge hybrid trailer braam, short and powerful, instant attack, epic and triumphant",
-  "seconds": 2.2,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "swell"
- },
- "crowd_1": {
-  "text": "A huge stadium crowd suddenly erupts in a short loud roar of cheering after a big play, no words, no music",
-  "seconds": 2.5,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "swell"
- },
- "crowd_2": {
-  "text": "A huge stadium crowd suddenly erupts in a short loud roar of cheering after a big play, no words, no music",
-  "seconds": 2.5,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "swell"
- },
- "crowd_3": {
-  "text": "A huge stadium crowd suddenly erupts in a short loud roar of cheering after a big play, no words, no music",
-  "seconds": 2.5,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "swell"
- },
- "cymbal_1": {
-  "text": "One single loud crash cymbal hit combined with a heavy drum hit, bright and explosive",
-  "seconds": 2.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "cymbal_2": {
-  "text": "One single loud crash cymbal hit combined with a heavy drum hit, bright and explosive",
-  "seconds": 2.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "cannon_1": {
-  "text": "One single massive .50 caliber magnum hand cannon gunshot, huge booming low end punch, violent crack and heavy metallic slide clack, close range, video game sound design",
-  "seconds": 1.5,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "cannon_2": {
-  "text": "One single massive .50 caliber magnum hand cannon gunshot, huge booming low end punch, violent crack and heavy metallic slide clack, close range, video game sound design",
-  "seconds": 1.5,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "cannon_3": {
-  "text": "One single massive .50 caliber magnum hand cannon gunshot, huge booming low end punch, violent crack and heavy metallic slide clack, close range, video game sound design",
-  "seconds": 1.5,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "cannon_4": {
-  "text": "One single massive .50 caliber magnum hand cannon gunshot, huge booming low end punch, violent crack and heavy metallic slide clack, close range, video game sound design",
-  "seconds": 1.5,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "cannon_b_1": {
-  "text": "Single loud .50 caliber magnum pistol gunshot, deep booming and powerful, close range",
-  "seconds": 1.5,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "cannon_b_2": {
-  "text": "Single loud .50 caliber magnum pistol gunshot, deep booming and powerful, close range",
-  "seconds": 1.5,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "cannon_b_3": {
-  "text": "Single loud .50 caliber magnum pistol gunshot, deep booming and powerful, close range",
-  "seconds": 1.5,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "cannon_tail_1": {
-  "text": "The booming outdoor echo tail of one heavy magnum hand cannon gunshot rolling off concrete buildings, natural decay",
-  "seconds": 3.0,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "swell"
- },
- "cannon_tail_2": {
-  "text": "The booming outdoor echo tail of one heavy magnum hand cannon gunshot rolling off concrete buildings, natural decay",
-  "seconds": 3.0,
-  "influence": 0.55,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_fire_1": {
-  "text": "An industrial launcher fires a spinning circular saw blade: one heavy pneumatic thunk and a screaming high pitched metallic buzzsaw whir flying away, video game weapon",
-  "seconds": 1.5,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "saw_fire_2": {
-  "text": "An industrial launcher fires a spinning circular saw blade: one heavy pneumatic thunk and a screaming high pitched metallic buzzsaw whir flying away, video game weapon",
-  "seconds": 1.5,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "saw_fire_3": {
-  "text": "An industrial launcher fires a spinning circular saw blade: one heavy pneumatic thunk and a screaming high pitched metallic buzzsaw whir flying away, video game weapon",
-  "seconds": 1.5,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "saw_fire_4": {
-  "text": "An industrial launcher fires a spinning circular saw blade: one heavy pneumatic thunk and a screaming high pitched metallic buzzsaw whir flying away, video game weapon",
-  "seconds": 1.5,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "saw_whir_1": {
-  "text": "A spinning circular saw blade flies past at high speed, screaming metallic buzzsaw whir with doppler shift fading away",
-  "seconds": 1.5,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_whir_2": {
-  "text": "A spinning circular saw blade flies past at high speed, screaming metallic buzzsaw whir with doppler shift fading away",
-  "seconds": 1.5,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_whir_3": {
-  "text": "A spinning circular saw blade flies past at high speed, screaming metallic buzzsaw whir with doppler shift fading away",
-  "seconds": 1.5,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_draw_1": {
-  "text": "Heavy industrial machine being picked up, a metal clunk and an electric circular saw motor quickly spinning up with a rising whine",
-  "seconds": 1.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_draw_2": {
-  "text": "Heavy industrial machine being picked up, a metal clunk and an electric circular saw motor quickly spinning up with a rising whine",
-  "seconds": 1.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_reload_1": {
-  "text": "Reloading a heavy industrial saw blade launcher: metal latch opens, steel blades slide and clank into place, a heavy lever slams shut and an electric motor spins up",
-  "seconds": 2.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_reload_2": {
-  "text": "Reloading a heavy industrial saw blade launcher: metal latch opens, steel blades slide and clank into place, a heavy lever slams shut and an electric motor spins up",
-  "seconds": 2.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_reload_3": {
-  "text": "Reloading a heavy industrial saw blade launcher: metal latch opens, steel blades slide and clank into place, a heavy lever slams shut and an electric motor spins up",
-  "seconds": 2.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_rip_1": {
-  "text": "A spinning buzzsaw rips through thick meat in one fast pass: violent buzzing tear, wet crunchy slice and a meaty impact, horror video game sound",
-  "seconds": 1.3,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_rip_2": {
-  "text": "A spinning buzzsaw rips through thick meat in one fast pass: violent buzzing tear, wet crunchy slice and a meaty impact, horror video game sound",
-  "seconds": 1.3,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_rip_3": {
-  "text": "A spinning buzzsaw rips through thick meat in one fast pass: violent buzzing tear, wet crunchy slice and a meaty impact, horror video game sound",
-  "seconds": 1.3,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_rip_4": {
-  "text": "A spinning buzzsaw rips through thick meat in one fast pass: violent buzzing tear, wet crunchy slice and a meaty impact, horror video game sound",
-  "seconds": 1.3,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_grind_1": {
-  "text": "A spinning circular saw blade strikes and grinds against steel armor, harsh screeching metallic grind with sparks and a hard clang",
-  "seconds": 1.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_grind_2": {
-  "text": "A spinning circular saw blade strikes and grinds against steel armor, harsh screeching metallic grind with sparks and a hard clang",
-  "seconds": 1.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_grind_3": {
-  "text": "A spinning circular saw blade strikes and grinds against steel armor, harsh screeching metallic grind with sparks and a hard clang",
-  "seconds": 1.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "saw_ricochet_1": {
-  "text": "A spinning metal saw blade ricochets off a concrete wall: one sharp ringing metallic clang, a burst of scraping sparks and a wobbling ringing tone",
-  "seconds": 1.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "saw_ricochet_2": {
-  "text": "A spinning metal saw blade ricochets off a concrete wall: one sharp ringing metallic clang, a burst of scraping sparks and a wobbling ringing tone",
-  "seconds": 1.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "saw_ricochet_3": {
-  "text": "A spinning metal saw blade ricochets off a concrete wall: one sharp ringing metallic clang, a burst of scraping sparks and a wobbling ringing tone",
-  "seconds": 1.2,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "throw_big_1": {
-  "text": "One deep heavy whoosh of a large heavy object being hurled through the air",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "throw_big_2": {
-  "text": "One deep heavy whoosh of a large heavy object being hurled through the air",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "toolbox_1": {
-  "text": "Rummaging quickly through a metal toolbox full of wrenches, hammers and spanners, clattering and clinking metal tools, then pulling one out",
-  "seconds": 1.6,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "toolbox_2": {
-  "text": "Rummaging quickly through a metal toolbox full of wrenches, hammers and spanners, clattering and clinking metal tools, then pulling one out",
-  "seconds": 1.6,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "toolbox_3": {
-  "text": "Rummaging quickly through a metal toolbox full of wrenches, hammers and spanners, clattering and clinking metal tools, then pulling one out",
-  "seconds": 1.6,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "tool_draw_1": {
-  "text": "Picking up a heavy metal wrench from a toolbox, short metallic clink and rattle",
-  "seconds": 0.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "tool_draw_2": {
-  "text": "Picking up a heavy metal wrench from a toolbox, short metallic clink and rattle",
-  "seconds": 0.8,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "bonk_1": {
-  "text": "One single comedic heavy bonk on the head with a metal pipe, loud hollow cartoon bonk impact with a short wobbling ring, funny and punchy",
-  "seconds": 1.0,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "bonk_2": {
-  "text": "One single comedic heavy bonk on the head with a metal pipe, loud hollow cartoon bonk impact with a short wobbling ring, funny and punchy",
-  "seconds": 1.0,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "bonk_3": {
-  "text": "One single comedic heavy bonk on the head with a metal pipe, loud hollow cartoon bonk impact with a short wobbling ring, funny and punchy",
-  "seconds": 1.0,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "bonk_4": {
-  "text": "One single comedic heavy bonk on the head with a metal pipe, loud hollow cartoon bonk impact with a short wobbling ring, funny and punchy",
-  "seconds": 1.0,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "bonk_pan_1": {
-  "text": "One single comedic frying pan smack on the head, loud ringing metallic bong, cartoon slapstick impact",
-  "seconds": 1.2,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "bonk_pan_2": {
-  "text": "One single comedic frying pan smack on the head, loud ringing metallic bong, cartoon slapstick impact",
-  "seconds": 1.2,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "tool_wrench_1": {
-  "text": "One single hard impact of a heavy steel wrench hitting concrete, sharp metallic clank with a short ring",
-  "seconds": 1.0,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "tool_wrench_2": {
-  "text": "One single hard impact of a heavy steel wrench hitting concrete, sharp metallic clank with a short ring",
-  "seconds": 1.0,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "tool_pliers_1": {
-  "text": "A pair of metal pliers dropped hard onto concrete, one clattering metallic clink",
-  "seconds": 0.8,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "tool_pliers_2": {
-  "text": "A pair of metal pliers dropped hard onto concrete, one clattering metallic clink",
-  "seconds": 0.8,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "tool_big_1": {
-  "text": "One single huge comedic clang of a heavy iron anvil or cast iron pot slamming down, deep booming metallic bong",
-  "seconds": 1.4,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "tool_big_2": {
-  "text": "One single huge comedic clang of a heavy iron anvil or cast iron pot slamming down, deep booming metallic bong",
-  "seconds": 1.4,
-  "influence": 0.65,
-  "loop": false,
-  "kind": "strike"
- },
- "crisp_1": {
-  "text": "Loud crisp crunch of bones and a plastic helmet being crushed, sharp cracking and splintering, close up foley",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "crisp_2": {
-  "text": "Loud crisp crunch of bones and a plastic helmet being crushed, sharp cracking and splintering, close up foley",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "crisp_3": {
-  "text": "Loud crisp crunch of bones and a plastic helmet being crushed, sharp cracking and splintering, close up foley",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "crisp_4": {
-  "text": "Loud crisp crunch of bones and a plastic helmet being crushed, sharp cracking and splintering, close up foley",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "crisp_b_1": {
-  "text": "Smashing a watermelon and crushing ice in one loud crunchy hit, close up",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "crisp_b_2": {
-  "text": "Smashing a watermelon and crushing ice in one loud crunchy hit, close up",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "crisp_b_3": {
-  "text": "Smashing a watermelon and crushing ice in one loud crunchy hit, close up",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "whoosh_1": {
-  "text": "Fast loud whoosh of a baseball bat swinging through the air",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "whoosh_2": {
-  "text": "Fast loud whoosh of a baseball bat swinging through the air",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "whoosh_3": {
-  "text": "Fast loud whoosh of a baseball bat swinging through the air",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "swell"
- },
- "hammer_b_1": {
-  "text": "Loud hammer hitting a metal anvil once, heavy clang",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "hammer_b_2": {
-  "text": "Loud hammer hitting a metal anvil once, heavy clang",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "hammer_b_3": {
-  "text": "Loud hammer hitting a metal anvil once, heavy clang",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "blade_b_1": {
-  "text": "Loud knife stabbing into a wooden board, sharp thunk",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "blade_b_2": {
-  "text": "Loud knife stabbing into a wooden board, sharp thunk",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "blade_b_3": {
-  "text": "Loud knife stabbing into a wooden board, sharp thunk",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "pliers_b_1": {
-  "text": "Dropping a bunch of metal keys and a small wrench on a table, loud clatter",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "pliers_b_2": {
-  "text": "Dropping a bunch of metal keys and a small wrench on a table, loud clatter",
-  "seconds": 1.0,
-  "influence": 0.6,
-  "loop": false,
-  "kind": "strike"
- },
- "toolbox_b_1": {
-  "text": "Continuously shaking and digging through a box of metal tools, constant clanking and rattling of wrenches and sockets",
-  "seconds": 2.0,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "swell"
- },
- "toolbox_b_2": {
-  "text": "Continuously shaking and digging through a box of metal tools, constant clanking and rattling of wrenches and sockets",
-  "seconds": 2.0,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "swell"
- },
- "reload_b_1": {
-  "text": "Heavy machinery reloading sequence: clunk, ratchet clicks, metal sliding, loud clack, then an electric motor whirring up",
-  "seconds": 2.5,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "swell"
- },
- "reload_b_2": {
-  "text": "Heavy machinery reloading sequence: clunk, ratchet clicks, metal sliding, loud clack, then an electric motor whirring up",
-  "seconds": 2.5,
-  "influence": 0.5,
-  "loop": false,
-  "kind": "swell"
- }
+  "slow_on_1": {
+    "text": "Cinematic slow motion activation: a sudden deep inhale of air sucked inward, then a massive sub bass drop and a descending whoosh as time slows down, dark and weighty, trailer sound design",
+    "seconds": 2.5,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "fx"
+  },
+  "slow_on_2": {
+    "text": "Cinematic slow motion activation: a sudden deep inhale of air sucked inward, then a massive sub bass drop and a descending whoosh as time slows down, dark and weighty, trailer sound design",
+    "seconds": 2.5,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "fx"
+  },
+  "slow_off_1": {
+    "text": "Cinematic exit from slow motion: a fast rising rush of air that snaps back to full speed with a sharp punchy impact and a short airy release, trailer sound design",
+    "seconds": 1.5,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "fx"
+  },
+  "slow_off_2": {
+    "text": "Cinematic exit from slow motion: a fast rising rush of air that snaps back to full speed with a sharp punchy impact and a short airy release, trailer sound design",
+    "seconds": 1.5,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "fx"
+  },
+  "slow_drone": {
+    "text": "Deep muffled underwater sub bass drone, suspended time, slow breathing pressure rumble, dark and smooth, constant, no melody",
+    "seconds": 8,
+    "influence": 0.5,
+    "loop": true,
+    "kind": "loop"
+  },
+  "cine_launch_1": {
+    "text": "Cinematic bullet camera launch: a huge slowed down rifle blast stretching into a deep booming pressure wave and a rushing whoosh as the camera follows the bullet",
+    "seconds": 2.0,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "fx"
+  },
+  "cine_launch_2": {
+    "text": "Cinematic bullet camera launch: a huge slowed down rifle blast stretching into a deep booming pressure wave and a rushing whoosh as the camera follows the bullet",
+    "seconds": 2.0,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "fx"
+  },
+  "cine_fly_1": {
+    "text": "Slow motion bullet flying through the air, rising swirling wind whoosh, building pressure and a tense high ringing shimmer, cinematic sound design",
+    "seconds": 3.0,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "fx"
+  },
+  "cine_fly_2": {
+    "text": "Slow motion bullet flying through the air, rising swirling wind whoosh, building pressure and a tense high ringing shimmer, cinematic sound design",
+    "seconds": 3.0,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "fx"
+  },
+  "cine_hold": {
+    "text": "Sustained slow motion air rush of a spinning bullet in flight, steady swirling wind with low pressure rumble and a faint tense ring, constant",
+    "seconds": 6,
+    "influence": 0.5,
+    "loop": true,
+    "kind": "loop"
+  },
+  "cine_off_1": {
+    "text": "Cinematic transition back to real time: a quick reverse whoosh into a deep soft boom that fades out, trailer sound design",
+    "seconds": 1.8,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "fx"
+  },
+  "cine_off_2": {
+    "text": "Cinematic transition back to real time: a quick reverse whoosh into a deep soft boom that fades out, trailer sound design",
+    "seconds": 1.8,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "fx"
+  },
+  "marker_1": {
+    "text": "One single crisp dry hitmarker tick for a modern military shooter game, short tight percussive tick, clean, no reverb",
+    "seconds": 0.5,
+    "influence": 0.7,
+    "loop": false,
+    "kind": "hit"
+  },
+  "marker_2": {
+    "text": "One single crisp dry hitmarker tick for a modern military shooter game, short tight percussive tick, clean, no reverb",
+    "seconds": 0.5,
+    "influence": 0.7,
+    "loop": false,
+    "kind": "hit"
+  },
+  "marker_3": {
+    "text": "One single crisp dry hitmarker tick for a modern military shooter game, short tight percussive tick, clean, no reverb",
+    "seconds": 0.5,
+    "influence": 0.7,
+    "loop": false,
+    "kind": "hit"
+  },
+  "head_1": {
+    "text": "One single headshot confirmation sound for a modern military shooter game: sharp crunchy crack on a helmet with a short bright metallic ping, punchy and clean",
+    "seconds": 0.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "head_2": {
+    "text": "One single headshot confirmation sound for a modern military shooter game: sharp crunchy crack on a helmet with a short bright metallic ping, punchy and clean",
+    "seconds": 0.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "head_3": {
+    "text": "One single headshot confirmation sound for a modern military shooter game: sharp crunchy crack on a helmet with a short bright metallic ping, punchy and clean",
+    "seconds": 0.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "kill_1": {
+    "text": "One single kill confirmation sound for a modern military shooter game: deep punchy thump with a tight crunchy snap and a short low impact tail, satisfying",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "kill_2": {
+    "text": "One single kill confirmation sound for a modern military shooter game: deep punchy thump with a tight crunchy snap and a short low impact tail, satisfying",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "kill_3": {
+    "text": "One single kill confirmation sound for a modern military shooter game: deep punchy thump with a tight crunchy snap and a short low impact tail, satisfying",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "clash_1": {
+    "text": "Two bullets collide in mid air in slow motion: one sharp bright metallic clang with sparks and a long ringing steel resonance, cinematic",
+    "seconds": 1.6,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "hit"
+  },
+  "clash_2": {
+    "text": "Two bullets collide in mid air in slow motion: one sharp bright metallic clang with sparks and a long ringing steel resonance, cinematic",
+    "seconds": 1.6,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "hit"
+  },
+  "clash_3": {
+    "text": "Two bullets collide in mid air in slow motion: one sharp bright metallic clang with sparks and a long ringing steel resonance, cinematic",
+    "seconds": 1.6,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "hit"
+  },
+  "boss_1": {
+    "text": "Ominous arrival of a huge armoured enemy: a deep distorted industrial horn blast and an old mechanical air raid siren rising, with a heavy cinematic boom, dark and menacing",
+    "seconds": 6.0,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "fx"
+  },
+  "boss_2": {
+    "text": "Ominous arrival of a huge armoured enemy: a deep distorted industrial horn blast and an old mechanical air raid siren rising, with a heavy cinematic boom, dark and menacing",
+    "seconds": 6.0,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "fx"
+  },
+  "ui_start": {
+    "text": "Restrained cinematic menu start stinger: a heavy analogue switch clunk, a deep soft boom and a short dark low synth swell that fades, military game",
+    "seconds": 2.5,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "ui"
+  },
+  "ui_win": {
+    "text": "Restrained cinematic victory stinger: warm low strings and soft brass resolving to a hopeful major chord over a deep drum hit, serious modern military score, instrumental",
+    "seconds": 4.0,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "ui"
+  },
+  "ui_lose": {
+    "text": "Restrained cinematic defeat stinger: a low somber string chord descending over a muffled deep drum hit, fading into darkness, serious modern score, instrumental",
+    "seconds": 4.0,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "ui"
+  },
+  "ui_streak": {
+    "text": "Short restrained reward stinger for a kill streak in a modern military game: two quick rising muted metallic tones with a soft low pulse, tasteful",
+    "seconds": 1.5,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "ui"
+  },
+  "ui_click": {
+    "text": "One single soft tactile click of a vintage analogue toggle switch, short and clean, user interface",
+    "seconds": 0.5,
+    "influence": 0.7,
+    "loop": false,
+    "kind": "ui"
+  },
+  "heart": {
+    "text": "Slow heavy human heartbeat heard from inside the chest, deep thumping lub dub beats, close and dry, no music",
+    "seconds": 3.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "pierce_1": {
+    "text": "Cinematic slow motion sniper bullet punching through a helmet: one massive deep bass thump with a sharp hard crack, then a short airy whoosh flying away, clean and powerful, dry, no gore",
+    "seconds": 2.0,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "hit"
+  },
+  "pierce_2": {
+    "text": "Cinematic slow motion sniper bullet punching through a helmet: one massive deep bass thump with a sharp hard crack, then a short airy whoosh flying away, clean and powerful, dry, no gore",
+    "seconds": 2.0,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "hit"
+  },
+  "pierce_3": {
+    "text": "Cinematic slow motion sniper bullet punching through a helmet: one massive deep bass thump with a sharp hard crack, then a short airy whoosh flying away, clean and powerful, dry, no gore",
+    "seconds": 2.0,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "hit"
+  },
+  "visor_1": {
+    "text": "One single sharp crack of a thick glass visor and hard helmet shell being struck, crisp brittle snap with a few tiny fragments, close and dry",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "visor_2": {
+    "text": "One single sharp crack of a thick glass visor and hard helmet shell being struck, crisp brittle snap with a few tiny fragments, close and dry",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "boom": {
+    "text": "One single deep cinematic sub bass impact thump, heavy punchy trailer hit with a short rumbling decay",
+    "seconds": 1.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "exit": {
+    "text": "One short fast airy whoosh of a projectile flying away into the distance, clean air swish",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "fx"
+  },
+  "sniper_body_1": {
+    "text": "One single massive heavy caliber sniper rifle shot, extremely punchy deep low end body and chest thump, close, dry, modern military game sound design",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "sniper_body_2": {
+    "text": "One single massive heavy caliber sniper rifle shot, extremely punchy deep low end body and chest thump, close, dry, modern military game sound design",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "sniper_tail_1": {
+    "text": "The long rolling echo tail of one heavy sniper rifle shot across a wide canyon and a town, booming reflections rolling away into the distance",
+    "seconds": 5.0,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "tail"
+  },
+  "sniper_tail_2": {
+    "text": "The long rolling echo tail of one heavy sniper rifle shot across a wide canyon and a town, booming reflections rolling away into the distance",
+    "seconds": 5.0,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "tail"
+  },
+  "carbine_body_1": {
+    "text": "One single assault rifle shot, tight punchy low mid body with crisp mechanical bolt action clack, close and dry, modern military game sound design",
+    "seconds": 0.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "carbine_body_2": {
+    "text": "One single assault rifle shot, tight punchy low mid body with crisp mechanical bolt action clack, close and dry, modern military game sound design",
+    "seconds": 0.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "carbine_body_3": {
+    "text": "One single assault rifle shot, tight punchy low mid body with crisp mechanical bolt action clack, close and dry, modern military game sound design",
+    "seconds": 0.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "carbine_tail_1": {
+    "text": "The outdoor echo tail of one rifle shot reflecting off concrete buildings in an empty town, natural decay",
+    "seconds": 2.5,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "tail"
+  },
+  "carbine_tail_2": {
+    "text": "The outdoor echo tail of one rifle shot reflecting off concrete buildings in an empty town, natural decay",
+    "seconds": 2.5,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "tail"
+  },
+  "pistol_body_1": {
+    "text": "One single pistol shot, punchy snappy body with a crisp metallic slide clack, close and dry, modern military game sound design",
+    "seconds": 0.7,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "pistol_body_2": {
+    "text": "One single pistol shot, punchy snappy body with a crisp metallic slide clack, close and dry, modern military game sound design",
+    "seconds": 0.7,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "pistol_body_3": {
+    "text": "One single pistol shot, punchy snappy body with a crisp metallic slide clack, close and dry, modern military game sound design",
+    "seconds": 0.7,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "pistol_tail": {
+    "text": "The short outdoor echo tail of one pistol shot bouncing off distant walls, natural decay",
+    "seconds": 2.0,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "tail"
+  },
+  "mech_1": {
+    "text": "One single crisp metallic clack of a rifle bolt cycling, close mechanical detail, dry",
+    "seconds": 0.6,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "mech_2": {
+    "text": "One single crisp metallic clack of a rifle bolt cycling, close mechanical detail, dry",
+    "seconds": 0.6,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "explode_1": {
+    "text": "One huge cinematic explosion of a fuel tank nearby: violent crack, massive deep boom, roaring fireball, falling metal and rubble debris, long rumbling tail",
+    "seconds": 5.0,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "hit"
+  },
+  "explode_2": {
+    "text": "One huge cinematic explosion of a fuel tank nearby: violent crack, massive deep boom, roaring fireball, falling metal and rubble debris, long rumbling tail",
+    "seconds": 5.0,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "hit"
+  },
+  "explode_3": {
+    "text": "One huge cinematic explosion of a fuel tank nearby: violent crack, massive deep boom, roaring fireball, falling metal and rubble debris, long rumbling tail",
+    "seconds": 5.0,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "hit"
+  },
+  "whiz_1": {
+    "text": "One single supersonic bullet whizzing past very close to the ear: sharp crack and a fast zip by, realistic",
+    "seconds": 0.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "fx"
+  },
+  "whiz_2": {
+    "text": "One single supersonic bullet whizzing past very close to the ear: sharp crack and a fast zip by, realistic",
+    "seconds": 0.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "fx"
+  },
+  "whiz_3": {
+    "text": "One single supersonic bullet whizzing past very close to the ear: sharp crack and a fast zip by, realistic",
+    "seconds": 0.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "fx"
+  },
+  "whiz_4": {
+    "text": "One single supersonic bullet whizzing past very close to the ear: sharp crack and a fast zip by, realistic",
+    "seconds": 0.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "fx"
+  },
+  "glass_1": {
+    "text": "A large window pane shatters from a bullet: one sharp crash of breaking glass and shards raining onto concrete, realistic",
+    "seconds": 2.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "glass_2": {
+    "text": "A large window pane shatters from a bullet: one sharp crash of breaking glass and shards raining onto concrete, realistic",
+    "seconds": 2.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "glass_3": {
+    "text": "A large window pane shatters from a bullet: one sharp crash of breaking glass and shards raining onto concrete, realistic",
+    "seconds": 2.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "rain": {
+    "text": "Steady heavy rain falling on wet concrete and puddles in an empty town, rich detailed natural stereo field recording, constant, no thunder, no voices, no music",
+    "seconds": 16,
+    "influence": 0.5,
+    "loop": true,
+    "kind": "loop"
+  },
+  "roof": {
+    "text": "Heavy rain drumming on a roof heard from inside a concrete room, muffled steady patter and drips, constant, no thunder, no music",
+    "seconds": 12,
+    "influence": 0.5,
+    "loop": true,
+    "kind": "loop"
+  },
+  "storm": {
+    "text": "Distant thunderstorm rolling continuously on the horizon, low deep rumble and far away wind, steady, no rain, no voices, no music",
+    "seconds": 14,
+    "influence": 0.5,
+    "loop": true,
+    "kind": "loop"
+  },
+  "thunder_1": {
+    "text": "One long distant thunder roll rumbling slowly across the sky and fading away, deep and natural",
+    "seconds": 7,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "tail"
+  },
+  "thunder_2": {
+    "text": "One long distant thunder roll rumbling slowly across the sky and fading away, deep and natural",
+    "seconds": 7,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "tail"
+  },
+  "hum": {
+    "text": "Eerie low electrical hum of a breached experimental reactor core far away, deep slowly pulsing drone with faint unstable resonance, ominous, constant, no melody, no beat",
+    "seconds": 14,
+    "influence": 0.5,
+    "loop": true,
+    "kind": "loop"
+  },
+  "slow_in_b_1": {
+    "text": "Time slowing down transition, a sharp intake of breath followed by a descending airy whoosh and a tape slowing to a stop",
+    "seconds": 2.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "fx"
+  },
+  "slow_in_b_2": {
+    "text": "Time slowing down transition, a sharp intake of breath followed by a descending airy whoosh and a tape slowing to a stop",
+    "seconds": 2.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "fx"
+  },
+  "slow_out_b_1": {
+    "text": "Fast reverse whoosh rushing upward and ending in a crisp snap, time speeding back up",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "fx"
+  },
+  "slow_out_b_2": {
+    "text": "Fast reverse whoosh rushing upward and ending in a crisp snap, time speeding back up",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "fx"
+  },
+  "fly_b": {
+    "text": "Long rising wind whoosh building in intensity, air rushing past a fast moving object, cinematic riser",
+    "seconds": 3.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "fx"
+  },
+  "win_b": {
+    "text": "Short orchestral victory fanfare sting, French horns and violins playing a resolved major chord, cinematic",
+    "seconds": 3,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "ui"
+  },
+  "lose_b": {
+    "text": "Short sad orchestral defeat sting, cellos and violins playing a slow descending minor phrase, cinematic",
+    "seconds": 3,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "ui"
+  },
+  "start_b": {
+    "text": "Cinematic menu confirm sting, a metallic switch click followed by a short swelling string chord",
+    "seconds": 2.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "ui"
+  },
+  "marker_b": {
+    "text": "Single short crisp wooden tick, video game hit marker sound",
+    "seconds": 0.5,
+    "influence": 0.7,
+    "loop": false,
+    "kind": "hit"
+  },
+  "pistol_b_1": {
+    "text": "Single loud 9mm handgun gunshot, close range, punchy",
+    "seconds": 0.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "pistol_b_2": {
+    "text": "Single loud 9mm handgun gunshot, close range, punchy",
+    "seconds": 0.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "sniper_b": {
+    "text": "Single powerful .50 caliber sniper rifle gunshot with a heavy punch, close range",
+    "seconds": 2.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "hum_b": {
+    "text": "Eerie sci-fi ambience of a large unstable energy field, humming electrical drone with slowly shifting overtones, steady",
+    "seconds": 9,
+    "influence": 0.6,
+    "loop": true,
+    "kind": "loop"
+  },
+  "storm_b": {
+    "text": "Continuous distant thunder rumbling in a stormy sky, steady ambience",
+    "seconds": 7,
+    "influence": 0.6,
+    "loop": true,
+    "kind": "loop"
+  },
+  "pierce_b_1": {
+    "text": "Slow motion bullet smashing through a motorcycle helmet visor, hard punch impact, glass cracking, debris flying",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "pierce_b_2": {
+    "text": "Slow motion bullet smashing through a motorcycle helmet visor, hard punch impact, glass cracking, debris flying",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "hit"
+  },
+  "swish_b": {
+    "text": "Quick airy swish of an arrow flying past",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "fx"
+  },
+  "crunch_1": {
+    "text": "One single massive crunchy kill confirmation sound for a video game: a violent crisp bone and armor crunch with a deep punchy bass slam and a short gritty tail, extremely satisfying, close and dry",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "crunch_2": {
+    "text": "One single massive crunchy kill confirmation sound for a video game: a violent crisp bone and armor crunch with a deep punchy bass slam and a short gritty tail, extremely satisfying, close and dry",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "crunch_3": {
+    "text": "One single massive crunchy kill confirmation sound for a video game: a violent crisp bone and armor crunch with a deep punchy bass slam and a short gritty tail, extremely satisfying, close and dry",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "crunch_4": {
+    "text": "One single massive crunchy kill confirmation sound for a video game: a violent crisp bone and armor crunch with a deep punchy bass slam and a short gritty tail, extremely satisfying, close and dry",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "crunch_b_1": {
+    "text": "Single heavy crunchy impact, a hard shell cracking and crushing under a powerful punch, tight and gritty, video game sound effect",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "crunch_b_2": {
+    "text": "Single heavy crunchy impact, a hard shell cracking and crushing under a powerful punch, tight and gritty, video game sound effect",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "crunch_b_3": {
+    "text": "Single heavy crunchy impact, a hard shell cracking and crushing under a powerful punch, tight and gritty, video game sound effect",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "slam_1": {
+    "text": "One single huge cinematic trailer impact hit, punchy distorted kick drum slam with a deep booming decay and a metallic crack, instant attack",
+    "seconds": 1.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "slam_2": {
+    "text": "One single huge cinematic trailer impact hit, punchy distorted kick drum slam with a deep booming decay and a metallic crack, instant attack",
+    "seconds": 1.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "slam_3": {
+    "text": "One single huge cinematic trailer impact hit, punchy distorted kick drum slam with a deep booming decay and a metallic crack, instant attack",
+    "seconds": 1.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "braam_1": {
+    "text": "One single aggressive distorted brass and synth stab hit, huge hybrid trailer braam, short and powerful, instant attack, epic and triumphant",
+    "seconds": 2.2,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "swell"
+  },
+  "braam_2": {
+    "text": "One single aggressive distorted brass and synth stab hit, huge hybrid trailer braam, short and powerful, instant attack, epic and triumphant",
+    "seconds": 2.2,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "swell"
+  },
+  "braam_3": {
+    "text": "One single aggressive distorted brass and synth stab hit, huge hybrid trailer braam, short and powerful, instant attack, epic and triumphant",
+    "seconds": 2.2,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "swell"
+  },
+  "crowd_1": {
+    "text": "A huge stadium crowd suddenly erupts in a short loud roar of cheering after a big play, no words, no music",
+    "seconds": 2.5,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "swell"
+  },
+  "crowd_2": {
+    "text": "A huge stadium crowd suddenly erupts in a short loud roar of cheering after a big play, no words, no music",
+    "seconds": 2.5,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "swell"
+  },
+  "crowd_3": {
+    "text": "A huge stadium crowd suddenly erupts in a short loud roar of cheering after a big play, no words, no music",
+    "seconds": 2.5,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "swell"
+  },
+  "cymbal_1": {
+    "text": "One single loud crash cymbal hit combined with a heavy drum hit, bright and explosive",
+    "seconds": 2.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "cymbal_2": {
+    "text": "One single loud crash cymbal hit combined with a heavy drum hit, bright and explosive",
+    "seconds": 2.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "cannon_1": {
+    "text": "One single massive .50 caliber magnum hand cannon gunshot, huge booming low end punch, violent crack and heavy metallic slide clack, close range, video game sound design",
+    "seconds": 1.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "cannon_2": {
+    "text": "One single massive .50 caliber magnum hand cannon gunshot, huge booming low end punch, violent crack and heavy metallic slide clack, close range, video game sound design",
+    "seconds": 1.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "cannon_3": {
+    "text": "One single massive .50 caliber magnum hand cannon gunshot, huge booming low end punch, violent crack and heavy metallic slide clack, close range, video game sound design",
+    "seconds": 1.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "cannon_4": {
+    "text": "One single massive .50 caliber magnum hand cannon gunshot, huge booming low end punch, violent crack and heavy metallic slide clack, close range, video game sound design",
+    "seconds": 1.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "cannon_b_1": {
+    "text": "Single loud .50 caliber magnum pistol gunshot, deep booming and powerful, close range",
+    "seconds": 1.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "cannon_b_2": {
+    "text": "Single loud .50 caliber magnum pistol gunshot, deep booming and powerful, close range",
+    "seconds": 1.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "cannon_b_3": {
+    "text": "Single loud .50 caliber magnum pistol gunshot, deep booming and powerful, close range",
+    "seconds": 1.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "cannon_tail_1": {
+    "text": "The booming outdoor echo tail of one heavy magnum hand cannon gunshot rolling off concrete buildings, natural decay",
+    "seconds": 3.0,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "swell"
+  },
+  "cannon_tail_2": {
+    "text": "The booming outdoor echo tail of one heavy magnum hand cannon gunshot rolling off concrete buildings, natural decay",
+    "seconds": 3.0,
+    "influence": 0.55,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_fire_1": {
+    "text": "An industrial launcher fires a spinning circular saw blade: one heavy pneumatic thunk and a screaming high pitched metallic buzzsaw whir flying away, video game weapon",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "saw_fire_2": {
+    "text": "An industrial launcher fires a spinning circular saw blade: one heavy pneumatic thunk and a screaming high pitched metallic buzzsaw whir flying away, video game weapon",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "saw_fire_3": {
+    "text": "An industrial launcher fires a spinning circular saw blade: one heavy pneumatic thunk and a screaming high pitched metallic buzzsaw whir flying away, video game weapon",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "saw_fire_4": {
+    "text": "An industrial launcher fires a spinning circular saw blade: one heavy pneumatic thunk and a screaming high pitched metallic buzzsaw whir flying away, video game weapon",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "saw_whir_1": {
+    "text": "A spinning circular saw blade flies past at high speed, screaming metallic buzzsaw whir with doppler shift fading away",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_whir_2": {
+    "text": "A spinning circular saw blade flies past at high speed, screaming metallic buzzsaw whir with doppler shift fading away",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_whir_3": {
+    "text": "A spinning circular saw blade flies past at high speed, screaming metallic buzzsaw whir with doppler shift fading away",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_draw_1": {
+    "text": "Heavy industrial machine being picked up, a metal clunk and an electric circular saw motor quickly spinning up with a rising whine",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_draw_2": {
+    "text": "Heavy industrial machine being picked up, a metal clunk and an electric circular saw motor quickly spinning up with a rising whine",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_reload_1": {
+    "text": "Reloading a heavy industrial saw blade launcher: metal latch opens, steel blades slide and clank into place, a heavy lever slams shut and an electric motor spins up",
+    "seconds": 2.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_reload_2": {
+    "text": "Reloading a heavy industrial saw blade launcher: metal latch opens, steel blades slide and clank into place, a heavy lever slams shut and an electric motor spins up",
+    "seconds": 2.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_reload_3": {
+    "text": "Reloading a heavy industrial saw blade launcher: metal latch opens, steel blades slide and clank into place, a heavy lever slams shut and an electric motor spins up",
+    "seconds": 2.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_rip_1": {
+    "text": "A spinning buzzsaw rips through thick meat in one fast pass: violent buzzing tear, wet crunchy slice and a meaty impact, horror video game sound",
+    "seconds": 1.3,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_rip_2": {
+    "text": "A spinning buzzsaw rips through thick meat in one fast pass: violent buzzing tear, wet crunchy slice and a meaty impact, horror video game sound",
+    "seconds": 1.3,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_rip_3": {
+    "text": "A spinning buzzsaw rips through thick meat in one fast pass: violent buzzing tear, wet crunchy slice and a meaty impact, horror video game sound",
+    "seconds": 1.3,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_rip_4": {
+    "text": "A spinning buzzsaw rips through thick meat in one fast pass: violent buzzing tear, wet crunchy slice and a meaty impact, horror video game sound",
+    "seconds": 1.3,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_grind_1": {
+    "text": "A spinning circular saw blade strikes and grinds against steel armor, harsh screeching metallic grind with sparks and a hard clang",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_grind_2": {
+    "text": "A spinning circular saw blade strikes and grinds against steel armor, harsh screeching metallic grind with sparks and a hard clang",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_grind_3": {
+    "text": "A spinning circular saw blade strikes and grinds against steel armor, harsh screeching metallic grind with sparks and a hard clang",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "saw_ricochet_1": {
+    "text": "A spinning metal saw blade ricochets off a concrete wall: one sharp ringing metallic clang, a burst of scraping sparks and a wobbling ringing tone",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "saw_ricochet_2": {
+    "text": "A spinning metal saw blade ricochets off a concrete wall: one sharp ringing metallic clang, a burst of scraping sparks and a wobbling ringing tone",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "saw_ricochet_3": {
+    "text": "A spinning metal saw blade ricochets off a concrete wall: one sharp ringing metallic clang, a burst of scraping sparks and a wobbling ringing tone",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "throw_big_1": {
+    "text": "One deep heavy whoosh of a large heavy object being hurled through the air",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "throw_big_2": {
+    "text": "One deep heavy whoosh of a large heavy object being hurled through the air",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "toolbox_1": {
+    "text": "Rummaging quickly through a metal toolbox full of wrenches, hammers and spanners, clattering and clinking metal tools, then pulling one out",
+    "seconds": 1.6,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "toolbox_2": {
+    "text": "Rummaging quickly through a metal toolbox full of wrenches, hammers and spanners, clattering and clinking metal tools, then pulling one out",
+    "seconds": 1.6,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "toolbox_3": {
+    "text": "Rummaging quickly through a metal toolbox full of wrenches, hammers and spanners, clattering and clinking metal tools, then pulling one out",
+    "seconds": 1.6,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "tool_draw_1": {
+    "text": "Picking up a heavy metal wrench from a toolbox, short metallic clink and rattle",
+    "seconds": 0.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "tool_draw_2": {
+    "text": "Picking up a heavy metal wrench from a toolbox, short metallic clink and rattle",
+    "seconds": 0.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "bonk_1": {
+    "text": "One single comedic heavy bonk on the head with a metal pipe, loud hollow cartoon bonk impact with a short wobbling ring, funny and punchy",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "bonk_2": {
+    "text": "One single comedic heavy bonk on the head with a metal pipe, loud hollow cartoon bonk impact with a short wobbling ring, funny and punchy",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "bonk_3": {
+    "text": "One single comedic heavy bonk on the head with a metal pipe, loud hollow cartoon bonk impact with a short wobbling ring, funny and punchy",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "bonk_4": {
+    "text": "One single comedic heavy bonk on the head with a metal pipe, loud hollow cartoon bonk impact with a short wobbling ring, funny and punchy",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "bonk_pan_1": {
+    "text": "One single comedic frying pan smack on the head, loud ringing metallic bong, cartoon slapstick impact",
+    "seconds": 1.2,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "bonk_pan_2": {
+    "text": "One single comedic frying pan smack on the head, loud ringing metallic bong, cartoon slapstick impact",
+    "seconds": 1.2,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "tool_wrench_1": {
+    "text": "One single hard impact of a heavy steel wrench hitting concrete, sharp metallic clank with a short ring",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "tool_wrench_2": {
+    "text": "One single hard impact of a heavy steel wrench hitting concrete, sharp metallic clank with a short ring",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "tool_pliers_1": {
+    "text": "A pair of metal pliers dropped hard onto concrete, one clattering metallic clink",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "tool_pliers_2": {
+    "text": "A pair of metal pliers dropped hard onto concrete, one clattering metallic clink",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "tool_big_1": {
+    "text": "One single huge comedic clang of a heavy iron anvil or cast iron pot slamming down, deep booming metallic bong",
+    "seconds": 1.4,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "tool_big_2": {
+    "text": "One single huge comedic clang of a heavy iron anvil or cast iron pot slamming down, deep booming metallic bong",
+    "seconds": 1.4,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "crisp_1": {
+    "text": "Loud crisp crunch of bones and a plastic helmet being crushed, sharp cracking and splintering, close up foley",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "crisp_2": {
+    "text": "Loud crisp crunch of bones and a plastic helmet being crushed, sharp cracking and splintering, close up foley",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "crisp_3": {
+    "text": "Loud crisp crunch of bones and a plastic helmet being crushed, sharp cracking and splintering, close up foley",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "crisp_4": {
+    "text": "Loud crisp crunch of bones and a plastic helmet being crushed, sharp cracking and splintering, close up foley",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "crisp_b_1": {
+    "text": "Smashing a watermelon and crushing ice in one loud crunchy hit, close up",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "crisp_b_2": {
+    "text": "Smashing a watermelon and crushing ice in one loud crunchy hit, close up",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "crisp_b_3": {
+    "text": "Smashing a watermelon and crushing ice in one loud crunchy hit, close up",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "whoosh_1": {
+    "text": "Fast loud whoosh of a baseball bat swinging through the air",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "whoosh_2": {
+    "text": "Fast loud whoosh of a baseball bat swinging through the air",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "whoosh_3": {
+    "text": "Fast loud whoosh of a baseball bat swinging through the air",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "hammer_b_1": {
+    "text": "Loud hammer hitting a metal anvil once, heavy clang",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "hammer_b_2": {
+    "text": "Loud hammer hitting a metal anvil once, heavy clang",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "hammer_b_3": {
+    "text": "Loud hammer hitting a metal anvil once, heavy clang",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "blade_b_1": {
+    "text": "Loud knife stabbing into a wooden board, sharp thunk",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "blade_b_2": {
+    "text": "Loud knife stabbing into a wooden board, sharp thunk",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "blade_b_3": {
+    "text": "Loud knife stabbing into a wooden board, sharp thunk",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "pliers_b_1": {
+    "text": "Dropping a bunch of metal keys and a small wrench on a table, loud clatter",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "pliers_b_2": {
+    "text": "Dropping a bunch of metal keys and a small wrench on a table, loud clatter",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "toolbox_b_1": {
+    "text": "Continuously shaking and digging through a box of metal tools, constant clanking and rattling of wrenches and sockets",
+    "seconds": 2.0,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "swell"
+  },
+  "toolbox_b_2": {
+    "text": "Continuously shaking and digging through a box of metal tools, constant clanking and rattling of wrenches and sockets",
+    "seconds": 2.0,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "swell"
+  },
+  "reload_b_1": {
+    "text": "Heavy machinery reloading sequence: clunk, ratchet clicks, metal sliding, loud clack, then an electric motor whirring up",
+    "seconds": 2.5,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "swell"
+  },
+  "reload_b_2": {
+    "text": "Heavy machinery reloading sequence: clunk, ratchet clicks, metal sliding, loud clack, then an electric motor whirring up",
+    "seconds": 2.5,
+    "influence": 0.5,
+    "loop": false,
+    "kind": "swell"
+  },
+  "ck_strike_1": {
+    "text": "One single hard strike of a small steel hammer on a small thick brass clock bell, recorded extremely close and dry, sharp metallic attack, short ring that dies quickly, real mechanical clock, no reverb",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_strike_2": {
+    "text": "One single hard strike of a small steel hammer on a small thick brass clock bell, recorded extremely close and dry, sharp metallic attack, short ring that dies quickly, real mechanical clock, no reverb",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_strike_3": {
+    "text": "One single hard strike of a small steel hammer on a small thick brass clock bell, recorded extremely close and dry, sharp metallic attack, short ring that dies quickly, real mechanical clock, no reverb",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_strike_4": {
+    "text": "One single hard strike of a small steel hammer on a small thick brass clock bell, recorded extremely close and dry, sharp metallic attack, short ring that dies quickly, real mechanical clock, no reverb",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_strike_5": {
+    "text": "One single hard strike of a small steel hammer on a small thick brass clock bell, recorded extremely close and dry, sharp metallic attack, short ring that dies quickly, real mechanical clock, no reverb",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_strike_6": {
+    "text": "One single hard strike of a small steel hammer on a small thick brass clock bell, recorded extremely close and dry, sharp metallic attack, short ring that dies quickly, real mechanical clock, no reverb",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_chime_1": {
+    "text": "One single strike of a medium bronze clock tower chime bell, clear bright strike tone, recorded close and dry in the belfry, natural ring, only one strike, no melody",
+    "seconds": 3.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_chime_2": {
+    "text": "One single strike of a medium bronze clock tower chime bell, clear bright strike tone, recorded close and dry in the belfry, natural ring, only one strike, no melody",
+    "seconds": 3.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_chime_3": {
+    "text": "One single strike of a medium bronze clock tower chime bell, clear bright strike tone, recorded close and dry in the belfry, natural ring, only one strike, no melody",
+    "seconds": 3.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_chime_4": {
+    "text": "One single strike of a medium bronze clock tower chime bell, clear bright strike tone, recorded close and dry in the belfry, natural ring, only one strike, no melody",
+    "seconds": 3.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_tower_1": {
+    "text": "One single strike of a huge deep bronze tower bell, heavy iron hammer blow, powerful low hum tone, recorded close inside the belfry, long natural decay, only one strike",
+    "seconds": 5.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_tower_2": {
+    "text": "One single strike of a huge deep bronze tower bell, heavy iron hammer blow, powerful low hum tone, recorded close inside the belfry, long natural decay, only one strike",
+    "seconds": 5.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_tower_3": {
+    "text": "One single strike of a huge deep bronze tower bell, heavy iron hammer blow, powerful low hum tone, recorded close inside the belfry, long natural decay, only one strike",
+    "seconds": 5.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_tower_4": {
+    "text": "One single strike of a huge deep bronze tower bell, heavy iron hammer blow, powerful low hum tone, recorded close inside the belfry, long natural decay, only one strike",
+    "seconds": 5.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_midnight_1": {
+    "text": "One single enormous cathedral bell strike at midnight, immense deep bronze bell with a massive hammer blow, dark noble low tone, very long decay with slow beating, close recording, only one strike",
+    "seconds": 8.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_midnight_2": {
+    "text": "One single enormous cathedral bell strike at midnight, immense deep bronze bell with a massive hammer blow, dark noble low tone, very long decay with slow beating, close recording, only one strike",
+    "seconds": 8.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_midnight_3": {
+    "text": "One single enormous cathedral bell strike at midnight, immense deep bronze bell with a massive hammer blow, dark noble low tone, very long decay with slow beating, close recording, only one strike",
+    "seconds": 8.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_midnight_4": {
+    "text": "One single enormous cathedral bell strike at midnight, immense deep bronze bell with a massive hammer blow, dark noble low tone, very long decay with slow beating, close recording, only one strike",
+    "seconds": 8.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_cracked_1": {
+    "text": "One single strike of an enormous cracked bronze bell, deep broken dissonant clang with a harsh metallic buzz and rattle, heavy and ominous, only one strike",
+    "seconds": 5.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_cracked_2": {
+    "text": "One single strike of an enormous cracked bronze bell, deep broken dissonant clang with a harsh metallic buzz and rattle, heavy and ominous, only one strike",
+    "seconds": 5.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_cracked_3": {
+    "text": "One single strike of an enormous cracked bronze bell, deep broken dissonant clang with a harsh metallic buzz and rattle, heavy and ominous, only one strike",
+    "seconds": 5.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_cracked_4": {
+    "text": "One single strike of an enormous cracked bronze bell, deep broken dissonant clang with a harsh metallic buzz and rattle, heavy and ominous, only one strike",
+    "seconds": 5.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_clack_1": {
+    "text": "One single heavy precise brass latch snapping shut, thick machined metal lock, solid short clack with weight, extremely close and dry",
+    "seconds": 0.6,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_clack_2": {
+    "text": "One single heavy precise brass latch snapping shut, thick machined metal lock, solid short clack with weight, extremely close and dry",
+    "seconds": 0.6,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_clack_3": {
+    "text": "One single heavy precise brass latch snapping shut, thick machined metal lock, solid short clack with weight, extremely close and dry",
+    "seconds": 0.6,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_clack_4": {
+    "text": "One single heavy precise brass latch snapping shut, thick machined metal lock, solid short clack with weight, extremely close and dry",
+    "seconds": 0.6,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_clack_5": {
+    "text": "One single heavy precise brass latch snapping shut, thick machined metal lock, solid short clack with weight, extremely close and dry",
+    "seconds": 0.6,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_ratchet_1": {
+    "text": "Four quick crisp clicks of a precision brass ratchet wheel turning inside a large watch movement, small mechanical clicks, extremely close and dry",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_ratchet_2": {
+    "text": "Four quick crisp clicks of a precision brass ratchet wheel turning inside a large watch movement, small mechanical clicks, extremely close and dry",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_ratchet_3": {
+    "text": "Four quick crisp clicks of a precision brass ratchet wheel turning inside a large watch movement, small mechanical clicks, extremely close and dry",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_ratchet_4": {
+    "text": "Four quick crisp clicks of a precision brass ratchet wheel turning inside a large watch movement, small mechanical clicks, extremely close and dry",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_ting_1": {
+    "text": "One tiny bright ting of a small ruby jewel pressed into a metal setting, delicate glass and metal, very short, extremely close and dry",
+    "seconds": 0.7,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_ting_2": {
+    "text": "One tiny bright ting of a small ruby jewel pressed into a metal setting, delicate glass and metal, very short, extremely close and dry",
+    "seconds": 0.7,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_ting_3": {
+    "text": "One tiny bright ting of a small ruby jewel pressed into a metal setting, delicate glass and metal, very short, extremely close and dry",
+    "seconds": 0.7,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_ting_4": {
+    "text": "One tiny bright ting of a small ruby jewel pressed into a metal setting, delicate glass and metal, very short, extremely close and dry",
+    "seconds": 0.7,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_crystal_1": {
+    "text": "One sharp crisp crack of a thick watch glass breaking, a hard snap and a few tiny glass splinters, extremely close and dry",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_crystal_2": {
+    "text": "One sharp crisp crack of a thick watch glass breaking, a hard snap and a few tiny glass splinters, extremely close and dry",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_crystal_3": {
+    "text": "One sharp crisp crack of a thick watch glass breaking, a hard snap and a few tiny glass splinters, extremely close and dry",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_crystal_4": {
+    "text": "One sharp crisp crack of a thick watch glass breaking, a hard snap and a few tiny glass splinters, extremely close and dry",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_crystal_5": {
+    "text": "One sharp crisp crack of a thick watch glass breaking, a hard snap and a few tiny glass splinters, extremely close and dry",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_blade_1": {
+    "text": "A large circular steel saw blade struck once, singing ringing blade tone that bends and shimmers, metallic sword like ring, close and dry",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_blade_2": {
+    "text": "A large circular steel saw blade struck once, singing ringing blade tone that bends and shimmers, metallic sword like ring, close and dry",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_blade_3": {
+    "text": "A large circular steel saw blade struck once, singing ringing blade tone that bends and shimmers, metallic sword like ring, close and dry",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_blade_4": {
+    "text": "A large circular steel saw blade struck once, singing ringing blade tone that bends and shimmers, metallic sword like ring, close and dry",
+    "seconds": 1.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_iron_1": {
+    "text": "One single huge hit on a heavy cast iron frying pan, deep solid iron clang with a short ring, powerful, close and dry",
+    "seconds": 1.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_iron_2": {
+    "text": "One single huge hit on a heavy cast iron frying pan, deep solid iron clang with a short ring, powerful, close and dry",
+    "seconds": 1.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_iron_3": {
+    "text": "One single huge hit on a heavy cast iron frying pan, deep solid iron clang with a short ring, powerful, close and dry",
+    "seconds": 1.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_iron_4": {
+    "text": "One single huge hit on a heavy cast iron frying pan, deep solid iron clang with a short ring, powerful, close and dry",
+    "seconds": 1.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_jangle_1": {
+    "text": "An old grandfather clock is knocked hard, its chime rods and springs jangle out of rhythm, loose clattering clockwork, close and dry",
+    "seconds": 1.6,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_jangle_2": {
+    "text": "An old grandfather clock is knocked hard, its chime rods and springs jangle out of rhythm, loose clattering clockwork, close and dry",
+    "seconds": 1.6,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_jangle_3": {
+    "text": "An old grandfather clock is knocked hard, its chime rods and springs jangle out of rhythm, loose clattering clockwork, close and dry",
+    "seconds": 1.6,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_spring_1": {
+    "text": "The mainspring of a large clock suddenly lets go, a violent unwinding metal spring release, whirring clattering gears and one final hard metallic snap",
+    "seconds": 2.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_spring_2": {
+    "text": "The mainspring of a large clock suddenly lets go, a violent unwinding metal spring release, whirring clattering gears and one final hard metallic snap",
+    "seconds": 2.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_spring_3": {
+    "text": "The mainspring of a large clock suddenly lets go, a violent unwinding metal spring release, whirring clattering gears and one final hard metallic snap",
+    "seconds": 2.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_spring_4": {
+    "text": "The mainspring of a large clock suddenly lets go, a violent unwinding metal spring release, whirring clattering gears and one final hard metallic snap",
+    "seconds": 2.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_wild_1": {
+    "text": "A large clock movement running wild, the escapement racing faster and faster, hard metallic ticking accelerating into a whirr",
+    "seconds": 2.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_wild_2": {
+    "text": "A large clock movement running wild, the escapement racing faster and faster, hard metallic ticking accelerating into a whirr",
+    "seconds": 2.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_wild_3": {
+    "text": "A large clock movement running wild, the escapement racing faster and faster, hard metallic ticking accelerating into a whirr",
+    "seconds": 2.5,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_tick_1": {
+    "text": "One single loud deep tick of a large old pendulum clock, woody metallic escapement knock, extremely close and dry",
+    "seconds": 0.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_tick_2": {
+    "text": "One single loud deep tick of a large old pendulum clock, woody metallic escapement knock, extremely close and dry",
+    "seconds": 0.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_tick_3": {
+    "text": "One single loud deep tick of a large old pendulum clock, woody metallic escapement knock, extremely close and dry",
+    "seconds": 0.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_tick_4": {
+    "text": "One single loud deep tick of a large old pendulum clock, woody metallic escapement knock, extremely close and dry",
+    "seconds": 0.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_tick_5": {
+    "text": "One single loud deep tick of a large old pendulum clock, woody metallic escapement knock, extremely close and dry",
+    "seconds": 0.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_bomb_1": {
+    "text": "One single hard sharp metallic tick of a mechanical time bomb, extremely close and dry",
+    "seconds": 0.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_bomb_2": {
+    "text": "One single hard sharp metallic tick of a mechanical time bomb, extremely close and dry",
+    "seconds": 0.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_bomb_3": {
+    "text": "One single hard sharp metallic tick of a mechanical time bomb, extremely close and dry",
+    "seconds": 0.5,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_brake_1": {
+    "text": "A great heavy tower clock mechanism is braked to a halt, slow grinding metal on metal friction groan, strained steel, ending in one heavy thud",
+    "seconds": 2.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "ck_brake_2": {
+    "text": "A great heavy tower clock mechanism is braked to a halt, slow grinding metal on metal friction groan, strained steel, ending in one heavy thud",
+    "seconds": 2.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "ck_brake_3": {
+    "text": "A great heavy tower clock mechanism is braked to a halt, slow grinding metal on metal friction groan, strained steel, ending in one heavy thud",
+    "seconds": 2.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "ck_brake_4": {
+    "text": "A great heavy tower clock mechanism is braked to a halt, slow grinding metal on metal friction groan, strained steel, ending in one heavy thud",
+    "seconds": 2.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "ck_release_1": {
+    "text": "The heavy brake of a tower clock is released, one big steel spring snap, gears spin up with rapidly accelerating ticking",
+    "seconds": 1.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_release_2": {
+    "text": "The heavy brake of a tower clock is released, one big steel spring snap, gears spin up with rapidly accelerating ticking",
+    "seconds": 1.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_release_3": {
+    "text": "The heavy brake of a tower clock is released, one big steel spring snap, gears spin up with rapidly accelerating ticking",
+    "seconds": 1.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_release_4": {
+    "text": "The heavy brake of a tower clock is released, one big steel spring snap, gears spin up with rapidly accelerating ticking",
+    "seconds": 1.8,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_rush_1": {
+    "text": "A powerful natural rush of air and distant thunder swelling up fast and snapping open, organic whoosh, recorded outdoors",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "ck_rush_2": {
+    "text": "A powerful natural rush of air and distant thunder swelling up fast and snapping open, organic whoosh, recorded outdoors",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "ck_rush_3": {
+    "text": "A powerful natural rush of air and distant thunder swelling up fast and snapping open, organic whoosh, recorded outdoors",
+    "seconds": 1.2,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "ck_hang_1": {
+    "text": "The last faint overtone of a huge bronze bell hanging in completely still air, pure quiet sustained metallic resonance, constant, no strikes, no melody",
+    "seconds": 8.0,
+    "influence": 0.55,
+    "loop": true,
+    "kind": "loop"
+  },
+  "ck_hang_2": {
+    "text": "The last faint overtone of a huge bronze bell hanging in completely still air, pure quiet sustained metallic resonance, constant, no strikes, no melody",
+    "seconds": 8.0,
+    "influence": 0.55,
+    "loop": true,
+    "kind": "loop"
+  },
+  "ck_hang_3": {
+    "text": "The last faint overtone of a huge bronze bell hanging in completely still air, pure quiet sustained metallic resonance, constant, no strikes, no melody",
+    "seconds": 8.0,
+    "influence": 0.55,
+    "loop": true,
+    "kind": "loop"
+  },
+  "ck_glassy_1": {
+    "text": "One single strike of a large glass bell in a frozen empty hall, long crystalline shimmering ring, pure and cold, slow decay, only one strike",
+    "seconds": 4.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_glassy_2": {
+    "text": "One single strike of a large glass bell in a frozen empty hall, long crystalline shimmering ring, pure and cold, slow decay, only one strike",
+    "seconds": 4.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_glassy_3": {
+    "text": "One single strike of a large glass bell in a frozen empty hall, long crystalline shimmering ring, pure and cold, slow decay, only one strike",
+    "seconds": 4.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_glassy_4": {
+    "text": "One single strike of a large glass bell in a frozen empty hall, long crystalline shimmering ring, pure and cold, slow decay, only one strike",
+    "seconds": 4.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_drum_1": {
+    "text": "One single hit of a huge orchestral bass drum, tight deep punch, close and dry",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_drum_2": {
+    "text": "One single hit of a huge orchestral bass drum, tight deep punch, close and dry",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_drum_3": {
+    "text": "One single hit of a huge orchestral bass drum, tight deep punch, close and dry",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_anvil_1": {
+    "text": "One single hammer hit on a heavy steel anvil, orchestral anvil percussion, hard bright attack, short and dry",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_anvil_2": {
+    "text": "One single hammer hit on a heavy steel anvil, orchestral anvil percussion, hard bright attack, short and dry",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_anvil_3": {
+    "text": "One single hammer hit on a heavy steel anvil, orchestral anvil percussion, hard bright attack, short and dry",
+    "seconds": 1.0,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "ck_brass_1": {
+    "text": "Low orchestral brass section, tubas and bass trombones play one single short powerful accented unison note, heavy and dry, instant attack",
+    "seconds": 2.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "ck_brass_2": {
+    "text": "Low orchestral brass section, tubas and bass trombones play one single short powerful accented unison note, heavy and dry, instant attack",
+    "seconds": 2.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "ck_brass_3": {
+    "text": "Low orchestral brass section, tubas and bass trombones play one single short powerful accented unison note, heavy and dry, instant attack",
+    "seconds": 2.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "ck_brass_4": {
+    "text": "Low orchestral brass section, tubas and bass trombones play one single short powerful accented unison note, heavy and dry, instant attack",
+    "seconds": 2.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "ck_lowstr_1": {
+    "text": "Low orchestral cellos and double basses playing a driving staccato ostinato on one single low D note, 120 BPM eighth notes, dark and tense, steady loop, no melody",
+    "seconds": 8.0,
+    "influence": 0.5,
+    "loop": true,
+    "kind": "loop"
+  },
+  "ck_lowstr_2": {
+    "text": "Low orchestral cellos and double basses playing a driving staccato ostinato on one single low D note, 120 BPM eighth notes, dark and tense, steady loop, no melody",
+    "seconds": 8.0,
+    "influence": 0.5,
+    "loop": true,
+    "kind": "loop"
+  },
+  "ck_works_1": {
+    "text": "Inside a large tower clock, the movement ticks steadily exactly two ticks per second, deep heavy brass escapement, close and mechanical, steady loop",
+    "seconds": 8.0,
+    "influence": 0.55,
+    "loop": true,
+    "kind": "loop"
+  },
+  "ck_works_2": {
+    "text": "Inside a large tower clock, the movement ticks steadily exactly two ticks per second, deep heavy brass escapement, close and mechanical, steady loop",
+    "seconds": 8.0,
+    "influence": 0.55,
+    "loop": true,
+    "kind": "loop"
+  },
+  "ck_works_3": {
+    "text": "Inside a large tower clock, the movement ticks steadily exactly two ticks per second, deep heavy brass escapement, close and mechanical, steady loop",
+    "seconds": 8.0,
+    "influence": 0.55,
+    "loop": true,
+    "kind": "loop"
+  },
+  "ck_flap_1": {
+    "text": "A very short fast patter of small thin plastic flaps turning on a split-flap departure board, about a dozen light dry plastic clicks within a quarter of a second and then silence, extremely close and dry",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_flap_2": {
+    "text": "A very short fast patter of small thin plastic flaps turning on a split-flap departure board, about a dozen light dry plastic clicks within a quarter of a second and then silence, extremely close and dry",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_flap_3": {
+    "text": "A very short fast patter of small thin plastic flaps turning on a split-flap departure board, about a dozen light dry plastic clicks within a quarter of a second and then silence, extremely close and dry",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "multi"
+  },
+  "ck_flap_4": {
+    "text": "A very short fast patter of small thin plastic flaps turning on a split-flap departure board, about a dozen light dry plastic clicks within a quarter of a second and then silence, extremely close and dry",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "multi"
+  }
 }

@@ -66,6 +66,25 @@ export function tree(k: Kit, f: Field, rnd: () => number, x: number, z: number, 
   }
 }
 
+function bare(k: Kit, rnd: () => number, x: number, y: number, z: number, h: number): void {
+  k.place(x, y - h * 0.05, z, rnd() * 6, 1, 0.5)
+  const grow = (from: V, lean: V, size: number, thick: number, depth: number): void => {
+    const to: V = [from[0] + lean[0] * size, from[1] + lean[1] * size, from[2] + lean[2] * size]
+    k.tube(BARK, from, to, thick, thick * 0.62, 3)
+    if (depth === 0) return
+    const n = depth === 3 ? 4 : 3
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 6.28 + rnd() * 1.6
+      const out = 0.45 + rnd() * 0.5
+      const way: V = [lean[0] * 0.6 + Math.cos(a) * out, lean[1] * 0.7 + 0.25, lean[2] * 0.6 + Math.sin(a) * out]
+      grow(i === 0 ? to : mid(from, to, 0.55 + rnd() * 0.4), way, size * (0.55 + rnd() * 0.2), thick * 0.5, depth - 1)
+    }
+  }
+  grow([0, 0, 0], [(rnd() - 0.5) * 0.35, 1, (rnd() - 0.5) * 0.35], h * 0.42, h * 0.026, 3)
+}
+
+const mid = (a: V, b: V, t: number): V => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+
 function bush(k: Kit, rnd: () => number, x: number, y: number, z: number, h: number, vis: number): void {
   k.place(x, y - h * 0.15, z, rnd() * 6, 1, vis)
   const seed = rnd() * 50
@@ -143,5 +162,39 @@ export function scatter(k: Kit, f: Field, rnd: () => number, keep: Keep[]): void
       const z = cz + Math.cos(yaw) * o + (rnd() - 0.5) * size
       crag(k, rnd, x, f.at(x, z), z, size * (0.5 + rnd() * 0.7), vis, -yaw - Math.PI / 2 + (rnd() - 0.5) * 0.5)
     }
+  }
+}
+
+const CREST = { from: -17, to: 15, eye: 45, near: 430, far: 2400 }
+
+function crest(f: Field, bearing: number): { r: number; rise: number } {
+  let best = { r: CREST.near, rise: -1 }
+  for (let r = CREST.near; r < CREST.far; r += 12) {
+    const [x, z] = polar(bearing, r)
+    const rise = (f.at(x, z) - 2) / Math.hypot(x, z - CREST.eye)
+    if (rise > best.rise) best = { r, rise }
+  }
+  return best
+}
+
+export function ridge(k: Kit, f: Field, rnd: () => number, keep: Keep[]): void {
+  const free = (x: number, z: number): boolean => !keep.some((q) => segment(x, z, q.a, q.b) < q.r + 4)
+  for (let b = CREST.from; b < CREST.to; b += 0.16 + rnd() * 0.5) {
+    const top = crest(f, b)
+    const [x, z] = polar(b, top.r - rnd() * 14)
+    if (!free(x, z) || noise(b * 0.55 + 9, 4.2) < 0.4) continue
+    const h = (3.4 + rnd() * 3.6) * Math.min(2.2, top.r / 700)
+    if (rnd() < 0.34) bare(k, rnd, x, f.at(x, z), z, h * 1.5)
+    else bush(k, rnd, x, f.at(x, z), z, h * 0.32, 0.5)
+  }
+  for (let i = 0; i < 150; i++) {
+    const b = CREST.from + rnd() * (CREST.to - CREST.from)
+    const top = crest(f, b).r
+    const [x, z] = polar(b, CREST.near * 0.8 + Math.sqrt(rnd()) * (top - CREST.near * 0.8))
+    if (!free(x, z) || fbm(x / 60 + 7, z / 60, 2) < 0.42) continue
+    const y = f.at(x, z)
+    const vis = f.sun(x, y + 4, z)
+    if (i % 5 === 0) crag(k, rnd, x, y, z, 2 + rnd() * 3.5, vis, rnd() * 6)
+    else bush(k, rnd, x, y, z, 2 + rnd() * 2.6, vis)
   }
 }

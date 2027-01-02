@@ -10,7 +10,7 @@ export interface Paint {
   kind?: number
 }
 
-export const KIND = { built: 0, rock: 1, leaf: 2, road: 3 }
+export const KIND = { built: 0, rock: 1, leaf: 2, road: 3, shell: 4 }
 
 export class Kit {
   pos: number[] = []

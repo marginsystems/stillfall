@@ -9,6 +9,7 @@ import { overlay, Pool, strip } from './pool.ts'
 import { TUNNELS } from './rain.ts'
 import type { Rain } from './rain.ts'
 import type { Books } from './textures.ts'
+import type { Town } from './town.ts'
 import { clamp, smooth } from './util.ts'
 import { TRAIL_F, TRAIL_V, WAKE_F, WAKE_V, wakeShape } from './wake.ts'
 
@@ -22,11 +23,12 @@ interface Caliber {
   power: number
 }
 
+const BRIEF = 0.6
 const CALIBER: Record<WeaponId, Caliber> = {
-  pistol: { size: 0.03, tracer: 2.5, width: 0.006, wake: 0.035, reach: 5, tunnel: 0.14, power: 0.6 },
-  carbine: { size: 0.042, tracer: 5, width: 0.008, wake: 0.05, reach: 9, tunnel: 0.2, power: 1 },
-  sniper: { size: 0.052, tracer: 9, width: 0.011, wake: 0.075, reach: 16, tunnel: 0.28, power: 1.4 },
-  heavy: { size: 0.075, tracer: 8, width: 0.016, wake: 0.09, reach: 12, tunnel: 0.3, power: 1.5 },
+  pistol: { size: 0.03, tracer: 2.5, width: 0.006, wake: 0.035, reach: 3, tunnel: 0.14, power: 0.6 },
+  carbine: { size: 0.042, tracer: 5, width: 0.008, wake: 0.05, reach: 4.5, tunnel: 0.2, power: 1 },
+  sniper: { size: 0.052, tracer: 9, width: 0.011, wake: 0.075, reach: 8, tunnel: 0.28, power: 1.4 },
+  heavy: { size: 0.075, tracer: 8, width: 0.016, wake: 0.09, reach: 5.5, tunnel: 0.3, power: 1.5 },
 }
 
 interface Track {
@@ -37,7 +39,6 @@ interface Track {
   hero: boolean
   calm: number
   live: boolean
-  seen: number
   head: Vector3
   from: Vector3
   dir: Vector3
@@ -55,7 +56,7 @@ interface Track {
 const MAX = 48
 const LINGER = 0.35
 const Z = new Vector3(0, 0, 1)
-const COPPER: [number, number, number] = [0.96, 0.5, 0.3]
+const COPPER: [number, number, number] = [0.84, 0.47, 0.32]
 
 export class Rounds {
   readonly trails: Pool
@@ -71,13 +72,12 @@ export class Rounds {
   private readonly rain: Rain
   private readonly tracks: Track[] = []
   private readonly order: Track[] = []
-  private frame = 0
   private readonly q = new Quaternion()
   private readonly roll = new Quaternion()
   private readonly shots: Vector3[] = Array.from({ length: 8 }, () => new Vector3(1e9, 0, 0))
   private shotAt = 0
 
-  constructor(air: Air, rain: Rain, books: Books, group: Group) {
+  constructor(air: Air, rain: Rain, books: Books, town: Town, group: Group) {
     this.air = air
     this.rain = rain
     for (let i = 0; i < MAX; i++)
@@ -89,7 +89,6 @@ export class Rounds {
         hero: false,
         calm: 1,
         live: false,
-        seen: -1,
         head: new Vector3(),
         from: new Vector3(),
         dir: new Vector3(),
@@ -112,9 +111,9 @@ export class Rounds {
     const wake = overlay(shared, WAKE_V, WAKE_F)
     this.wakes = new Pool(10, 5, wakeShape(2, 24, 40), wake, { name: 'wakes', order: 25 })
     this.heroWake = new Pool(1, 5, wakeShape(3, 100, 128), wake, { name: 'hero wake', order: 26 })
-    const copper = metal(air.u, COPPER, 0)
+    const copper = metal(town.with(air.u), COPPER, 0)
     this.slugs = new Pool(MAX, 4, lathe(bulletRings(8), 16), copper, { name: 'rounds', order: 0 })
-    this.heroSlug = new Pool(1, 4, lathe(bulletRings(40), 96), copper, { name: 'hero round', order: 0 })
+    this.heroSlug = new Pool(1, 4, lathe(bulletRings(48), 128), copper, { name: 'hero round', order: 0 })
     group.add(this.trails.mesh, this.wakes.mesh, this.heroWake.mesh, this.slugs.mesh, this.heroSlug.mesh)
   }
 
@@ -131,10 +130,13 @@ export class Rounds {
 
   private claim(r: Round, eye: Vector3): Track | null {
     let pick: Track | null = null
+    let far: Track | null = null
     for (const t of this.tracks) {
       if (t.id === r.id && t.live) return t
       if (!t.live && (!pick || t.gone > pick.gone)) pick = t
+      if (!far || t.head.distanceToSquared(eye) > far.head.distanceToSquared(eye)) far = t
     }
+    if (!pick && r.hero) pick = far
     if (!pick) return null
     pick.id = r.id
     pick.weapon = r.weapon
@@ -150,15 +152,17 @@ export class Rounds {
   }
 
   set(list: readonly Round[], frame: Frame): void {
-    this.frame++
     const eye = this.air.eye.setFromMatrixPosition(frame.camera.matrixWorld)
-    if (this.heroOn) this.hush = 1
-    else this.hush = frame.slow > 0.99 ? Math.max(0, this.hush - frame.real / 2.2) : 0
     this.heroOn = false
+    for (const t of this.tracks) {
+      if (!t.live || list.some((r) => r.id === t.id)) continue
+      t.live = false
+      t.gone = 0
+    }
+    for (const r of list) if (r.hero) this.claim(r, eye)
     for (const r of list) {
       const t = this.claim(r, eye)
       if (!t) continue
-      t.seen = this.frame
       t.hero = r.hero
       t.calm = r.calm ? 0.3 : 1
       if (r.calm) t.from.set(r.from[0], r.from[1], r.from[2])
@@ -178,11 +182,8 @@ export class Rounds {
         this.heroDist = t.head.distanceTo(eye)
       }
     }
-    for (const t of this.tracks)
-      if (t.live && t.seen !== this.frame) {
-        t.live = false
-        t.gone = 0
-      }
+    if (this.heroOn) this.hush = 1
+    else this.hush = Math.max(0, this.hush - frame.real / (frame.slow > 0.99 ? 2.2 : 0.35))
   }
 
   draw(dt: number): void {
@@ -222,14 +223,15 @@ export class Rounds {
         : c.size * clamp(1 + t.far * 0.05, 1, t.foe ? 2.4 : 1.8)
       if (room > 0.01) {
         const hotLen = Math.min(room, c.tracer)
-        const coldLen = Math.min(room, t.hero ? 4 : c.reach * (t.foe ? 1 : 0.7))
+        const reach = c.reach * (t.foe ? 1 : 0.7)
+        const coldLen = Math.min(room, t.hero ? 4 : reach + (BRIEF - reach) * this.hush)
         const len = hotLen + (coldLen - hotLen) * slow
         const P = this.trails
         const o = trails++ * 20
         const back = t.live ? size * 0.4 * slow : 0
         P.put(o, t.head.x - t.dir.x * back, t.head.y - t.dir.y * back, t.head.z - t.dir.z * back, t.flown)
         P.put(o + 4, t.dir.x, t.dir.y, t.dir.z, len)
-        P.put(o + 8, slow, t.foe, c.width * 0.6, c.wake * (t.foe ? 0.6 : 0.45) * (t.hero ? 0.8 * t.calm : 1))
+        P.put(o + 8, slow, t.foe, c.width * 0.6, c.wake * (t.foe ? 0.85 : 0.45) * (t.hero ? 0.8 * t.calm : 1))
         const power = slow > 0.5 ? (t.hero ? 0.25 : c.power) : c.power * (t.own ? 0.6 : 0.8)
         P.put(o + 12, power, t.seed, t.lit, fade * t.calm)
         P.put(o + 16, t.speed, t.live ? 0 : t.gone, t.hero ? 1 : 0, 0)
@@ -247,7 +249,7 @@ export class Rounds {
         so + 8,
         size * grow * (t.weapon === 'pistol' ? 1.5 : 1),
         t.lit,
-        t.hero ? 0.05 : t.foe ? 1.2 : 0.2,
+        t.hero ? 0.008 : t.foe ? 1.2 : 0.2,
         t.hero ? 1 : 0.4,
       )
       S.put(so + 12, t.seed, t.amb.x, t.amb.y, t.amb.z)

@@ -1,6 +1,6 @@
 # World credits
 
-Every third-party asset in `public/world` comes from [Poly Haven](https://polyhaven.com) and is released under [CC0 1.0](https://polyhaven.com/license).
+Every third-party asset in `public/world` comes from [Poly Haven](https://polyhaven.com/license) or [ambientCG](https://docs.ambientcg.com/license/) and is released under CC0 1.0.
 All other content in `public/world` (architecture, terrain, the breached core, signs, posters, decals, foliage cards, facade details, baked light and light probes) was generated for this project by the scripts in `tools/world`.
 Lettering in `decals.webp` was rasterised with the DejaVu Sans Bold font (Bitstream Vera licence, which permits use in images). No font file is shipped.
 
@@ -8,7 +8,7 @@ Lettering in `decals.webp` was rasterised with the DejaVu Sans Bold font (Bitstr
 
 | File | Source | Author | Licence | Changes |
 | --- | --- | --- | --- | --- |
-| `sky.jpg`, `sky.hdr` | [table_mountain_1_puresky](https://polyhaven.com/a/table_mountain_1_puresky) | Greg Zaal, Jarod Guest | CC0 | Sun disc replaced, panorama mirrored and rotated, sun lifted from 12.9 to 18 degrees, colour graded, lower half replaced, re-encoded |
+| `sky.webp`, `sky.hdr` | [cedar_bridge_sunset_1](https://polyhaven.com/a/cedar_bridge_sunset_1) | Dario Barresi | CC0 | Mirrored and turned, sun lifted to 18 degrees, sun disc and skyline removed, cloud relief strengthened, violet cast taken out, re-encoded |
 
 ## Surfaces
 
@@ -46,6 +46,15 @@ Changes for every surface: colour graded toward the game palette, large-scale va
 | `surfaces/tar_c.webp`, `surfaces/tar_d.jpg` (1024 px) | [bitumen](https://polyhaven.com/a/bitumen) | Rob Tuytel | CC0 |
 | `surfaces/rock_c.webp`, `surfaces/rock_d.jpg` (1024 px) | [cliff_side](https://polyhaven.com/a/cliff_side) | James Ray Cock, Jenelle van Heerden, Dario Barresi | CC0 |
 | `surfaces/steppe_c.webp`, `surfaces/steppe_d.jpg` (1024 px) | [dirt_aerial_03](https://polyhaven.com/a/dirt_aerial_03) | Rob Tuytel | CC0 |
+| `surfaces/trail_c.webp`, `surfaces/trail_d.jpg` (1024 px) | [rocky_trail_02](https://polyhaven.com/a/rocky_trail_02) | Amal Kumar | CC0 |
+| `surfaces/grit_c.webp`, `surfaces/grit_d.jpg` (1024 px) | [gravel_stones](https://polyhaven.com/a/gravel_stones) | Amal Kumar | CC0 |
+| `surfaces/broken_c.webp`, `surfaces/broken_d.jpg` (1024 px) | [Asphalt022](https://ambientcg.com/view?id=Asphalt022) | ambientCG | CC0 |
+
+## Clocks, leaves and papers
+
+`dial_c.webp`, `dial_d.jpg` and the surfaces `brass` and `enamel` are painted by `tools/world/dial.py`, `litter.webp` by `tools/world/litter.py`. Nothing in them comes from a photo or from another work.
+Lettering was rasterised with the STIX fonts (SIL Open Font License 1.1) and DejaVu Sans Bold (Bitstream Vera licence), which ship with matplotlib. No font file is shipped.
+Clock cases, hands, brackets, kerb stones, rubble and loose roof sheets are built in code by `src/view/world/clock*.ts` and `dress*.ts`.
 
 ## Props
 

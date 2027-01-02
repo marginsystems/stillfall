@@ -120,7 +120,7 @@ runBench(async (canvas) => {
           float n = texture2D(tN, q * .08).r * .65 + texture2D(tN, q * .3).a * .35;
           c *= mix(1., .45 + 1.1 * n, smoothstep(0., .25, d.y));
           c += vec3(1., .62, .32) * (pow(s, 6.) * .35 + pow(s, 64.) * 1.2 + smoothstep(.9993, .9997, s) * 20.);
-          c = mix(c, vec3(.1, .08, .07), smoothstep(0., -.05, d.y));
+          c = mix(c, vec3(.1, .08, .07), (1. - smoothstep(-.05, 0., d.y)));
           gl_FragColor = vec4(c, 1.); }`,
       }),
     )
@@ -500,6 +500,39 @@ runBench(async (canvas) => {
       fire('carbine', 1, [i - 10, 1.5, -30], [i * 0.1 - 1, 1.5, 6], 600, 15 + i)
     }
     run(0.3, 1, 0.01)
+  })
+
+  const clock = (far: number, aside: number, dir: Vec3, boss = false): (() => void) => {
+    const f = new Vector3(flat.x * 0.6 - flat.z * 0.8, 0, flat.z * 0.6 + flat.x * 0.8).normalize()
+    return () => {
+      target.visible = true
+      target.position.set(-8 - f.x * 0.25, 0.9, -f.z * 0.25)
+      target.rotation.y = Math.atan2(f.x, f.z)
+      look([-8 + f.x * far - f.z * aside, 1.62, f.z * far + f.x * aside], [-8, 1.3, 0], 50)
+      fx.regulator?.(
+        [-8, 1.35, 0],
+        [f.x, 0, f.z],
+        [f.x * dir[2] - f.z * dir[0], dir[1], f.z * dir[2] + f.x * dir[0]],
+        boss,
+      )
+    }
+  }
+  const held = (age: number, setup: () => void): Shot =>
+    single(() => {
+      run(0.4, 1)
+      setup()
+      run(age, 1, 1 / 360)
+    })
+  shots['clock-near'] = held(0.1, clock(1.5, 0.4, [0, 0, -1]))
+  shots['clock-hang'] = held(0.24, clock(2.2, -0.6, [0, 0, -1]))
+  shots['clock-back'] = held(0.2, clock(3, 0.8, [0, 0, 1]))
+  shots['clock-boss'] = held(0.24, clock(4.5, 1, [0, 0, -1], true))
+  shots['clock-slow'] = sheet([0.01, 0.03, 0.08, 0.3], clock(3.5, 0.5, [0, 0, -1]), 1)
+  shots['clock-fast'] = sheet([0.017, 0.05, 0.2, 0.9], clock(4, 0.5, [0, 0, -1]))
+  shots['clock-rest'] = single(() => {
+    clock(2.4, 0.5, [0, 0, -1])()
+    run(3, 0)
+    look([-7, 1.1, 1.6], [-8, 0, 0], 50)
   })
 
   let current = ''

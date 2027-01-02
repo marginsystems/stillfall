@@ -88,6 +88,43 @@ test('hidden and scoped states hide the root', () => {
   assert.equal(rig.root.visible, true)
 })
 
+test('a weapon drops out of view before the next one is shown', () => {
+  const eye = new PerspectiveCamera(62, 16 / 9, 0.05, 3000)
+  hold(rig, holding('carbine'))
+  const old = rig.shown
+  const start = old.root.position.y
+  let last = start
+  for (let draw = 0; draw < 0.34; draw += 1 / 60 / 0.35) {
+    rig.update(holding('pistol', { draw }), 1 / 60, eye)
+    assert.equal(rig.shown.id, 'carbine')
+    assert.ok(old.root.position.y <= last)
+    last = old.root.position.y
+  }
+  assert.ok(start - last > 0.25, `dropped ${start - last}`)
+  rig.update(holding('pistol', { draw: 0.4 }), 1 / 60, eye)
+  assert.equal(rig.shown.id, 'pistol')
+  assert.equal(old.root.visible, false)
+  assert.equal(rig.shown.root.visible, true)
+})
+
+test('a weapon drops out of view before a gadget is shown', () => {
+  const eye = new PerspectiveCamera(62, 16 / 9, 0.05, 3000)
+  hold(rig, holding('pistol'))
+  const start = rig.shown.root.position.y
+  let last = start
+  for (let leave = 0.14; leave < 1; leave += 0.14) {
+    rig.update(holding('pistol', { draw: 0, leave }), 1 / 60, eye)
+    assert.equal(rig.root.visible, true)
+    assert.ok(start - rig.shown.root.position.y < 0.37)
+    assert.ok(rig.shown.root.position.y < last)
+    last = rig.shown.root.position.y
+  }
+  assert.ok(start - last > 0.25, `dropped ${start - last}`)
+  rig.update(holding('pistol', { hidden: true }), 1 / 60, eye)
+  hold(rig, holding('pistol'))
+  assert.ok(Math.abs(rig.shown.root.position.y - start) < 0.01)
+})
+
 test('aimed sights of the shipped models sit on screen centre', () => {
   const p = new Vector3()
   for (const id of ['carbine', 'pistol'] as const) {

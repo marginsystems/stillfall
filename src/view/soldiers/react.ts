@@ -33,28 +33,30 @@ interface Fate {
 }
 
 export function chooseDeath(f: Fate): DeathName {
-  if (f.force >= 4) return 'die_blast'
+  if (f.force >= 4.8) return 'die_blast'
   if (f.crouch > 0.5) return 'die_crouch'
   if (f.running) return 'die_run'
   const a = Math.abs(f.from)
   const front = a < Math.PI * 0.3
   const back = a > Math.PI * 0.7
+  if (f.force >= 4 && front) return f.chance < 0.65 ? 'die_blast' : 'die_front'
   if (f.part === 'head') {
     if (front) return 'die_head'
     if (back) return 'die_head_back'
   }
-  if (front) return f.force < 2 && f.chance < 0.5 ? 'die_front2' : 'die_front'
+  const knees = f.force > 2.8 && f.force < 4 ? 0.8 : f.force < 2 ? 0.7 : 0.55
+  if (front) return f.chance < knees ? 'die_front2' : 'die_front'
   if (back) return 'die_back'
   return f.from > 0 ? 'die_left' : 'die_right'
 }
 
-export function deathTurn(name: DeathName, clip: Clip, travel: number, heading: number): number {
-  if (name === 'die_blast') return wrap(travel - clip.fall)
+export function deathTurn(name: DeathName, fall: number, travel: number, heading: number): number {
+  if (name === 'die_blast') return wrap(travel - fall)
   if (name === 'die_run') return wrap(heading)
-  return clamp(wrap(travel - clip.fall), -0.5, 0.5) * (name === 'die_front2' ? 0 : 0.8)
+  return clamp(wrap(travel - fall), -0.4, 0.4) * (name === 'die_front2' ? 0 : 0.8)
 }
 
-function variants(m: Motion, name: string): Clip[] {
+export function variants(m: Motion, name: string): Clip[] {
   const out = [clipOf(m, name)]
   for (let i = 2; ; i++) {
     const c = m.clips.get(`${name}@${i}`)
@@ -63,12 +65,12 @@ function variants(m: Motion, name: string): Clip[] {
   }
 }
 
-export function pick(m: Motion, name: string, chance: number): Clip {
+function pick(m: Motion, name: string, chance: number): Clip {
   const all = variants(m, name)
   return all[Math.min(all.length - 1, Math.floor(chance * all.length))]
 }
 
-export interface Impact {
+interface Impact {
   x: number
   z: number
   power: number

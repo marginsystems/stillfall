@@ -30,7 +30,7 @@ const rgb = (c: Color): Rgb => [finite(c.r), finite(c.g), finite(c.b)]
 
 const GAINS = { sky: 2.6, sun: 0.04, shaft: 0.07, dust: 0.14 }
 const STEEL: Rgb = hue([0.55, 1, 1.6])
-export const HAZE_LEVEL = 0.6
+export const HAZE_LEVEL = 0.3
 
 export function balance(r: Reading): Balance {
   const white = Math.max(0, r.sunPower) / Math.PI

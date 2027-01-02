@@ -20,7 +20,7 @@ import {
 import type { Texture, WebGLRenderer } from 'three'
 import { asset } from '../assets.ts'
 import type { Cover } from './cover.ts'
-import { Dice } from './util.ts'
+import { clamp, Dice } from './util.ts'
 
 function layered(n: number, dice: Dice, from: number, to: number, gain = 0.55): Float32Array {
   const f = new Float32Array(n * n)
@@ -114,6 +114,18 @@ export function noiseTexture(n = 256): DataTexture {
   channels.forEach((f, c) => {
     for (let i = 0; i < n * n; i++) data[i * 4 + c] = Math.round(f[i] * 255)
   })
+  return smoothTexture(data, n, n, true)
+}
+
+export function grainTexture(n = 128): DataTexture {
+  const dice = new Dice(404)
+  const lumps = blend([[layered(n, dice, 6, 64, 0.7), 1]])
+  const pores = blend([[layered(n, dice, 32, 64, 0.5), 1]])
+  const data = new Uint8Array(n * n * 4).fill(255)
+  for (let i = 0; i < n * n; i++) {
+    const hole = clamp((pores[i] - 0.7) * 6)
+    data.fill(Math.round(255 * clamp(0.5 + 0.55 * lumps[i] - 0.4 * hole)), i * 4, i * 4 + 3)
+  }
   return smoothTexture(data, n, n, true)
 }
 

@@ -47,17 +47,14 @@ export function crossShot(l: Leg): Shot {
   const round = lerp3(l.hole, l.goal, legShare(l.t, l.total, gap))
   const s = clamp(l.t / PAUSE, 0, 1)
   const reach = (l.part === 'head' ? 0.8 : 1.36) * mix(1, 0.85, ease((s - 0.6) / 0.4))
-  const back = lerp3(
-    seat(l.hole, l.axis, s, l.part, l.side),
-    add(l.hole, way, -reach),
-    l.dive ? ease((s - 0.6) / 0.4) : 0,
-  )
-  const peek = add(l.hole, l.axis, mix(0.12, 0.6, ease((s - 0.2) / 0.6)))
+  const turn = l.dive ? ease((s - 0.6) / 0.4) : 0
+  const back = lerp3(seat(l.hole, l.axis, s, l.part, l.side), add(l.hole, way, -reach), turn)
+  const deep = mix(0.12, 0.6, ease((s - 0.2) / 0.6))
+  const peek = lerp3(add(l.hole, l.axis, deep), add(l.hole, way, deep), turn)
+  const rack = mix(dist(back, l.hole), dist(back, l.goal), ease((s - 0.55) / 0.45) * 0.6)
   const u = clamp((l.t - PAUSE) / Math.max(0.01, l.total - PAUSE), 0, 1)
-  if (u <= 0) {
-    const focus = mix(dist(back, l.hole), dist(back, l.goal), ease((s - 0.55) / 0.45) * 0.6)
-    return { pos: back, look: peek, round, focus, fov: mix(40, 36, s), close: 1, pivot: l.hole }
-  }
+  if (u <= 0) return { pos: back, look: peek, round, focus: rack, fov: mix(40, 36, s), close: 1, pivot: l.hole }
+  const away = ease(u / 0.25)
   const end = seat(l.goal, way, 0, l.next, l.side)
   const gone = dist(l.hole, round)
   const aim = lerp3(round, l.goal, 0.45)
@@ -89,9 +86,9 @@ export function crossShot(l: Leg): Shot {
     pos,
     look,
     round,
-    focus: dist(pos, look),
+    focus: mix(rack, dist(pos, look), away),
     fov: mix(fov, 40, arrive),
-    close: mix(0.5, 1, arrive),
+    close: mix(mix(1, 0.5, away), 1, arrive),
     pivot: arrive > 0.5 ? l.goal : round,
   }
 }

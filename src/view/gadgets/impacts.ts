@@ -2,7 +2,7 @@ import { Vector3 } from 'three'
 import type { GadgetId } from '../../sim/kinds.ts'
 import type { Surface, Vec3 } from '../../sim/level.ts'
 import type { Rgb } from '../fx/util.ts'
-import { DUST, FLASH, RING, SLASH, WAVE } from './effects.ts'
+import { DUST, FLASH, RING, WAVE } from './effects.ts'
 import type { Effects, Shower } from './effects.ts'
 
 type Blow = 'ricochet' | 'cut' | 'grind' | 'scrape' | 'bonk' | 'thud' | 'tap'
@@ -50,29 +50,27 @@ const shower = (
   width,
   drag: 2.2,
   fall: 9.8,
-  tail: 0.045,
-  power: 1.1,
+  tail: 0.026,
+  power: 1.15,
   ...more,
 })
 
-const BURST = shower(110, 0.75, [4, 24], 0.7, 0.011)
-const FAN = shower(50, 1.3, [2, 12], 0.9, 0.009, { drag: 2.8 })
-const SLAG = shower(18, 1.1, [1.5, 7], 1.4, 0.014, { drag: 1.2, tail: 0.03, power: 0.95 })
-const GRIND = shower(90, 0.5, [5, 20], 0.6, 0.01)
-const SMALL = shower(22, 0.9, [2, 9], 0.45, 0.007)
-export const TRAIL = shower(1, 0.9, [1, 5], 0.5, 0.011, { drag: 3, fall: 5, tail: 0.035, power: 1.1 })
-const LAUNCH = shower(26, 0.45, [6, 20], 0.22, 0.005, { drag: 4, fall: 6, tail: 0.02 })
+const BURST = shower(130, 0.5, [3, 26], 0.55, 0.005)
+const FAN = shower(50, 1.2, [1.5, 11], 0.6, 0.004, { drag: 3, tail: 0.02, power: 0.95 })
+const SLAG = shower(12, 0.9, [1.5, 7], 1.2, 0.007, { drag: 1.2, tail: 0.016, power: 0.85 })
+const GRIND = shower(110, 0.34, [5, 22], 0.5, 0.005)
+const SMALL = shower(26, 0.8, [2, 10], 0.36, 0.004, { tail: 0.02 })
+export const TRAIL = shower(1, 0.16, [4, 15], 0.3, 0.004, { drag: 2.6, fall: 9.8, tail: 0.02, power: 1.15 })
+const LAUNCH = shower(30, 0.35, [5, 20], 0.2, 0.004, { drag: 4, fall: 6, tail: 0.014 })
 
 const HOT: Rgb = [1, 0.5, 0.18]
 const CREAM: Rgb = [0.7, 0.64, 0.55]
-const BLOOD: Rgb = [0.9, 0.1, 0.05]
 const UP = new Vector3(0, 1, 0)
 
 const at = new Vector3(),
   n = new Vector3(),
   d = new Vector3(),
   back = new Vector3(),
-  side = new Vector3(),
   v = new Vector3(),
   o = new Vector3()
 
@@ -110,11 +108,9 @@ export function impact(
     .addScaledVector(n, -2 * d.dot(n))
     .addScaledVector(n, 0.35)
     .normalize()
-  side.crossVectors(d, UP)
-  if (side.lengthSq() < 1e-4) side.set(1, 0, 0)
-  side.normalize()
   fx.site(at)
   const blow = blowOf(kind, surface, power)
+  if (kind === 'saw') fx.bite(at)
   const tint = dustOf(surface)
   switch (blow) {
     case 'ricochet':
@@ -122,23 +118,18 @@ export function impact(
       fx.shower(o, back, BURST)
       fx.shower(o, n, FAN)
       fx.shower(o, back, SLAG)
-      fx.puff(o, n, { kind: FLASH, life: 0.14, from: 0.5, to: 1.0, power: 1.2, tint: HOT, near: 0.4 })
-      fx.puff(o, n, { kind: FLASH, life: 0.35, from: 1.0, to: 1.6, power: 0.3, tint: HOT, near: 0.4 })
-      fx.puff(o, n, { kind: WAVE, life: 0.3, from: 0.2, to: 1.3, power: 1.2, tint: HOT, near: 0.05 })
-      fx.puff(o, side, { kind: SLASH, life: 0.18, from: 0.6, to: 1.1, power: 1.2, tint: HOT, near: 0.4 })
+      fx.puff(o, n, { kind: FLASH, life: 0.05, from: 0.14, to: 0.34, power: 2.2, tint: HOT, near: 0.2 })
       if (surface !== 'metal') dust(fx, 5, 1.1, tint, 0.45)
       break
     case 'grind':
       fx.shower(at, back, GRIND, 1.2, undefined, 0.12)
       fx.shower(at, n, FAN)
       fx.shower(at, n, SLAG)
-      fx.puff(at, n, { kind: FLASH, life: 0.25, from: 0.8, to: 1.4, power: 1.5, tint: HOT, near: 0.5 })
-      fx.puff(at, side, { kind: SLASH, life: 0.22, from: 0.7, to: 1.3, power: 1.3, tint: HOT, near: 0.5 })
+      fx.puff(at, n, { kind: FLASH, life: 0.09, from: 0.12, to: 0.3, power: 1.8, tint: HOT, near: 0.2 })
       break
     case 'cut':
-      fx.puff(at, side, { kind: SLASH, life: 0.22, from: 0.6, to: 1.2, power: 1.0, tint: BLOOD, near: 0.5 })
-      fx.shower(at, d, shower(22, 0.6, [3, 10], 0.5, 0.008, { grit: [0.3, 0.03, 0.02], power: 0.9, tail: 0.02 }))
-      fx.shower(at, d, SMALL, 1)
+      fx.shower(at, d, shower(16, 0.5, [2, 7], 0.45, 0.005, { grit: [0.16, 0.012, 0.01], power: 0.9, tail: 0.014 }))
+      fx.shower(at, d, SMALL, 0.6)
       break
     case 'scrape':
       fx.shower(at, back, SMALL, 0.4 + power)
@@ -166,8 +157,7 @@ export function impact(
         near: 0.6,
         wait: 0.07,
       })
-      fx.puff(at, n, { kind: FLASH, life: 0.08, from: 0.3, to: 0.5, power: 0.6, tint: [1, 0.85, 0.6], near: 0.6 })
-      fx.shower(at, n, shower(14, 1.4, [5, 10], 0.2, 0.014, { drag: 6, fall: 0, tail: 0.04, power: 1.2 }), big)
+      fx.shower(at, n, SMALL, 0.7 * big)
       n.copy(UP)
       dust(fx, 5, 0.8 * big, [0.7, 0.66, 0.6], 0.3)
       if (surface === 'armor') fx.shower(at, n, FAN, 0.5)
@@ -204,5 +194,5 @@ export function launch(fx: Effects, where: Vec3, dir: Vec3): void {
   fx.site(at)
   o.copy(at).addScaledVector(d, 0.15)
   fx.shower(o, d, LAUNCH)
-  fx.puff(o, d, { kind: FLASH, life: 0.08, from: 0.12, to: 0.25, power: 0.7, tint: HOT, near: 0.1 })
+  fx.puff(o, d, { kind: FLASH, life: 0.05, from: 0.08, to: 0.18, power: 1.2, tint: HOT, near: 0.1 })
 }

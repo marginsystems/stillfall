@@ -97,6 +97,7 @@ export function makeSplitter(renderer: Lister, scene: Scene): Splitter {
     const m: Material = item.material
     if (!m.transparent && (m.depthWrite || !effectBlend(m.blending))) return false
     const o: Object3D & Flags = item.object
+    if (o.userData.sky === true) return false
     at.sprite = o.isSprite === true || o.isPoints === true || o.isLine === true
     at.unmirrored = o.layers.mask === ONLY_UNMIRRORED
     at.reach = 0

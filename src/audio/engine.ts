@@ -18,6 +18,11 @@ export interface EngineOptions {
 const db = (g: number): number => 20 * Math.log10(Math.max(1e-4, g))
 const DRY: readonly Surface[] = ['water', 'cloth', 'flesh']
 const HANDS_SLOW = 0.62
+const TICKS_FROM = 1.5
+const TICK = 1
+const AHEAD = 0.15
+const FUSE = 0.055
+const TEETH = 4
 
 export class Engine {
   readonly mixer: Mixer
@@ -27,6 +32,8 @@ export class Engine {
   private weapon: WeaponId = 'carbine'
   private hands: Voice[] = []
   private held: Voice | null = null
+  private tick: Voice | null = null
+  private nextTick = Infinity
   private pendingBolt = false
   private piercedAt = -10
   private cinema: Voice | null = null
@@ -39,6 +46,7 @@ export class Engine {
   private shock = 0
   private shockAt = 0
   private foot = 1
+  private teeth = 0
   private ambience: boolean
   private spree: Spree
   private loading: Voice | null = null
@@ -81,10 +89,14 @@ export class Engine {
     m.tidy()
     const { slow, health, shelter } = this.ear
     const low = 1 - smooth(0.1, 0.5, health)
-    const beat = Math.max(low, this.filming ? 0 : slow * 0.8)
-    if (beat > 0.05 && m.now >= this.nextBeat) {
+    if (m.now >= this.nextTick - AHEAD) {
+      const due = Math.max(this.nextTick, m.now)
+      this.tick = slow > 0.5 ? m.play('slow.tick', { delay: due - m.now }) : null
+      this.nextTick = due + TICK
+    }
+    if (low > 0.05 && m.now >= this.nextBeat) {
       const calm = slow * (1 - low * 0.5)
-      m.play('heart', { more: db(0.35 + 0.65 * beat), rate: mix(1, 0.8, calm) })
+      m.play('heart', { more: db(0.35 + 0.65 * low), rate: mix(1, 0.8, calm) })
       this.nextBeat = m.now + mix(mix(0.85, 0.55, low), 1.5, calm)
     }
     if (this.ambience && m.now >= this.nextThunder) {
@@ -94,9 +106,19 @@ export class Engine {
     if (this.filming && m.now - this.filmSince > 12) this.film(false)
   }
 
+  private hold(on: boolean): void {
+    const m = this.mixer
+    m.stop(this.held, on ? 0.1 : 0.15)
+    m.stop(this.tick, 0.05)
+    this.tick = null
+    this.held = on ? m.play('slow.on') : null
+    this.nextTick = on ? m.now + TICKS_FROM : Infinity
+  }
+
   rest(t: number): void {
     this.advance(t)
     this.dropHands()
+    this.hold(false)
     this.spree.rest()
     this.shock = 0
     if (this.filming) this.film(false, true)
@@ -302,9 +324,11 @@ export class Engine {
       case 'explode': {
         const d = place(this.ear, cue.at).distance
         const delay = travel(d)
-        m.play('explode', { at: cue.at, delay, cut: Math.max(1500, airCut(d * 0.7)) })
-        m.play('tail.sniper', { at: cue.at, delay, more: -4, rate: 0.8 })
         const near = 1 - smooth(5, 40, d)
+        const boom = Math.max(delay, FUSE)
+        m.play('kill.fuse', { more: -3 - 9 * (1 - near) })
+        m.play('explode', { at: cue.at, delay: boom, cut: Math.max(1500, airCut(d * 0.7)) })
+        m.play('tail.sniper', { at: cue.at, delay: boom, more: -4, rate: 0.8 })
         m.duck(4 + 6 * near, 1.2)
         if (near > 0.3) {
           this.shock = Math.max(0.7 * near, this.shockNow())
@@ -328,9 +352,9 @@ export class Engine {
         break
       case 'marker':
         if (m.now - this.piercedAt < 0.1) break
-        if (cue.head) m.play('head', { delay: 0.02 })
-        else if (!cue.kill) m.play('marker', { delay: 0.02 })
-        if (cue.kill) this.spree.mark(cue.head ? 0.04 : 0.025)
+        if (cue.kill) this.spree.mark(cue.head)
+        else if (cue.head) m.play('head', { delay: 0.02 })
+        else m.play('marker', { delay: 0.02, take: this.teeth++ % TEETH })
         break
       case 'hurt': {
         const a = clamp(finite(cue.amount, 0.5), 0, 1.5)
@@ -348,15 +372,9 @@ export class Engine {
         } else m.play('fall', { at: cue.at })
         break
       case 'slow':
-        if (cue.on) {
-          m.stop(this.held, 0.1)
-          this.held = m.play('slow.on')
-          this.nextBeat = Math.max(this.nextBeat, m.now + 0.6)
-        } else {
-          m.stop(this.held, 0.15)
-          this.held = null
-          m.play('slow.off')
-        }
+        this.hold(cue.on)
+        if (cue.on) this.nextBeat = Math.max(this.nextBeat, m.now + 0.6)
+        else m.play('slow.off')
         break
       case 'cinema':
         this.film(cue.on)
@@ -387,7 +405,10 @@ export class Engine {
           this.spree.reset()
           this.spree.say(['start'], 0.45)
         } else if (cue.name === 'win' || cue.name === 'lose') this.spree.end(cue.name)
-        m.play(`ui.${cue.name}`, { delay: cue.name === 'streak' ? 0.15 : 0 })
+        if (cue.name === 'minute') {
+          m.play('kill.tower', { more: -4 })
+          this.spree.say(['minute'], 0.35)
+        } else m.play(`ui.${cue.name}`, { delay: cue.name === 'streak' ? 0.15 : 0 })
         break
     }
   }

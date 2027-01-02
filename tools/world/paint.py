@@ -149,7 +149,7 @@ def poster(w, h, a, b, c):
             d.polygon([(cx, cy), (cx + math.cos(t) * 300, cy + math.sin(t) * 300), (cx + math.cos(t + 0.18) * 300, cy + math.sin(t + 0.18) * 300)], fill=(210, 170, 95))
         d.ellipse([cx - 70, cy - 70, cx + 70, cy + 70], fill=fg)
         d.ellipse([cx - 55, cy - 55, cx + 55, cy + 55], fill=bg)
-        d.line([cx, cy, cx, cy - 45], fill=ac, width=8); d.line([cx, cy, cx + 32, cy + 14], fill=ac, width=8)
+        d.line([cx, cy, cx - 43, cy + 14], fill=ac, width=6); d.line([cx, cy, cx - 25, cy + 20], fill=ac, width=9)
     elif k == 1:
         for i in range(6):
             r = 20 + i * 16
@@ -212,7 +212,7 @@ def chart(w, h, *_):
 
 def chalk(w, h, *_):
     im = Image.new('L', (w, h)); d = ImageDraw.Draw(im)
-    for i, t in enumerate(['dt/dT = 1 - k(r)', 'E = 4.7 x 10^9', 'phase lag 0.003', 'HOLD AT 18:40']):
+    for i, t in enumerate(['dt/dT = 1 - k(r)', 'E = 4.7 x 10^9', 'phase lag 0.003', 'HOLD AT 07:42']):
         d.text((24, 24 + i * 44), t, 230, font=font(26))
     d.line([300, 210, 300, 40], fill=220, width=3); d.line([300, 210, 490, 210], fill=220, width=3)
     d.line([(300 + i * 6, 200 - 150 / (1 + math.exp(-(i - 15) / 3))) for i in range(31)], fill=230, width=3)
