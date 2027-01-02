@@ -20,6 +20,7 @@ import {
 } from 'three'
 import type { PixelFormat, WebGLRenderer } from 'three'
 import { loadBytes, pictureFrom } from '../assets.ts'
+import { builtSoFar } from '../render/ready.ts'
 import type { Cover } from './cover.ts'
 import { clamp, Dice } from './util.ts'
 
@@ -240,6 +241,12 @@ export async function loadBooks(renderer: WebGLRenderer, io: BookIO = defaultIO)
   const scene = new Scene()
   scene.add(card)
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const ask = (): void => {
+    const was = renderer.getRenderTarget()
+    renderer.setRenderTarget(books[0])
+    renderer.compile(scene, camera)
+    renderer.setRenderTarget(was)
+  }
   const pack = (source: Texture, indices: readonly number[]): void => {
     const was = renderer.getRenderTarget()
     const auto = renderer.autoClear
@@ -258,8 +265,10 @@ export async function loadBooks(renderer: WebGLRenderer, io: BookIO = defaultIO)
   }
   let ok = false
   try {
+    ask()
     const solid = await greyFrom(solidBytes, io.decode)
     try {
+      await builtSoFar(renderer)
       pack(solid.texture, [0])
     } finally {
       solid.texture.dispose()
