@@ -120,6 +120,24 @@ test('the host counts for every seat, keeps the count over rounds and tells the 
   assert.ok(host.roster().every((e) => e.human || e.level === 1))
 })
 
+test('whoever stays alive for 25 seconds has level 2, and a second is worth one point from there on', () => {
+  const host = createHost(ground, 5)
+  const ben = host.enter('Ben', 1, () => undefined)
+  const live = (seconds: number): void => {
+    for (let i = 0; i < seconds * 60; i++) {
+      ben.actor.shield = 1
+      host.step()
+    }
+  }
+  live(24)
+  assert.equal(levelOf(ben.points), 1)
+  live(1.1)
+  assert.equal(levelOf(ben.points), 2)
+  const then = ben.points
+  live(10)
+  assert.ok(Math.abs(ben.points - then - 10) < 0.1, `${ben.points - then} points in 10 s`)
+})
+
 test('the host lets nobody come as somebody above their level', () => {
   const host = createHost(ground, 3)
   const ana = host.enter('Ana', 1, () => undefined, { points: 300, look: 'watchman' })

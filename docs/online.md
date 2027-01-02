@@ -70,7 +70,9 @@ To try it: run a match server on your computer that accepts test tickets, and op
 
 ## Points, levels and the ranking
 
-An award is worth its points, a hit a tenth of its damage, a second alive in a running round one point. Level 2 needs 50 points, which is the first kill, level 3 needs 250, level 4 needs 650, and every level takes longer than the one before.
+An award is worth its points, a hit a tenth of its damage, a second alive in a running round one point, or two until level 2 is reached (`lasting` in `src/sim/ladder.ts`). Level 2 needs 50 points, which is the first kill or 25 s alive, level 3 needs 250, level 4 needs 650, and every level takes longer than the one before.
+
+The double second came from the live match of January 3, 2027: of 22 people who left within a minute, 16 were still at level 1, and newcomers had 1.9 falls a minute in their first half minute. With one point a second they missed level 2 by a few seconds.
 
 Online the server alone counts, and it keeps the points under the name in the ticket. Against bots the page counts for itself and stops one point short of level 4 (`SOLO_MOST`). `join` states that number, and the server raises what it has kept to it, never above `SOLO_MOST` and never twice. So a changed page can give itself level 3 and nothing more.
 

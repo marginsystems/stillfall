@@ -4,7 +4,7 @@ import { FIRST_LOOK, wornAt } from '../sim/cast.ts'
 import type { LookId } from '../sim/cast.ts'
 import { granted, PLAIN } from '../sim/fittings.ts'
 import type { Kit } from '../sim/fittings.ts'
-import { levelOf, worth } from '../sim/ladder.ts'
+import { lasting, levelOf, worth } from '../sim/ladder.ts'
 import { dress, personOf } from '../sim/person.ts'
 import type { Actor, SimEvent } from '../sim/types.ts'
 import { STEP } from '../sim/world.ts'
@@ -130,7 +130,7 @@ export function createHost(ground: Ground, seed: number, dressed?: (seat: Seat) 
       const events = stepArena(w, (a) => byActor.get(a)?.queue.take() ?? [])
       for (const e of events) file(e)
       for (const s of seats) {
-        if (s.actor.alive && !w.over) s.points += STEP
+        if (s.actor.alive && !w.over) s.points += lasting(s.points, STEP)
         for (const e of events) s.points += worth(e, s.actor.id)
       }
       if (w.tick % EVERY === 0) tell()
