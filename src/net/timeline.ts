@@ -11,6 +11,7 @@ interface Timeline {
   readonly at: number
   readonly delay: number
   heard(tick: number): void
+  late(tick: number): number
   step(): number
   restart(): void
 }
@@ -44,6 +45,7 @@ export function createTimeline(now: () => number): Timeline {
       const want = clamp(LEAST + late[Math.floor(late.length * 0.92)], LEAST, MOST)
       delay += (want - delay) * (want > delay ? 0.25 : 0.015)
     },
+    late: (tick) => now() * RATE + seen.best - tick,
     step() {
       const goal = now() * RATE + seen.best - delay
       if (Math.abs(goal - at) < LOST) at += 1 + clamp((goal - at) * 0.08, -0.35, 0.6)

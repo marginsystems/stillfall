@@ -77,3 +77,23 @@ test('somebody who fell and came back while the page slept is drawn again', () =
   line.run(30)
   assert.equal(drawn(line, bot.side)?.alive, true)
 })
+
+test('after a pause the page tells who fell, without the noise of the fights it missed', () => {
+  for (const pause of ['silent', 'awake'] as const) {
+    const line = connect()
+    const { arena } = line.host
+    line.run(60)
+    line[pause] = pause === 'silent'
+    line.run(60)
+    const bot = arena.actors.find((a) => !a.human && a.alive)
+    assert.ok(bot)
+    bot.shield = 0
+    hurt(arena, bot, undefined, 999, 'chest', copy(bot.pos), [0, 0, -1], 'blast')
+    line.run(300)
+    line[pause] = pause !== 'silent'
+    const events = line.run(1)
+    const loud = events.filter((e) => ['shot', 'hit', 'clank', 'throw', 'explode'].includes(e.type))
+    assert.ok(loud.length < 12, `${loud.length} at once after the page was not ${pause}`)
+    assert.ok(line.mirror.world.feed.some((k) => k.victim % 256 === bot.id))
+  }
+})

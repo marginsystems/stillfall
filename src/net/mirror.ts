@@ -33,6 +33,7 @@ const HELD_SCALE = 0.16
 const STOPPED_TOWN = 0.04
 const MENDS = 60
 const MOST_NEWS = 400
+const STALE = 30
 
 interface Given {
   seq: number
@@ -61,6 +62,8 @@ export interface Mirror {
 }
 
 const idOf = (f: Fighter): number => f.id + (f.life + 1) * 256
+const LASTING: readonly SimEvent['type'][] = ['kill', 'death', 'shatter', 'score', 'chain']
+const lasts = ({ event }: Fresh): boolean => LASTING.includes(event.type)
 
 export function createMirror(
   ground: Ground,
@@ -87,6 +90,7 @@ export function createMirror(
   let me = 0
   let life = -1
   let sentAt = 0
+  let steppedAt = NaN
   let mended = 0
 
   function local(id: number): number {
@@ -372,6 +376,7 @@ export function createMirror(
     if (last && scene.tick <= last.tick) return
     if (!last) begin(scene)
     time.heard(scene.tick)
+    const missed = time.late(scene.tick) > STALE || now() - steppedAt > STALE * STEP
     scenes.push(scene)
     if (scenes.length > SCENES) scenes.shift()
     barrels(scene)
@@ -398,6 +403,7 @@ export function createMirror(
     for (const { event: e } of scene.news) if (e.type === 'kill' && e.kill.by === me) felled.add(e.kill.victim)
     for (const n of scene.news) {
       const when = sort(n.event, felled)
+      if (missed && !lasts(n)) continue
       if (when === 'now') happen(n)
       else if (when === 'later') later.push(n)
     }
@@ -406,6 +412,7 @@ export function createMirror(
     if (!self) return
     reconcile(self)
     for (const n of self.news) happen(n)
+    if (w.events.length > MOST_NEWS) w.events = w.events.slice(-MOST_NEWS)
   }
 
   function bleed(): void {
@@ -597,6 +604,7 @@ export function createMirror(
       if (same) p.reload = reload
     },
     step(c) {
+      steppedAt = now()
       w.tick++
       w.real += STEP
       w.time += STEP
@@ -613,7 +621,7 @@ export function createMirror(
         halts.step(w, at, nameOf)
         const due = later.filter((n) => n.tick <= at)
         later = later.filter((n) => n.tick > at)
-        for (const n of due) happen(n)
+        for (const n of due) if (lasts(n) || at - n.tick < STALE) happen(n)
         bleed()
         glass(from)
       }
