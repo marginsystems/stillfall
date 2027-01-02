@@ -81,8 +81,8 @@ export function createInput(): Input {
     release: (code) => void down.delete(code),
     look(dx, dy, zoom) {
       const k = (0.0022 * input.sensitivity) / zoom
-      const mx = Math.max(-400, Math.min(400, dx)) * k
-      const my = Math.max(-400, Math.min(400, dy)) * k
+      const mx = dx * k
+      const my = dy * k
       input.yaw -= mx
       input.pitch = Math.max(-1.45, Math.min(1.45, input.pitch - my))
       lx -= mx
