@@ -220,6 +220,7 @@ export function createReplay(ground: Ground, parts: Parts, show: Presenter): Rep
     draw(live, dt, board, render) {
       now = live
       Object.assign(glance, { dt, board })
+      if (!source) shade = Math.max(0, shade - dt / TIMES.open)
       if (!source || !live.over || live.overFor < TIMES.alone) return false
       if (!asked) next = choose(live, source)
       asked = true
@@ -245,7 +246,7 @@ export function createReplay(ground: Ground, parts: Parts, show: Presenter): Rep
     },
     stop() {
       const shown = run !== null
-      end(false)
+      if (run || next) end(false)
       if (shown) show.reveal()
       return shown
     },

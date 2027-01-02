@@ -153,7 +153,15 @@ test('after the match against bots the replay runs by itself and changes nothing
   assert.ok(on > (TAPE.least + TAPE.after) * RATE, `${on} steps`)
   assert.ok((on + steps(TIMES.leave)) / RATE <= TIMES.most + 0.05, `${on / RATE} s`)
   assert.ok(first >= TIMES.alone && first < TIMES.alone + 0.4, `began after ${first} s`)
-  assert.equal(seen.game.replay.busy, false)
+  const { replay } = seen.game
+  assert.equal(replay.busy, false)
+  assert.equal(replay.shade, 1)
+  replay.stop()
+  replay.source = null
+  seen.game.advance(STEP)
+  assert.ok(replay.shade > 0.9, 'behind the result the picture opens softly')
+  for (let i = 0; i < steps(TIMES.open); i++) seen.game.advance(STEP)
+  assert.ok(replay.shade < 0.01, `still ${replay.shade} dark`)
 })
 
 test('without a chain the result after the match against bots comes as early as ever', () => {
