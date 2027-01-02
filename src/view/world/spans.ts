@@ -4,7 +4,8 @@ const LEAST = 128
 const MOST = 1024
 const REACH = { least: 6, share: 0.12 }
 const BRIDGE = 96
-const MARGIN = 0.02
+export const SWAY = 0.04
+const MARGIN = SWAY + 0.01
 
 interface Spans {
   boxes: Float32Array

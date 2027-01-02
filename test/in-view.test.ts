@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Frustum, Matrix4, PerspectiveCamera, Vector3, Vector4 } from 'three'
-import { inView, rangesFor, spansOf } from '../src/view/world/spans.ts'
+import { inView, rangesFor, spansOf, SWAY } from '../src/view/world/spans.ts'
 
 const dice = (seed: number): (() => number) => {
   let s = seed
@@ -83,4 +83,9 @@ test('ground that sinks in its shader is still found below its place', () => {
   const pos = new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1])
   const low = spansOf(pos, [0, 1, 2], 4).boxes
   assert.ok(low[1] < -4 && low[4] > 0)
+})
+
+test('a leaf that sways in its shader stays inside its box', () => {
+  const { boxes } = spansOf(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 1]), [0, 1, 2])
+  for (const a of [0, 2]) assert.ok(boxes[a] < -SWAY && boxes[a + 3] > 1 + SWAY)
 })
