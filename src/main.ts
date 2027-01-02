@@ -33,6 +33,7 @@ import { loadSoldiers } from './view/soldiers/index.ts'
 import { loadWorld } from './view/world/index.ts'
 import { createDial } from './ui/dial.ts'
 import { find, nextFrame, spread } from './ui/dom.ts'
+import { createEarly } from './ui/early.ts'
 import { createSlider, createSwitch } from './ui/fields.ts'
 import { createBoard } from './ui/flaps.ts'
 import { createLabel } from './ui/label.ts'
@@ -69,7 +70,10 @@ const progress = (share: number, next: number, text?: string): void => {
   if (text) say(text)
 }
 
-const handlers = { change: (): void => undefined, heard: (_told: Told): void => undefined }
+const handlers = { change: (): void => undefined, heard: (_told: Told): void => undefined, lost: (): void => undefined }
+const lock = createLock(canvas, () => handlers.lost())
+const early = unable || debug || params.has('autoplay') ? null : createEarly(find('early', HTMLElement), lock)
+if (early) handlers.lost = early.drop
 const online = createOnline({
   session,
   dial: dialSocket,
@@ -248,9 +252,6 @@ async function boot(): Promise<void> {
         if (state === 'over') game.parts.sound.play({ type: 'ui', name: 'flap' })
       })
   }
-  const lock = createLock(canvas, () => {
-    if (state === 'play' && !game.auto) go('pause')
-  })
   let hints = 0
   let taught = false
   let shown = false
@@ -291,6 +292,7 @@ async function boot(): Promise<void> {
   }
   const enter = (): void => {
     joining = true
+    say('Joining the live match')
     screens.show(null)
     online.enter((there) => {
       joining = false
@@ -616,8 +618,14 @@ async function boot(): Promise<void> {
   )
   dial.stop()
   tips?.close()
-  if (state === 'title') go('title', SETTLE_MS + 300)
-  setTimeout(() => dial.open(), state === 'title' ? SETTLE_MS : 0)
+  handlers.lost = () => {
+    if (state === 'play' && !game.auto) go('pause')
+  }
+  if (early?.close(document.hidden)) begin()
+  else {
+    if (state === 'title') go('title', SETTLE_MS + 300)
+    setTimeout(() => dial.open(), state === 'title' ? SETTLE_MS : 0)
+  }
   ready()
   if (exchange) {
     void sharpen(exchange, 'arms/')
@@ -686,6 +694,7 @@ start.catch((e: unknown) => {
   console.error(e)
   screen('load')
   dial.fail()
+  early?.close(true)
   tips?.close()
   say(`Stillfall could not start (${e instanceof Error ? e.message : String(e)}). Reload the page to try again.`)
   document.body.dataset.error = '1'
