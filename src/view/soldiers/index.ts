@@ -2,7 +2,7 @@ import { Group, Mesh, MeshStandardMaterial, Quaternion, Texture, Vector3 } from 
 import type { BufferGeometry, PerspectiveCamera, Scene } from 'three'
 import { FIRST_LOOK } from '../../sim/cast.ts'
 import type { LookId } from '../../sim/cast.ts'
-import { cast, createField, floorAt, STEP_UP } from '../../sim/collide.ts'
+import { cast, createField, floorAt } from '../../sim/collide.ts'
 import type { Field } from '../../sim/collide.ts'
 import type { SoldierKind, WeaponId } from '../../sim/kinds.ts'
 import type { Team, Vec3 } from '../../sim/level.ts'
@@ -179,7 +179,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
   const room: Room = (at, dx, dz, max) => {
     const f = (field ??= createField(world.level))
     return roomAlong(
-      (x, z, y) => floorAt(f, x, z, y + STEP_UP),
+      (x, z, y) => floorAt(f, x, z, y),
       (from, length) => cast(f, [from.x, from.y + 0.5, from.z], [dx, 0, dz], length)?.t ?? length,
       at,
       [dx, dz],
@@ -187,9 +187,9 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     )
   }
 
-  const ground: Ground = (x, z, y) => {
+  const ground: Ground = (x, z, y, rise) => {
     field ??= createField(world.level)
-    const under = floorAt(field, x, z, y + 0.4)
+    const under = floorAt(field, x, z, y + rise)
     return y - under > DEEPEST ? y : under
   }
 

@@ -41,41 +41,50 @@ export function armsOnFloor(rig: Rig, pose: Pose, under: (at: Vector3) => number
   }
 }
 
-export type Ground = (x: number, z: number, y: number) => number
+export type Ground = (x: number, z: number, y: number, rise: number) => number
 
 export interface Slope {
   ground: Ground
+  x: number
   y: number
+  z: number
 }
 
 const AROUND = 1.7
 const FLAT = 0.03
 const STEEP = 0.75
+const CLIMB = 0.7
+const HIGHEST = 0.9
 const head = new Vector3()
 const feet = new Vector3()
 const back = new Matrix4()
 
-export function slopeAt(ground: Ground, at: Vector3): Slope | null {
+const floorNear = ({ ground, x, y, z }: Slope, toX: number, toZ: number): number =>
+  ground(toX, toZ, y, Math.min(HIGHEST, CLIMB * Math.hypot(toX - x, toZ - z)))
+
+export function slopeAt(ground: Ground, { x, y, z }: Vector3): Slope | null {
+  const s = { ground, x, y, z }
   for (const far of [AROUND / 2, AROUND])
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4
-      const y = ground(at.x + Math.sin(a) * far, at.z + Math.cos(a) * far, at.y)
-      if (Math.abs(y - at.y) > FLAT) return { ground, y: at.y }
+      if (Math.abs(floorNear(s, x + Math.sin(a) * far, z + Math.cos(a) * far) - y) > FLAT) return s
     }
   return null
 }
 
-export const heightAt = (s: Slope, at: Vector3): number => s.ground(at.x, at.z, s.y)
+export const heightAt = (s: Slope, at: Vector3): number => floorNear(s, at.x, at.z)
 
 const SPREAD = 0.12
+const SPOTS = [
+  [0, 0],
+  [SPREAD, 0],
+  [-SPREAD, 0],
+  [0, SPREAD],
+  [0, -SPREAD],
+] as const
 
 export const softHeightAt = (s: Slope, { x, z }: Vector3): number =>
-  (s.ground(x, z, s.y) +
-    s.ground(x + SPREAD, z, s.y) +
-    s.ground(x - SPREAD, z, s.y) +
-    s.ground(x, z + SPREAD, s.y) +
-    s.ground(x, z - SPREAD, s.y)) /
-  5
+  SPOTS.reduce((sum, [dx, dz]) => sum + floorNear(s, x + dx, z + dz), 0) / SPOTS.length
 
 export function layAlong(rig: Rig, pose: Pose, s: Slope, world: Matrix4, share: number): void {
   if (share <= 0) return
@@ -95,7 +104,7 @@ const EDGE = 0.5
 const EVEN = 0.1
 
 export function roomAlong(
-  floor: Ground,
+  floor: (x: number, z: number, y: number) => number,
   open: (from: Vector3, length: number) => number,
   at: Vector3,
   [dx, dz]: readonly [number, number],

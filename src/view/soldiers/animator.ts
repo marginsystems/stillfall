@@ -326,6 +326,7 @@ function weigh(a: Animator, d: Death, dt: number, run: number): void {
 
 function dying(a: Animator, d: Death, dt: number): void {
   const { rig, pose } = a
+  if (a.dropped && d.slope && !a.dropped.still) a.dropped.floor = heightAt(d.slope, a.dropped.pos)
   if (a.dropped) fall(a.dropped, a.spec, d.brisk ? dt * d.rate * 1.6 : dt)
   if (d.t > d.clip.duration + 1 && a.dropped?.still) return
   const before = d.clock
@@ -392,7 +393,7 @@ function letGo(a: Animator, d: Death): void {
   vel.x += -Math.sin(ang) * push * d.reach
   vel.z += -Math.cos(ang) * push * d.reach
   vel.y = isBlast(d.name) ? 3 : d.brisk ? 0 : 0.5
-  const floor = d.slope ? heightAt(d.slope, v.copy(pos).addScaledVector(vel, 0.45)) : a.at.y
+  const floor = d.slope ? heightAt(d.slope, pos) : a.at.y
   a.dropped = drop(pos, rot, vel, floor, c)
 }
 

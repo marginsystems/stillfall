@@ -197,6 +197,22 @@ test('no arm of a body on stairs stays in a step', () => {
       }
 })
 
+test('a weapon thrown by a blast lies on the step under it', () => {
+  const stairs = (_x: number, z: number): number => Math.floor(z / 0.3) * 0.17
+  for (const lib of libs)
+    for (const id of [1, 2, 3, 4, 5, 6])
+      for (const push of [1, -1]) {
+        const p = stand(id)
+        const a = soldier(lib, p)
+        kill(a, 'chest', [0, 0, push], 5, undefined, undefined, false, stairs)
+        p.alive = false
+        run(a, p, 6)
+        assert.ok(a.dropped?.still)
+        const over = a.dropped.pos.y - stairs(a.dropped.pos.x, a.dropped.pos.z)
+        assert.ok(over > 0 && over < 0.16, `${a.death?.name} gun ${over} over its step`)
+      }
+})
+
 test('the blend ring and the choice of lower body direction', () => {
   assert.deepEqual(ringWeights(0), [0, 1, 0])
   assert.equal(ringWeights(-Math.PI / 2)[0], 6)
