@@ -1,4 +1,5 @@
 import type { AwardId } from './awards.ts'
+import type { LookId } from './cast.ts'
 import type { Field } from './collide.ts'
 import type { Outfit } from './fittings.ts'
 import type { ArmId, Blow, CarryId, GadgetId, Part, RifleId, SoldierKind, WeaponId } from './kinds.ts'
@@ -82,6 +83,7 @@ export interface Actor extends Stance {
   team: Team
   side: number
   human: boolean
+  look?: LookId | null
   person?: Person
   outfit?: Outfit
   rifle?: RifleId

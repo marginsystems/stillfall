@@ -1,4 +1,4 @@
-import { CAST, factsOf, FIRST_LOOK } from '../sim/cast.ts'
+import { CAST, factsOf, wornAt } from '../sim/cast.ts'
 import type { LookFacts, LookId } from '../sim/cast.ts'
 import { levelOf, SOLO_MOST } from '../sim/ladder.ts'
 import { calm, el, find } from './dom.ts'
@@ -59,8 +59,6 @@ const bustOf = (look: LookId): string => `./ui/cast/${look}.webp`
 
 export const unlockedBetween = (before: number, after: number): LookFacts[] =>
   CAST.filter((c) => c.level > before && c.level <= after)
-
-export const wornAt = (level: number, look: LookId): LookId => (factsOf(look).level <= level ? look : FIRST_LOOK)
 
 export const freshAt = (level: number, seen: readonly LookId[]): LookFacts[] =>
   unlockedBetween(1, level).filter((c) => !seen.includes(c.id))

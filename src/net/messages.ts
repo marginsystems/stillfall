@@ -1,3 +1,5 @@
+import { FIRST_LOOK, lookOf } from '../sim/cast.ts'
+import type { LookId } from '../sim/cast.ts'
 import { FITTINGS, fittingsFor, MOUNTS, rifleOf } from '../sim/fittings.ts'
 import type { Fit, Kit, Outfit } from '../sim/fittings.ts'
 
@@ -13,6 +15,7 @@ export interface Entry {
   deaths: number
   points: number
   level: number
+  look: LookId | null
 }
 
 export interface Ranked {
@@ -41,7 +44,16 @@ export type Told =
   | ({ t: 'wear' } & Kit)
   | ({ t: 'ranking' } & Ranking)
 
-type Row = [id: number, name: string, flags: number, kills: number, deaths: number, points: number, level: number]
+type Row = [
+  id: number,
+  name: string,
+  flags: number,
+  kills: number,
+  deaths: number,
+  points: number,
+  level: number,
+  look?: LookId,
+]
 type RankedRow = [name: string, points: number, kills: number, deaths: number, place: number]
 type Fields = Partial<Record<string, unknown>>
 
@@ -76,15 +88,11 @@ export const readKit = ({ outfit, rifle }: { outfit?: unknown; rifle?: unknown }
   rifle: rifleOf(rifle),
 })
 
-export const rowOf = (e: Entry): Row => [
-  e.id,
-  e.name,
-  Number(e.human) | (Number(e.away) << 1),
-  e.kills,
-  e.deaths,
-  e.points,
-  e.level,
-]
+export function rowOf(e: Entry): Row {
+  const row: Row = [e.id, e.name, Number(e.human) | (Number(e.away) << 1), e.kills, e.deaths, e.points, e.level]
+  if (e.look && e.look !== FIRST_LOOK) row[7] = e.look
+  return row
+}
 
 export const rankedRow = (e: Ranked): RankedRow => [e.name, e.points, e.kills, e.deaths, e.place]
 
@@ -102,18 +110,20 @@ function rankedOf(row: unknown): Ranked | null {
 
 function entryOf(row: unknown): Entry | null {
   if (!Array.isArray(row)) return null
-  const [id, name, flags, kills, deaths, points, level] = row as unknown[]
+  const [id, name, flags, kills, deaths, points, level, look] = row as unknown[]
   if (typeof id !== 'number' || typeof name !== 'string') return null
   const bits = count(flags)
+  const human = (bits & 1) !== 0
   return {
     id,
     name: name.slice(0, 32),
-    human: (bits & 1) !== 0,
+    human,
     away: (bits & 2) !== 0,
     kills: count(kills),
     deaths: count(deaths),
     points: count(points),
     level: count(level),
+    look: lookOf(look) ?? (human ? FIRST_LOOK : null),
   }
 }
 

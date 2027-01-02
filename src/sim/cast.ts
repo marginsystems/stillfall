@@ -53,3 +53,5 @@ export const FIRST_LOOK: LookId = 'surveyor'
 export const lookOf = (v: unknown): LookId | null => CAST.find((c) => c.id === v)?.id ?? null
 
 export const factsOf = (id: LookId): LookFacts => CAST.find((c) => c.id === id) ?? CAST[0]
+
+export const wornAt = (level: number, look: LookId): LookId => (factsOf(look).level <= level ? look : FIRST_LOOK)

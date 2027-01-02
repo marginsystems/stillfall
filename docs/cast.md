@@ -30,6 +30,8 @@ The level comes from `levelNow()` (`docs/online.md`). Alone against the bots a p
 
 A look changes nothing in the rules. Everybody has the same boxes to hit and the same speed.
 
+In the live match everybody sees everybody's character (`docs/online.md`).
+
 ## The character screen
 
 Opening it stops time in the battle behind the title. The flow of time falls to zero in 0.9 s and comes back in 0.45 s (`Stage.flow`). Only the drawing knows about it: `still` in `src/game/game.ts` lends the world a scale of zero for one picture, and the rules take no step. Soldiers within 3.2 m of the line from the camera to the figure are left out.

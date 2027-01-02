@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createArena, enter, stepArena } from '../src/sim/arena.ts'
+import { FIRST_LOOK } from '../src/sim/cast.ts'
 import type { WeaponId } from '../src/sim/kinds.ts'
 import { idle } from '../src/sim/player.ts'
 import type { Controls, SimEvent } from '../src/sim/types.ts'
@@ -274,13 +275,25 @@ test('names that come before the first picture are kept', () => {
     () => 0,
     () => undefined,
   )
-  mirror.who([{ id: a.id, name: 'Ana', human: true, away: false, kills: 0, deaths: 0, points: 0, level: 1 }])
+  mirror.who([
+    { id: a.id, name: 'Ana', human: true, away: false, kills: 0, deaths: 0, points: 0, level: 1, look: 'diver' },
+  ])
   mirror.take(writeSnapshot(w, writeScene(w, []), a, 0, []))
   assert.equal(mirror.world.player.name, 'Ana')
 })
 
 test('texts of the server are read with care', () => {
-  const entry = { id: 3, name: 'Guest-AB12', human: true, away: false, kills: 4, deaths: 1, points: 900, level: 4 }
+  const entry = {
+    id: 3,
+    name: 'Guest-AB12',
+    human: true,
+    away: false,
+    kills: 4,
+    deaths: 1,
+    points: 900,
+    level: 4,
+    look: 'diver',
+  } as const
   assert.deepEqual(readText(JSON.stringify({ t: 'who', list: [rowOf(entry), 5, ['x'], null] })), {
     t: 'who',
     list: [entry],
@@ -289,4 +302,45 @@ test('texts of the server are read with care', () => {
   for (const bad of ['', '[]', '{"t":"other"}', 'null', '{']) assert.equal(readText(bad), null)
   const said = JSON.parse(hello('dev:Ana')) as { profile: { protocol: number } }
   assert.equal(said.profile.protocol, PROTOCOL)
+})
+
+test('the roster says who somebody came as, and an older or newer server does no harm', () => {
+  const told = (row: unknown[]): unknown => {
+    const text = readText(JSON.stringify({ t: 'who', list: [row] }))
+    return text?.t === 'who' ? text.list[0]?.look : undefined
+  }
+  assert.equal(told([3, 'Ana', 1, 0, 0, 0, 9, 'astronaut']), 'astronaut')
+  assert.equal(told([3, 'Ana', 1, 0, 0, 0, 9]), FIRST_LOOK)
+  assert.equal(told([3, 'Ana', 1, 0, 0, 0, 9, 'robot']), FIRST_LOOK)
+  assert.equal(told([4, 'Custodian', 0, 0, 0, 0, 1]), null)
+  const ana = { id: 3, name: 'Ana', human: true, away: false, kills: 0, deaths: 0, points: 0, level: 9 }
+  assert.deepEqual(
+    [rowOf({ ...ana, look: 'surgeon' }), rowOf({ ...ana, look: FIRST_LOOK }), rowOf({ ...ana, look: null })].map(
+      (row) => row[7],
+    ),
+    ['surgeon', undefined, undefined],
+  )
+  assert.equal(rowOf({ ...ana, look: FIRST_LOOK }).length, 7)
+})
+
+test('everybody sees what somebody came as, whether the roster or the picture is there first', () => {
+  const w = createArena(ground, 2)
+  const a = enter(w, 'Ana', 9)
+  const b = enter(w, 'Ben', 10)
+  const mirror = createMirror(
+    ground,
+    () => 0,
+    () => undefined,
+  )
+  const row = { name: 'Ben', human: true, away: false, kills: 0, deaths: 0, points: 0, level: 9 }
+  const seen = (): unknown => mirror.world.actors.find((x) => x.name === 'Ben')?.look
+  mirror.who([{ id: b.id, ...row, look: 'surgeon' }])
+  for (let i = 0; i < 90; i++) {
+    stepArena(w, () => [])
+    mirror.take(writeSnapshot(w, writeScene(w, []), a, 0, []))
+    mirror.step(idle())
+  }
+  assert.equal(seen(), 'surgeon')
+  mirror.who([{ id: b.id, ...row, look: 'diver' }])
+  assert.equal(seen(), 'diver')
 })
