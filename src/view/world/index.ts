@@ -20,7 +20,7 @@ import { createClocks } from './clock.ts'
 import { CORE_FOOT, trimCrown } from './core.ts'
 import { createDress, liftPlates } from './dress.ts'
 import { sweep } from './dress-stone.ts'
-import { createGround, groundMaps, nearGround } from './ground.ts'
+import { createGround, groundMaps, isGround, nearGround } from './ground.ts'
 import { createHorizon, loadStorm } from './horizon.ts'
 import { drawAllInView } from './in-view.ts'
 import { straighten } from './lanes.ts'
@@ -303,7 +303,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived,
       const h = props.hazards.get(i)
       if (h) h.visible = whole
     },
-    refine: () => slabs.refine(),
+    refine: (ground) => slabs.refine(ground ? isGround : undefined),
     prepare(r, frame) {
       exchange?.step(frame.real)
       time.value = frame.time

@@ -23,6 +23,7 @@ const [FIRST] = HELD
 
 export const gunFile = (id: HeldId): string => rooted(`arms/${id}.glb`)
 export const SCOPES_FILE = rooted('arms/optics.glb')
+export const HANDS_FILE = rooted('arms/arms.glb')
 
 export const loadArms: LoadArms = async (scene, coming, whole = false) => {
   const saved = loadJson(rooted('arms/grips.json')).then(
@@ -31,7 +32,7 @@ export const loadArms: LoadArms = async (scene, coming, whole = false) => {
   )
   const room = loadRoom(rooted('arms/room.webp'))
   const [skin, fittings, first] = await Promise.all(
-    [rooted('arms/arms.glb'), rooted('arms/fittings.glb'), gunFile(FIRST)].map(loadModel),
+    [HANDS_FILE, rooted('arms/fittings.glb'), gunFile(FIRST)].map(loadModel),
   )
   await room
   const world = await coming

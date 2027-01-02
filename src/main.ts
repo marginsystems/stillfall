@@ -2,6 +2,7 @@ import { loadSound } from './audio/index.ts'
 import { firstKey, isBound } from './binds.ts'
 import { account, feedback, ready, report, session, trialSession } from './game/arcade.ts'
 import { createDoor } from './game/armory.ts'
+import { closestFirst } from './game/closest.ts'
 import { expose } from './game/debug.ts'
 import { bothHands } from './game/carry.ts'
 import { autopilot, createGame, SILENT } from './game/game.ts'
@@ -28,7 +29,7 @@ import { WEAPONS } from './sim/weapons.ts'
 import { prepare } from './sim/world.ts'
 import type { Ground } from './sim/world.ts'
 import { HELD } from './view/arms/feel.ts'
-import { gunFile, loadArms, SCOPES_FILE } from './view/arms/index.ts'
+import { gunFile, HANDS_FILE, loadArms, SCOPES_FILE } from './view/arms/index.ts'
 import { lineRests } from './view/assets.ts'
 import { mintBadge } from './view/badge/index.ts'
 import { drawn, inGroups } from './view/render/ready.ts'
@@ -812,9 +813,10 @@ async function boot(): Promise<void> {
   if (exchange)
     void late.settle(FIRST_MS).then(() => {
       sharper = ({ folder }) => void sharpen(exchange, folder)
-      void sharpen(exchange, 'arms/')
-      void world.refine()
-      void sharpen(exchange)
+      closestFirst([gunFile(HELD[0]), HANDS_FILE], {
+        sharpen: (folder) => void sharpen(exchange, folder),
+        refine: (ground) => void world.refine(ground),
+      })
     })
   if (visits) {
     autopilot(game, seed)

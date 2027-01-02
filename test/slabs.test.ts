@@ -9,6 +9,9 @@ import type { Exchange } from '../src/view/exchange.ts'
 import { finestAt } from '../src/view/levels.ts'
 import type { PropLibrary } from '../src/view/world/format.ts'
 import { pageSlab } from '../src/view/world/props.ts'
+import { groundMaps, isGround, nearGround } from '../src/view/world/ground.ts'
+import type { SurfaceInfo } from '../src/view/world/format.ts'
+import { loadSurfaces } from '../src/view/world/surfaces.ts'
 import { createSlabs, halved, sheet, stack } from '../src/view/world/slabs.ts'
 import type { Slab } from '../src/view/world/slabs.ts'
 import { areaOf } from './pictures.ts'
@@ -144,6 +147,31 @@ test('a quick start draws the small copies and never waits for the large ones', 
   for (let t = 0; t < 1.3; t += FRAME) d.exchange.step(FRAME)
   await setImmediate()
   assert.equal(sharp, true)
+})
+
+test('the ground becomes sharp before walls and hills, and nothing is fetched twice', async () => {
+  const d = desk()
+  const slabs = createSlabs(d.renderer, d.exchange, d.picture, d.picture)
+  const info = (size: number): SurfaceInfo => ({ size }) as SurfaceInfo
+  const sizes = { rock: info(1024), asphalt: info(2048), plaster: info(2048), tile: info(1024) }
+  await Promise.all([
+    groundMaps(slabs, ['rock'], sizes, 4),
+    loadSurfaces(slabs, ['asphalt', 'plaster', 'tile'], sizes, 8),
+    nearGround(slabs, 8),
+    groundMaps(slabs, ['asphalt'], sizes, 8),
+  ])
+  const refined = async (ground: boolean): Promise<string[]> => {
+    d.asked.length = 0
+    void slabs.refine(ground ? isGround : undefined)
+    for (let i = 0; i < 400; i++) {
+      await setImmediate()
+      d.exchange.step(FRAME)
+    }
+    return [...new Set(d.asked.map((path) => path.replace(/^.*\/|_.*$/g, '')))].sort()
+  }
+  assert.deepEqual(await refined(true), ['asphalt', 'broken', 'grit', 'trail'])
+  assert.deepEqual(await refined(false), ['asphalt', 'plaster', 'rock', 'tile'])
+  assert.deepEqual(await refined(false), [])
 })
 
 test('a computer that falls behind gets one tile a frame', async () => {

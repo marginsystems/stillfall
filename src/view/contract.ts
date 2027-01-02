@@ -35,7 +35,7 @@ export interface WorldView {
   shelter(at: Vector3): number
   setPane(index: number, whole: boolean): void
   setHazard(index: number, whole: boolean): void
-  refine(): Promise<void>
+  refine(ground?: boolean): Promise<void>
   prepare(renderer: WebGLRenderer, frame: Frame): void
   toggle(layer: 'baked' | 'probes' | 'shadows' | 'mirror', on: boolean): void
   fit?(shadow: number, mirror: number): void

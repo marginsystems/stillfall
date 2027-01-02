@@ -15,8 +15,12 @@ import type { Box, SurfaceInfo } from './format.ts'
 import { HEAPS } from './dress-stone.ts'
 import { APPLY, patch } from './shade.ts'
 import { fileOf, sheet, stack } from './slabs.ts'
-import type { Slabs } from './slabs.ts'
+import type { Slab, Slabs } from './slabs.ts'
 import { BLOCKS } from './surfaces.ts'
+
+const UNDERFOOT = /\/(trail|grit|broken|asphalt|dirt|paving)_/
+
+export const isGround = ({ sheets }: Slab): boolean => sheets.every(({ path }) => UNDERFOOT.test(path))
 
 export async function nearGround(slabs: Slabs, aniso: number): Promise<Record<string, IUniform>> {
   const names = ['trail', 'grit', 'broken']
