@@ -18,6 +18,7 @@ export interface SightLine {
   y: number
   z: number
   tip: number
+  eye?: number
 }
 
 export interface Input {
@@ -202,7 +203,7 @@ export function createMotion(): Motion {
 
     trim[0] = lerp(1, feel.trim[0], a)
     trim[1] = lerp(1, feel.trim[1], a)
-    const relief = feel.scope ? feel.eye * (feel.scope.near / feel.eye) ** near : feel.eye
+    const relief = feel.scope ? feel.eye * (feel.scope.near / feel.eye) ** near : (s.eye ?? feel.eye)
     const away = 1 - near
     at[0] = lerp(h[0] * wide, -s.x * trim[0], a) + (feel.run[0] - h[0]) * r
     at[1] = lerp(h[1], -s.y * trim[0], a) + (feel.run[1] - h[1]) * r - Math.sin(a * Math.PI) * 0.012

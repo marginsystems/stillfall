@@ -132,6 +132,26 @@ SHOTS.set('carbine-side-mag', { weapon: 'carbine', view: [-1, 0, 0.2, 0.6], set:
 SHOTS.set('carbine-side-bolt', { weapon: 'carbine', view: [1, 0.6, 0.3, 0.6], set: { reload: 0.8 } })
 SHOTS.set('sniper-side-mag', { weapon: 'sniper', view: [-1, 0, 0.2, 0.55], set: { reload: 0.24 } })
 
+for (const [weapon, optic] of [
+  ['carbine', 'meridian'],
+  ['carbine', 'openheart'],
+  ['carbine', 'regulator'],
+  ['pistol', 'second'],
+] as const) {
+  const add = (name: string, s: Omit<Shot, 'weapon'>): void => {
+    SHOTS.set(`${optic}-${name}`, { weapon, ...s, set: { fit: { optic }, ...s.set } })
+  }
+  add('hip', {})
+  add('ads', { set: { aim: 1 } })
+  add('half', { set: { aim: 0.5 } })
+  add('adsfire', { set: { aim: 1 }, fire: 0.03 })
+  add('reload', { set: { reload: 0.24 } })
+  add('sprint', { set: { sprint: 1, speed: 6.5 } })
+  add('left', { view: [-1, 0.35, 0.5, 0.42], bare: true })
+  add('right', { view: [1, 0.35, 0.5, 0.42], bare: true })
+  add('back', { view: [0.15, 0.35, 1, 0.42], bare: true })
+}
+
 runBench(async (canvas) => {
   const stage = stubStage(canvas)
   const { renderer, scene, world, frame } = stage
@@ -276,6 +296,7 @@ runBench(async (canvas) => {
         ammo: 10,
         hidden: false,
         charge: 1,
+        fit: undefined,
       })
       Object.assign(state, shot.set)
       rig.reset()

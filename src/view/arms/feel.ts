@@ -45,6 +45,7 @@ export interface Feel {
   view: ViewKick
   action: Action | null
   grain: number
+  tower?: readonly [z: number, y: number]
 }
 
 export const FEEL: Record<HeldId, Feel> = {
@@ -125,6 +126,7 @@ export const FEEL: Record<HeldId, Feel> = {
       forward: [-0.24, -0.5, 0.35],
     },
     grain: 9,
+    tower: [-0.55, 0.046],
   },
   pistol: {
     hip: [0.1, -0.112, -0.37, 0.03, 0.17, -0.09],

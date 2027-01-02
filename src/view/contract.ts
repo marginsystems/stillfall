@@ -8,6 +8,7 @@ import type {
   Vector3,
   WebGLRenderer,
 } from 'three'
+import type { Fit } from '../sim/fittings.ts'
 import type { GadgetId, HeldId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
 import type { Level, Surface, Team, Vec3 } from '../sim/level.ts'
 import type { Exchange } from './exchange.ts'
@@ -103,11 +104,13 @@ export interface ArmsState {
   ammo: number
   charge?: number
   hidden: boolean
+  fit?: Fit | undefined
 }
 
 export interface Arms {
   root: Object3D
   camera: PerspectiveCamera
+  town?: { value: Texture | null }
   update(state: ArmsState, frame: Frame): void
   fire(weapon: HeldId): void
   kick(out: Vector3): Vector3
@@ -190,6 +193,7 @@ export interface Look {
   hurt: number
   flash: number
   scope: number
+  starry: number
   focus: number
   blur: number
   cinema: number

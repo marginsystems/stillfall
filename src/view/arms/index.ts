@@ -1,4 +1,6 @@
-import { Color } from 'three'
+import { Color, Vector3 } from 'three'
+import type { IUniform, Texture } from 'three'
+import type { HeldId } from '../../sim/kinds.ts'
 import { ARMS_LAYER, loadJson, setLayer } from '../assets.ts'
 import type { LoadArms } from '../contract.ts'
 import { loadModel } from '../models.ts'
@@ -7,9 +9,10 @@ import { handShadows } from './contact.ts'
 import { FEEL, HELD } from './feel.ts'
 import { createLook } from './look.ts'
 import type { Baked } from './reach.ts'
+import { createOptics, glaze } from './optics.ts'
 import { createRig } from './rig.ts'
 import { loadRoom } from './room.ts'
-import { clamp, ease } from './spring.ts'
+import { clamp, ease, smooth } from './spring.ts'
 
 const rooted = (path: string): string =>
   import.meta.env.BASE_URL.startsWith('./') && /\/lab\/[^/]*$/.test(location.pathname) ? `../${path}` : path
@@ -20,7 +23,9 @@ export const loadArms: LoadArms = async (scene, coming) => {
     () => ({}),
   )
   const room = loadRoom(rooted('arms/room.webp'))
-  const [skin, ...guns] = await Promise.all(['arms', ...HELD].map((n) => loadModel(rooted(`arms/${n}.glb`))))
+  const [skin, scopes, ...guns] = await Promise.all(
+    ['arms', 'optics', ...HELD].map((n) => loadModel(rooted(`arms/${n}.glb`))),
+  )
   await room
   const world = await coming
   const rig = createRig(
@@ -37,13 +42,27 @@ export const loadArms: LoadArms = async (scene, coming) => {
 
   setLayer(root, ARMS_LAYER)
   world.light(root)
-  for (const model of rig.models.values())
-    look.dress(model.root, {
-      scale: FEEL[model.id].grain,
-      detail: 1,
-      gloss: model.id === 'pistol' ? 0.85 : 1,
-      contact: true,
-    })
+  const towers = new Map<HeldId, Vector3>()
+  for (const model of rig.models.values()) {
+    const { grain, tower } = FEEL[model.id]
+    const open = new Vector3(tower?.[0], tower?.[1])
+    if (tower) towers.set(model.id, open)
+    look.dress(model.root, { scale: grain, detail: 1, gloss: model.id === 'pistol' ? 0.85 : 1, contact: true, open })
+  }
+  const spare = scopes.scene.clone()
+  const town: IUniform<Texture | null> = { value: null }
+  glaze(spare, look.ambient, town)
+  look.dress(spare, { scale: FEEL.carbine.grain, detail: 1, gloss: 1, contact: true })
+  world.light(spare)
+  setLayer(spare, ARMS_LAYER)
+  spare.traverse((o) => {
+    o.castShadow = false
+    o.receiveShadow = true
+    o.frustumCulled = false
+  })
+  spare.visible = false
+  root.add(spare)
+  rig.dress(createOptics(spare))
   look.dress(rig.reach.root, { scale: 1, detail: 0, gloss: 0.7, contact: false })
   root.traverse((o) => {
     o.castShadow = false
@@ -58,6 +77,7 @@ export const loadArms: LoadArms = async (scene, coming) => {
   return {
     root,
     camera,
+    town,
     update(state, frame) {
       const dt = clamp(frame.dt || 0, 0, 0.1)
       MOVEMENT.step(state.charge ?? 1, frame.slow, clamp(frame.real || 0, 0, 0.1))
@@ -66,6 +86,7 @@ export const loadArms: LoadArms = async (scene, coming) => {
         lit = false
         return
       }
+      for (const [id, open] of towers) open.z = motion.sights[id].eye ? smooth((motion.aim - 0.55) / 0.4) : 0
       world.ambient(root.position, seen)
       const roof = clamp(world.shelter(root.position) || 0, 0, 1)
       const damp = 1 - 0.6 * roof

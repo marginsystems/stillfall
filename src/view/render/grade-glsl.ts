@@ -17,6 +17,7 @@ uniform vec4 film;
 uniform vec2 drift;
 uniform vec4 pulse;
 uniform vec2 place;
+uniform float starry;
 
 const float PIVOT = ${f(FILM.pivot)};
 const float TOP = ${f(FILM.top)};
@@ -114,6 +115,22 @@ float reticle(vec2 q, float px) {
   float halfY = clamp(floor(a.y / (gapMil * 0.5) + 0.5), 1.0, 11.0) * gapMil * 0.5;
   tick = max(tick, stroke(a.y - halfY, thin, px) * stroke(q.x, 0.012, px));
   return max(ink, tick * 0.85);
+}
+
+float chart(vec2 q, float px) {
+  float r = length(q);
+  float thin = max(0.0009, px * 0.5);
+  float hair = max(stroke(q.x, thin, px), stroke(q.y, thin, px)) * smoothstep(0.035, 0.035 + px, r);
+  float turn = atan(q.x, q.y) * 9.5492966;
+  float minute = floor(turn + 0.5);
+  float off = (turn - minute) * r / 9.5492966;
+  float hour = step(abs(mod(minute + 2.5, 5.0) - 2.5), 0.25);
+  float dial = stroke(off, thin * mix(1.0, 2.4, hour), px) * stroke(r - 0.9, mix(0.012, 0.03, hour), px);
+  float near = stroke(off, thin, px) * hour * stroke(r - 0.32, 0.018, px);
+  float rings = max(stroke(r - 0.32, thin * 0.8, px), stroke(r - 0.93, thin * 0.8, px)) * 0.7;
+  float drop = clamp(floor(-q.y / 0.08 + 0.5), 1.0, 9.0) * 0.08;
+  float rungs = stroke(q.y + drop, thin, px) * stroke(q.x, mix(0.05, 0.012, drop / 0.72), px);
+  return max(max(hair, rungs), max(max(dial, near), rings));
 }
 
 void main() {
@@ -288,8 +305,9 @@ void main() {
   if (scope > 0.0) {
     float px = texel.y / lensR;
     float show = smoothstep(0.55, 1.0, scope);
-    float ink = reticle(q, px) * show;
+    float ink = (starry > 0.5 ? chart(q, px) : reticle(q, px)) * show;
     o = mix(o, vec3(0.015), ink * 0.94);
+    o = mix(o, vec3(1.0, 0.2, 0.1), starry * show * stroke(lr, max(0.007, px * 1.2), px));
     float outside = smoothstep(1.0 - px * 1.5 - 0.012, 1.0 + px, lr);
     float ring = exp(-sq((lr - 0.985) * 90.0)) * 0.025;
     o += ring * show * (1.0 - outside);

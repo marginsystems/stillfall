@@ -11,6 +11,7 @@ interface Finish {
   gloss: number
   contact: boolean
   turned?: number
+  open?: Vector3
 }
 
 interface Look {
@@ -24,6 +25,7 @@ interface Look {
 
 const HEAD = `
 uniform vec3 gunAmbient, gunToSun, gunSun, gunSky, gunGround, chronoAt;
+uniform vec3 gunOpen;
 uniform float gunGloss, gunFlash, gunWet, gunShelter, gunScale, gunDetail, chronoGlow;
 uniform sampler2D gunGrain;
 varying vec3 vGunPos, vGunNor, vGunX, vGunY, vGunZ;
@@ -44,6 +46,12 @@ vGunX = normalize(normalMatrix * vec3(1.0, 0.0, 0.0));
 vGunY = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));
 vGunZ = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));
 `
+
+const OPEN = `
+if (gunOpen.z > 0.0 && vGunPos.z < gunOpen.x && vGunPos.y > gunOpen.y
+	&& fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < gunOpen.z) discard;
+#include <clipping_planes_fragment>`
+const WHOLE = new Vector3()
 
 const TURNED = `
 	vec3 groove = normalize(mat3(vGunX, vGunY, vGunZ) * vec3(vGunPos.z, 0.0, -vGunPos.x) + vec3(1e-5));
@@ -95,6 +103,11 @@ const light = (turned: boolean): string => `
 	radiance += ice * pow(max(0.0, dot(sees, toWatch)), 3.0 + 20.0 * sharp) * 0.9;
 	float cap = 1.2 + ambL * 8.0;
 	reflectedLight.directSpecular *= 0.8;
+	#ifdef USE_AOMAP
+	float hollow = smoothstep(0.06, 0.12, texture2D(aoMap, vAoMapUv).r);
+	reflectedLight.directSpecular *= hollow;
+	reflectedLight.directDiffuse *= hollow;
+	#endif
 	reflectedLight.directSpecular = reflectedLight.directSpecular / (1.0 + reflectedLight.directSpecular / cap);
 }
 #endif
@@ -130,6 +143,7 @@ export function createLook(contact: IUniform<Float32Array>): Look {
         gunGloss: { value: f.gloss },
         gunScale: { value: f.scale },
         gunDetail: { value: f.detail },
+        gunOpen: { value: f.open ?? WHOLE },
         gunFlash: flash,
         gunWet: wet,
         gunShelter: shelter,
@@ -146,6 +160,7 @@ export function createLook(contact: IUniform<Float32Array>): Look {
         '#include <lights_physical_fragment>',
         `float gunBead = 0.0;\n${f.detail > 0 ? SURFACE : ''}\n#include <lights_physical_fragment>`,
       )
+      code = code.replace('#include <clipping_planes_fragment>', OPEN)
       code = code.replace('#include <lights_fragment_end>', light(!!f.turned) + '#include <lights_fragment_end>')
       if (f.contact) {
         shader.uniforms.gripPads = contact

@@ -13,6 +13,7 @@
 | `grips.ts`, `reach.ts`, `hand/` | Where each hand holds each weapon, and the solver that closes fingers on the real mesh. |
 | `look.ts`, `room.ts`, `grain.ts`, `contact.ts` | Photographic reflections, a fill with a floor, rain film and beads, fine object-space surface variation, a brief muzzle glow, and contact shade under the fingers. |
 | `chrono.ts` | The wrist chronometer: second hand, balance wheel, the arc of marks that shows the stopped time left, and its light on sleeve and glove. |
+| `optics.ts`, `glass.ts` | The sights a player can put on a gun: which one hangs where, the line the eye takes through it, and the one shader for every glass. |
 | `model.ts`, `ammo.ts` | Moving parts and hiding the rounds of an empty magazine. Every model now has an `ammo` node, so `ammo.ts` is only a fallback. |
 
 ## Models
@@ -37,6 +38,26 @@ Metres, muzzle along -z, y up. The origin sits in the grip, with the trigger nea
 - The star on the sniper's cocking piece was painted out.
 - `tools/arms/suit.py` paints brown leather gloves (stitched seams along the sides of the fingers, a knuckle panel, creases, worn fingertips) and a canvas sleeve with weave, seams, folds and a dirty cuff. The same functions move the vertices and paint the shade of the folds, so both always agree.
 - `tools/arms/mark.py` draws the small clock sign and the lettering that the engravings share.
+
+## Sights to fit
+
+`public/arms/optics.glb` (2.7 MB) is modelled and painted from code in `tools/arms/optics.py`. It holds four sights, each as a housing and a `_glass` part, and the side bracket that carries them on the carbine. What a sight costs and changes stands in `src/sim/fittings.ts`.
+
+| Sight | Gun | In the glass | Triangles |
+| --- | --- | --- | --- |
+| Meridian 1x | carbine | red dot, a minute track on the bezel as on a watch | 30,300 |
+| Open Heart 1x | carbine | ring and dot in a wide window, a balance wheel below it | 7,300 |
+| Regulator 2.5x | carbine | the town enlarged, an etched cross with drop lines, a lit dot | 17,700 |
+| Small Second 1x | pistol | red dot in an open frame | 4,400 |
+| Observatory 8x | sniper | no part on the gun: another crosshair in the picture of the scope | none |
+
+- `rig.dress(hanger)` takes anything with `hang(arm, root, fit)`. It runs once at setup and only registers the hanger. `wear()` in `rig.ts` calls `hang` when the `fit` object of a gun changes, never each frame, and `hang` may return the line the eye takes. `eye` in that line is how close the eye comes: 150 mm for the Meridian, which makes its ring 40 percent of the picture high and its glass 27 percent. Everything around the ring stays in view, nothing is blacked out.
+- A gun with a mark `seat` carries the sight there. The carbine has none, so the bracket comes with it. `<sight>_foot` is the point that stands on the seat, `<sight>_eye` the middle of the rear opening.
+- The dot is not painted on the glass. It shows where the gun's own axis meets the picture, so it stays on the target while the gun sways and leaves the glass when the eye is off the axis, as in a real sight.
+- The Regulator needs the picture of the town without the gun. `render/index.ts` keeps a copy of it whenever `separate` is false: without multisampling, or with multisampling while `WEBGL_multisampled_render_to_texture` is present. Only a multisampled target without that extension is bound directly (`target.texture`), and its glass reads that. The camera zooms by 1.6 and the glass by another 1.56: 2.5 in the glass, and the street around it only by 1.6.
+- The carbine's own front sight stands in the middle of the glass. `tower` in `feel.ts` says where it begins, and it fades while the gun comes up.
+- Occlusion below 0.12 in a painted map also keeps direct light out. Nothing on the arms casts a shadow on itself, so the low sun used to light the inside of the tubes.
+- A copy of every sight hangs hidden in the arms from the start, so its materials are built with the rest and the first change does not stutter.
 
 ## Wrist chronometer
 
@@ -91,6 +112,7 @@ The left arm of the long guns was measured against eight recorded rifle clips (s
 ```bash
 bash tools/bpy-setup.sh
 bash tools/arms/build.sh            # or name parts: sniper carbine pistol suit
+python3 tools/arms/optics.py        # the sights
 node tools/arms/bake.ts             # only refit the grips
 ```
 

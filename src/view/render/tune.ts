@@ -10,7 +10,19 @@ export const unit = (v: number): number => clamp(finite(v), 0, 1)
 export const luminance = (c: readonly [number, number, number]): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 
 export function neutralLook(): Look {
-  return { slow: 0, hurt: 0, flash: 0, scope: 0, focus: 10, blur: 0, cinema: 0, shake: 0, fade: 0, exposure: 1 }
+  return {
+    slow: 0,
+    hurt: 0,
+    flash: 0,
+    scope: 0,
+    starry: 0,
+    focus: 10,
+    blur: 0,
+    cinema: 0,
+    shake: 0,
+    fade: 0,
+    exposure: 1,
+  }
 }
 
 export function cleanLook(from: Look, into: Look): Look {
@@ -18,6 +30,7 @@ export function cleanLook(from: Look, into: Look): Look {
   into.hurt = unit(from.hurt)
   into.flash = unit(from.flash)
   into.scope = unit(from.scope)
+  into.starry = unit(from.starry)
   into.focus = clamp(finite(from.focus, 10), 0.1, 3000)
   into.blur = unit(from.blur)
   into.cinema = unit(from.cinema)

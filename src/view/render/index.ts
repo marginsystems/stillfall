@@ -73,6 +73,10 @@ const COPY_DEPTH = `
 uniform highp sampler2D source;
 void main() { gl_FragColor = vec4(texelFetch(source, ivec2(gl_FragCoord.xy), 0).r, 0.0, 0.0, 1.0); }`
 
+const COPY_TOWN = `
+uniform sampler2D source;
+void main() { gl_FragColor = texelFetch(source, ivec2(gl_FragCoord.xy), 0); }`
+
 function sampleCounts(gl: WebGL2RenderingContext, format: number): Int32Array | null {
   const counts: unknown = gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES)
   return counts instanceof Int32Array ? counts : null
@@ -141,6 +145,8 @@ export const createStage: CreateStage = (canvas) => {
     ? null
     : makeTarget({ type: FloatType, format: RedFormat, crisp: true })
   const copyDepth = makePass(COPY_DEPTH, { source: mapSlot(depth) })
+  const townCopy: WebGLRenderTarget | null = separate ? null : makeTarget({ type: HalfFloatType })
+  const copyTown = makePass(COPY_TOWN, { source: mapSlot(target.texture) })
 
   const view: ViewSlots = {
     depthMap: mapSlot(depth),
@@ -169,6 +175,7 @@ export const createStage: CreateStage = (canvas) => {
     eyeMap: glow.eye,
     texel: slot(new Vector2()),
     mood: slot(new Vector4()),
+    starry: slot(0),
     lensFx: slot(new Vector4()),
     jolt: slot(new Vector4()),
     film: slot(new Vector4(1, FILM.bloom, FILM.sharpen, 0)),
@@ -253,6 +260,7 @@ export const createStage: CreateStage = (canvas) => {
     sized = true
     target.setSize(w, h)
     depthCopy?.setSize(w, h)
+    townCopy?.setSize(w, h)
     view.fullSize.value.set(w, h)
     post.texel.value.set(1 / w, 1 / h)
     air.resize(w, h)
@@ -298,7 +306,7 @@ export const createStage: CreateStage = (canvas) => {
 
   const queueScreen = (): void => {
     const idle = (m: ShaderMaterial): boolean =>
-      m === grade || (m === copyDepth && !depthCopy) || 'VARIANCE' in m.defines
+      m === grade || ((m === copyDepth || m === copyTown) && separate) || 'VARIANCE' in m.defines
     screen.queue(
       everyPass().filter((m) => !idle(m)),
       target,
@@ -385,6 +393,7 @@ export const createStage: CreateStage = (canvas) => {
       }
       if (arms && arms.root.visible) {
         if (frames % 60 === 0) shareLights()
+        if (townCopy && arms.town) screen.draw(copyTown, townCopy)
         drawArms(arms)
         mark('arms')
       }
@@ -422,6 +431,7 @@ export const createStage: CreateStage = (canvas) => {
     const { front, force, inner, outer } = tide.pulse
     post.pulse.value.set(front, force, inner, outer)
     post.mood.value.set(now.slow, now.hurt, now.flash, now.scope)
+    post.starry.value = now.starry
     post.lensFx.value.set(now.cinema, now.shake, now.fade, clock)
     post.place.value.set(world ? shelter : 0, world && on.fog ? 1 : 0)
     post.film.value.set(
@@ -451,6 +461,7 @@ export const createStage: CreateStage = (canvas) => {
     attach(w, a) {
       world = w
       arms = a
+      if (a?.town) a.town.value = townCopy ? townCopy.texture : target.texture
       w.sun.layers.enable(ARMS_LAYER)
       shareLights()
       spots = outdoorSpots(w)

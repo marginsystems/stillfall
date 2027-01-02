@@ -526,6 +526,7 @@ export function createPresenter(parts: Parts): Presenter {
         cycle: p.cycle,
         ammo: g?.ammo ?? 0,
         charge: w.charge,
+        fit: p.outfit?.[lastHeld],
         ...hands.gun,
       }
       arms.root.visible = !state.hidden
@@ -606,6 +607,7 @@ export function createPresenter(parts: Parts): Presenter {
       L.hurt = view.free ? 0 : Math.max(hurt, low)
       L.flash = flash
       L.scope = !hidden && rig.raised === 'sniper' ? scopeMask(p.aim) : 0
+      L.starry = p.outfit?.sniper?.optic === 'observatory' ? 1 : 0
       L.cinema = cine
       L.focus = rig.focus
       L.blur = w.cinema ? (w.cinema.phase === 'fly' ? mix(0.3, 0.2, rig.close) : mix(0.12, 0.16, rig.close)) : 0

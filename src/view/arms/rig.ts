@@ -1,5 +1,6 @@
 import { CircleGeometry, Euler, Group, Mesh, MeshBasicMaterial, PerspectiveCamera } from 'three'
 import type { Object3D, Vector3 } from 'three'
+import type { Fit } from '../../sim/fittings.ts'
 import type { HeldId } from '../../sim/kinds.ts'
 import type { ArmsState } from '../contract.ts'
 import { scopeOpen } from '../scope.ts'
@@ -12,6 +13,7 @@ import { assemble } from './model.ts'
 import type { Model } from './model.ts'
 import { createMotion } from './motion.ts'
 import type { Motion } from './motion.ts'
+import type { Hanger } from './optics.ts'
 import { reproject } from './project.ts'
 import { createReach } from './reach.ts'
 import type { Baked, Reach, Stance } from './reach.ts'
@@ -28,6 +30,7 @@ export interface Rig {
   models: Map<HeldId, Model>
   fitted: Partial<Record<HeldId, Record<string, Fitted>>>
   readonly shown: Model
+  dress(hanger: Hanger): void
   update(state: ArmsState, dt: number, eye: PerspectiveCamera): boolean
   spot(name: MarkName, out: Vector3): Vector3
   reset(): void
@@ -66,12 +69,24 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
   let eye = camera
   let stale = true
   const turn = new Euler()
+  const worn = new Map<HeldId, Fit | undefined>()
+  const hangers: Hanger[] = []
 
   function hold(dt: number, id: HeldId, stance: Stance): true {
     reach.frame(dt, id, stance)
     root.updateMatrixWorld(true)
     reach.watch.place(camera.matrixWorldInverse, true)
     return true
+  }
+
+  function wear(model: Model, fit: Fit | undefined): void {
+    if (worn.get(model.id) === fit) return
+    worn.set(model.id, fit)
+    motion.sights[model.id] = model.line
+    for (const hanger of hangers) {
+      const line = hanger.hang(model.id, model.root, fit ?? {})
+      if (line) motion.sights[model.id] = line
+    }
   }
 
   function look(model: Model, aim: number): void {
@@ -86,13 +101,17 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
     iris.scale.setScalar(scope.glass * open)
   }
 
-  return {
+  const rig: Rig = {
     root,
     camera,
     reach,
     motion,
     models,
     fitted,
+    dress(hanger) {
+      hangers.push(hanger)
+      worn.clear()
+    },
     get shown() {
       return shown
     },
@@ -138,6 +157,7 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
         model.root.visible = true
         shown = model
       }
+      wear(model, state.fit)
       const fov = ARMS_FOV * lerp(1, motion.feel.zoom, motion.aim)
       if (camera.aspect !== eye.aspect || camera.fov !== fov) {
         camera.aspect = eye.aspect
@@ -170,4 +190,5 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
       return hold(dt, model.id, away.keep(stance))
     },
   }
+  return rig
 }

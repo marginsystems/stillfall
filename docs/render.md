@@ -87,7 +87,7 @@ Measured on 960 x 540 frames without the overlay. Tints are mean RGB divided by 
 
 ## Look controls
 
-`slow` crossfades to the earlier stopped time look, which the owner liked: it cools and desaturates the periphery, keeps cyan and hot orange, lifts the shadows slightly, uses AgX with a punchy look, and adds a trace of edge separation. `hurt` drains the edges and lays dark red over them after toning. `flash` adds warm light after the colour steps. `scope` opens a circular lens with a mil-dot reticle, rim distortion, dispersion and an eye box shadow that lags behind turning. `cinema` adds 2.39:1 bars and a stronger grade. `shake` offsets and smears the image. `fade` goes to black. Invalid values are clamped.
+`slow` crossfades to the earlier stopped time look, which the owner liked: it cools and desaturates the periphery, keeps cyan and hot orange, lifts the shadows slightly, uses AgX with a punchy look, and adds a trace of edge separation. `hurt` drains the edges and lays dark red over them after toning. `flash` adds warm light after the colour steps. `scope` opens a circular lens with a mil-dot reticle, rim distortion, dispersion and an eye box shadow that lags behind turning. `starry` changes the reticle to the star chart of the Observatory: a dial of 60 marks, twelve hours around an open centre, rungs for the drop and a red point. `cinema` adds 2.39:1 bars and a stronger grade. `shake` offsets and smears the image. `fade` goes to black. Invalid values are clamped.
 
 ### The front
 
