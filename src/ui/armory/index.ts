@@ -82,8 +82,11 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
   stage.setAttribute('aria-valuemin', '0')
   stage.setAttribute('aria-valuemax', '359')
   const head = el('header', 'top')
-  const back = el('button', 'plain', 'Back')
+  const back = el('button', 'second', 'Back')
+  const esc = el('kbd', '', 'Esc')
   back.type = 'button'
+  esc.setAttribute('aria-hidden', 'true')
+  back.append(esc)
   const title = el('h2', 'head', 'Armory')
   const rank = createRank(offered)
   head.append(back, title, rank.root)

@@ -1,6 +1,6 @@
 # Menus
 
-The loading screen, the title, the characters, pause, match over and controls. The theme is the clock of Meridian, which stopped at 7:42. The overlay during play (`src/view/hud`) is not part of this.
+The loading screen, the title, the characters, pause, match over, settings, leaderboard and patch notes. The theme is the clock of Meridian, which stopped at 7:42. The overlay during play (`src/view/hud`) is not part of this.
 
 | File | What it holds |
 | --- | --- |
@@ -13,14 +13,16 @@ The loading screen, the title, the characters, pause, match over and controls. T
 | `src/ui/flaps.ts` | Draws a split flap board on a canvas |
 | `src/ui/screens.ts` | Hands over from one screen to the next |
 | `src/ui/veil.ts` | The dissolve between the lobby and a match |
-| `src/ui/fields.ts` | Slider, switch and segmented control |
+| `src/ui/fields.ts` | Slider, choice and the choice between Off and On |
+| `src/ui/sheets.ts`, `tabs.ts`, `options.ts` | Opens the settings and the patch notes over title, pause and match over; the pages of the settings; what they change |
+| `src/game/notes.ts`, `src/ui/notes.ts` | The patch notes, how long ago each came, and the card on the title for people who have been here before |
 | `src/ui/label.ts` | Changes a text without a jump |
 | `src/ui/caps.ts` | The key caps and their table |
 | `src/ui/tips.ts` | The lines below the clock that say how to play |
 | `src/ui/muster.ts` | The character screen: the boards, the strip, the lock, the keys |
 | `src/ui/result.ts` | The numbers of the match |
-| `src/ui/live.ts` | The two lines beside Deploy about the live match, and the buttons that need it. See `docs/online.md` |
-| `src/ui/update.ts` | The "New version. Update" buttons on the title, pause and match over, and the line in the corner during a fight |
+| `src/ui/live.ts` | The line beside Play online about the live match, and the buttons that need it. See `docs/online.md` |
+| `src/ui/update.ts` | The bar that offers a new version, in a fight and in the menus |
 
 `document.body.dataset.screen` stays the one source of truth (`load`, `title`, `muster`, `play`, `pause`, `over`) and changes at once. The pictures follow it. Tools and the playtest wait on it, so never delay it until an animation is over.
 
@@ -75,9 +77,13 @@ With `prefers-reduced-motion` nothing travels: elements fade, boards show the wo
 
 ## Controls
 
-No element is drawn by the browser. Everything is 28 to 36 px high except Deploy on the title, which is 56 px so that nobody misses it. Slider: `role="slider"`, arrows, Page Up and Down, Home and End; the mouse drags on the rail only, a click on the number changes nothing. Switch: `role="switch"` on a button. Aim mode: a radio group with arrow keys. Focus is a flat brass plate behind the control, not a ring. Settings are stored as before in `stillfall.settings`.
+No element is drawn by the browser. A button is as wide as its word, with 13 px on each side and 34 px of height; the two that start a match on the title have 44 px. Corners are 2 px, plates are flat: cream for the one thing to do next, dark glass for the rest, and the glass turns cream under the mouse. Type is Saira at 80 percent of its width, the same font as the overlay, so the page loads one family. Only the boards keep Archivo.
 
-Deploy joins the live match when there is one and starts a match against bots when there is none, so there is only one thing to press. The lines beside it say which. Both lines and the buttons marked `data-when="live"` are always in the page and fade with a spring; while they are out they are `inert`, so the keyboard skips them.
+Slider: `role="slider"`, arrows, Page Up and Down, Home and End; the mouse drags on the rail only, a click on the number changes nothing. Off and On is a radio group of two (`createToggle`). Aim mode: a radio group with arrow keys. Focus is a flat brass plate behind the control, not a ring. Settings are stored as before in `stillfall.settings`.
+
+Play online joins the live match, Single player starts one against bots with the bullet camera. The line beside them says who is in the live match. That line and the buttons marked `data-when="live"` are always in the page and fade with a spring; while they are out they are `inert`, so the keyboard skips them, and they stand last in their row so that they leave no gap.
+
+Settings, patch notes and leaderboard are sheets: one heading, one way back (button or Escape), one page that scrolls as a whole. `screens.ts` moves them like any screen. The pages of the settings lie on top of each other, so the sheet keeps its place when the page changes, and the pages that are out are `inert`.
 
 The render scale is applied when the slider is let go, because every step builds new render targets.
 
@@ -117,6 +123,12 @@ The shade under the text keeps clear of the sky, so the sunset stays warm. Every
 - `max()` with a percentage inside a gradient's size is invalid in Chrome and drops the whole shade without a warning. Use `vw` and `vh`.
 - The `hidden` screens have no size. Measure boards inside `screens.behind`.
 
+## Patch notes
+
+Every release gets an entry at the top of `src/game/notes.ts`: version, the minute it went live in UTC, a title and at most a few plain lines. The sheet and the links under the buttons say how long ago that was and count on while the page is open. Somebody who has played before sees the newest entry once as a card on the title. `note` in the settings remembers the version that was shown.
+
 ## A new version
 
-Open Web Arcade tells a running game that a newer build is live (`OWA.update`). Nothing reloads by itself. The buttons save the settings and call `OWA.update.apply()` in the same press, because the arcade takes the call only while a press counts. During a fight a line below the map says to press Esc, and no key of the fight is taken. Outside the arcade nothing shows.
+The arcade's page hears of a newer build within 30 seconds and passes it on (`OWA.update`). The bar stands at the top below the score, in a fight and in every menu, with one button and the key U. In the menus it stays. News that comes during a fight stands for 14 seconds. It comes back for 6 seconds after every death and every round, and it stands for 6 more when a fight starts while it is up, because the player has read it in the menu. U works only while the bar is there, and only if the player has not given that key to something else. Settings are saved first, then the page loads the new build.
+
+Until 0.8.0 the line in the corner faded in and was gone half a second later: the style sheet had `opacity: 0` for it, and `mover.ts` clears its own value when a fade is complete. So the style sheet never hides what a mover shows. `test/menus.test.ts` checks that.

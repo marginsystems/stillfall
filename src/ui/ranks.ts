@@ -33,14 +33,6 @@ export function createRanks(toggle: (on: boolean) => void): Ranks {
   const list = find('ranks', HTMLElement)
   const own = find('ownrank', HTMLElement)
   const say = createLabel(find('ranknote', HTMLElement))
-  const done = find('rankdone', HTMLButtonElement)
-  const back = createMover(done)
-  const settle = (change: () => void): void => {
-    const before = done.offsetTop
-    change()
-    back.set({ y: before - done.offsetTop })
-    back.to({ y: 0 }, { spring: SOFT })
-  }
   let open = false
   let patience = 0
   const close = (): void => {
@@ -49,7 +41,7 @@ export function createRanks(toggle: (on: boolean) => void): Ranks {
     clearTimeout(patience)
     toggle(false)
   }
-  done.onclick = close
+  find('rankdone', HTMLButtonElement).onclick = close
   return {
     get open() {
       return open
@@ -58,7 +50,9 @@ export function createRanks(toggle: (on: boolean) => void): Ranks {
       open = true
       list.replaceChildren()
       own.replaceChildren()
-      say(asked ? 'Asking the live match' : 'The ranking comes from the live match, which is out of reach right now.')
+      say(
+        asked ? 'Asking the live match' : 'The leaderboard comes from the live match, which is out of reach right now.',
+      )
       clearTimeout(patience)
       if (asked) patience = window.setTimeout(() => say('No answer yet. Try again in a minute.'), PATIENCE_MS)
       toggle(true)
@@ -69,11 +63,9 @@ export function createRanks(toggle: (on: boolean) => void): Ranks {
       const isOwn = (r: Ranked): boolean => mine?.place === r.place
       const rows = ranked.slice(0, SHOWN).map((r) => rowOf(r, isOwn(r)))
       const last = mine && mine.place > SHOWN ? [rowOf(mine, true)] : []
-      settle(() => {
-        list.style.setProperty('--rows', String(Math.min(COLUMN, Math.max(1, rows.length))))
-        list.replaceChildren(...rows)
-        own.replaceChildren(...last)
-      })
+      list.style.setProperty('--rows', String(Math.min(COLUMN, Math.max(1, rows.length))))
+      list.replaceChildren(...rows)
+      own.replaceChildren(...last)
       say(
         ranked.length === 0
           ? 'Nobody has points yet. The first kill in the live match makes you number one.'

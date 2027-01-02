@@ -27,15 +27,22 @@ test('the light start offers no way into the game, which takes three times the m
   const buttons = [...title.matchAll(/<button[^>]*>/g)].map(([tag]) => tag)
   assert.deepEqual(buttons, [
     '<button id="go" class="primary">',
+    '<button id="solo" class="second">',
     '<button class="second" data-armory>',
     '<button id="cast" class="second">',
-    '<button class="plain" data-controls>',
-    '<button class="plain" data-ranking>',
-    '<button id="solo" class="plain" data-when="live" inert>',
-    '<button class="plain" data-update inert>',
+    '<button class="second" data-ranking>',
+    '<button class="second" data-settings>',
+    '<button class="plain" data-notes>',
+    '<button class="plain" data-feedback>',
+    '<button id="newclose" aria-label="Close">',
+    '<button class="second" data-notes>',
   ])
   const style = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
-  assert.match(style, /body\[data-still\] \.act \{\s*display: none;/)
-  const act = title.slice(title.indexOf('<div class="act">'), title.indexOf('<div class="rise"'))
-  for (const way of ['id="go"', 'data-armory', 'id="cast"']) assert.ok(act.includes(way), `${way} stays on a phone`)
+  assert.match(
+    style,
+    /body\[data-still\] \.act,\s*body\[data-still\] \.nav,\s*body\[data-still\] #title \.row \{\s*display: none;/,
+  )
+  const ways = title.slice(title.indexOf('<div class="act">'), title.indexOf('<div class="rise"'))
+  for (const way of ['id="go"', 'id="solo"', 'data-armory', 'id="cast"', 'data-ranking', 'data-settings'])
+    assert.ok(ways.includes(way), `${way} stays on a phone`)
 })

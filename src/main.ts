@@ -1,20 +1,19 @@
 import { loadSound } from './audio/index.ts'
-import { firstKey } from './binds.ts'
-import { account, ready, report, session, trialSession } from './game/arcade.ts'
+import { firstKey, isBound } from './binds.ts'
+import { account, feedback, ready, report, session, trialSession } from './game/arcade.ts'
 import { createDoor } from './game/armory.ts'
 import { expose } from './game/debug.ts'
 import { bothHands } from './game/carry.ts'
 import { autopilot, createGame, SILENT } from './game/game.ts'
 import type { Game } from './game/game.ts'
 import { hostSeed, tell } from './game/host.ts'
-import { createKeyMenu } from './game/keymenu.ts'
 import { createLock } from './game/lock.ts'
 import { createOffer, wordsOf } from './game/offer.ts'
 import { createOnline, dialSocket } from './game/online.ts'
 import { createPace } from './game/pace.ts'
 import { levelNow, progress as career } from './game/progress.ts'
 import { createVisit, sendVisit } from './game/report.ts'
-import { loadSettings, saveSettings } from './game/settings.ts'
+import { beenHere, loadSettings, saveSettings } from './game/settings.ts'
 import { createTrim, reined } from './game/trim.ts'
 import { createClock } from './loop.ts'
 import type { Told } from './net/messages.ts'
@@ -39,18 +38,21 @@ import { loadWorld } from './view/world/index.ts'
 import { createDial } from './ui/dial.ts'
 import { find, nextFrame, spread } from './ui/dom.ts'
 import { createEarly } from './ui/early.ts'
-import { createSlider, createSwitch } from './ui/fields.ts'
 import { createBoard } from './ui/flaps.ts'
 import { createLiveSign } from './ui/live.ts'
 import { createRoster, welcome } from './ui/muster.ts'
+import { createNotes } from './ui/notes.ts'
+import { createOptions } from './ui/options.ts'
 import { createRanks } from './ui/ranks.ts'
 import { createResult } from './ui/result.ts'
 import { createRise } from './ui/rise.ts'
 import { createScreens, springy } from './ui/screens.ts'
+import type { Sheet } from './ui/screens.ts'
+import { createSheets, offerFeedback } from './ui/sheets.ts'
 import { standby, touchOnly } from './ui/standby.ts'
 import { createTips } from './ui/tips.ts'
 import { createWords } from './ui/words.ts'
-import { offerUpdate } from './ui/update.ts'
+import { KEY as UPDATE_KEY, offerUpdate } from './ui/update.ts'
 import { createVeil } from './ui/veil.ts'
 
 const SETTLE_MS = 560
@@ -63,6 +65,7 @@ const PAINT_MS = 3500
 const params = new URLSearchParams(location.search)
 const debug = params.has('debug') || params.has('film')
 const muted = debug || params.has('autoplay')
+const returning = beenHere()
 const settings = loadSettings()
 if (params.has('mute')) settings.sound = false
 const unable = !debug && touchOnly((query) => matchMedia(query).matches)
@@ -136,12 +139,8 @@ async function boot(): Promise<void> {
   stage.renderer.debug.checkShaderErrors = debug
   const minted = mintBadge(stage.renderer)
   canvas.style.visibility = 'hidden'
-  const font = new FontFace('Saira', `url(${import.meta.env.BASE_URL}ui/saira.woff2)`, {
-    weight: '400 900',
-    stretch: '75% 100%',
-  })
   const fonts = Promise.all([
-    font.load().then((f) => document.fonts.add(f)),
+    document.fonts.load('600 20px Saira', 'STILLFALL'),
     document.fonts.load('700 semi-condensed 40px Archivo', 'STILLFALL'),
   ]).catch(() => undefined)
   progress(0.04, 0.08)
@@ -216,7 +215,8 @@ async function boot(): Promise<void> {
     sound: (cue) => game.parts.sound.play({ type: 'ui', name: cue }),
   })
   game.become(roster.worn)
-  for (const id of ['go', 'resume', 'again', 'binddone']) springy(find(id, HTMLButtonElement))
+  const notes = createNotes(settings, returning, () => saveSettings(settings))
+  for (const id of ['go', 'resume', 'again']) springy(find(id, HTMLButtonElement))
 
   const offer = createOffer({ account: account(), now: () => performance.now() / 1000 })
   const trim = createTrim()
@@ -292,10 +292,12 @@ async function boot(): Promise<void> {
     applySound()
     if (was === 'muster') game.muster.leave()
     if (next === 'title') roster.sign()
+    if (next === 'play') notes.hush()
     screens.show(next === 'play' || visiting ? null : next, delay)
     if (next === 'title' && !named) {
       named = true
       name.show('STILLFALL', delay + 120)
+      notes.tell()
     }
     if (next === 'title' && was === 'muster') {
       name.take(roster.board.roll)
@@ -418,8 +420,17 @@ async function boot(): Promise<void> {
     lock.drop()
     go('pause')
   }
-  const sheet = (on: 'controls' | 'ranking' | null): void => screens.show(on ?? (state === 'play' ? null : state))
+  const sheet = (on: Sheet | null): void => {
+    screens.show(on ?? (state === 'play' ? null : state))
+  }
   const ranks = createRanks((on) => sheet(on ? 'ranking' : null))
+  offerFeedback(feedback())
+  const sheets = createSheets((open) => {
+    options.attend(open === 'settings')
+    if (open === 'notes') notes.hush()
+    notes.date()
+    sheet(open)
+  })
   const rankings = (): void => {
     ranks.show(online.open)
     online.ask()
@@ -496,6 +507,7 @@ async function boot(): Promise<void> {
   game.onEvent = (e) => {
     if (game.attract) return
     visit.hear(e, game.world.player.id)
+    if (e.type === 'over' || (e.type === 'death' && e.id === game.world.player.id)) update.remind()
     if (e.type === 'score') tell({ type: 'score', ...tally() })
     if (e.type === 'over') {
       tell({ type: 'end', ...tally(), won: e.won })
@@ -575,37 +587,6 @@ async function boot(): Promise<void> {
     wake()
     applySound()
   }
-  createSlider(find('sens', HTMLElement), {
-    min: 0.2,
-    max: 3,
-    step: 0.05,
-    value: settings.sens,
-    text: (v) => v.toFixed(2),
-    change(v) {
-      settings.sens = v
-      applySettings()
-    },
-  })
-  createSlider(find('scale', HTMLElement), {
-    min: 0.5,
-    max: 1,
-    step: 0.05,
-    value: settings.scale,
-    text: (v) => `${Math.round(v * 100)}%`,
-    change(v) {
-      settings.scale = v
-      applySettings()
-      resize()
-    },
-  })
-  createSwitch(find('cine', HTMLButtonElement), settings.cine, (on) => {
-    settings.cine = on
-    applySettings()
-  })
-  const soundSwitch = createSwitch(find('sound', HTMLButtonElement), settings.sound, (on) => {
-    settings.sound = on
-    applySettings()
-  })
   const applyKeys = (): void => {
     game.input.bind(settings.binds)
     game.input.aimMode = settings.aim
@@ -614,21 +595,33 @@ async function boot(): Promise<void> {
     hud.keys.stop = firstKey(settings.binds, 'stop')
     hud.keys.reload = firstKey(settings.binds, 'reload')
     hud.keys.breath = firstKey(settings.binds, 'sprint').toUpperCase()
+    update.key(!isBound(settings.binds, UPDATE_KEY))
   }
   applyKeys()
-  const menu = createKeyMenu(
-    settings,
-    () => {
+  const options = createOptions(settings, {
+    play: applySettings,
+    picture() {
+      applySettings()
+      resize()
+    },
+    keys() {
       applyKeys()
       saveSettings(settings)
     },
-    (on) => sheet(on ? 'controls' : null),
-  )
+  })
 
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.altKey || menu.open || visiting) return
-    if (ranks.open) {
-      if (e.code === 'Escape') ranks.close()
+    if (e.metaKey || e.altKey) return
+    if (state !== 'play' && e.code === UPDATE_KEY && !isBound(settings.binds, UPDATE_KEY)) {
+      update.take()
+      return
+    }
+    if (visiting) return
+    if (ranks.open || sheets.open) {
+      if (e.code !== 'Escape') return
+      e.preventDefault()
+      ranks.close()
+      sheets.close()
       return
     }
     if (state === 'muster') {
@@ -658,13 +651,14 @@ async function boot(): Promise<void> {
     }
     if (e.code === 'KeyM' && !e.repeat) {
       settings.sound = !settings.sound
-      soundSwitch.value = settings.sound
+      options.sound(settings.sound)
       saveSettings(settings)
       wake()
       applySound()
       return
     }
     if (game.input.press(e.code)) e.preventDefault()
+    else if (e.code === UPDATE_KEY) update.take()
     else if (e.code === 'KeyJ' && !live && online.open) choose(false)
   })
   addEventListener('keyup', (e) => game.input.release(e.code))
