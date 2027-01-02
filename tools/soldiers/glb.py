@@ -63,7 +63,7 @@ class Glb:
 def encode(img, fmt='WEBP', quality=88):
     f = io.BytesIO()
     if fmt == 'WEBP':
-        img.save(f, 'WEBP', quality=quality, method=4)
+        img.save(f, 'WEBP', quality=quality, method=6)
         return f.getvalue(), 'image/webp'
     img.convert('RGB').save(f, 'JPEG', quality=quality)
     return f.getvalue(), 'image/jpeg'
@@ -107,8 +107,8 @@ class Writer:
         self.doc['extensionsRequired'] = ['EXT_texture_webp']
         return len(self.doc['textures']) - 1
 
-    def material(self, name, base, normal, orm, **extra):
-        b, n, o = self.texture(base), self.texture(normal, 92), self.texture(orm, 85)
+    def material(self, name, base, normal, orm, quality=(88, 92, 85), **extra):
+        b, n, o = (self.texture(picture, q) for picture, q in zip((base, normal, orm), quality))
         m = {'name': name, 'pbrMetallicRoughness': {'baseColorTexture': {'index': b}, 'metallicRoughnessTexture': {'index': o}},
              'normalTexture': {'index': n}, 'occlusionTexture': {'index': o}}
         m.update(extra)
