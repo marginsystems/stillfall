@@ -62,6 +62,7 @@ export interface Stance {
   busy: number
   fresh: boolean
   carry?: Carry
+  settle?: number
 }
 
 export interface BakedGrip {
@@ -276,7 +277,7 @@ export function createReach(scene: Object3D): Reach {
       for (const side of SIDES) {
         const keys = s[side],
           was = last[side]
-        if (!s.fresh && (keys !== was.keys || (keys && s.t < was.t - 0.02))) arms[side].soften(0.12)
+        if (!s.fresh && (keys !== was.keys || (keys && s.t < was.t - 0.02))) arms[side].soften(s.settle ?? 0.12)
         put(k, side, keys, s.t, side === 'right' ? s.pull : 0)
         was.keys = keys
         was.t = s.t

@@ -53,13 +53,22 @@ The left arm of the long guns was measured against eight recorded rifle clips (s
 
 | Left arm, all held poses | Recorded clips | v0.4.4 | Now |
 | --- | --- | --- | --- |
-| Forearm turned (0 handshake, 90 palm up) | 115 to 151 | 55 to 204 | 98 to 143 |
-| Hand bent back | -7 to 32 | -20 to 42 | 7 to 37 |
-| Hand bent towards the thumb | -7 to 29 | -7 to 29 | -15 to 22 |
-| Slope of the forearm in the picture, at the hip | none | 10 to 32 | 55 to 68 |
+| Forearm turned (0 handshake, 90 palm up) | 115 to 151 | 55 to 204 | 73 to 123 |
+| Hand bent back | -7 to 32 | -20 to 42 | 7 to 40 |
+| Hand bent towards the thumb | -7 to 29 | -7 to 29 | -14 to 24 |
+| Slope of the forearm in the picture, at the hip | none | 10 to 32 | 61 to 68 |
 
 - `SHOULDERS` and `CARRY` in `reach.ts` place the shoulder low, slightly left and close to the body, so the forearm comes up from below in line with the hand. `out` is how far the elbow swings aside: 0.35, a little away from the body. At 2.2 the elbow stands as high as the hand.
 - The hand lies under the fore-end in the `foreend` grip with the palm up, and `thumb` lays the thumb forward along the side. Without a target the thumb stands upright and covers the sights.
+- The web of the thumb has to lie on the gun. The fitter only lifts the palm until one spot touches, so the hand also has to be moved to the right (`at`, 10 to 18 mm) and turned in (`turn`, 10 to 19 degrees about the vertical), and 4 in `around` closes the thumb. In v0.4.5 the hand sat in the middle under the gun with a straight thumb: ground showed between the thumb and the wood, and in a sprint two fingertips of the rifle hand stood above the receiver as if cut off.
+
+| What the player sees, 1920 by 1080 | Sniper v0.4.5 | Now | Carbine v0.4.5 | Now | Pistol v0.4.5 | Now |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ground beside the thumb at the hip, px | 5204 | 588 | 4280 | 388 | 4156 | 1760 |
+| The same in a sprint | 4352 | 1480 | 8132 | 2220 | 3876 | 2428 |
+| Fingertips cut off from the hand in a sprint, px | 196 | 196 | 1536 | 32 | 0 | 0 |
+
+- `seen` in `tools/arms/seen.ts` counts both. It draws the gun and both hands from the player's eye without a graphics card: a pixel of ground counts when the gun lies on one side of it and the thumb or the palm on the other, at most 68 px away. The 196 px of the sniper are one fingertip between the rings of its scope.
 - The launcher is heavier and sits lower, so `SAW_CARRY` has its own shoulder for aiming (`aim`). With the shared one the arm was stretched to 14 degrees.
 
 ## The trigger arm
@@ -148,6 +157,7 @@ The pistol takes 85 percent of the reflection strength. The light was tuned in t
 
 - `test/arms-rig.test.ts` checks 513 poses (three weapons, three aspect ratios, aim, sprint, draw, reload and cycle) for visible sleeve ends. The sleeve is extended about 0.67 m past the elbow for this.
 - The same file and `test/gadgets-view.test.ts` check the supporting arm of both rifles and the launcher in every held pose (hip, aim, half aim, sprint, crouch, draw) against the range of a human arm, with the limits in `tools/arms/wrist.ts`. All 24 of those poses failed in v0.4.4. The trigger arm of all three weapons is checked the same way in every pose without aiming, reloading or cycling, where the sniper failed in all of them.
+- The same file draws all three weapons at the hip and in a sprint with `seen` and allows 3000 px of ground beside the thumb and 250 px of loose fingertips. All six pictures of v0.4.5 fail it.
 - Wrists drift 0.000 mm against the weapon over 90 frames of sway and recoil, since hands are placed directly in weapon space.
 - The front and rear sights of the shipped carbine and pistol project to screen centre when aimed, and a test pins the drill timings. Another checks that the pistol's flip and kick recover within 0.26 s over three shots.
 - All five fingers of every carrying grip touch the mesh, pressed 0 to 0.3 mm in. On the bolt knob the ring and little fingers stay curled off it by design. The index finger sits 8 mm off the carbine's charging handle and 23 mm off the pistol's magazine, as before.
@@ -157,6 +167,7 @@ The pistol takes 85 percent of the reflection strength. The light was tuned in t
 - With Vite's `base: './'` a page under `lab/` would fetch `lab/arms/...`. `rooted` in `index.ts` steps up one folder there.
 - The `foreend` grip holds the thumb upright, which covers the sights on these tall fore-ends, so it needs a `thumb` target. `break_open` lays the thumb along the side by itself, but it turns the palm away from the wood and only fits an arm that comes in flat from the side.
 - The fitter curls a thumb until it touches, which hooked the pistol's support thumb upright. `thumb` on a grip straightens it and points it at a spot in weapon space. Add 4 to `around` when it should then close round the weapon.
+- A hand whose five fingers all touch can still look wrong, because `gaps` says nothing about what shows between the hand and the gun. Run `seen` after every change of a grip and look at the hip and the sprint at full size.
 - Edge wear has to come from distances on the mesh, not from distances in the texture. Measured in the texture it drew zebra stripes along every seam of the atlas.
 - A dark surface under the storm turns navy, because its own colour is weaker than the sky it mirrors. Lower its `gloss` or its metalness before making it lighter.
 - Gun poses in the drills are absolute camera-space poses. A mark with only a time means the hip pose.

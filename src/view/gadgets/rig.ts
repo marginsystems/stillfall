@@ -17,7 +17,7 @@ import { buildRipper, buildToolbox, THIN } from './models.ts'
 import type { Ripper, Scenes, Toolbox } from './models.ts'
 import { createGadgetMotion } from './motion.ts'
 import type { GadgetMotion } from './motion.ts'
-import { fed, FEED_FROM, FEED_TO, THROW_HAND, THROW_TIME } from './moves.ts'
+import { fed, FEED_FROM, FEED_TO, LET_GO, SWAP_AT, THROW_HAND, THROW_TIME } from './moves.ts'
 
 const FOV = 52
 const DIAL_GEAR = 5
@@ -199,6 +199,7 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
         busy: motion.busy,
         fresh: motion.fresh || stale,
         ...(saw && { carry: SAW_CARRY }),
+        ...(!saw && motion.since < SWAP_AT && { settle: LET_GO }),
       }
       stale = false
       return hold(dt, model.id, away.keep(stance), saw)

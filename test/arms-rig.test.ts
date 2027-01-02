@@ -4,6 +4,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import type { SkinnedMesh } from 'three'
 import { HELD } from '../src/view/arms/feel.ts'
 import { hold, holding, loadRig, poses } from '../tools/arms/rig.ts'
+import { seen } from '../tools/arms/seen.ts'
 import { SUPPORTING, TRIGGER, bendOf, strained } from '../tools/arms/wrist.ts'
 
 const rig = await loadRig()
@@ -107,6 +108,20 @@ test('the trigger arm of every weapon bends like a human arm', () => {
     }
   assert.ok(count > 20, `only ${count} poses`)
   assert.deepEqual(wrong, [])
+})
+
+test('the supporting hand closes round every weapon', () => {
+  const open: string[] = []
+  for (const id of HELD)
+    for (const sprint of [0, 1]) {
+      hold(rig, holding(id, { sprint, speed: 6.5 * sprint }))
+      const { between, loose } = seen(rig.shown.root, rig.reach, rig.camera)
+      if (between > 3000 || loose > 250)
+        open.push(
+          `${id}${sprint ? ' sprint' : ''}: ${between} px of ground beside the thumb, ${loose} px of fingertips`,
+        )
+    }
+  assert.deepEqual(open, [])
 })
 
 test('the thumb closes over the stock of the sniper', () => {

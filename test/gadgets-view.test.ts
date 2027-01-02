@@ -310,3 +310,24 @@ test('the hand follows every throw in line with the arm', async () => {
   })
   assert.deepEqual(wrong, [])
 })
+
+test('the hand is open by the third frame of a throw', async () => {
+  const rig = await loadGadgetRig()
+  const eye = new PerspectiveCamera(62, 16 / 9, 0.05, 1000)
+  const curl = (): number =>
+    ['index', 'middle', 'ring']
+      .flatMap((f) => [1, 2, 3].map((i) => rig.reach.right.bones.get(`${f}${i}`)!.quaternion))
+      .reduce((sum, q) => sum + 2 * Math.acos(Math.min(1, Math.abs(q.w))), 0)
+  const late: string[] = []
+  TOOLS.forEach(({ file }, variant) => {
+    const s = carrying('tools', { variant })
+    rig.reset()
+    for (let i = 0; i < 12; i++) rig.update(s, DT, eye)
+    const closed = curl()
+    rig.motion.fire('tools', variant)
+    for (let i = 0; i < 3; i++) rig.update(s, DT, eye)
+    const left = curl() / closed
+    if (left > 0.4) late.push(`${file} is still ${Math.round(left * 100)} percent closed`)
+  })
+  assert.deepEqual(late, [])
+})
