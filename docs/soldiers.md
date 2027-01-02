@@ -179,7 +179,7 @@ A 9 s course of starts, stops, a strafe reversal and two turns, driven with the 
 
 In steady poses and gaits the mean head position moved at most 38 mm in set A and 37 mm in set B.
 
-File sizes: `public/soldiers/guns.glb` 5.12 MB, `marksman.glb` 3.73 MB, `marksman1.webp` 0.35 MB, `motion.bin` 0.73 MB, `rifleman.glb` 3.32 MB, `rifleman1.webp` 0.36 MB, `warden.glb` 3.35 MB, `warden1.webp` 0.30 MB, `private/soldiers/motion.bin` 0.72 MB. `public/soldiers` totals 17.9 MB.
+File sizes: `public/soldiers/guns.glb` 5.80 MB, `marksman.glb` 3.73 MB, `marksman1.webp` 0.35 MB, `motion.bin` 0.73 MB, `rifleman.glb` 3.32 MB, `rifleman1.webp` 0.36 MB, `warden.glb` 3.35 MB, `warden1.webp` 0.30 MB, `private/soldiers/motion.bin` 0.72 MB. `public/soldiers` totals 17.9 MB.
 
 ## Rebuilding
 

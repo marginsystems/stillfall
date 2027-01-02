@@ -290,6 +290,18 @@ test('a shot from behind on the stairs hardly ever throws a body back against th
   assert.ok(against / all < 0.03, `${against} of ${all}`)
 })
 
+test('a heavy tool lets the weapon drop, only a blast throws it', () => {
+  for (const lib of libs)
+    for (let id = 1; id <= 8; id++) {
+      const p = stand(id)
+      const a = soldier(lib, p)
+      kill(a, 'chest', [0, 0, 1], 4.5)
+      p.alive = false
+      for (let i = 0; i < 240 && !a.dropped; i++) animate(a, p, 1 / 120)
+      assert.ok(a.dropped && a.dropped.vel.y < 1, `${a.death?.name} ${a.dropped?.vel.y}`)
+    }
+})
+
 test('the blend ring and the choice of lower body direction', () => {
   assert.deepEqual(ringWeights(0), [0, 1, 0])
   assert.equal(ringWeights(-Math.PI / 2)[0], 6)
