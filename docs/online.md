@@ -16,9 +16,10 @@ Everybody against everybody, all the time. A server runs the same rules as the o
 | `src/net/timeline.ts` | how far behind the others are shown |
 | `src/net/link.ts` | the connection: ticket, join, rest, tries again after a loss |
 | `src/net/scene.ts`, `news.ts`, `orders.ts`, `wire.ts` | the messages, in bytes |
+| `src/net/messages.ts` | the messages in text: hello, roster, refusals, points, ranking |
+| `src/sim/ladder.ts` | what is worth points and how many a level needs |
 | `src/net/tail.ts` | what stands at the end of a picture: who stops the clock and from when to when |
 | `src/net/halts.ts` | turns that into the moments the page shows and plays |
-| `src/net/messages.ts` | the messages in text: hello, roster, refusals |
 
 `src/net` may not import Three.js or the view. Node runs it as it is.
 
@@ -29,6 +30,10 @@ On the page:
 | `src/game/arcade.ts` | asks the arcade for the address and the ticket, sends the score |
 | `src/game/online.ts` | reaches for the match while the game still loads, joins, rests, and says after two seconds that nobody answered |
 | `src/game/game.ts` | `join(mirror)` plays the copy of the live match in place of an own one |
+| `src/game/progress.ts` | points and level of this browser, `levelNow()` |
+| `src/game/offer.ts` | when a guest is asked to make an account |
+| `src/view/hud/climb.ts` | level, way to the next one and the offer, drawn over the town |
+| `src/ui/rise.ts`, `src/ui/ranks.ts` | the level on title, pause and result, and the ranking |
 | `src/ui/live.ts` | the two lines beside the main button, and the buttons that only make sense while the match can be reached |
 | `src/view/hud/race.ts` | the texts of the race: own place, the best of the others, who won, when to return |
 | `src/view/hud/names.ts` | names over heads |
@@ -61,6 +66,23 @@ To try it: run a match server on your computer that accepts test tickets, and op
 - No bullet camera, no boss. A living player always keeps their view.
 - A person who rests (menu open, tab hidden) leaves the town after 3 s without being hurt, and comes back at a quiet place.
 - At the end of a round everything eases to a standstill behind the board.
+
+## Points, levels and the ranking
+
+An award is worth its points, a hit a tenth of its damage, a second alive in a running round one point. Level 2 needs 50 points, which is the first kill, level 3 needs 250, level 4 needs 650, and every level takes longer than the one before.
+
+Online the server alone counts, and it keeps the points under the name in the ticket. Against bots the page counts for itself and stops one point short of level 4 (`SOLO_MOST`). `join` states that number, and the server raises what it has kept to it, never above `SOLO_MOST` and never twice. So a changed page can give itself level 3 and nothing more.
+
+| Text | Direction | Meaning |
+| --- | --- | --- |
+| `{"t":"join","solo":412}` | up | a place in the match, with the points from matches against bots |
+| `{"t":"ranking"}` | up | may I see the best |
+| `{"t":"account","ticket":"..."}` | up | somebody signed in during the match. Place and points move to the account |
+| `{"t":"me","points":412,"guest":true}` | down | what the server has kept. Comes after `welcome` and whenever that changes other than by playing |
+| `{"t":"progress","points":498}` | down | at most once a second, at once on a new level |
+| `{"t":"ranking","list":[["Ana",2310,31,12,1]],"mine":null,"of":83}` | down | name, points, kills, deaths, place. Twenty rows at most, and the own row wherever it stands |
+
+The offer to make an account comes up on the death screen after a new level, at most every two and a half minutes, and never holds up the return. `OWA.account.signup()` has to run inside the key press, otherwise the browser blocks the new tab. Pages without `OWA.account` offer nothing.
 
 ## The Full Stop
 

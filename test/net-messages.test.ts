@@ -246,13 +246,13 @@ test('names that come before the first picture are kept', () => {
     () => 0,
     () => undefined,
   )
-  mirror.who([{ id: a.id, name: 'Ana', human: true, away: false, kills: 0, deaths: 0, points: 0 }])
+  mirror.who([{ id: a.id, name: 'Ana', human: true, away: false, kills: 0, deaths: 0, points: 0, level: 1 }])
   mirror.take(writeSnapshot(w, writeScene(w, []), a, 0, []))
   assert.equal(mirror.world.player.name, 'Ana')
 })
 
 test('texts of the server are read with care', () => {
-  const entry = { id: 3, name: 'Guest-AB12', human: true, away: false, kills: 4, deaths: 1, points: 900 }
+  const entry = { id: 3, name: 'Guest-AB12', human: true, away: false, kills: 4, deaths: 1, points: 900, level: 4 }
   assert.deepEqual(readText(JSON.stringify({ t: 'who', list: [rowOf(entry), 5, ['x'], null] })), {
     t: 'who',
     list: [entry],

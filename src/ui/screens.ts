@@ -3,7 +3,7 @@ import { createMover } from './mover.ts'
 import type { Mover } from './mover.ts'
 import { CRISP, LIVELY, SOFT } from './spring.ts'
 
-type ScreenName = 'title' | 'pause' | 'over' | 'controls'
+type ScreenName = 'title' | 'pause' | 'over' | 'controls' | 'ranking'
 
 interface Sheet {
   root: HTMLElement
@@ -23,7 +23,7 @@ const HERE = { fade: 1, x: 0 }
 const HANDOVER_MS = 90
 
 export function createScreens(): Screens {
-  const names: ScreenName[] = ['title', 'pause', 'over', 'controls']
+  const names: ScreenName[] = ['title', 'pause', 'over', 'controls', 'ranking']
   const sheets = new Map<ScreenName, Sheet>()
   for (const name of names) {
     const root = find(name, HTMLElement)

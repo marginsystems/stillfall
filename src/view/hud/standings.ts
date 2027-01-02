@@ -74,7 +74,8 @@ export const FREE: Form = {
   columns: 1,
   places: true,
   read: (w) => [{ title: 'EVERYBODY FOR THEMSELVES', ink: 'plain', list: ranking(w) }],
-  head: (w) => (w.over ? [verdict(w), nextRound(w)] : ['', `LIVE MATCH  ·  FIRST TO ${w.rules.goal}`]),
+  head: (w) =>
+    w.over ? [verdict(w), `${nextRound(w)}  ·  L FOR THE RANKING`] : ['', `LIVE MATCH  ·  FIRST TO ${w.rules.goal}`],
   ink: (a) => (a.human ? 'friend' : 'plain'),
 }
 

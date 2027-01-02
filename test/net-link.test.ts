@@ -40,6 +40,7 @@ function desk(): Desk {
       bytes: () => undefined,
       text: () => undefined,
       change: () => undefined,
+      wishes: () => ({ solo: 12 }),
     }),
     async pass(seconds) {
       const end = now + seconds
@@ -82,7 +83,7 @@ test('the line opens with a ticket, joins on demand and measures the way', async
   assert.equal(d.link.standing, 'open')
   assert.match(d.sent[0], /"ticket":"dev:Ana"/)
   d.link.join()
-  assert.equal(d.sent.at(-1), '{"t":"join"}')
+  assert.equal(d.sent.at(-1), '{"t":"join","solo":12}')
   await d.pass(2)
   assert.match(d.sent.at(-1) ?? '', /"ping"/)
   d.ears[0].text('{"t":"pong","at":1900}')
@@ -103,7 +104,7 @@ test('a lost line is picked up again and takes its place in the match back', asy
   assert.equal(d.link.standing, 'lost')
   d.ears[1].text('{"t":"welcome","people":2}')
   assert.equal(d.link.standing, 'open')
-  assert.equal(d.sent.at(-1), '{"t":"join"}')
+  assert.equal(d.sent.at(-1), '{"t":"join","solo":12}')
 })
 
 test('a line that says nothing is given up, and the waits between tries grow', async () => {

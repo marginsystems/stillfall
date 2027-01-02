@@ -13,6 +13,7 @@ import { createRaised } from '../scope.ts'
 import { DIM, FOE, FRIEND, GOLD, INK, TIME } from './brush.ts'
 import type { Brush } from './brush.ts'
 import { Caption } from './caption.ts'
+import { Climb, wayOf } from './climb.ts'
 import { Feed } from './feed.ts'
 import { Board, letters } from './flaps.ts'
 import type { Deck } from './flaps.ts'
@@ -65,6 +66,8 @@ export interface Hud {
   minute(w: World): void
   hint(text: string): void
   notice(text: string): void
+  rise(level: number, online: boolean): void
+  climb: Climb
   spot(): { x: number; y: number; r: number }
   visible: boolean
   keys: Keys
@@ -117,7 +120,9 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   let pops: Pop[] = []
   let marks: Mark[] = []
   let banner: Banner | null = null
+  let risen: (() => void) | null = null
   let fight = 0
+  let cover = 0
   let met = 0
   let total = 0
   let totalT = 9
@@ -138,6 +143,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   const names = new Names()
   const fullstop = new FullStop()
   const sides = [new Caption(), new Caption()] as const
+  const climb = new Climb()
   const ready = new Caption()
   const notice = new Caption()
   let noted = ''
@@ -594,13 +600,14 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     const a = clamp((3 - totalT) * 3, 0, 1)
     g.globalAlpha = a
     g.fillStyle = 'rgba(244,241,234,0.6)'
-    g.fillRect(x - 10, y - 15, 1.5, 18 + extras().length * 18)
+    g.fillRect(x - 10, y - 15, 1.5, 49 + extras().length * 18)
     font(22, 600)
     text(`+${total}`, x, y, INK)
+    climb.line(brush, x, y + 11)
     extras().forEach((q, i) => {
       g.globalAlpha = a * clamp(Math.min(q.t * 8, (2.6 - q.t) * 3), 0, 1) * (i ? 0.8 : 1)
       font(13, 600)
-      text(q.text.toUpperCase(), x + (1 - Math.min(1, q.t * 8)) * 8, y + 18 + i * 17, GOLD, 'left', 1.5)
+      text(q.text.toUpperCase(), x + (1 - Math.min(1, q.t * 8)) * 8, y + 49 + i * 17, GOLD, 'left', 1.5)
     })
     g.globalAlpha = 1
   }
@@ -637,12 +644,12 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     if (banner) {
       const b = banner
       const a = clamp(Math.min(b.t * 4, (b.life - b.t) * 2), 0, 1)
-      g.globalAlpha = a
+      g.globalAlpha = a * (1 - cover)
       veil(W / 2, H * 0.24, 360, 74, 0.45)
       font(least(15, 11), 500)
       text(b.note, W / 2, H * 0.24 + 40, INK, 'center', 1.5)
-      g.globalAlpha = 1
     }
+    g.globalAlpha = 1 - cover
     flat(() => {
       news.draw(g, W / 2, H * 0.24 - 26)
       fullstop.clock(brush, H * 0.24 + 54)
@@ -716,12 +723,15 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     }
     const wait = w.rules.free ? redeploy(w) : `REDEPLOYING IN ${Math.max(1, Math.ceil(RESPAWN - p.deadFor))}`
     ready.set(wait, now)
-    ready.draw(brush, now, W / 2, H * 0.4 + 134, { size: least(15, 12), color: INK, align: 'center', spacing: 2 })
+    ready.draw(brush, now, W / 2, H * 0.4 + 128, { size: least(15, 12), color: INK, align: 'center', spacing: 2 })
+    climb.grave(brush, now, W / 2, H * 0.4 + 156, !!w.rules.free)
+    if (!honour) climb.invite(brush, W / 2, H * 0.4 + 250)
     g.globalAlpha = 1
   }
 
   const hud: Hud = {
     canvas,
+    climb,
     visible: true,
     keys: { slow: 'Q', stop: 'T', reload: 'R', breath: 'SHIFT' },
     resize(width, height, ratio) {
@@ -745,7 +755,8 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       pops = []
       marks = []
       banner = null
-      fight = total = shown.load = shown.low = 0
+      risen = null
+      fight = cover = total = shown.load = shown.low = 0
       totalT = marker = tipT = swapT = 9
       killer = null
       pings.clear()
@@ -756,6 +767,11 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     },
     notice(s) {
       noted = s
+    },
+    rise(level, online) {
+      const show = (): void => say(`LEVEL ${level}`, `${wayOf(climb.points, online)}.`, GOLD, 3.4)
+      if (banner) risen = show
+      else show()
     },
     handle(e, w) {
       const me = w.player.id
@@ -814,6 +830,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
           if (e.id === me) {
             marks = []
             swapT = 0
+            climb.live()
             if (w.player.life === 1 && !w.rules.free)
               say('MERIDIAN', `Stop the Custodians. First to ${w.rules.goal}.`, INK, 3.5)
           }
@@ -848,9 +865,12 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       for (const m of marks) m.t += dt
       pops = pops.filter((q) => q.t < 2.6)
       marks = marks.filter((m) => m.t < 1.4)
-      if (banner && (banner.t += dt) > banner.life) {
+      const board = showBoard || (!!w.rules.free && w.over)
+      if (banner && !board && (banner.t += dt) > banner.life) {
         banner = null
-        news.hide()
+        if (risen) risen()
+        else news.hide()
+        risen = null
       }
       if (honour && (honour.t += dt) > STAY) {
         honour = null
@@ -858,6 +878,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       }
       const { feed, standings } = w.rules.free ? free : teams
       const ease = 1 - Math.exp(-dt * 12)
+      cover += ((board ? 1 : 0) - cover) * ease
       fight += ((bossOf(w) && !banner ? 1 : 0) - fight) * (1 - Math.exp(-dt * 7))
       met = damp(met, 1, 4, dt)
       const seat = medalGoal(w)
@@ -869,6 +890,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       tipT += dt
       swapT += dt
       prompts(w.player, dt)
+      climb.step(dt)
       fullstop.step(w, dt)
       const lesson = fullstop.lesson(w, hud.keys.stop)
       if (lesson) hud.hint(lesson)
@@ -899,7 +921,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       } else if (p.life > 0 && !w.over) death(w)
       praise(w)
       announce()
-      standings.step(w, dt, showBoard || (!!w.rules.free && w.over))
+      standings.step(w, dt, board)
       flat(() => standings.draw(g, w, W / 2, H / 2, write))
     },
   }

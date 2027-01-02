@@ -1,9 +1,22 @@
 import type { Session } from '../net/link.ts'
 
+interface Signed {
+  signedIn: boolean
+  name: string | null
+}
+
+export interface Account {
+  status(): Promise<Signed & { ask: boolean }>
+  shown(reason: string): unknown
+  signup(): Promise<{ opened: boolean }>
+  onchange: ((signed: Signed) => void) | null
+}
+
 interface Arcade {
   score?(value: number, options: { unit: 'pts'; board: string; checkpoint: boolean }): unknown
   ready?(): unknown
   realtime?: { session?(): Promise<Session | null> }
+  account?: Account
 }
 
 declare global {
@@ -30,6 +43,8 @@ export function report(points: number, final: boolean): void {
     console.warn('The score was not sent', e)
   }
 }
+
+export const account = (): Account | null => window.OWA?.account ?? null
 
 export function trialSession(search: string, host: string): Session | null {
   const params = new URLSearchParams(search)
