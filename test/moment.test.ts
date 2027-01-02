@@ -57,6 +57,7 @@ const fighter = (id: number, more: Partial<Fighter> = {}): Fighter => ({
   yaw: 0,
   pitch: 0,
   crouch: 0,
+  low: 0,
   aim: 0,
   slow: 0,
   reload: -1,

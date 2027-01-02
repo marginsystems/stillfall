@@ -61,6 +61,7 @@ export const LENS = {
   lift: 0.16,
   stand: 1.58,
   crouch: 1.1,
+  slide: 0.9,
   near: 5,
   far: 80,
   deep: 14,
