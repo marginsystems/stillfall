@@ -1,4 +1,4 @@
-import { ARENA, obey, stillness } from '../sim/arena.ts'
+import { ARENA, obey } from '../sim/arena.ts'
 import { createBrain } from '../sim/bots.ts'
 import { dragAt, HELD_BODY } from '../sim/bubble.ts'
 import { stepBullets } from '../sim/combat.ts'
@@ -6,7 +6,7 @@ import { PLAIN } from '../sim/fittings.ts'
 import type { Kit } from '../sim/fittings.ts'
 import { stepThrown } from '../sim/gadgets.ts'
 import type { Vec3 } from '../sim/level.ts'
-import { createPerson, dress } from '../sim/person.ts'
+import { createPerson, dress, personOf } from '../sim/person.ts'
 import type { Actor, Bullet, Controls, Kill, SimEvent, Thrown, World } from '../sim/types.ts'
 import { add, clamp, copy, damp, dist, lerp3, mix, scale, sub, up, wrap } from '../sim/vec.ts'
 import { WEAPONS } from '../sim/weapons.ts'
@@ -416,8 +416,9 @@ export function createMirror(
     const a = actor({ nextId: 0 }, nameOf(f.id), 1, f.sharp ? 'marksman' : 'rifleman', f.human)
     a.side = f.id
     a.brain = createBrain(0)
-    if (f.human) a.person = createPerson(1)
-    a.look = roster.get(f.id)?.look ?? null
+    const known = roster.get(f.id)
+    if (f.human) a.person = { ...createPerson(1), ping: known?.ping ?? 0 }
+    a.look = known?.look ?? null
     const s: Shown = { actor: a, life: -1, fell: -1 }
     shown.set(f.id, s)
     w.actors.push(a)
@@ -585,7 +586,9 @@ export function createMirror(
       for (const e of list) {
         roster.set(e.id, e)
         if (e.id === me) p.name = e.name
-        const a = shown.get(e.id)?.actor
+        const a = e.id === me ? p : shown.get(e.id)?.actor
+        if (a?.human) personOf(w, a).ping = e.ping ?? 0
+        if (a === p) continue
         if (a) Object.assign(a, { name: e.name, kills: e.kills, deaths: e.deaths, look: e.look })
       }
     },
@@ -620,8 +623,7 @@ export function createMirror(
       order(c)
       flights()
       w.caught = p.alive ? dragAt(w, up(p.pos, 1), p) : 0
-      const pace = Math.min(mix(1, HELD_SCALE, w.slow), mix(1, HELD_BODY, w.caught), mix(1, STOPPED_TOWN, w.hush ?? 0))
-      w.scale = w.over ? Math.min(pace, stillness(w.overFor)) : pace
+      w.scale = Math.min(mix(1, HELD_SCALE, w.slow), mix(1, HELD_BODY, w.caught), mix(1, STOPPED_TOWN, w.hush ?? 0))
       w.slip = (w.slip ?? [0, 0, 0]).map((v) => damp(v, 0, 11, STEP)) as Vec3
       const out = w.events
       w.events = []

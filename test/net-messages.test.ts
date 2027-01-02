@@ -312,6 +312,7 @@ test('texts of the server are read with care', () => {
     points: 900,
     level: 4,
     look: 'diver',
+    ping: 48,
   } as const
   assert.deepEqual(readText(JSON.stringify({ t: 'who', list: [rowOf(entry), 5, ['x'], null] })), {
     t: 'who',
@@ -379,6 +380,17 @@ test('the roster says who somebody came as, and an older or newer server does no
     ['surgeon', undefined, undefined],
   )
   assert.equal(rowOf({ ...ana, look: FIRST_LOOK }).length, 7)
+})
+
+test('a ping goes along with any look, and a list without it is read as before', () => {
+  const read = (row: unknown[]): unknown => {
+    const text = readText(JSON.stringify({ t: 'who', list: [row] }))
+    return text?.t === 'who' ? [text.list[0]?.look, text.list[0]?.ping] : undefined
+  }
+  const ana = { id: 3, name: 'Ana', human: true, away: false, kills: 0, deaths: 0, points: 0, level: 9 }
+  assert.deepEqual(read(rowOf({ ...ana, look: 'surgeon', ping: 31 })), ['surgeon', 31])
+  assert.deepEqual(read(rowOf({ ...ana, look: FIRST_LOOK, ping: 31 })), [FIRST_LOOK, 31])
+  assert.deepEqual(read([3, 'Ana', 1, 0, 0, 0, 9]), [FIRST_LOOK, 0])
 })
 
 test('everybody sees what somebody came as, whether the roster or the picture is there first', () => {

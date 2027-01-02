@@ -264,8 +264,8 @@ test('a level score keeps its words in the match against bots', () => {
 test('after a fall the line counts down, then asks, and a finished round asks nothing', () => {
   const w = race()
   w.player.deadFor = 0.2
-  assert.equal(redeploy(w), 'REDEPLOY IN 2')
-  w.player.deadFor = 1.6
+  assert.equal(redeploy(w), 'REDEPLOY IN 3')
+  w.player.deadFor = 3.1
   assert.match(redeploy(w), /^CLICK OR JUMP TO REDEPLOY {2}· {2}4$/)
   w.over = true
   w.overFor = 2.5
