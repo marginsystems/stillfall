@@ -369,10 +369,14 @@ async function boot(): Promise<void> {
       work()
     })
   }
+  const applyMouse = (): void => {
+    game.input.sensitivity = settings.sens
+    game.input.aimSensitivity = settings.aimSens
+  }
   const deployed = (use: number): void => {
     hud.climb.start(career.points)
     tell({ type: 'start', seed: use })
-    game.input.sensitivity = settings.sens
+    applyMouse()
     go('play')
     game.parts.sound.play({ type: 'ui', name: 'start' })
     began = game.world.real
@@ -596,7 +600,7 @@ async function boot(): Promise<void> {
     home()
   }
   const applySettings = (): void => {
-    game.input.sensitivity = settings.sens
+    applyMouse()
     if (!live) game.world.rules.cinema = settings.cine
     saveSettings(settings)
     wake()
@@ -694,7 +698,7 @@ async function boot(): Promise<void> {
   addEventListener('mousemove', (e) => {
     if (state !== 'play' || !(lock.on || lock.free) || game.world.cinema) return
     if (!byHand(e.movementX, e.movementY, performance.now() - last, lock.raw)) return
-    game.input.look(e.movementX, e.movementY, game.show.rig.zoom)
+    game.input.look(e.movementX, e.movementY, game.show.rig.zoom, game.world.player.aim)
   })
   let wheelAt = 0
   addEventListener(

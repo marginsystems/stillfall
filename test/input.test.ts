@@ -37,6 +37,17 @@ test('aiming slows the look', () => {
   assert.ok(Math.abs(k.yaw + 0.11) < 1e-9)
 })
 
+test('the sensitivity while aiming comes in with the aim and leaves the hip alone', () => {
+  const k = createInput()
+  k.aimSensitivity = 0.5
+  k.look(100, 0, 1)
+  assert.ok(Math.abs(k.yaw + 0.22) < 1e-9)
+  k.look(100, 0, 1, 1)
+  assert.ok(Math.abs(k.yaw + 0.33) < 1e-9)
+  k.look(100, 0, 1, 0.5)
+  assert.ok(Math.abs(k.yaw + 0.495) < 1e-9)
+})
+
 test('Z toggles aim while the right button holds it', () => {
   const k = createInput()
   k.press('KeyZ')
