@@ -4,7 +4,7 @@ import { damp, mix } from '../../sim/vec.ts'
 import { DIM, GOLD, INK } from './brush.ts'
 import type { Brush } from './brush.ts'
 import { Plate } from './plate.ts'
-import { nextRound, shortName, verdict } from './race.ts'
+import { ending, shortName } from './race.ts'
 
 const TICK = { apart: 13, wide: 4, low: 5, high: 10 } as const
 
@@ -50,7 +50,7 @@ export class Credits {
     const y = high - 95
     g.globalAlpha = this.shown
     font(least(13, 10), 600)
-    if (now) text(`${verdict(w)}  ·  ${nextRound(w)}`, x, 96, GOLD, 'center', 3)
+    if (now) text(ending(w), x, 96, GOLD, 'center', 3)
     text(bill.title, x, y, GOLD, 'center', 4)
     g.save()
     g.shadowColor = 'transparent'

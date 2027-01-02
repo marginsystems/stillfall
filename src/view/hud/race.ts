@@ -43,6 +43,7 @@ export function secondsLeft(w: World): number {
 }
 
 export const nextRound = (w: World): string => `NEXT ROUND IN ${Math.max(1, Math.ceil(BOARD - w.overFor))}`
+export const ending = (w: World): string => (w.rules.free ? `${verdict(w)}  ·  ${nextRound(w)}` : '')
 
 export function leadOf(w: World): string {
   const [me, best] = sidesOf(w)

@@ -10,6 +10,7 @@ import { TAPE, TIMES } from '../src/moment/script.ts'
 import { createPilot, pilot } from '../src/sim/pilot.ts'
 import type { Kill, Rules, World } from '../src/sim/types.ts'
 import { createWorld, deploy, step, STEP } from '../src/sim/world.ts'
+import { ending } from '../src/view/hud/race.ts'
 import { firstOf, hollowParts } from '../tools/hollow.ts'
 import { loadGround } from '../tools/net-rig.ts'
 
@@ -160,4 +161,11 @@ test('without a chain the result after the match against bots comes as early as 
   while (!game.world.over || game.world.overFor < TIMES.alone + 0.1) game.advance(STEP)
   assert.equal(game.replay.busy, false)
   assert.equal(game.replay.on, false)
+})
+
+test('after the match against bots nobody is promised a next round', () => {
+  const w = createWorld(ground, SEED, SHORT)
+  assert.equal(ending(w), '')
+  w.rules.free = true
+  assert.match(ending(w), /NEXT ROUND IN/)
 })
