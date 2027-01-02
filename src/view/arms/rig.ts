@@ -1,7 +1,8 @@
-import { Euler, Group, PerspectiveCamera } from 'three'
+import { CircleGeometry, Euler, Group, Mesh, MeshBasicMaterial, PerspectiveCamera } from 'three'
 import type { Object3D, Vector3 } from 'three'
 import type { HeldId } from '../../sim/kinds.ts'
 import type { ArmsState } from '../contract.ts'
+import { scopeOpen } from '../scope.ts'
 import { createAway } from './away.ts'
 import { HELD } from './feel.ts'
 import type { MarkName } from './grips.ts'
@@ -37,6 +38,12 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
   root.name = 'arms'
   root.visible = false
   const camera = new PerspectiveCamera(ARMS_FOV, 16 / 9, 0.01, 20)
+  const iris = new Mesh(new CircleGeometry(1, 64), new MeshBasicMaterial({ colorWrite: false }))
+  iris.name = 'iris'
+  iris.renderOrder = -1
+  iris.frustumCulled = false
+  iris.visible = false
+  root.add(iris)
   const reach = createReach(skin)
   const motion = createMotion()
   const heading = createHeading()
@@ -65,6 +72,18 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
     root.updateMatrixWorld(true)
     reach.watch.place(camera.matrixWorldInverse, true)
     return true
+  }
+
+  function look(model: Model, aim: number): void {
+    const { scope } = motion.feel
+    const open = scope ? scopeOpen(aim) : 0
+    iris.visible = open > 0
+    if (!scope || open === 0) return
+    iris.position.copy(model.mark('sight'))
+    iris.position.z -= scope.deep
+    iris.position.applyMatrix4(model.root.matrix)
+    iris.quaternion.copy(model.root.quaternion)
+    iris.scale.setScalar(scope.glass * open)
   }
 
   return {
@@ -111,6 +130,7 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
       const going = state.leave ?? (changed ? state.draw / PUT_AWAY : 1)
       if (going < 1 && !stale && !state.hidden && away.step(shown.root, going)) {
         root.visible = true
+        iris.visible = false
         return hold(dt, shown.id, away.stance)
       }
       if (changed) {
@@ -130,6 +150,7 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
       model.root.scale.set(motion.trim[0], motion.trim[0], motion.trim[1])
       model.apply(motion)
       model.root.updateMatrix()
+      look(model, state.aim)
       root.visible = !state.hidden && !motion.scoped
       if (!root.visible) {
         stale = true

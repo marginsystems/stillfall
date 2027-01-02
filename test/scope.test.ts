@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { WEAPONS } from '../src/sim/weapons.ts'
-import { scopeMask, scopeTaken, scopeZoom } from '../src/view/scope.ts'
+import { createRaised, scopeMask, scopeNear, scopeOpen, scopeTaken, scopeZoom } from '../src/view/scope.ts'
 
 const { aimTime, zoom } = WEAPONS.sniper
 const FRAME = 1 / 60 / aimTime
-const MASK_AT_THE_SIDES = 0.47
 const aims = Array.from({ length: 1001 }, (_, i) => i / 1000)
 
 test('the street grows into the scope without a step', () => {
@@ -17,9 +16,32 @@ test('the street grows into the scope without a step', () => {
   assert.ok(Math.abs(scopeZoom(1, zoom) - zoom) < 1e-9)
 })
 
-test('the mask has reached the sides of the picture when the rifle leaves', () => {
-  for (const aim of aims) if (scopeTaken(aim)) assert.ok(scopeMask(aim) > MASK_AT_THE_SIDES, `open at ${aim}`)
-  assert.equal(scopeTaken(0.79), false)
-  assert.equal(scopeMask(0), 0)
-  assert.equal(scopeMask(1), 1)
+test('the rifle leaves only when mask and eyepiece are fully in place', () => {
+  for (const aim of aims) {
+    if (!scopeTaken(aim)) continue
+    assert.equal(scopeMask(aim), 1)
+    assert.equal(scopeNear(aim), 1)
+    assert.equal(scopeOpen(aim), 1)
+  }
+  assert.equal(scopeTaken(1), true)
+  for (const share of [scopeMask, scopeNear, scopeOpen]) assert.equal(share(0), 0)
+})
+
+test('the eye reaches the scope over several frames', () => {
+  for (const share of [scopeMask, scopeNear, scopeOpen])
+    for (const aim of aims) assert.ok(share(Math.min(1, aim + FRAME)) - share(aim) < 0.4)
+})
+
+test('the aim belongs to the weapon it was raised with until it is down', () => {
+  const raised = createRaised()
+  assert.equal(raised('sniper', 0), 'sniper')
+  assert.equal(raised('sniper', 1), 'sniper')
+  assert.equal(raised('carbine', 0.9), 'sniper')
+  assert.equal(raised('carbine', 0.9), 'sniper')
+  assert.equal(raised('carbine', 0.1), 'sniper')
+  assert.equal(raised('carbine', 0), 'carbine')
+  assert.equal(raised('carbine', 1), 'carbine')
+  assert.equal(raised('sniper', 0.9), 'carbine')
+  assert.equal(raised('sniper', 0.2), 'carbine')
+  assert.equal(raised('sniper', 0.26), 'sniper')
 })

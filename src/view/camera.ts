@@ -3,7 +3,7 @@ import type { PerspectiveCamera } from 'three'
 import { gunOf, partAt } from '../sim/body.ts'
 import { crossing } from '../sim/collateral.ts'
 import { cast, rayPane } from '../sim/collide.ts'
-import type { Part } from '../sim/kinds.ts'
+import type { ArmId, Part } from '../sim/kinds.ts'
 import type { Vec3 } from '../sim/level.ts'
 import { AFTERMATH, LINGER, lingerOf } from '../sim/player.ts'
 import type { Cinema, World } from '../sim/types.ts'
@@ -12,7 +12,7 @@ import { WEAPONS } from '../sim/weapons.ts'
 import { crossShot, ease, groupShot, seat as seatAt } from './crossing.ts'
 import { createJolt } from './jolt.ts'
 import type { Jolt } from './jolt.ts'
-import { scopeZoom } from './scope.ts'
+import { createRaised, scopeZoom } from './scope.ts'
 
 const FOV = 60
 
@@ -22,6 +22,7 @@ export interface Rig {
   punch: number
   dip: number
   zoom: number
+  raised: ArmId
   sway: number
   swayX: number
   swayY: number
@@ -44,12 +45,11 @@ export interface Rig {
   carry: Vec3 | null
 }
 
-const zoomOf = (w: World): number => {
+const zoomOf = (w: World, raised: ArmId): number => {
   const p = w.player
   if (!p.alive || !p.guns.length) return 1
-  const g = gunOf(p)
-  const z = WEAPONS[g.id].zoom
-  return g.id === 'sniper' ? scopeZoom(p.aim, z) : mix(1, z, ease(p.aim))
+  const z = WEAPONS[raised].zoom
+  return raised === 'sniper' ? scopeZoom(p.aim, z) : mix(1, z, ease(p.aim))
 }
 
 function keepClear(w: World, from: Vec3, to: Vec3): Vec3 {
@@ -84,6 +84,7 @@ export function createRig(): Rig {
   let slip: Vec3 = [0, 0, 0]
   let bulk = 1
   const target = new Vector3()
+  const raised = createRaised()
 
   let leg = 0
   let dive = false
@@ -280,6 +281,7 @@ export function createRig(): Rig {
     punch: 0,
     dip: 0,
     zoom: 1,
+    raised: 'sniper',
     sway: 0,
     swayX: 0,
     swayY: 0,
@@ -328,7 +330,8 @@ export function createRig(): Rig {
         const shake = rig.trauma * rig.trauma
         const n1 = Math.sin(t * 47) * 0.6 + Math.sin(t * 31.7) * 0.4
         const n2 = Math.sin(t * 53.3 + 1) * 0.6 + Math.sin(t * 27.1) * 0.4
-        rig.zoom = zoomOf(w)
+        if (p.guns.length) rig.raised = raised(gunOf(p).id, p.aim)
+        rig.zoom = zoomOf(w, rig.raised)
         const j = rig.jolt
         const give = 1 / Math.sqrt(rig.zoom)
         cam.position.set(
@@ -343,8 +346,7 @@ export function createRig(): Rig {
           fov = FOV
         } else {
           deadYaw = yaw
-          const g = p.guns.length ? gunOf(p).id : 'carbine'
-          const swayAmt = g === 'sniper' ? p.aim * (steady ? 0.15 : 1) * (1 - w.slow * 0.7) : 0
+          const swayAmt = rig.raised === 'sniper' ? p.aim * (steady ? 0.15 : 1) * (1 - w.slow * 0.7) : 0
           rig.sway = damp(rig.sway, swayAmt, 4, dt)
           rig.swayX = swayX(t) * rig.sway
           rig.swayY = swayY(t) * rig.sway

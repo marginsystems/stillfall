@@ -135,3 +135,24 @@ test('aimed sights of the shipped models sit on screen centre', () => {
     }
   }
 })
+
+test('the open glass covers the whole lens before the rifle leaves', () => {
+  const iris = rig.root.getObjectByName('iris')
+  assert.ok(iris)
+  const p = new Vector3()
+  for (const aspect of [4 / 3, 16 / 9, 21 / 9]) {
+    const lens = 0.93 * Math.min(1, aspect * 1.05)
+    hold(rig, holding('sniper', { aim: 0.949 }), aspect)
+    assert.ok(iris.visible)
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2
+      p.set(Math.cos(a), Math.sin(a), 0).applyMatrix4(iris.matrix).project(rig.camera)
+      const reach = Math.hypot(p.x * aspect, p.y)
+      assert.ok(reach > lens, `${reach.toFixed(3)} of ${lens.toFixed(3)} at ${aspect.toFixed(2)}`)
+    }
+  }
+  hold(rig, holding('sniper', { aim: 0.5 }))
+  assert.equal(iris.visible, false)
+  hold(rig, holding('carbine', { aim: 1 }))
+  assert.equal(iris.visible, false)
+})

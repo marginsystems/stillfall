@@ -1,6 +1,6 @@
 import type { HeldId } from '../../sim/kinds.ts'
 import type { ArmsState } from '../contract.ts'
-import { scopeTaken } from '../scope.ts'
+import { scopeNear, scopeTaken } from '../scope.ts'
 import { clearPose, createPose, perform } from './drill.ts'
 import type { Drill, Pose } from './drill.ts'
 import { CYCLES, RELOADS } from './drills.ts'
@@ -89,6 +89,7 @@ export function createMotion(): Motion {
     stage = 2,
     drill: Drill | null = null,
     scoped = false,
+    near = 0,
     easedOut = false,
     loaded = true,
     wasAim = 0,
@@ -201,9 +202,11 @@ export function createMotion(): Motion {
 
     trim[0] = lerp(1, feel.trim[0], a)
     trim[1] = lerp(1, feel.trim[1], a)
+    const relief = feel.scope ? feel.eye * (feel.scope.near / feel.eye) ** near : feel.eye
+    const away = 1 - near
     at[0] = lerp(h[0] * wide, -s.x * trim[0], a) + (feel.run[0] - h[0]) * r
     at[1] = lerp(h[1], -s.y * trim[0], a) + (feel.run[1] - h[1]) * r - Math.sin(a * Math.PI) * 0.012
-    at[2] = lerp(h[2], -feel.eye - s.z * trim[1], a) + (feel.run[2] - h[2]) * r
+    at[2] = lerp(h[2], -relief - s.z * trim[1], a) + (feel.run[2] - h[2]) * r
     at[3] = lerp(h[3], s.tip, a) + (feel.run[3] - h[3]) * r
     at[4] = lerp(h[4], 0, a) + (feel.run[4] - h[4]) * r
     at[5] = lerp(h[5], 0, a) + (feel.run[5] - h[5]) * r
@@ -221,23 +224,23 @@ export function createMotion(): Motion {
       fall.x * lerp(1, 0.1, a) -
       Math.abs(along.x) * 0.5 * free -
       c * 0.008 * free
-    at[2] += recoil.z + feel.ride.back * pushed + Math.cos(phase * 2) * 0.003 * walk - along.x * lerp(1, 0.1, a)
-    at[1] += recoil.y - sunk * 0.36 - settleIn.x * 0.006 * free
+    at[2] += recoil.z * away + feel.ride.back * pushed + Math.cos(phase * 2) * 0.003 * walk - along.x * lerp(1, 0.1, a)
+    at[1] += recoil.y * away - sunk * 0.36 - settleIn.x * 0.006 * free
     at[2] += low * 0.05 + c * 0.012 * free
     at[0] -= turn * 0.03 + c * 0.008 * free
     at[3] +=
-      recoil.rx +
+      recoil.rx * away +
       feel.ride.up * pushed * free +
       swayPitch.x * 0.9 * calm -
       sunk * 0.7 +
       breath * 0.0022 * idle +
       bob * 0.008 * thud * walk +
       (fall.x * 1.2 - along.x * 0.9) * free
-    at[4] += recoil.ry - swayYaw.x * 1.1 * calm + side * 0.011 * walk * thud + turn * 0.6
+    at[4] += recoil.ry * away - swayYaw.x * 1.1 * calm + side * 0.011 * walk * thud + turn * 0.6
     at[3] += settleIn.x * 0.02 * free
     at[5] +=
       settleIn.x * 0.05 * free +
-      recoil.rz -
+      recoil.rz * away -
       aside.x * 3 * free -
       swayYaw.x * 1.6 * lerp(1, 0.1, a) +
       side * 0.014 * walk * thud +
@@ -303,7 +306,8 @@ export function createMotion(): Motion {
       else if (drill !== next) empty = s.ammo <= 0
       drill = next
       const loading = s.reload >= 0
-      const target = loading ? 0 : clamp(s.aim, 0, 1)
+      near = feel.scope ? scopeNear(s.aim) : 0
+      const target = loading && !near ? 0 : clamp(s.aim, 0, 1)
       const eased = 1 - (1 - target) ** 2
       if (settle) aimSpring.rest(eased)
       if (loading) easedOut = true
@@ -315,7 +319,7 @@ export function createMotion(): Motion {
         aim = eased
         aimSpring.rest(eased)
       }
-      scoped = feel.scoped && scopeTaken(s.aim)
+      scoped = feel.scope !== null && scopeTaken(s.aim)
       if (!settle && dt > 0) {
         if (wasAim < 0.97 && aim >= 0.97) settleIn.v += 9
         if (wasAim > 0.1 && aim <= 0.1) settleIn.v += 14
@@ -332,7 +336,7 @@ export function createMotion(): Motion {
       if (drill) perform(drill, clamp(s.reload >= 0 ? s.reload : s.cycle, 0, 1), feel.hip, pose, locked)
       else pose.slide = Math.max(slam(), locked)
       loaded = !empty || (s.reload >= 0 && pose.fresh)
-      const share = cycle && !loading ? 1 - aim : 1
+      const share = (cycle && !loading ? 1 - aim : 1) * (1 - near)
       for (let k = 0; k < 6; k++) soft[k] = settle || drill ? pose.gun[k] * share : ease(soft[k], pose.gun[k], 18, dt)
 
       const heavy = 0.7 + feel.length * 0.5 * feel.weight

@@ -15,7 +15,8 @@ The loading screen, the title, pause, match over and controls. The theme is the 
 | `src/ui/veil.ts` | The dissolve between the lobby and a match |
 | `src/ui/fields.ts` | Slider, switch and segmented control |
 | `src/ui/label.ts` | Changes a text without a jump |
-| `src/ui/caps.ts` | The table of key caps |
+| `src/ui/caps.ts` | The key caps and their table |
+| `src/ui/tips.ts` | The lines below the clock that say how to play |
 | `src/ui/result.ts` | The numbers of the match |
 
 `document.body.dataset.screen` stays the one source of truth (`load`, `title`, `play`, `pause`, `over`) and changes at once. The pictures follow it. Tools and the playtest wait on it, so never delay it until an animation is over.
@@ -30,6 +31,8 @@ Progress comes in steps while the main thread is busy for up to half a second. E
 
 When everything is ready the dial fades, and the wall and ring grow past the edge of the screen in logarithmic steps, so the speed looks even. The live scene is behind it the whole time.
 
+Below the clock one line at a time says how to play (`tips.ts`), a new one every 4.2 s, with the same key caps as the title and the player's own keys. Stopping time comes first, because a fast start shows only two or three. An action without a key has no tip. The line is left out on touch screens and below 400 px of height, where there is no room for it.
+
 When loading fails the hands stay where they are, the balance wheel runs down and the line below says why and what to do.
 
 To change the clock: `src/ui/clock/clock.py` is the scene (`Blender -b -P clock.py -- <folder> 1200 140 face,ring,wheel,cock,hour,minute,cap`, about a minute on an M-series Mac). It needs `archivo.ttf` beside it, a plain TrueType copy of the font. `pack.py <folder> src/ui/clock` writes the pictures and the blurred shadows of the hands, `wall.py` writes the grain of the wall.
@@ -41,6 +44,8 @@ Every cell is a drum with a fixed order (space, A to Z, 0 to 9, or digits only f
 A new text in the middle of a roll keeps every leaf that is already falling. The new roll starts from the letter which the last of them brings, when that one lands. A leaf that lands covers all leaves before it, also one that still bounces.
 
 The board draws on a canvas and only while something moves. A frame costs 0.12 ms on average and 0.3 ms at most on the main thread (nine cells, M-series Mac, 1720 x 968). Letters are painted once per size and kept. The title's letters are painted behind the clock and the result's during the 2.5 seconds between the last kill and the match over screen.
+
+The boards of the match over screen rattle as they turn: one `ui.flap` for each board, at the moment it starts. With `prefers-reduced-motion` they do not turn and stay silent. The title's board turns before the first click, so the browser does not let it sound.
 
 Each board has the plain word beside it for screen readers.
 

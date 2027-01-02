@@ -1,5 +1,5 @@
 import type { World } from '../sim/types.ts'
-import { el, find } from './dom.ts'
+import { calm, el, find } from './dom.ts'
 import { createBoard } from './flaps.ts'
 import type { Board } from './flaps.ts'
 
@@ -12,7 +12,7 @@ interface Tile {
 
 interface Result {
   write(w: World, won: boolean, chain: number): void
-  play(): void
+  play(turn: () => void): void
   fit(): void
   needs(): (() => void)[]
 }
@@ -56,13 +56,14 @@ export function createResult(): Result {
         `with ${many(w.player.deaths, 'death')}, ${hit}% accuracy and a best streak of ${w.stats.best}`
       for (const t of tiles) t.text.textContent = t.read(w, chain)
     },
-    play() {
-      title.blank()
-      title.show(outcome, 160)
-      tiles.forEach((t, i) => {
-        t.board.blank()
-        t.board.show(lineOf(t), 420 + i * 130)
-      })
+    play(turn) {
+      const roll = (board: Board, text: string, delay: number): void => {
+        board.blank()
+        board.show(text, delay)
+        if (!calm()) setTimeout(turn, delay)
+      }
+      roll(title, outcome, 160)
+      tiles.forEach((t, i) => roll(t.board, lineOf(t), 420 + i * 130))
     },
     fit() {
       title.fit()

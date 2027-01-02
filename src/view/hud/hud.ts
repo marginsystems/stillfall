@@ -5,10 +5,11 @@ import { AWARDS, awardsFor } from '../../sim/awards.ts'
 import { CHAIN } from '../../sim/combat.ts'
 import { isGadget } from '../../sim/kinds.ts'
 import type { Level, Vec3 } from '../../sim/level.ts'
-import type { Actor, Kill, SimEvent, World } from '../../sim/types.ts'
-import { clamp, dist, mix, sub, wrap, yawOf } from '../../sim/vec.ts'
+import type { Actor, Gun, Kill, SimEvent, World } from '../../sim/types.ts'
+import { clamp, damp, dist, mix, sub, wrap, yawOf } from '../../sim/vec.ts'
 import { WEAPONS } from '../../sim/weapons.ts'
 import { RESPAWN } from '../../sim/world.ts'
+import { createRaised } from '../scope.ts'
 import { Feed } from './feed.ts'
 import { Board, letters } from './flaps.ts'
 import { icon } from './icons.ts'
@@ -24,6 +25,7 @@ const GOLD = '#f2d48a'
 const DIM = 'rgba(244,242,236,0.88)'
 const BADGE = { y: 0.648, film: { x: 0.8, y: 0.69 }, sizes: [54, 54, 62, 68, 73, 77, 80] } as const
 const STAY = 2.1
+const isLow = (gun: Gun): boolean => gun.ammo <= Math.ceil(WEAPONS[gun.id].mag * 0.25)
 const NAMED: ReadonlySet<string> = new Set(Object.values(AWARDS).map((a) => a.title))
 
 interface Pop {
@@ -56,7 +58,7 @@ export interface Hud {
   hint(text: string): void
   spot(): { x: number; y: number; r: number }
   visible: boolean
-  keys: { slow: string; reload: string }
+  keys: { slow: string; reload: string; breath: string }
 }
 
 const MAP = 1024
@@ -130,6 +132,9 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   const tally = [new Board(2), new Board(2)] as const
   const pings = new Map<number, number>()
   const v = new Vector3()
+  const raised = createRaised()
+  const shown = { load: 0, low: 0 }
+  const work = { text: '', share: 0 }
 
   const font = (size: number, weight = 600): void => {
     g.font = `${weight} ${size}px Saira, "Avenir Next Condensed", "Arial Narrow", sans-serif`
@@ -326,13 +331,24 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     }
   }
 
+  function prompts(p: Actor, dt: number): void {
+    const gun = p.alive && p.guns.length ? gunOf(p) : null
+    const loading = !!gun && p.reload >= 0
+    if (gun && loading) {
+      work.text = gun.id === 'tools' ? 'GRABBING TOOLS' : 'RELOADING'
+      work.share = p.reload
+    }
+    shown.load = damp(shown.load, loading ? 1 : 0, 18, dt)
+    shown.low = damp(shown.low, gun && !loading && isLow(gun) && gun.reserve > 0 ? 1 : 0, 18, dt)
+  }
+
   function ammo(w: World): void {
     const p = w.player
     const gun = gunOf(p)
     const spec = WEAPONS[gun.id]
     const x = W - 44
     const y = H - 40
-    const low = gun.ammo <= Math.ceil(spec.mag * 0.25)
+    const low = isLow(gun)
     veil(x - 60, y - 24, 150, 70, 0.25)
     font(16, 500)
     text(String(gun.reserve), x, y, DIM, 'right')
@@ -356,19 +372,27 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       })
       g.globalAlpha = 1
     }
-    if (p.reload >= 0) {
+    faded(shown.load, () => {
       font(12, 500)
-      text(gun.id === 'tools' ? 'GRABBING TOOLS' : 'RELOADING', W / 2, H / 2 - 70, DIM, 'center', 3)
-      bar(W / 2 - 32, H / 2 - 62, 64, 2, p.reload, INK)
-    } else if (low && gun.reserve > 0) {
+      text(work.text, W / 2, H / 2 - 70, DIM, 'center', 3)
+      bar(W / 2 - 32, H / 2 - 62, 64, 2, work.share, INK)
+    })
+    faded(shown.low * (1 - shown.load), () => {
       font(12, 600)
       text(`${hud.keys.reload}  RELOAD`, W / 2, H / 2 - 70, FOE, 'center', 3)
-    }
-    if (gun.id === 'sniper' && p.aim > 0.9) {
+    })
+    faded(raised(gun.id, p.aim) === 'sniper' ? clamp((p.aim - 0.9) * 10, 0, 1) : 0, () => {
       font(11, 500)
-      text('SHIFT  HOLD BREATH', W / 2, H - 88, DIM, 'center', 2)
+      text(`${hud.keys.breath}  HOLD BREATH`, W / 2, H - 88, DIM, 'center', 2)
       bar(W / 2 - 50, H - 80, 100, 2, w.breath, INK)
-    }
+    })
+  }
+
+  function faded(alpha: number, paint: () => void): void {
+    if (alpha < 0.01) return
+    g.globalAlpha = alpha
+    paint()
+    g.globalAlpha = 1
   }
 
   function crosshair(w: World, cam: PerspectiveCamera): void {
@@ -648,7 +672,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   const hud: Hud = {
     canvas,
     visible: true,
-    keys: { slow: 'Q', reload: 'R' },
+    keys: { slow: 'Q', reload: 'R', breath: 'SHIFT' },
     resize(width, height, ratio) {
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
@@ -673,7 +697,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       pops = []
       marks = []
       banner = null
-      fight = total = 0
+      fight = total = shown.load = shown.low = 0
       totalT = marker = tipT = swapT = 9
       killer = null
       pings.clear()
@@ -773,6 +797,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       marker += dt
       tipT += dt
       swapT += dt
+      prompts(w.player, dt)
       g.setTransform(1, 0, 0, 1, 0, 0)
       g.clearRect(0, 0, canvas.width, canvas.height)
       if (!hud.visible) return

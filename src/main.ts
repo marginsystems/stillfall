@@ -28,6 +28,7 @@ import { createLabel } from './ui/label.ts'
 import { createResult } from './ui/result.ts'
 import { createScreens, springy } from './ui/screens.ts'
 import { standby, touchOnly } from './ui/standby.ts'
+import { createTips } from './ui/tips.ts'
 import { createVeil } from './ui/veil.ts'
 
 interface Arcade {
@@ -51,7 +52,9 @@ const debug = params.has('debug') || params.has('film')
 const muted = debug || params.has('autoplay')
 const settings = loadSettings()
 if (params.has('mute')) settings.sound = false
+const unable = !debug && touchOnly((query) => matchMedia(query).matches, location.hash)
 const dial = createDial()
+const tips = unable ? null : createTips(find('tip', HTMLElement), settings.binds)
 const say = createLabel(find('status', HTMLElement))
 const canvas = find('game', HTMLCanvasElement)
 const screen = (name: string): void => {
@@ -199,7 +202,10 @@ async function boot(): Promise<void> {
       held.blank()
       held.show('PAUSED', 90)
     }
-    if (next === 'over') result.play()
+    if (next === 'over')
+      result.play(() => {
+        if (state === 'over') game.parts.sound.play({ type: 'ui', name: 'flap' })
+      })
   }
   const lock = createLock(canvas, () => {
     if (state === 'play' && !game.auto) go('pause')
@@ -317,6 +323,7 @@ async function boot(): Promise<void> {
     game.input.wheelSwap = settings.wheel
     hud.keys.slow = firstKey(settings.binds, 'slow')
     hud.keys.reload = firstKey(settings.binds, 'reload')
+    hud.keys.breath = firstKey(settings.binds, 'sprint').toUpperCase()
   }
   applyKeys()
   const menu = createKeyMenu(
@@ -420,6 +427,7 @@ async function boot(): Promise<void> {
     99,
   )
   dial.stop()
+  tips?.close()
   if (state === 'title') go('title', SETTLE_MS + 300)
   setTimeout(() => dial.open(), state === 'title' ? SETTLE_MS : 0)
   ready()
@@ -458,12 +466,12 @@ async function boot(): Promise<void> {
   requestAnimationFrame(loop)
 }
 
-const unable = !debug && touchOnly((query) => matchMedia(query).matches, location.hash)
 const start = unable ? wait() : boot()
 start.catch((e: unknown) => {
   console.error(e)
   screen('load')
   dial.fail()
+  tips?.close()
   say(`Stillfall could not start (${e instanceof Error ? e.message : String(e)}). Reload the page to try again.`)
   document.body.dataset.error = '1'
 })

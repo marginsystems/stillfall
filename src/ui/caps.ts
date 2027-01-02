@@ -31,7 +31,7 @@ function mouse(code: string): SVGSVGElement {
   return s
 }
 
-function cap(code: string, time: boolean): HTMLElement {
+export function keyCap(code: string, time: boolean): HTMLElement {
   const k = el('kbd', time ? 'key time' : 'key')
   k.setAttribute('aria-hidden', 'true')
   if (code in BUTTONS) {
@@ -67,7 +67,7 @@ export function keyTable(list: HTMLElement, b: Binds): void {
     ...rows(b).map((r) => {
       const d = el('div')
       const dt = el('dt')
-      dt.append(el('span', 'sr', r.says), ...r.keys.map((k) => cap(k, r.time === true)))
+      dt.append(el('span', 'sr', r.says), ...r.keys.map((k) => keyCap(k, r.time === true)))
       d.append(dt, el('dd', '', r.what))
       return d
     }),

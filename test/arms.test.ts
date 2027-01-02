@@ -49,12 +49,26 @@ test('full aim puts the sight line on the view axis', () => {
 
 test('the scoped rifle hides once the eye is at the scope', () => {
   const m = createMotion()
-  run(m, state('sniper', { aim: 0.79 }), 0.1)
+  run(m, state('sniper', { aim: 0.94 }), 0.1)
   assert.equal(m.scoped, false)
-  run(m, state('sniper', { aim: 0.8 }), 0.1)
+  run(m, state('sniper', { aim: 0.95 }), 0.1)
   assert.equal(m.scoped, true)
   run(m, state('carbine', { aim: 1 }), 0.1)
   assert.equal(m.scoped, false)
+})
+
+test('a reload in the scope takes the rifle from the eye before it turns it', () => {
+  const m = createMotion()
+  run(m, state('sniper', { aim: 1 }), 1)
+  const line = [m.at[0], m.at[1]]
+  const off = (): number => Math.hypot(m.at[0] - line[0], m.at[1] - line[1])
+  for (let i = 1; i <= 4; i++) {
+    const aim = 1 - i * 0.064
+    run(m, state('sniper', { aim, reload: i / 150 }), 1 / 60)
+    assert.ok(off() < 0.006, `${(off() * 1000).toFixed(1)} mm from the sight line at ${aim.toFixed(2)}`)
+  }
+  run(m, state('sniper', { aim: 0, reload: 0.4 }), 0.5)
+  assert.ok(off() > 0.05)
 })
 
 test('firing kicks back and up, then settles', () => {

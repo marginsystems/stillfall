@@ -23,6 +23,12 @@ export interface Action {
   forward: Blow
 }
 
+export interface Eyepiece {
+  near: number
+  glass: number
+  deep: number
+}
+
 export interface Feel {
   hip: Offset
   run: Offset
@@ -31,7 +37,7 @@ export interface Feel {
   trim: readonly [cross: number, depth: number]
   weight: number
   length: number
-  scoped: boolean
+  scope: Eyepiece | null
   kick: Chain
   sights: number
   ride: { back: number; up: number; take: number }
@@ -50,7 +56,7 @@ export const FEEL: Record<HeldId, Feel> = {
     trim: [1, 1],
     weight: 1.3,
     length: 1.1,
-    scoped: true,
+    scope: { near: 0.031, glass: 0.0158, deep: 0.0064 },
     kick: {
       back: 0.11,
       up: 0.17,
@@ -77,7 +83,7 @@ export const FEEL: Record<HeldId, Feel> = {
     trim: [1, 1],
     weight: 1.1,
     length: 0.9,
-    scoped: false,
+    scope: null,
     kick: {
       back: 0.048,
       up: 0.07,
@@ -128,7 +134,7 @@ export const FEEL: Record<HeldId, Feel> = {
     trim: [1, 1],
     weight: 1.15,
     length: 0.5,
-    scoped: false,
+    scope: null,
     kick: {
       back: 0.05,
       up: 0.12,
