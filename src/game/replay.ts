@@ -1,0 +1,224 @@
+import { createClock } from '../loop.ts'
+import { createChase } from '../moment/chase.ts'
+import type { Mark } from '../moment/chase.ts'
+import { planOf } from '../moment/pace.ts'
+import type { Plan } from '../moment/pace.ts'
+import { createProjector } from '../moment/projector.ts'
+import type { Projector } from '../moment/projector.ts'
+import type { Moment, Recorder } from '../moment/recorder.ts'
+import { RATE } from '../moment/reel.ts'
+import { LENS, TIMES } from '../moment/script.ts'
+import { detailFor, wordsFor } from '../moment/words.ts'
+import { FIRST_LOOK } from '../sim/cast.ts'
+import type { World } from '../sim/types.ts'
+import { clamp, ease, up } from '../sim/vec.ts'
+import type { Ground } from '../sim/world.ts'
+import type { Badge } from '../view/badge/index.ts'
+import type { Hud } from '../view/hud/hud.ts'
+import type { Billing } from '../view/hud/moment.ts'
+import { createPresenter } from './present.ts'
+import type { Parts, Presenter, View } from './present.ts'
+
+interface Showing {
+  moment: Moment
+  plan: Plan
+  start: number
+}
+
+interface Running extends Showing {
+  film: Projector
+  chase: ReturnType<typeof createChase>
+  bill: Billing
+  born: number
+  t: number
+}
+
+export interface Replay {
+  recorder: Recorder | null
+  readonly on: boolean
+  readonly film: Projector | null
+  readonly shade: number
+  watch(live: World): void
+  draw(live: World, dt: number, board: boolean, render: boolean): boolean
+  press(): boolean
+  stop(): boolean
+  clear(): void
+}
+
+const SILENT: ReadonlySet<string> = new Set(['ui', 'kill', 'casing'])
+const CHEST = 1.3
+const LYING = 0.5
+const soft = (u: number): number => ease(clamp(u, 0, 1))
+
+export function createReplay(ground: Ground, parts: Parts, show: Presenter): Replay {
+  let asked = false
+  let next: Showing | null = null
+  let run: Running | null = null
+  let now: World | null = null
+  let shade = 0
+  const clock = createClock()
+  const glance = { dt: 0, board: false }
+  const view: View = {
+    yaw: 0,
+    pitch: 0,
+    turnX: 0,
+    turnY: 0,
+    steady: false,
+    board: false,
+    asked: false,
+    free: null,
+    look: FIRST_LOOK,
+    stand: null,
+    shade: 0,
+    film: 1,
+  }
+  const hud: Hud = {
+    ...parts.hud,
+    handle() {},
+    reset() {},
+    minute() {},
+    draw(_w, cam) {
+      if (now) parts.hud.draw(now, cam, glance.dt, glance.board)
+    },
+  }
+  const badge: Badge = { ...parts.badge, award() {}, step() {}, draw() {}, reset() {} }
+  const screen = createPresenter({
+    ...parts,
+    hud,
+    badge,
+    sound: {
+      ...parts.sound,
+      play(cue) {
+        if (!SILENT.has(cue.type)) parts.sound.play(cue)
+      },
+    },
+  })
+
+  function choose(live: World, { best, stale }: Recorder): Showing | null {
+    const late = live.overFor - TIMES.alone
+    if (!best || stale || late > TIMES.leave) return null
+    const { shots } = best.tape
+    const budget = Math.min(TIMES.most, TIMES.over - TIMES.alone - TIMES.leave)
+    const kills = best.chain.deeds.map((d) => d.tick)
+    const plan = planOf(kills, shots[0].tick, shots[shots.length - 1].tick, budget)
+    return { moment: best, plan, start: Math.max(TIMES.alone, TIMES.over - TIMES.leave - plan.seconds) }
+  }
+
+  function begin(s: Showing, born: number): Running {
+    const { chain, tape, name } = s.moment
+    const film = createProjector(ground, tape, s.plan.from)
+    const { deeds } = chain
+    const bill: Billing = {
+      name,
+      words: wordsFor(deeds),
+      detail: detailFor(deeds),
+      kills: deeds.length,
+      done: 0,
+      own: now?.player.side === chain.by,
+      ends: false,
+    }
+    clock.reset()
+    screen.reset(film.world)
+    screen.reveal()
+    parts.hud.moment = bill
+    return { ...s, film, chase: createChase(), bill, born, t: 0 }
+  }
+
+  function end(natural: boolean): void {
+    const shown = run
+    run = next = null
+    shade = natural ? 1 : 0
+    if (!natural) parts.hud.moment = null
+    else if (shown) shown.bill.ends = true
+    if (shown && now) show.reset(now)
+  }
+
+  function markOf({ film, moment }: Running): Mark | null {
+    const { deeds } = moment.chain
+    const deed = deeds.find((d) => d.tick >= film.at - LENS.eager * RATE) ?? deeds[deeds.length - 1]
+    const victim = film.find(deed.kill.victim)
+    if (!victim || (!victim.alive && victim.deadFor > TIMES.most)) return null
+    const chest = screen.rig.joint(victim.id, 'chest') ?? up(victim.pos, victim.alive ? CHEST : LYING)
+    return { chest, feet: victim.pos }
+  }
+
+  function play(r: Running, dt: number, render: boolean): void {
+    const { film, plan, moment, bill } = r
+    const rate = plan.rate(film.at)
+    const world = film.world
+    r.t += dt
+    const alpha = clock.advance(dt * rate, () => {
+      if (!film.done) screen.handle(film.step(), world)
+    })
+    bill.done = moment.chain.deeds.filter((d) => d.tick <= film.at).length
+    const hero = film.find(moment.chain.by)
+    const since = (film.at - 1 + alpha - plan.kills[plan.kills.length - 1]) / RATE
+    const close = soft(since / LENS.eager + 1)
+    const rush = soft((since - LENS.rush.from) / LENS.rush.takes)
+    if (hero) view.free = r.chase({ world, hero, mark: markOf(r), alpha, dt: dt * rate, close, rush })
+    const left = Math.min(plan.seconds - r.t, TIMES.over - (now?.overFor ?? 0))
+    view.shade = Math.max(1 - soft(r.t / TIMES.open), 1 - soft(left / TIMES.close))
+    const { slow } = world
+    world.slow = Math.max(slow, plan.slow(film.at))
+    screen.draw(world, alpha, dt * rate, view, render)
+    world.slow = slow
+  }
+
+  return {
+    recorder: null,
+    get on() {
+      return run !== null
+    },
+    get film() {
+      return run?.film ?? null
+    },
+    get shade() {
+      return shade
+    },
+    watch(live) {
+      if (live.over || !asked) return
+      now = live
+      end(false)
+      asked = false
+    },
+    draw(live, dt, board, render) {
+      const { recorder } = this
+      now = live
+      Object.assign(glance, { dt, board })
+      if (!recorder || !live.over || live.overFor < TIMES.alone) return false
+      if (!asked) next = choose(live, recorder)
+      asked = true
+      if (next && !run) {
+        shade = clamp((live.overFor - next.start) / TIMES.leave, 0, 1)
+        if (shade < 1) return false
+        run = begin(next, live.overFor)
+      }
+      if (!run) return false
+      const ended = run.t >= run.plan.seconds || live.overFor >= TIMES.over
+      const lag = live.overFor - run.born - run.t
+      if (ended || recorder.stale || lag > TIMES.slip) {
+        end(ended)
+        return false
+      }
+      play(run, dt + (lag > TIMES.slack ? Math.min(lag, dt * TIMES.hurry) : 0), render)
+      return true
+    },
+    press() {
+      if (!run || run.t < TIMES.guard) return run !== null
+      end(false)
+      return true
+    },
+    stop() {
+      const shown = run !== null
+      end(false)
+      if (shown) show.reveal()
+      return shown
+    },
+    clear() {
+      run = next = null
+      asked = false
+      shade = 0
+      parts.hud.moment = null
+    },
+  }
+}

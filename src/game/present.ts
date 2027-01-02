@@ -63,6 +63,8 @@ export interface View {
   free: FreeCam | null
   look: LookId
   stand: Vec3 | null
+  shade: number
+  film: number
 }
 
 export interface FreeCam {
@@ -653,7 +655,7 @@ export function createPresenter(parts: Parts): Presenter {
       L.flash = flash
       L.scope = !hidden && rig.raised === 'sniper' ? scopeMask(p.aim) : 0
       L.starry = p.outfit?.sniper?.optic === 'observatory' ? 1 : 0
-      L.cinema = cine
+      L.cinema = Math.max(cine, view.film)
       L.focus = rig.focus
       if (view.stand && view.free) L.focus = dist(view.free.pos, up(view.stand, SHARP.sway))
       L.blur = view.stand
@@ -664,7 +666,7 @@ export function createPresenter(parts: Parts): Presenter {
             : mix(0.12, 0.16, rig.close)
           : 0
       L.shake = rig.trauma * rig.trauma
-      L.fade = fade < 0.01 ? 0 : fade
+      L.fade = Math.max(fade < 0.01 ? 0 : fade, view.shade)
       L.exposure = view.stand ? SHARP.exposure : 1
 
       const ear: Ear = {

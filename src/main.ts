@@ -283,6 +283,7 @@ async function boot(): Promise<void> {
     state = next
     showCareer()
     if (next !== 'play') online.rest()
+    if (next !== 'play' && game.replay.stop()) game.frame(BLINK)
     find('goeson', HTMLElement).hidden = !live
     screen(next)
     visit.at(next === 'muster' ? 'title' : next)
@@ -391,7 +392,7 @@ async function boot(): Promise<void> {
       leave(() => {
         live = true
         lost = 0
-        game.join(mirror)
+        game.join(mirror, online.recorder)
         deployed(0)
         handlers.change()
       })
@@ -662,6 +663,7 @@ async function boot(): Promise<void> {
       applySound()
       return
     }
+    if (!e.repeat && !game.input.means(e.code, 'board')) game.replay.press()
     if (game.input.press(e.code)) e.preventDefault()
     else if (e.code === 'KeyJ' && !live && online.open) choose(false)
   })
@@ -674,6 +676,7 @@ async function boot(): Promise<void> {
       lock.take()
       return
     }
+    game.replay.press()
     game.input.press(`Mouse${e.button}`)
   })
   addEventListener('mouseup', (e) => game.input.release(`Mouse${e.button}`))

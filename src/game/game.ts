@@ -4,6 +4,7 @@ import type { Input } from '../input.ts'
 import { createClock } from '../loop.ts'
 import { FIRST_LOOK } from '../sim/cast.ts'
 import type { LookId } from '../sim/cast.ts'
+import type { Recorder } from '../moment/recorder.ts'
 import type { Mirror } from '../net/mirror.ts'
 import { REDEPLOY } from '../sim/arena.ts'
 import type { Vec3 } from '../sim/level.ts'
@@ -23,6 +24,8 @@ import { createMuster } from './muster.ts'
 import type { Muster } from './muster.ts'
 import { createPresenter } from './present.ts'
 import type { Parts, Presenter, View } from './present.ts'
+import { createReplay } from './replay.ts'
+import type { Replay } from './replay.ts'
 import { LOBBY } from './standin.ts'
 
 export type Driver = (w: World, c: Controls) => Controls
@@ -31,6 +34,7 @@ export interface Game {
   world: World
   parts: Parts
   show: Presenter
+  replay: Replay
   input: Input
   view: View
   auto: Pilot | null
@@ -46,7 +50,7 @@ export interface Game {
   wish: Kit
   start(seed: number, rules?: Partial<Rules>, warmup?: number): void
   lobby(seed: number): void
-  join(mirror: Mirror): void
+  join(mirror: Mirror, recorder?: Recorder | null): void
   wear(outfit: Outfit, level: number, rifle?: RifleId): void
   tick(): void
   frame(dt: number): void
@@ -70,7 +74,9 @@ export function createGame(ground: Ground, parts: Parts): Game {
     mute: (on) => parts.sound.mute(on),
     resume: () => parts.sound.resume(),
   }
-  const show = createPresenter({ ...parts, sound: bus })
+  const heard = { ...parts, sound: bus }
+  const show = createPresenter(heard)
+  const replay = createReplay(ground, heard, show)
   const input = createInput()
   const clock = createClock()
   const muster = createMuster(parts.soldiers.parade, ground.level)
@@ -85,6 +91,8 @@ export function createGame(ground: Ground, parts: Parts): Game {
     free: null,
     look: FIRST_LOOK,
     stand: null,
+    shade: 0,
+    film: 0,
   }
   let drift = 0
   let lastYaw = 0
@@ -93,6 +101,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
 
   const settle = (w: World): void => {
     game.world = w
+    replay.clear()
     show.reset(w)
     clock.reset()
     input.clear()
@@ -102,6 +111,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
     const w = createWorld(ground, seed, rules)
     warm(w, warmup)
     game.live = null
+    replay.recorder = null
     settle(w)
   }
   const look = (yaw: number): void => {
@@ -121,6 +131,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
     world: createWorld(ground, 1, { allies: 0, foes: 0 }),
     parts,
     show,
+    replay,
     input,
     view,
     auto: null,
@@ -149,9 +160,10 @@ export function createGame(ground: Ground, parts: Parts): Game {
       game.attract = true
       drift = 0
     },
-    join(mirror) {
+    join(mirror, recorder = null) {
       const w = mirror.world
       game.live = mirror
+      replay.recorder = recorder
       game.attract = false
       view.free = null
       settle(w)
@@ -189,11 +201,13 @@ export function createGame(ground: Ground, parts: Parts): Game {
       }
       if (game.live) wish(w, c)
       const events = game.live ? game.live.step(c) : step(w, c)
+      replay.watch(w)
       for (const e of events) {
         if (e.type === 'spawn' && e.id === w.player.id) look(w.player.yaw)
         game.onEvent(e)
       }
-      show.handle(events, w)
+      if (replay.on) for (const e of events) parts.hud.handle(e, w)
+      else show.handle(events, w)
     },
     frame(dt) {
       const flow = muster.flow(dt)
@@ -248,6 +262,8 @@ export function createGame(ground: Ground, parts: Parts): Game {
     lastYaw = view.yaw
     lastPitch = view.pitch
     view.board = input.held('board')
+    if (game.live && replay.draw(w, dt, view.board, render)) return
+    view.shade = replay.shade
     still(w, flow, () => show.draw(w, alpha, dt, view, render))
   }
   return game
