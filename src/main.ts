@@ -1,6 +1,7 @@
 import { loadSound } from './audio/index.ts'
 import { firstKey } from './binds.ts'
 import { account, ready, report, session, trialSession } from './game/arcade.ts'
+import { createDoor } from './game/armory.ts'
 import { expose } from './game/debug.ts'
 import { bothHands } from './game/carry.ts'
 import { autopilot, createGame, SILENT } from './game/game.ts'
@@ -18,7 +19,7 @@ import { createTrim, reined } from './game/trim.ts'
 import { createClock } from './loop.ts'
 import type { Told } from './net/messages.ts'
 import type { Outfit } from './sim/fittings.ts'
-import { worth } from './sim/ladder.ts'
+import { needOf, worth } from './sim/ladder.ts'
 import { prepare } from './sim/world.ts'
 import type { Ground } from './sim/world.ts'
 import { loadArms } from './view/arms/index.ts'
@@ -230,8 +231,9 @@ async function boot(): Promise<void> {
   resize()
   addEventListener('resize', resize)
   let soundAsked = false
+  let visiting = false
   const applySound = (): void => {
-    game.parts.sound.mute(muted || !settings.sound || state === 'pause')
+    game.parts.sound.mute(muted || !settings.sound || (state === 'pause' && !visiting))
   }
   const wake = (): void => {
     if (muted || !settings.sound) return
@@ -267,7 +269,7 @@ async function boot(): Promise<void> {
     tell({ type: 'screen', screen: next })
     game.input.clear()
     applySound()
-    screens.show(next === 'play' ? null : next, delay)
+    screens.show(next === 'play' || visiting ? null : next, delay)
     if (next === 'title' && !named) {
       named = true
       name.show('STILLFALL', delay + 120)
@@ -281,6 +283,31 @@ async function boot(): Promise<void> {
         if (state === 'over') game.parts.sound.play({ type: 'ui', name: 'flap' })
       })
   }
+  const door = createDoor({
+    renderer: stage.renderer,
+    arms: arms.root,
+    gadgets: gadgets.root,
+    buttons: document.querySelectorAll<HTMLButtonElement>('[data-armory]'),
+    wake,
+    free: () => state !== 'play' && !leaving && !joining,
+    wear: (outfit, level) => game.wear(outfit, level),
+    progress: () => {
+      const { level, points } = career
+      return { level, points, from: needOf(level), to: needOf(level + 1) }
+    },
+    click: () => game.parts.sound.play({ type: 'ui', name: 'click' }),
+    over(work) {
+      if (door.open) door.step(BLINK)
+      else game.frame(BLINK)
+      veil.over(canvas, work)
+    },
+    show(open) {
+      visiting = open
+      applySound()
+      screens.show(open || state === 'play' ? null : state)
+    },
+    back: () => game.frame(BLINK),
+  })
   let hints = 0
   let taught = false
   let shown = false
@@ -368,11 +395,22 @@ async function boot(): Promise<void> {
     offer.take(() => hud.hint('The browser blocked the new tab. Try the link on the pause screen.'))
   }
   const rise = createRise(keep)
-  const showCareer = (): void => rise.show(career.points, online.open, offer.guest)
+  let news = ''
+  const fitOut = (): void => {
+    news = door.refresh() || news
+    if (!news || state !== 'play') return
+    hud.hint(news)
+    news = ''
+  }
+  const showCareer = (): void => {
+    rise.show(career.points, online.open, offer.guest)
+    fitOut()
+  }
   career.rose = (level) => {
     offer.rose()
     hud.climb.points = career.points
     hud.rise(level, live)
+    fitOut()
     game.parts.sound.play({ type: 'ui', name: 'streak' })
   }
   handlers.heard = (told) => {
@@ -542,7 +580,7 @@ async function boot(): Promise<void> {
   )
 
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.altKey || menu.open) return
+    if (e.metaKey || e.altKey || menu.open || visiting) return
     if (ranks.open) {
       if (e.code === 'Escape') ranks.close()
       return
@@ -696,6 +734,7 @@ async function boot(): Promise<void> {
     if (lost > LOST_FOR) home()
     if (state !== 'play') visit.pass(passed, 'title')
     visit.grow(levelNow(), career.points)
+    if (door.open) return door.step(dt)
     if (frozen || state === 'pause') return
     if (!debug && !reined(window, navigator) && trim.step(passed, leastShare))
       resizeStage(Math.max(1, innerWidth), Math.max(1, innerHeight))

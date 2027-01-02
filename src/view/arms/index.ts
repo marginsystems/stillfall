@@ -14,7 +14,7 @@ import { createRig } from './rig.ts'
 import { loadRoom } from './room.ts'
 import { clamp, ease, smooth } from './spring.ts'
 
-const rooted = (path: string): string =>
+export const rooted = (path: string): string =>
   import.meta.env.BASE_URL.startsWith('./') && /\/lab\/[^/]*$/.test(location.pathname) ? `../${path}` : path
 
 export const loadArms: LoadArms = async (scene, coming) => {

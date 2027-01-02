@@ -27,6 +27,7 @@ test('the light start offers no way into the game, which takes three times the m
   const buttons = [...title.matchAll(/<button[^>]*>/g)].map(([tag]) => tag)
   assert.deepEqual(buttons, [
     '<button id="go" class="primary">',
+    '<button class="second" data-armory>',
     '<button class="plain" data-controls>',
     '<button class="plain" data-ranking>',
     '<button id="solo" class="plain" data-when="live" inert>',

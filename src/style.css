@@ -214,6 +214,23 @@ button {
   color: var(--dim);
 }
 
+.second {
+  min-width: 112px;
+  align-self: stretch;
+  min-height: 32px;
+  padding: 0 18px;
+  border-radius: 5px;
+  background: rgba(245, 237, 219, 0.13);
+  font-size: 16px;
+  font-weight: 650;
+  transition: background-color 0.3s var(--spring);
+}
+
+.second:hover,
+.second:focus-visible {
+  background: rgba(214, 176, 106, 0.34);
+}
+
 .primary {
   position: relative;
   display: inline-flex;
@@ -1165,6 +1182,7 @@ button {
 
   #title .keys,
   #title [data-controls],
+  #title .second,
   .primary kbd {
     display: none;
   }

@@ -42,17 +42,8 @@ import { makeTide } from './pulse.ts'
 import { makeSkyProbe } from './sky.ts'
 import { makeSplitter } from './split.ts'
 import { makeWarmth } from './warm.ts'
-import {
-  cleanLook,
-  cleanStep,
-  finite,
-  letterbox,
-  neutralLook,
-  pickSamples,
-  shakeOffset,
-  targetExtent,
-  unit,
-} from './tune.ts'
+import { samplesOf } from './samples.ts'
+import { cleanLook, cleanStep, finite, letterbox, neutralLook, shakeOffset, targetExtent, unit } from './tune.ts'
 
 interface Switches extends AirSwitches {
   bloom: boolean
@@ -76,11 +67,6 @@ void main() { gl_FragColor = vec4(texelFetch(source, ivec2(gl_FragCoord.xy), 0).
 const COPY_TOWN = `
 uniform sampler2D source;
 void main() { gl_FragColor = texelFetch(source, ivec2(gl_FragCoord.xy), 0); }`
-
-function sampleCounts(gl: WebGL2RenderingContext, format: number): Int32Array | null {
-  const counts: unknown = gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES)
-  return counts instanceof Int32Array ? counts : null
-}
 
 function rendererName(gl: WebGL2RenderingContext): string {
   const info = gl.getExtension('WEBGL_debug_renderer_info')
@@ -119,7 +105,7 @@ export const createStage: CreateStage = (canvas) => {
   const gl = renderer.getContext() as WebGL2RenderingContext
   const name = rendererName(gl)
   takeFirstCorner(gl)
-  const samples = pickSamples(sampleCounts(gl, gl.RGBA16F), sampleCounts(gl, gl.DEPTH_COMPONENT24))
+  const samples = samplesOf(renderer)
   const oversample = samples >= 4 ? 1 : samples >= 2 ? 1.25 : 1.5
   const separate = samples > 0 && !renderer.extensions.has('WEBGL_multisampled_render_to_texture')
 

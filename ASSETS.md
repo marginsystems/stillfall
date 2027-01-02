@@ -330,3 +330,10 @@ Names are those of the recordings in `Raw Master Tracks.zip`. They do not appear
 ## Code
 
 The project setup comes from the strict TypeScript starter of the [Three.js rendering kit](https://github.com/marginsystems/threejs-game-rendering), MIT, Copyright (c) 2026 Margin Systems. [Three.js](https://threejs.org) and the meshoptimizer decoder are MIT licensed.
+
+## Armory credits
+
+`public/armory/bench.webp` is rendered by `tools/armory/backdrop.py`. The brass wheels and the light are made in the script. Everything else in the picture comes from [Poly Haven](https://polyhaven.com) under CC0:
+
+- Textures: `wood_table_worn`, `plastered_wall_04`
+- Models: `mantel_clock_01`, `alarm_clock_01`, `bench_vice_01`, `pocket_watch`, `vintage_pocket_watch`, `magnifying_glass_01`, `small_oil_can_01`, `brass_goblets`, `brass_vase_03`

@@ -32,18 +32,22 @@ export function readSettings(text: string | null): Settings {
   return s
 }
 
-export function loadSettings(): Settings {
+export function recall(key: string): string | null {
   try {
-    return readSettings(localStorage.getItem(KEY))
+    return localStorage.getItem(key)
   } catch {
-    return readSettings(null)
+    return null
   }
 }
 
-export function saveSettings(s: Settings): void {
+export function keep(key: string, text: string): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s))
+    localStorage.setItem(key, text)
   } catch {
     return
   }
 }
+
+export const loadSettings = (): Settings => readSettings(recall(KEY))
+
+export const saveSettings = (s: Settings): void => keep(KEY, JSON.stringify(s))
