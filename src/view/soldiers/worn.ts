@@ -1,4 +1,4 @@
-import type { MeshStandardMaterial } from 'three'
+import { BufferAttribute, BufferGeometry, DataTexture, DoubleSide, MeshStandardMaterial, SkinnedMesh } from 'three'
 import { GRAZE, hook, NOISE } from './surface.ts'
 
 const HEAD = 'varying vec3 sP,sN;'
@@ -73,4 +73,18 @@ export function wear(m: MeshStandardMaterial): void {
       ['#include <lights_fragment_end>', GRAZE(SHEEN)],
     ],
   })
+}
+
+export function patternOf(): SkinnedMesh {
+  const geometry = new BufferGeometry()
+  for (const [name, size] of Object.entries({ position: 3, normal: 3, uv: 2, skinIndex: 4, skinWeight: 4 }))
+    geometry.setAttribute(name, new BufferAttribute(new Float32Array(size * 3), size))
+  const dot = new DataTexture(new Uint8Array(4).fill(255), 1, 1)
+  const maps = { map: dot, normalMap: dot, roughnessMap: dot, metalnessMap: dot, aoMap: dot }
+  const material = new MeshStandardMaterial({ side: DoubleSide, ...maps })
+  wear(material)
+  const mesh = new SkinnedMesh(geometry, material)
+  mesh.name = 'pattern'
+  mesh.visible = false
+  return mesh
 }

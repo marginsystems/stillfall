@@ -120,6 +120,18 @@ test('the host counts for every seat, keeps the count over rounds and tells the 
   assert.ok(host.roster().every((e) => e.human || e.level === 1))
 })
 
+test('the host lets nobody come as somebody above their level', () => {
+  const host = createHost(ground, 3)
+  const ana = host.enter('Ana', 1, () => undefined, { points: 300, look: 'watchman' })
+  const ben = host.enter('Ben', 2, () => undefined)
+  const lookOf = (id: number): unknown => host.roster().find((e) => e.id === id)?.look
+  assert.equal(lookOf(ana.actor.id), 'surveyor')
+  ana.points = needOf(5)
+  assert.equal(lookOf(ana.actor.id), 'watchman')
+  assert.equal(lookOf(ben.actor.id), 'surveyor')
+  assert.ok(host.roster().every((e) => e.human || e.look === null))
+})
+
 test('points and ranking are read with care', () => {
   assert.deepEqual(readText('{"t":"me","points":412,"guest":true}'), { t: 'me', points: 412, guest: true })
   assert.deepEqual(readText('{"t":"me","points":"x"}'), { t: 'me', points: 0, guest: false })

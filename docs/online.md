@@ -75,7 +75,7 @@ Online the server alone counts, and it keeps the points under the name in the ti
 
 | Text | Direction | Meaning |
 | --- | --- | --- |
-| `{"t":"join","solo":412}` | up | a place in the match, with the points from matches against bots |
+| `{"t":"join","solo":412}` | up | a place in the match, with the points from matches against bots. Also carries `outfit` and `look`, see below |
 | `{"t":"ranking"}` | up | may I see the best |
 | `{"t":"account","ticket":"..."}` | up | somebody signed in during the match. Place and points move to the account |
 | `{"t":"me","points":412,"guest":true}` | down | what the server has kept. Comes after `welcome` and whenever that changes other than by playing |
@@ -100,6 +100,17 @@ The page says what it would like to carry, the server decides, and only its answ
 - A server that answers nothing leaves the plain weapons, and so does every new connection until the answer is there.
 - `rifle` is the one in slot 2. Without the field, or with anything that is not a rifle, it is the Tessel, so old pages and old servers need nothing.
 - A silenced shot has bit 4 set in its weapon byte. A page that does not know it hears a carbine.
+
+## Who somebody came as
+
+People see each other as the characters they chose (`docs/cast.md`). Bots stay custodians with a clock on the chest, so a look is enough to tell who is a person.
+
+- `{"t":"join","look":"diver"}` goes up with the wish for a place, and the eighth entry of a row in the roster (`who`) comes down for everybody: `[3,"Ana",1,4,1,900,6,"diver"]`. It is left out for the Surveyor and for bots.
+- `host.ts` keeps the wish of every seat and names the character the level of its points allows (`wornAt`). A character above the level waits, so the level-up that opens it also brings it.
+- A person without a character in the row, or with one the page has never heard of, is drawn as the Surveyor. So an old server and a newer one both do no harm.
+- A character changes nothing in the rules, and nothing in the picture of the match but the roster.
+- The body is fetched when the first person wears it, about 2 MB. Until it is there they wear the Surveyor's suit. The pictures stay at half size in a match. The shader is built while the game loads (`patternOf` in `worn.ts`), because building it in the middle of a fight would stop the picture.
+- Nobody but the custodians carries a clock on the chest, but when the player takes a person down, clockwork still bursts out of the coat (`regulator` in `soldiers/index.ts`).
 
 ## The Full Stop
 

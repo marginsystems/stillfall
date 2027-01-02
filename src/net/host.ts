@@ -1,5 +1,7 @@
 import { createArena, enter, leave, people, PLACES, setAway, stepArena } from '../sim/arena.ts'
 import type { Arena } from '../sim/arena.ts'
+import { FIRST_LOOK, wornAt } from '../sim/cast.ts'
+import type { LookId } from '../sim/cast.ts'
 import { granted, PLAIN } from '../sim/fittings.ts'
 import type { Kit } from '../sim/fittings.ts'
 import { levelOf, worth } from '../sim/ladder.ts'
@@ -24,11 +26,13 @@ export interface Seat {
   own: Fresh[]
   points: number
   wish: Kit
+  look: LookId
 }
 
 interface Arrival {
   points?: number
   kit?: Kit
+  look?: LookId
 }
 
 export interface Host {
@@ -83,9 +87,9 @@ export function createHost(ground: Ground, seed: number, dressed?: (seat: Seat) 
     get full() {
       return people(w).length >= PLACES
     },
-    enter(name, own, send, { points = 0, kit = PLAIN } = {}) {
+    enter(name, own, send, { points = 0, kit = PLAIN, look = FIRST_LOOK } = {}) {
       const actor = enter(w, name, own, granted(kit, levelOf(points)))
-      const seat: Seat = { actor, queue: createQueue(), send, own: [], points, wish: kit }
+      const seat: Seat = { actor, queue: createQueue(), send, own: [], points, wish: kit, look }
       seats.add(seat)
       byActor.set(actor, seat)
       return seat
@@ -106,16 +110,21 @@ export function createHost(ground: Ground, seed: number, dressed?: (seat: Seat) 
       return batch !== null && seat.queue.push(batch)
     },
     roster: () =>
-      w.actors.map((a) => ({
-        id: a.id,
-        name: a.name,
-        human: a.human,
-        away: a.human && !!personOf(w, a).away,
-        kills: a.kills,
-        deaths: a.deaths,
-        points: a.human ? personOf(w, a).points : 0,
-        level: levelOf(byActor.get(a)?.points ?? 0),
-      })),
+      w.actors.map((a) => {
+        const seat = byActor.get(a)
+        const level = levelOf(seat?.points ?? 0)
+        return {
+          id: a.id,
+          name: a.name,
+          human: a.human,
+          away: a.human && !!personOf(w, a).away,
+          kills: a.kills,
+          deaths: a.deaths,
+          points: a.human ? personOf(w, a).points : 0,
+          level,
+          look: seat ? wornAt(level, seat.look) : null,
+        }
+      }),
     step() {
       for (const s of seats) if (!s.actor.alive || w.over || !busy(s.actor)) clothe(s)
       const events = stepArena(w, (a) => byActor.get(a)?.queue.take() ?? [])

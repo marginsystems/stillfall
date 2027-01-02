@@ -117,6 +117,7 @@ const poseOf = (a: Actor, alpha: number): SoldierPose => ({
   sprint: a.sprint > 0.5,
   reload: a.reload,
   alive: a.alive,
+  look: a.look ?? undefined,
   swing: swingOf(a),
   blade: isBlade(gunOf(a).id),
 })

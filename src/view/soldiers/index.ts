@@ -5,6 +5,7 @@ import type { LookId } from '../../sim/cast.ts'
 import { cast, createField, floorAt } from '../../sim/collide.ts'
 import type { Field } from '../../sim/collide.ts'
 import type { SoldierKind, WeaponId } from '../../sim/kinds.ts'
+import type { Team } from '../../sim/level.ts'
 import { hasLocal, loadBytes, pictureFrom, UNMIRRORED_LAYER } from '../assets.ts'
 import type { LoadSoldiers, SoldierPose, Soldiers, WorldSoon } from '../contract.ts'
 import { shapeOf } from '../gadgets/models.ts'
@@ -33,6 +34,7 @@ import { createSteam } from './steam.ts'
 import { SEAT } from './stroke.ts'
 import { thin } from './thin.ts'
 import { createWardrobe } from './wardrobe.ts'
+import { patternOf } from './worn.ts'
 
 interface GunAsset {
   geometry: BufferGeometry
@@ -47,6 +49,7 @@ interface Kit {
 }
 
 interface Soldier {
+  look: LookId | undefined
   anim: Animator
   body: BodyAsset
   figure: Figure
@@ -76,11 +79,14 @@ const KINDS: SoldierKind[] = ['rifleman', 'marksman', 'warden']
 const GUNS: WeaponId[] = ['carbine', 'repeater', 'sniper', 'pistol', 'heavy']
 const STEPS = [3.4, 14.4]
 const LEFT_HAND = 15
+const CHEST = 0.16
 const FLIP = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI)
 const STORM = new Vector3(3.4, 0.3, 2.2)
 const v = new Vector3()
 const w = new Vector3()
 const wind = new Vector3()
+
+const sideOf = (p: SoldierPose): Team => (p.look ? 0 : p.team)
 
 const up = import.meta.env.BASE_URL === './' && location.pathname.includes('/lab/') ? '../' : ''
 const file = (name: string): string => `${up}soldiers/${name}`
@@ -136,12 +142,16 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
   }
   const kits = new Map<string, Kit>()
   const wardrobe = createWardrobe(dressed)
-  const bodyFor = (p: SoldierPose): BodyAsset => wardrobe.get(p.look) ?? bodyOf.get(p.kind) ?? bodies[0]
+  const bodyFor = (p: SoldierPose): BodyAsset =>
+    wardrobe.get(p.look) ?? bodyOf.get(p.look ? 'rifleman' : p.kind) ?? bodies[0]
   const knife = shapeOf(blade.scene)
   const blades = [knife.geometry, thin(knife.geometry, 0.004), thin(knife.geometry, 0.012)]
   const layer = new Group()
   layer.name = 'soldiers'
   scene.add(layer)
+  const pattern = patternOf()
+  layer.add(pattern)
+  world.light(pattern)
   const live = new Map<number, Soldier>()
   const mirror = watchMirror(scene)
   const clocks = createRegulators(
@@ -180,7 +190,8 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
       }
       kits.set(kitKey, kit)
     }
-    const figure = makeFigure(body, p.team)
+    const side = sideOf(p)
+    const figure = makeFigure(body, side)
     figure.fingers.forEach((f, i) => f.quaternion.copy(kit.hands.fingers[i]))
     figure.root.matrixAutoUpdate = false
     const holder = new Group()
@@ -210,12 +221,13 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
       gun,
       blob,
       kind: p.kind,
-      team: p.team,
+      team: side,
+      look: p.look,
       seen: tick,
       loose: 0,
       free: 0,
       ghost: false,
-      clock: p.team === 1 && !body.finish ? makeTicker(p.id) : null,
+      clock: side === 1 ? makeTicker(p.id) : null,
       glow: figure.glow.map((m) => m.emissiveIntensity),
       level: 1,
       blade: edge,
@@ -335,7 +347,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
       for (const p of poses) {
         let s = live.get(p.id)
         const changed = s && !s.anim.death && s.body !== bodyFor(p)
-        if (s && (changed || s.kind !== p.kind || s.team !== p.team || s.anim.spec.id !== p.weapon)) {
+        if (s && (changed || s.kind !== p.kind || s.team !== sideOf(p) || s.anim.spec.id !== p.weapon)) {
           remove(s)
           s = undefined
         }
@@ -404,9 +416,16 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     },
     regulator(id, at, facing) {
       const s = live.get(id)
-      if (!s?.clock) return false
-      clocks.face(s.kind, s.anim, at, facing)
-      if (s.anim.death) s.clock.broken = true
+      if (s?.clock) {
+        clocks.face(s.kind, s.anim, at, facing)
+        if (s.anim.death) s.clock.broken = true
+        return true
+      }
+      if (!s?.look) return false
+      const { rig, world: root } = s.anim
+      facing.set(0, 0, 1).applyQuaternion(rig.wq[B.chest]).transformDirection(root)
+      jointOf(s.anim, 'chest', at)
+      at.addScaledVector(facing, CHEST)
       return true
     },
     clear() {

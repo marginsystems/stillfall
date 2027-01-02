@@ -417,6 +417,7 @@ export function createMirror(
     a.side = f.id
     a.brain = createBrain(0)
     if (f.human) a.person = createPerson(1)
+    a.look = roster.get(f.id)?.look ?? null
     const s: Shown = { actor: a, life: -1, fell: -1 }
     shown.set(f.id, s)
     w.actors.push(a)
@@ -584,7 +585,7 @@ export function createMirror(
         roster.set(e.id, e)
         if (e.id === me) p.name = e.name
         const a = shown.get(e.id)?.actor
-        if (a) Object.assign(a, { name: e.name, kills: e.kills, deaths: e.deaths })
+        if (a) Object.assign(a, { name: e.name, kills: e.kills, deaths: e.deaths, look: e.look })
       }
     },
     wear({ outfit, rifle }) {
