@@ -13,6 +13,7 @@ import type { Nav } from './nav.ts'
 import { armsOf, createPerson } from './person.ts'
 import { SLOW_SELF, stepPlayer, stepTime } from './player.ts'
 import { between, rand } from './random.ts'
+import { upright } from './slide.ts'
 import type { Actor, Controls, Gun, Rules, SimEvent, World } from './types.ts'
 import { add, copy, dist, mix, rightOf, sub, up, yawOf } from './vec.ts'
 import { specOf } from './weapons.ts'
@@ -112,6 +113,7 @@ export function actor(w: { nextId: number }, name: string, team: Team, kind: Sol
     streak: 0,
     life: 0,
     brain: createBrain(0.5),
+    ...upright(),
   }
 }
 
@@ -150,6 +152,7 @@ export function place(w: World, a: Actor, s: Spawn): void {
   a.grounded = true
   a.crouch = a.aim = a.sprint = a.recoil = a.bloom = 0
   a.reload = a.cycle = a.strike = -1
+  Object.assign(a, upright())
   a.queued = null
   a.cool = 0.3
   a.draw = 0

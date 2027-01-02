@@ -1,21 +1,26 @@
 import { ACTIONS, defaultBinds } from './binds.ts'
 import type { Action, AimMode, Binds } from './binds.ts'
 import { idle } from './sim/player.ts'
+import type { LobId } from './sim/kinds.ts'
 import type { Controls } from './sim/types.ts'
+import { mix } from './sim/vec.ts'
 
 export interface Input {
   yaw: number
   pitch: number
   sensitivity: number
+  aimSensitivity: number
   aimMode: AimMode
   wheelSwap: boolean
+  readonly second: LobId
   bind(b: Binds): void
   press(code: string): boolean
   release(code: string): void
-  look(dx: number, dy: number, zoom: number): void
+  look(dx: number, dy: number, zoom: number, aim?: number): void
   wheel(dir: number): void
   held(a: Action): boolean
   lower(): void
+  rise(): void
   takeLook(): [number, number]
   face(yaw: number, pitch: number): void
   read(): Controls
@@ -33,6 +38,7 @@ export function createInput(): Input {
   let swap = 0
   let crouch = false
   let latched = false
+  let second: LobId = 'flash'
   const toggles = (code: string): boolean =>
     input.aimMode === 'toggle' || (input.aimMode === 'keys' && !code.startsWith('Mouse'))
   const aiming = (): boolean => {
@@ -49,8 +55,12 @@ export function createInput(): Input {
     yaw: 0,
     pitch: 0,
     sensitivity: 1,
+    aimSensitivity: 1,
     aimMode: 'keys',
     wheelSwap: true,
+    get second() {
+      return second
+    },
     bind(b) {
       map = new Map()
       for (const [a] of ACTIONS) for (const c of b[a]) if (c) map.set(c, a)
@@ -64,16 +74,18 @@ export function createInput(): Input {
         if (a === 'crouch') crouch = !crouch
         if (a === 'jump' || (a === 'sprint' && !aiming())) crouch = false
         if (a === 'aim' && toggles(code)) latched = !latched
+        if (a === 'change') second = second === 'flash' ? 'smoke' : 'flash'
+        if (a === 'frag' || a === 'second') latched = false
         if (a.startsWith('slot') || a === 'swap' || a === 'reload' || a === 'melee') latched = false
       }
       down.add(code)
       return true
     },
     release: (code) => void down.delete(code),
-    look(dx, dy, zoom) {
-      const k = (0.0022 * input.sensitivity) / zoom
-      const mx = Math.max(-400, Math.min(400, dx)) * k
-      const my = Math.max(-400, Math.min(400, dy)) * k
+    look(dx, dy, zoom, aim = 0) {
+      const k = (0.0022 * input.sensitivity * mix(1, input.aimSensitivity, aim)) / zoom
+      const mx = dx * k
+      const my = dy * k
       input.yaw -= mx
       input.pitch = Math.max(-1.45, Math.min(1.45, input.pitch - my))
       lx -= mx
@@ -87,6 +99,9 @@ export function createInput(): Input {
     held,
     lower() {
       latched = false
+    },
+    rise() {
+      crouch = false
     },
     takeLook() {
       const out: [number, number] = [lx, ly]
@@ -113,6 +128,8 @@ export function createInput(): Input {
       c.jump = take('jump')
       c.reload = take('reload')
       c.melee = take('melee')
+      const [frag, other] = [take('frag'), take('second')]
+      c.lob = held('frag') || frag ? 'frag' : held('second') || other ? second : null
       c.slow = take('slow')
       c.stop = take('stop')
       c.slot = SLOT_KEYS.findIndex(take)

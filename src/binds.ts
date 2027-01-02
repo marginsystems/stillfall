@@ -12,6 +12,9 @@ export const ACTIONS = [
   ['crouch', 'Crouch'],
   ['reload', 'Reload'],
   ['melee', 'Knife strike'],
+  ['frag', 'Throw grenade'],
+  ['second', 'Throw flash or smoke'],
+  ['change', 'Switch flash and smoke'],
   ['slot1', 'Sniper rifle'],
   ['slot2', 'Carbine'],
   ['slot3', 'Hand cannon'],
@@ -33,7 +36,7 @@ export const aimMode = (v: unknown): AimMode => (v === 'hold' || v === 'toggle' 
 const DEFAULTS: Binds = {
   aim: ['Mouse2', 'KeyZ'],
   fire: ['Mouse0', ''],
-  slow: ['KeyQ', 'KeyE'],
+  slow: ['KeyQ', ''],
   stop: ['KeyT', ''],
   forward: ['KeyW', 'ArrowUp'],
   back: ['KeyS', 'ArrowDown'],
@@ -44,15 +47,23 @@ const DEFAULTS: Binds = {
   crouch: ['KeyC', 'ControlLeft'],
   reload: ['KeyR', ''],
   melee: ['KeyV', 'KeyF'],
+  frag: ['KeyG', ''],
+  second: ['KeyE', ''],
+  change: ['KeyB', ''],
   slot1: ['Digit1', ''],
   slot2: ['Digit2', ''],
   slot3: ['Digit3', ''],
   slot4: ['Digit4', ''],
   slot5: ['Digit5', ''],
   slot6: ['Digit6', ''],
-  swap: ['KeyX', 'KeyG'],
+  swap: ['KeyX', ''],
   board: ['Tab', ''],
 }
+
+const FORMER: readonly [Action, string][] = [
+  ['slow', 'KeyE'],
+  ['swap', 'KeyG'],
+]
 
 const RESERVED = new Set([
   'Escape',
@@ -88,6 +99,7 @@ export function readBinds(v: unknown): Binds {
       return typeof c === 'string' && bindable(c) ? c : ''
     })
   }
+  if (!saved.has('frag')) for (const [a, code] of FORMER) if (out[a][1] === code) out[a][1] = ''
   const order = [...ACTIONS.filter(([a]) => saved.has(a)), ...ACTIONS.filter(([a]) => !saved.has(a))]
   for (const [a] of order)
     out[a] = out[a].map((c) => {

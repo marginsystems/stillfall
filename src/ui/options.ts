@@ -1,4 +1,5 @@
 import { createKeyMenu } from '../game/keymenu.ts'
+import { AIM_SENS, SENS } from '../game/settings.ts'
 import type { Settings } from '../game/settings.ts'
 import { find } from './dom.ts'
 import { createSlider, createToggle } from './fields.ts'
@@ -21,13 +22,20 @@ export function createOptions(settings: Settings, changed: Changes): Options {
   let open = false
   const tabs = createTabs(() => keys.attend(open && tabs.tab === 'controls'))
   createSlider(find('sens', HTMLElement), {
-    min: 0.2,
-    max: 3,
-    step: 0.05,
+    ...SENS,
     value: settings.sens,
     text: (v) => v.toFixed(2),
     change(v) {
       settings.sens = v
+      changed.play()
+    },
+  })
+  createSlider(find('aimsens', HTMLElement), {
+    ...AIM_SENS,
+    value: settings.aimSens,
+    text: (v) => `${Math.round(v * 100)}%`,
+    change(v) {
+      settings.aimSens = v
       changed.play()
     },
   })

@@ -17,7 +17,15 @@ export const TOOLS: readonly Tool[] = [
   { file: 'pan', grip: [0, -0.19, 0.01], yaw: 0.3, scale: 0.9, hold: [0.08, -0.04, -0.06], weight: 1.3 },
 ]
 
-export const FILES: readonly string[] = ['ripper', 'blade', 'driver', 'gear', 'knife', ...TOOLS.map((t) => t.file)]
+export const FILES: readonly string[] = [
+  'ripper',
+  'blade',
+  'driver',
+  'gear',
+  'knife',
+  'grenades',
+  ...TOOLS.map((t) => t.file),
+]
 
 export const toolIndex = (variant: number): number =>
   ((Math.round(variant) % TOOLS.length) + TOOLS.length) % TOOLS.length

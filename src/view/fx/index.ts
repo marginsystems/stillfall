@@ -3,6 +3,7 @@ import type { Frame, LoadEffects } from '../contract.ts'
 import { Bits } from './bits.ts'
 import { Bubbles } from './bubbles.ts'
 import { Blasts, clash, footSplash, muzzle, shatter } from './bursts.ts'
+import { Clouds } from './clouds.ts'
 import { Curls } from './curls.ts'
 import { Debris } from './debris.ts'
 import { Flashes } from './flash.ts'
@@ -11,6 +12,7 @@ import { Grab } from './grab.ts'
 import { impact } from './impacts.ts'
 import type { Kit } from './kit.ts'
 import { Air } from './light.ts'
+import { Lobs } from './lobs.ts'
 import { Marks } from './marks.ts'
 import { pierce } from './pierce.ts'
 import { Rain } from './rain.ts'
@@ -18,6 +20,7 @@ import { Regulators } from './regulator.ts'
 import { Rehearsal } from './rehearsal.ts'
 import { Rounds } from './rounds.ts'
 import { Sheets } from './sheets.ts'
+import { skid } from './skid.ts'
 import { Smoke } from './smoke.ts'
 import { loadBooks } from './textures.ts'
 import { Town } from './town.ts'
@@ -51,6 +54,8 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
   const regulators = new Regulators(kit, town, group)
   const bubbles = new Bubbles(air, group)
   const wave = new Wave(air, group)
+  const clouds = new Clouds(air, group)
+  const lobs = new Lobs(kit, group)
   const pools = [kit.bits.pool, kit.flashes.pool, kit.flashes.bends, kit.sheets.pool, kit.marks.pool, kit.curls.pool]
   for (const m of [
     kit.flashes.bends.mesh,
@@ -90,6 +95,7 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
     air.u.uHush.value = rounds.hush
     rounds.draw(dt)
     rain.update(dt, real)
+    clouds.look(frame.camera)
     grab.camera = frame.camera
     grab.wanted = rounds.bending || air.slow > 0.3 || kit.flashes.bends.mesh.visible
   }
@@ -109,6 +115,7 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
       rain.gust(at[0], at[1], at[2], radius * 0.3, radius)
     },
     casing: (weapon, at, vel, floor) => kit.debris.casing(weapon, at[0], at[1], at[2], vel[0], vel[1], vel[2], floor),
+    skid: (at, way, surface, power, near) => skid(kit, at, way, surface, power, near),
     splash: (at, power) => footSplash(kit, at, power),
     clash: (at) => clash(kit, at),
     pierce: (entry, exit, dir, held, clear) => pierce(kit, entry, exit, dir, held, clear),
@@ -118,6 +125,12 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
     },
     bubbles: (list) => bubbles.set(list),
     wave: (at, back) => wave.run(at, back),
+    lob(kind, at) {
+      if (kind === 'flash') lobs.flash(at)
+      if (kind === 'smoke') lobs.pop(at)
+    },
+    clouds: (list) => clouds.set(list),
+    lobs: (arc, level, hung) => lobs.show(arc, level, hung),
     rounds(list, frame) {
       frame.camera.updateMatrixWorld()
       rounds.set(list, frame)
@@ -147,6 +160,8 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
       regulators.clear()
       bubbles.clear()
       wave.clear()
+      clouds.clear()
+      lobs.clear()
       kit.smoke.clear()
       kit.blast.clear()
       kit.debris.clear()

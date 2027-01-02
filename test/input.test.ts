@@ -37,6 +37,17 @@ test('aiming slows the look', () => {
   assert.ok(Math.abs(k.yaw + 0.11) < 1e-9)
 })
 
+test('the sensitivity while aiming comes in with the aim and leaves the hip alone', () => {
+  const k = createInput()
+  k.aimSensitivity = 0.5
+  k.look(100, 0, 1)
+  assert.ok(Math.abs(k.yaw + 0.22) < 1e-9)
+  k.look(100, 0, 1, 1)
+  assert.ok(Math.abs(k.yaw + 0.33) < 1e-9)
+  k.look(100, 0, 1, 0.5)
+  assert.ok(Math.abs(k.yaw + 0.495) < 1e-9)
+})
+
 test('Z toggles aim while the right button holds it', () => {
   const k = createInput()
   k.press('KeyZ')
@@ -110,4 +121,38 @@ test('one key strikes once for each press, and 6 takes the knife', () => {
   const old = readBinds({ reload: ['KeyV', ''] })
   assert.deepEqual(old.melee, ['', 'KeyF'])
   assert.deepEqual(old.slot6, ['Digit6', ''])
+})
+
+test('G throws the frag and E the second kind, which B changes', () => {
+  const k = createInput()
+  k.press('KeyG')
+  assert.equal(k.read().lob, 'frag')
+  assert.equal(k.read().lob, 'frag')
+  k.release('KeyG')
+  assert.equal(k.read().lob, null)
+  k.press('KeyE')
+  k.release('KeyE')
+  assert.equal(k.read().lob, 'flash')
+  assert.equal(k.read().lob, null)
+  k.press('KeyB')
+  k.release('KeyB')
+  k.press('KeyE')
+  assert.equal(k.read().lob, 'smoke')
+  assert.equal(k.second, 'smoke')
+})
+
+test('keys saved before there were grenades make room for them, own choices stay', () => {
+  const { frag, second, change, ...old } = defaultBinds()
+  assert.deepEqual([frag[0], second[0], change[0]], ['KeyG', 'KeyE', 'KeyB'])
+  const now = readBinds({ ...old, slow: ['KeyQ', 'KeyE'], swap: ['KeyX', 'KeyG'] })
+  assert.deepEqual(
+    [now.slow, now.swap],
+    [
+      ['KeyQ', ''],
+      ['KeyX', ''],
+    ],
+  )
+  assert.deepEqual([now.frag[0], now.second[0]], ['KeyG', 'KeyE'])
+  const mine = readBinds({ ...old, slow: ['KeyE', ''] })
+  assert.deepEqual([mine.slow[0], mine.second[0]], ['KeyE', ''])
 })

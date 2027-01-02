@@ -1,4 +1,4 @@
-import type { Blow, GadgetId, WeaponId } from '../sim/kinds.ts'
+import type { Blow, GadgetId, LobId, WeaponId } from '../sim/kinds.ts'
 import type { Surface, Vec3 } from '../sim/level.ts'
 
 export type Callout =
@@ -31,6 +31,8 @@ export type Cue =
   | { type: 'explode'; at: Vec3 }
   | { type: 'step'; at: Vec3; surface: Surface; own: boolean; loud: number }
   | { type: 'land'; loud: number }
+  | { type: 'skid'; id: number; on: true; at: Vec3; own: boolean; wet: boolean; loud: number }
+  | { type: 'skid'; id: number; on: false }
   | { type: 'marker'; kill: boolean; head: boolean }
   | { type: 'hurt'; amount: number }
   | { type: 'death'; at: Vec3; own: boolean }
@@ -45,6 +47,10 @@ export type Cue =
   | { type: 'clank'; kind: GadgetId; variant: number; at: Vec3; surface: Surface; power: number }
   | { type: 'knife'; what: 'draw' | 'swing'; blow: Blow; own: boolean; at?: Vec3 }
   | { type: 'cut'; at: Vec3; surface: Surface; blow: Blow; own: boolean }
+  | { type: 'lob'; what: 'ready'; kind: LobId; own: true }
+  | { type: 'lob'; what: 'throw'; kind: LobId; own: boolean; at: Vec3 }
+  | { type: 'lob'; what: 'bounce'; kind: LobId; at: Vec3; surface: Surface; power: number }
+  | { type: 'lob'; what: 'burst'; kind: LobId; at: Vec3 }
   | { type: 'ui'; name: 'start' | 'click' | 'win' | 'lose' | 'streak' | 'minute' | 'flap' }
 
 export interface Ear {
@@ -53,6 +59,7 @@ export interface Ear {
   slow: number
   shelter: number
   health: number
+  deaf?: number
 }
 
 export interface Sound {

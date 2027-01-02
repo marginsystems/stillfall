@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
-import type { BladeId, GadgetId } from '../../src/sim/kinds.ts'
+
 import type { Baked } from '../../src/view/arms/reach.ts'
-import type { GadgetState } from '../../src/view/contract.ts'
+import type { Carried, GadgetState } from '../../src/view/contract.ts'
 import { FILES } from '../../src/view/gadgets/kit.ts'
 import type { Scenes } from '../../src/view/gadgets/models.ts'
 import { createGadgetRig } from '../../src/view/gadgets/rig.ts'
@@ -21,7 +21,7 @@ export async function loadGadgetRig(fresh = false): Promise<GadgetRig> {
   return createGadgetRig(await bare('public/arms/arms.glb'), await loadScenes(), baked)
 }
 
-export const carrying = (weapon: GadgetId | BladeId | null, more: Partial<GadgetState> = {}): GadgetState => ({
+export const carrying = (weapon: Carried | null, more: Partial<GadgetState> = {}): GadgetState => ({
   weapon,
   variant: 0,
   aim: 0,

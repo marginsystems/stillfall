@@ -1,3 +1,4 @@
+import type { Dodge, Throw } from './throwers.ts'
 import type { AwardId } from './awards.ts'
 import type { LookId } from './cast.ts'
 import type { Field } from './collide.ts'
@@ -78,6 +79,9 @@ export interface Brain {
   skill: number
   wantCrouch: boolean
   rest: number
+  idea: number
+  lob: Throw | null
+  dodge: Dodge | null
 }
 
 export interface Stance {
@@ -86,9 +90,18 @@ export interface Stance {
   vel: Vec3
   yaw: number
   crouch: number
+  low?: number
 }
 
-export interface Actor extends Stance {
+export interface Sliding {
+  slide: number
+  low: number
+  tired: number
+  ducked: boolean
+}
+
+export interface Actor extends Stance, Sliding {
+  low: number
   id: number
   name: string
   team: Team
