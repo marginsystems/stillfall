@@ -1,8 +1,14 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { deflateRawSync } from 'node:zlib'
 
 const MEGABYTE = 1024 * 1024
+const ARCADE_LIMIT = 150
+
+export function packedSize(content: Uint8Array): number {
+  return Math.min(content.length, deflateRawSync(content, { level: 6 }).length)
+}
 
 export function buildProblems(sizes: ReadonlyMap<string, number>, megabytes: number): string[] {
   const total = [...sizes.values()].reduce((sum, size) => sum + size, 0)
@@ -10,7 +16,8 @@ export function buildProblems(sizes: ReadonlyMap<string, number>, megabytes: num
   if (total <= megabytes * MEGABYTE) return []
   const largest = [...sizes].sort((a, b) => b[1] - a[1]).slice(0, 5)
   return [
-    `The build has ${(total / MEGABYTE).toFixed(2)} MB, which must not exceed ${megabytes} MB. The largest files:`,
+    `The packed build has ${(total / MEGABYTE).toFixed(2)} MB, which must not exceed ${megabytes} MB.`,
+    `Open Web Arcade refuses a package over ${ARCADE_LIMIT} MB. The largest files, packed:`,
     ...largest.map(([file, size]) => `  ${(size / MEGABYTE).toFixed(2)} MB  ${file}`),
   ]
 }
@@ -27,8 +34,8 @@ function readSizes(folder: string): Map<string, number> {
   const files = readdirSync(folder, { recursive: true, encoding: 'utf8' })
   return new Map(
     files
-      .map((file) => [file, statSync(join(folder, file))] as const)
-      .flatMap(([file, stat]) => (stat.isFile() ? [[file, stat.size] as const] : [])),
+      .filter((file) => statSync(join(folder, file)).isFile())
+      .map((file) => [file, packedSize(readFileSync(join(folder, file)))] as const),
   )
 }
 

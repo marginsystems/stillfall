@@ -28,8 +28,8 @@ function localAssets(): Plugin {
 
 const lightFiles: Plugin = {
   name: 'light-files',
-  writeBundle({ dir = 'dist' }) {
-    lightenAll('public', dir)
+  async writeBundle({ dir = 'dist' }) {
+    await lightenAll('public', dir)
     packTown('public/world', join(dir, 'world'))
   },
 }

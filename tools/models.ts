@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { openGlb, padded, sealGlb } from './glb.ts'
+import { squeeze } from './squeeze.ts'
 
 interface View {
   byteOffset?: number
@@ -59,14 +60,14 @@ export function lighten(file: Buffer, half: (name: string) => Buffer): Light {
 export const modelsIn = (folder: string): string[] =>
   readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.glb'))
 
-export function lightenAll(from: string, to: string): void {
+export async function lightenAll(from: string, to: string): Promise<void> {
   mkdirSync(join(to, FULL), { recursive: true })
   for (const file of modelsIn(from)) {
     const { model, full } = lighten(readFileSync(join(from, file)), (name) => {
       if (!existsSync(join(HALF, name))) throw Error(`${file} has a new picture. Run python3 tools/halves.py first.`)
       return readFileSync(join(HALF, name))
     })
-    writeFileSync(join(to, file), deflateSync(model, { level: 9 }))
+    writeFileSync(join(to, file), deflateSync(await squeeze(model), { level: 9 }))
     for (const [name, picture] of full) writeFileSync(join(to, FULL, name), picture)
   }
 }

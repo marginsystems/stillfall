@@ -58,7 +58,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 - The same seed and the same keys give the same run. `test/world.test.ts` checks it.
 - Only assets that may be passed on go into `public/`. Each has a line in `docs/credits-*.md`. Restricted files live in the ignored `private/` folder.
 - `?mute` keeps the game silent and `?seed=N` fixes the match.
-- The budget in `tools/build-budget.json`. Raise it only with a reason in the pull request.
+- The budget in `tools/build-budget.json`: the size of the build when every file is packed. Open Web Arcade refuses a package over 150 MB, and a release adds one private file of 0.6 MB. So the budget stays at 148 or lower. A model over the budget gets smaller, the budget does not get bigger.
 
 ## Playtests
 
