@@ -61,6 +61,8 @@ python tools/halves.py
 
 `show.py` makes `public/cast/show.bin` from Kimodo takes: the last steps of a walk, a gesture, and the part of a calm stand whose end is most like its start, melted into a loop. `show.json` names the take for each. `portraits.ts` draws the small pictures of the menu from the test bench.
 
+The pictures are WebP at quality 84 for colour, 82 for relief and 80 for shade, roughness and metal. At 88, 92 and 85 the six bodies were 3.9 MB larger, most of it in the relief, and nobody could tell the two apart close up, because `worn.ts` lays its own grain over it. The arcade takes 150 MB for the whole game.
+
 ## Cloth
 
 Each line is a chain of points with fixed distances. They fall, are slowed by air, are pulled a little to the shape the tailor gave them (`hold`), and are kept out of thighs and shins. Neighbouring lines may come closer but not drift apart by more than 6 percent. Scarf ends are kept in front of the chest instead (`face`). A jump of more than 1.2 m, such as a new life, sets the cloth down in its rest shape.
