@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { damageOf, launch } from '../src/sim/combat.ts'
-import { rifleAt, RIFLES } from '../src/sim/fittings.ts'
+import { fitted, rifleAt, RIFLES } from '../src/sim/fittings.ts'
 import type { Outfit } from '../src/sim/fittings.ts'
 import { dress } from '../src/sim/person.ts'
 import { createPilot, pilot } from '../src/sim/pilot.ts'
@@ -78,7 +78,7 @@ test('a part counts for whoever wears it and for nobody else', () => {
   const foe = w.actors[1]
   const mine = launch(w, w.player, [0, 0, -1], 0)
   launch(w, foe, [0, 0, -1], 0)
-  assert.ok(Math.abs(damageOf(w, mine, w.player, foe, 'chest') - WEAPONS.carbine.damage * 0.92) < 1e-9)
+  assert.ok(Math.abs(damageOf(w, mine, w.player, foe, 'chest') - fitted('carbine', { muzzle: 'hush' }).damage) < 1e-9)
   const bare = armed({})
   assert.equal(damageOf(bare, mine, bare.player, foe, 'chest'), WEAPONS.carbine.damage)
   assert.deepEqual(

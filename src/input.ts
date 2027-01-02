@@ -1,6 +1,7 @@
 import { ACTIONS, defaultBinds } from './binds.ts'
 import type { Action, AimMode, Binds } from './binds.ts'
 import { idle } from './sim/player.ts'
+import type { LobId } from './sim/kinds.ts'
 import type { Controls } from './sim/types.ts'
 
 export interface Input {
@@ -9,6 +10,7 @@ export interface Input {
   sensitivity: number
   aimMode: AimMode
   wheelSwap: boolean
+  readonly second: LobId
   bind(b: Binds): void
   press(code: string): boolean
   release(code: string): void
@@ -34,6 +36,7 @@ export function createInput(): Input {
   let swap = 0
   let crouch = false
   let latched = false
+  let second: LobId = 'flash'
   const toggles = (code: string): boolean =>
     input.aimMode === 'toggle' || (input.aimMode === 'keys' && !code.startsWith('Mouse'))
   const aiming = (): boolean => {
@@ -52,6 +55,9 @@ export function createInput(): Input {
     sensitivity: 1,
     aimMode: 'keys',
     wheelSwap: true,
+    get second() {
+      return second
+    },
     bind(b) {
       map = new Map()
       for (const [a] of ACTIONS) for (const c of b[a]) if (c) map.set(c, a)
@@ -65,6 +71,8 @@ export function createInput(): Input {
         if (a === 'crouch') crouch = !crouch
         if (a === 'jump' || (a === 'sprint' && !aiming())) crouch = false
         if (a === 'aim' && toggles(code)) latched = !latched
+        if (a === 'change') second = second === 'flash' ? 'smoke' : 'flash'
+        if (a === 'frag' || a === 'second') latched = false
         if (a.startsWith('slot') || a === 'swap' || a === 'reload' || a === 'melee') latched = false
       }
       down.add(code)
@@ -115,6 +123,8 @@ export function createInput(): Input {
       c.jump = take('jump')
       c.reload = take('reload')
       c.melee = take('melee')
+      const [frag, other] = [take('frag'), take('second')]
+      c.lob = held('frag') || frag ? 'frag' : held('second') || other ? second : null
       c.slow = take('slow')
       c.stop = take('stop')
       c.slot = SLOT_KEYS.findIndex(take)

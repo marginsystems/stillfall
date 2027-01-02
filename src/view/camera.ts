@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import type { PerspectiveCamera } from 'three'
+import { drift } from '../sim/accuracy.ts'
 import { gunOf, partAt } from '../sim/body.ts'
 import { crossing } from '../sim/collateral.ts'
 import { cast, rayPane } from '../sim/collide.ts'
@@ -354,7 +355,7 @@ export function createRig(): Rig {
           rig.swayY = swayY(t) * rig.sway
           cam.rotation.set(
             pitch + p.recoil + kick.x + n1 * shake * 0.03 + rig.swayY + j.pitch * give,
-            yaw + kick.y + n2 * shake * 0.03 + rig.swayX + j.yaw * give,
+            yaw + drift(p) + kick.y + n2 * shake * 0.03 + rig.swayX + j.yaw * give,
             roll + kick.z + n2 * shake * 0.04 + j.roll,
             'YXZ',
           )

@@ -184,7 +184,20 @@ test('a hit shoves the player along the shot', () => {
   const { w, foe } = duel()
   w.player.vel = [0, 0, 0]
   hurt(w, w.player, foe, 9, 'chest', w.player.pos, [0, 0, 1], 'carbine')
-  assert.ok(w.player.vel[2] > 1.5)
+  assert.ok(w.player.vel[2] > 0.3)
+})
+
+test('being shot never pushes hard enough to spoil the answer, a blade does', () => {
+  for (const [cause, lo, hi] of [
+    ['sniper', 0.3, 1.1],
+    ['carbine', 0.3, 1.1],
+    ['knife', 3, 5],
+  ] as const) {
+    const { w, foe } = duel()
+    w.player.vel = [0, 0, 0]
+    hurt(w, w.player, foe, 90, 'chest', w.player.pos, [0, 0, 1], cause)
+    assert.ok(w.player.vel[2] > lo && w.player.vel[2] < hi, `${cause} ${w.player.vel[2]}`)
+  }
 })
 
 test('the last minute is announced in a match, but not in a short round or after the end', () => {

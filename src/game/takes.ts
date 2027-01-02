@@ -13,6 +13,7 @@ import { chatter, drive, enter, gunner, L, near, quiet, room, salvo, trigger } f
 import type { Director, Take } from './direct.ts'
 import { SCENES } from './scenes.ts'
 import { SHOWCASE } from './showcase.ts'
+import { THROWS } from './throws.ts'
 import {
   aimLead,
   banish,
@@ -402,6 +403,7 @@ export const TAKES: Record<string, Take> = {
   },
   ...SCENES,
   ...SHOWCASE,
+  ...THROWS,
   live: {
     seconds: 8,
     warm: 14,

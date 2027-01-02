@@ -3,10 +3,12 @@ import type { Callout } from '../audio/contract.ts'
 import type { Input } from '../input.ts'
 import { FAR } from '../sim/awards.ts'
 import { gunOf } from '../sim/body.ts'
+import { RECOVER, RELEASE } from '../sim/grenades.ts'
 import { isBlade, isGadget } from '../sim/kinds.ts'
 import type { ArmId, WeaponId } from '../sim/kinds.ts'
 import { BLOWS } from '../sim/melee.ts'
 import type { Actor, Controls, SimEvent } from '../sim/types.ts'
+import { mix } from '../sim/vec.ts'
 import type { Arms, Gadgets } from '../view/contract.ts'
 import { LANDS } from '../view/soldiers/stroke.ts'
 
@@ -17,6 +19,9 @@ export function gunFor(id: ArmId): WeaponId {
 }
 
 export function swingOf(a: Actor): number {
+  const lobbed = a.pouch?.held ? a.pouch.swing : -1
+  if (lobbed >= 0)
+    return lobbed < RELEASE ? (LANDS * lobbed) / RELEASE : mix(LANDS, 1, (lobbed - RELEASE) / (RECOVER - RELEASE))
   if (a.strike < 0) return -1
   const { lands, time } = BLOWS[a.blow]
   if (a.strike < lands) return (LANDS * a.strike) / lands

@@ -64,6 +64,7 @@ export function cleanEar(ear: Ear, last: Ear): Ear {
     slow: clamp(finite(ear.slow, 0), 0, 1),
     shelter: clamp(finite(ear.shelter, 0), 0, 1),
     health: clamp(finite(ear.health, 1), 0, 1),
+    deaf: clamp(finite(ear.deaf ?? 0, 0), 0, 1),
   }
 }
 

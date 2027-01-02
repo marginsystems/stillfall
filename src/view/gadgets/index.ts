@@ -6,6 +6,7 @@ import { clamp, ease } from '../arms/spring.ts'
 import { ARMS_LAYER, loadJson, setLayer } from '../assets.ts'
 import type { LoadGadgets } from '../contract.ts'
 import { loadModel, loadOwnModel } from '../models.ts'
+import { createBalls } from './balls.ts'
 import { createFlyers } from './flyers.ts'
 import { impact, launch, slice } from './impacts.ts'
 import { FILES } from './kit.ts'
@@ -33,6 +34,8 @@ export const loadGadgets: LoadGadgets = async (scene, coming) => {
   scene.add(flyers.group)
   const rig = createGadgetRig(skin.scene, scenes, await saved)
   const { root, camera, motion, blade } = rig
+  const balls = createBalls(world, rig.lobs.shapes)
+  scene.add(balls.group)
 
   const shadows = handShadows()
   shadows.bind(rig.reach)
@@ -44,7 +47,7 @@ export const loadGadgets: LoadGadgets = async (scene, coming) => {
   scene.add(root)
   root.userData.rig = rig
   root.traverse((o) => Object.assign(o, { castShadow: false, receiveShadow: true }))
-  for (const held of [rig.ripper, rig.box, rig.knife])
+  for (const held of [rig.ripper, rig.box, rig.knife, rig.lobs])
     look.dress(held.model.root, { scale: 8, detail: 1, gloss: held === rig.knife ? STEEL : 1, contact: true })
   look.dress(rig.reach.root, { contact: false, detail: 0, gloss: 0.7, scale: 1 })
 
@@ -88,8 +91,10 @@ export const loadGadgets: LoadGadgets = async (scene, coming) => {
     clank: (kind, variant, at, normal, dir, surface, power) =>
       impact(flyers.fx, kind, variant, at, normal, dir, surface, power),
     fly: (list, frame) => flyers.update(list, frame),
+    lobs: (list, frame) => balls.update(list, frame),
     clear() {
       flyers.clear()
+      balls.clear()
       rig.reset()
     },
   }

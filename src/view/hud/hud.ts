@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import type { PerspectiveCamera } from 'three'
+import { spreadNow } from '../../sim/accuracy.ts'
 import { gunOf, sizeOf } from '../../sim/body.ts'
 import { AWARDS, awardsFor } from '../../sim/awards.ts'
 import { CHAIN } from '../../sim/combat.ts'
@@ -23,6 +24,8 @@ import { icon } from './icons.ts'
 import { Credits } from './moment.ts'
 import type { Billing } from './moment.ts'
 import { Names } from './names.ts'
+import { PouchMark } from './pouch.ts'
+import type { PouchKeys } from './pouch.ts'
 import { Plate } from './plate.ts'
 import { leadOf, redeploy, secondsLeft, sidesOf } from './race.ts'
 import { FREE, Standings, TEAMS } from './standings.ts'
@@ -75,6 +78,7 @@ export interface Hud {
   spot(): Spot
   visible: boolean
   keys: Keys
+  pouch: PouchKeys
 }
 
 const MAP = 1024
@@ -147,6 +151,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   const names = new Names()
   const credits = new Credits()
   const fullstop = new FullStop()
+  const pouch = new PouchMark()
   const sides = [new Caption(), new Caption()] as const
   const climb = new Climb()
   const ready = new Caption()
@@ -438,13 +443,16 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     g.globalAlpha = 1
   }
 
-  function crosshair(w: World, cam: PerspectiveCamera): void {
+  let loose = 0
+
+  function crosshair(w: World, cam: PerspectiveCamera, dt: number): void {
     const p = w.player
     const cx = W / 2
     const cy = H / 2
     const gun = gunOf(p)
     const spec = specOf(p, gun.id)
-    const show = (1 - p.aim) * (1 - p.sprint)
+    loose = damp(loose, spreadNow(w, p, spec), 30, dt)
+    const show = Math.max(1 - p.aim, clamp((loose - 0.008) / 0.02, 0, 1)) * (1 - p.sprint)
     if (isBlade(gun.id)) {
       g.globalAlpha = (1 - p.sprint) * 0.9
       g.fillStyle = INK
@@ -466,9 +474,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       g.fillRect(cx - 1.2, cy - 1.2, 2.4, 2.4)
       g.globalAlpha = 1
     } else if (show > 0.02) {
-      const pace = Math.hypot(p.vel[0], p.vel[2])
-      const spread = spec.hip * (1 + pace * 0.12) + p.bloom
-      const gap = clamp((Math.tan(spread) / Math.tan((cam.fov * Math.PI) / 360)) * (H / 2), 5, 60)
+      const gap = clamp((Math.tan(loose) / Math.tan((cam.fov * Math.PI) / 360)) * (H / 2), 5, H * 0.2)
       g.globalAlpha = show * 0.85
       g.fillStyle = INK
       g.fillRect(cx - 0.8, cy - gap - 7, 1.6, 7)
@@ -753,6 +759,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     moment: null,
     visible: true,
     keys: { slow: 'Q', stop: 'T', reload: 'R', breath: 'SHIFT' },
+    pouch: { frag: 'G', second: 'E', change: 'B', chosen: () => 'flash' },
     resize(width, height, ratio) {
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
@@ -774,7 +781,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     minute: (w) => say('ONE MINUTE', leadOf(w), INK),
     reset() {
       for (const p of [...Object.values(teams), ...Object.values(free), ...plates]) p.reset()
-      for (const c of [...sides, ready, notice, names, fullstop]) c.reset()
+      for (const c of [...sides, ready, notice, names, fullstop, pouch]) c.reset()
       noted = ''
       honour = null
       pops = []
@@ -919,12 +926,13 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       climb.step(dt)
       credits.step(hud.moment, dt)
       fullstop.step(w, dt)
+      pouch.step(w, hud.pouch, dt)
       const lesson = fullstop.lesson(w, hud.keys.stop)
       if (lesson) hud.hint(lesson)
       g.setTransform(1, 0, 0, 1, 0, 0)
       g.clearRect(0, 0, canvas.width, canvas.height)
-      if (!hud.visible) return
       g.setTransform(S, 0, 0, S, 0, 0)
+      if (!hud.visible) return pouch.white(g, W, H)
       g.shadowColor = 'rgba(0,0,0,0.5)'
       g.shadowBlur = 4 * S
       g.shadowOffsetY = 1 * S
@@ -932,7 +940,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       if (w.cinema) {
         cinema(w)
         praise(w)
-        return
+        return pouch.white(g, W, H)
       }
       const p = w.player
       const rank = (): void => {
@@ -950,15 +958,21 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       score(w)
       flat(() => feed.draw(g, W - 40, 26, p.id))
       if (p.alive) {
-        crosshair(w, cam)
+        crosshair(w, cam, dt)
         minimap(w)
         vitals(w)
         ammo(w)
+        if (p.pouch) pouch.draw(brush, p.pouch, hud.pouch, W - 232, H - 40)
+        pouch.warn(brush, H / 2)
         rewards()
-      } else if (p.life > 0 && !w.over) death(w)
+      } else {
+        pouch.white(g, W, H)
+        if (p.life > 0 && !w.over) death(w)
+      }
       praise(w)
       announce()
       rank()
+      if (p.alive) pouch.white(g, W, H)
       credits.draw(brush, w, false, H)
     },
   }

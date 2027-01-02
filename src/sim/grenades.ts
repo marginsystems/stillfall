@@ -2,7 +2,8 @@ import { eyeOf, GRAVITY, partAt, rayBody } from './body.ts'
 import { roundRate } from './bubble.ts'
 import { cast, clear, rayPane } from './collide.ts'
 import type { Hit } from './collide.ts'
-import { actorById, aimDir, award, breakPane, bulletRate, hurt } from './combat.ts'
+import { aimDir } from './accuracy.ts'
+import { actorById, award, breakPane, bulletRate, hurt } from './combat.ts'
 import type { LobId } from './kinds.ts'
 import type { Vec3 } from './level.ts'
 import { personOf } from './person.ts'
@@ -13,9 +14,9 @@ import { add, clamp, copy, dist, dot, ease, heading, len, mix, norm, scale, sub,
 
 export const FRAGS = 1
 export const SECONDS = 2
-const PULL = 0.34
-const RELEASE = 0.13
-const RECOVER = 0.46
+export const PULL = 0.34
+export const RELEASE = 0.13
+export const RECOVER = 0.46
 export const FUSE: Record<LobId, number> = { frag: 3, flash: 1.5, smoke: 1.8 }
 const THROW = 17
 const LIFT = 0.15
@@ -190,7 +191,7 @@ export function dazzle(w: World, a: Actor, at: Vec3): number {
 export const blastAt = (d: number): number =>
   d <= DEADLY ? MOST_HURT : d >= HURTS ? 0 : mix(EDGE_HURT, LEAST_HURT, (d - DEADLY) / (HURTS - DEADLY))
 
-function reaches(w: World, a: Actor, at: Vec3): number {
+export function reaches(w: World, a: Actor, at: Vec3): number {
   const open = (to: Vec3): boolean => clear(w.field, at, to)
   const chest = partAt(a, 'chest')
   const d = dist(chest, at)
