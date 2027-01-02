@@ -204,7 +204,7 @@ export function createPresenter(parts: Parts): Presenter {
           }
         }
         if (dist(at, cam) < 160) fx.shot(e.weapon, at, e.dir, own)
-        cue({ type: 'shot', weapon: e.weapon, at, own })
+        cue({ type: 'shot', weapon: e.weapon, at, own, quiet: e.quiet })
         break
       }
       case 'throw':

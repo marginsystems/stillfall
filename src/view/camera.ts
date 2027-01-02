@@ -8,7 +8,7 @@ import type { Vec3 } from '../sim/level.ts'
 import { AFTERMATH, LINGER, lingerOf } from '../sim/player.ts'
 import type { Cinema, World } from '../sim/types.ts'
 import { add, clamp, damp, dist, heading, lerp3, mix, norm, scale, sub } from '../sim/vec.ts'
-import { WEAPONS } from '../sim/weapons.ts'
+import { specOf } from '../sim/weapons.ts'
 import { crossShot, ease, groupShot, seat as seatAt } from './crossing.ts'
 import { createJolt } from './jolt.ts'
 import type { Jolt } from './jolt.ts'
@@ -48,7 +48,7 @@ export interface Rig {
 const zoomOf = (w: World, raised: ArmId): number => {
   const p = w.player
   if (!p.alive || !p.guns.length) return 1
-  const z = WEAPONS[raised].zoom
+  const z = specOf(p, raised).zoom
   return raised === 'sniper' ? scopeZoom(p.aim, z) : mix(1, z, ease(p.aim))
 }
 

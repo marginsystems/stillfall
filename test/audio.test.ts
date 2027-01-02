@@ -84,6 +84,17 @@ test('panning follows yaw', () => {
   assert.ok(place(left, [0, 1.6, -10]).pan > 0.5)
 })
 
+test('a quiet shot carries less far and leaves no echo in the street', () => {
+  const names = (at: number, quiet: boolean): string[] => {
+    const { engine, heard } = rig()
+    engine.play({ type: 'shot', weapon: 'carbine', at: [0, 1.6, -at], own: false, quiet }, 1)
+    return heard.map((h) => h.name)
+  }
+  assert.ok(names(60, false).includes('far.carbine'))
+  assert.deepEqual(names(60, true), [])
+  assert.deepEqual(names(10, true), ['shot.carbine'])
+})
+
 test('distance quietens, dulls and delays', () => {
   assert.equal(falloff(2, 5, 1) + 0, 0)
   assert.ok(falloff(50, 5, 1) < falloff(20, 5, 1))

@@ -7,7 +7,7 @@ import { isGadget } from './kinds.ts'
 import type { CarryId } from './kinds.ts'
 import type { Actor, Cinema, Controls, World } from './types.ts'
 import { approach, clamp, damp, heading, mix, rightOf } from './vec.ts'
-import { WEAPONS } from './weapons.ts'
+import { specOf } from './weapons.ts'
 
 export const idle = (yaw = 0, pitch = 0): Controls => ({
   forward: 0,
@@ -36,7 +36,7 @@ export const lingerOf = (c: Cinema): number => (!c.through ? 0 : c.passed?.lengt
 
 export function startReload(w: World, a: Actor): void {
   const g = gunOf(a)
-  const spec = WEAPONS[g.id]
+  const spec = specOf(a, g.id)
   if (a.reload >= 0 || g.ammo >= spec.mag || g.reserve <= 0) return
   a.reload = 0
   a.cycle = -1
@@ -45,7 +45,7 @@ export function startReload(w: World, a: Actor): void {
 
 export function stepGun(w: World, a: Actor, dt: number): void {
   const g = gunOf(a)
-  const spec = WEAPONS[g.id]
+  const spec = specOf(a, g.id)
   a.cool -= dt
   a.draw = approach(a.draw, 1, dt / 0.35)
   a.bloom = damp(a.bloom, 0, 6, dt)
@@ -73,7 +73,7 @@ export const canFire = (a: Actor): boolean =>
 
 export function afterShot(w: World, a: Actor): void {
   const g = gunOf(a)
-  const spec = WEAPONS[g.id]
+  const spec = specOf(a, g.id)
   a.cool = spec.interval
   if (spec.cycle > 0) {
     a.cycle = 0
@@ -167,7 +167,7 @@ export function stepPlayer(w: World, p: Actor, c: Controls, dt: number): void {
     w.events.push({ type: 'draw', id: p.id, weapon: gunOf(p).id as CarryId })
   }
   const g = gunOf(p)
-  const spec = WEAPONS[g.id]
+  const spec = specOf(p, g.id)
 
   const moving = Math.hypot(c.forward, c.right)
   const wantsSprint = c.sprint && c.forward > 0.3 && !c.aim && !c.fire && p.grounded

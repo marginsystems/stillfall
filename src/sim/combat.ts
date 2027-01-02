@@ -13,7 +13,7 @@ import { between, rand } from './random.ts'
 import type { Seeded } from './random.ts'
 import type { Actor, Bullet, Cause, Cinema, Kill, Thrown, World } from './types.ts'
 import { add, clamp, copy, dist, dot, heading, len, lerp3, norm, scale, sub, up } from './vec.ts'
-import { PART_SCALE, WEAPONS } from './weapons.ts'
+import { PART_SCALE, specOf, WEAPONS } from './weapons.ts'
 
 export const actorById = (w: World, id: number): Actor | undefined => w.actors.find((a) => a.id === id)
 
@@ -23,7 +23,7 @@ export function award(w: World, a: Actor, points: number, id: AwardId, more = ''
 }
 
 export function damageOf(w: World, b: Bullet, by: Actor | undefined, victim: Actor, part: Part): number {
-  const base = WEAPONS[b.weapon].damage
+  const base = specOf(by, b.weapon).damage
   if (victim.kind === 'warden') {
     const k = part === 'pack' ? 3 : part === 'head' ? 1.3 : 0.45
     return base * k * (by?.human ? 1 : 0.25)
@@ -54,7 +54,7 @@ export function scatter(s: Seeded, dir: Vec3, spread: number): Vec3 {
 export function launch(w: World, a: Actor, dir: Vec3, spread: number): Bullet {
   const gun = gunOf(a)
   if (isGadget(gun.id)) throw Error(`${gun.id} fires no rounds`)
-  const spec = WEAPONS[gun.id]
+  const spec = specOf(a, gun.id)
   const me = personOf(w, a)
   const d = scatter(me, dir, spread)
   const eye = eyeOf(a)
@@ -85,11 +85,12 @@ export function launch(w: World, a: Actor, dir: Vec3, spread: number): Bullet {
   }
   gun.ammo--
   w.bullets.push(b)
-  w.events.push({ type: 'shot', id: a.id, weapon: gun.id, at: muzzle, dir: d, bullet: b.id })
+  const { quiet } = spec
+  w.events.push({ type: 'shot', id: a.id, weapon: gun.id, at: muzzle, dir: d, bullet: b.id, ...(quiet && { quiet }) })
   if (a.human) {
     me.stats.shots++
     consider(w, b)
-    hear(w, a)
+    if (!quiet) hear(w, a)
   }
   return b
 }
@@ -305,7 +306,10 @@ interface Manner {
 function reward(w: World, p: Actor, k: Kill, v: Actor, how: Manner): void {
   const me = personOf(w, p)
   me.charge = Math.min(1, me.charge + (k.head ? 0.4 : 0.28))
-  for (const g of p.guns) g.reserve = Math.min(WEAPONS[g.id].reserve, g.reserve + Math.ceil(WEAPONS[g.id].mag * 0.4))
+  for (const g of p.guns) {
+    const { reserve, mag } = specOf(p, g.id)
+    g.reserve = Math.min(reserve, g.reserve + Math.ceil(mag * 0.4))
+  }
   me.stats.longest = Math.max(me.stats.longest, k.distance)
   me.stats.best = Math.max(me.stats.best, p.streak)
   me.multi = w.real - me.multiAt < 5 ? me.multi + 1 : 1
@@ -545,7 +549,7 @@ function fly(w: World, b: Bullet, dt: number): void {
   let l = speed * dt
   const by = actorById(w, b.owner)
   const own = by?.human ?? false
-  const spec = WEAPONS[b.weapon]
+  const spec = specOf(by, b.weapon)
   const wall = cast(w.field, b.pos, d, l)
   if (wall) l = wall.t
   let hazard = -1

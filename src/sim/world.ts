@@ -12,7 +12,7 @@ import { SLOW_SELF, stepPlayer, stepTime } from './player.ts'
 import { between, rand } from './random.ts'
 import type { Actor, Controls, Gun, Rules, SimEvent, World } from './types.ts'
 import { copy, dist, mix, sub, up, yawOf } from './vec.ts'
-import { LOADOUT, WEAPONS } from './weapons.ts'
+import { LOADOUT, specOf } from './weapons.ts'
 
 export const STEP = 1 / 60
 export const RESPAWN = 4
@@ -58,10 +58,10 @@ export function prepare(level: Level): Ground {
   return { level: fixed, field, nav }
 }
 
-const gun = (id: ArmId, endless = false): Gun => ({
+const gun = (a: Actor, id: ArmId): Gun => ({
   id,
-  ammo: WEAPONS[id].mag,
-  reserve: endless ? 9999 : WEAPONS[id].reserve,
+  ammo: specOf(a, id).mag,
+  reserve: a.human ? specOf(a, id).reserve : 9999,
 })
 
 export function actor(w: { nextId: number }, name: string, team: Team, kind: SoldierKind, human: boolean): Actor {
@@ -148,9 +148,9 @@ export function place(w: World, a: Actor, s: Spawn): void {
   a.life++
   a.shield = a.human ? 2.5 : 1
   if (a.human) {
-    a.guns = LOADOUT.map((id) => gun(id))
+    a.guns = LOADOUT.map((id) => gun(a, id))
   } else {
-    a.guns = [gun(a.kind === 'warden' ? 'heavy' : a.kind === 'marksman' ? 'sniper' : 'carbine', true)]
+    a.guns = [gun(a, a.kind === 'warden' ? 'heavy' : a.kind === 'marksman' ? 'sniper' : 'carbine')]
     a.slot = 0
     a.brain = createBrain(between(w, 0.3, 0.8))
     a.brain.anchor = copy(s.at)

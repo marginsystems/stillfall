@@ -23,6 +23,7 @@ const TICK = 1
 const AHEAD = 0.15
 const FUSE = 0.055
 const TEETH = 4
+const HUSHED = 2600
 
 export class Engine {
   readonly mixer: Mixer
@@ -242,7 +243,7 @@ export class Engine {
     }
   }
 
-  private shot(w: WeaponId, at: Vec3, own: boolean): void {
+  private shot(w: WeaponId, at: Vec3, own: boolean, quiet = false): void {
     const m = this.mixer
     const g = GUNS[w]
     if (!g) return
@@ -255,6 +256,11 @@ export class Engine {
       this.burst = m.now - this.lastShot < (w === 'pistol' ? 0.45 : 0.2) ? Math.min(1, this.burst + 0.25) : 0
       this.lastShot = m.now
       const ease = -2.5 * this.burst
+      if (quiet) {
+        m.play(`shot.${w}`, { more: ease - 7, cut: HUSHED })
+        if (inside > 0.05) m.play('tail.room', { more: room + ease - 12 + db(inside) })
+        return
+      }
       m.play(`shot.${w}`, { more: ease })
       const tail = ease - 4 * this.burst
       const big = w === 'sniper' || w === 'pistol'
@@ -266,6 +272,10 @@ export class Engine {
     }
     const d = place(this.ear, at).distance
     const delay = travel(d)
+    if (quiet) {
+      if (d < 40) m.play(`shot.${w}`, { at, delay, cut: HUSHED, more: -18 - 4 * inside })
+      return
+    }
     const farness = smooth(12, 45, d)
     const wall = inside * smooth(10, 25, d)
     const cut = Math.min(airCut(d * 1.3), mix(20000, 1800, wall))
@@ -284,7 +294,7 @@ export class Engine {
     this.advance(t)
     switch (cue.type) {
       case 'shot':
-        this.shot(cue.weapon, cue.at, cue.own)
+        this.shot(cue.weapon, cue.at, cue.own, cue.quiet)
         break
       case 'bolt':
         this.weapon = 'sniper'

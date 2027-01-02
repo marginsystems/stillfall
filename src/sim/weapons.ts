@@ -18,6 +18,7 @@ export interface Weapon {
   force: number
   pierce: number
   move: number
+  quiet?: true
 }
 
 export const WEAPONS: Record<ArmId, Weapon> = {
@@ -136,6 +137,12 @@ export const WEAPONS: Record<ArmId, Weapon> = {
     move: 1.08,
   },
 }
+
+interface Geared {
+  gear?: Partial<Record<ArmId, Weapon>>
+}
+
+export const specOf = (a: Geared | undefined, id: ArmId): Weapon => a?.gear?.[id] ?? WEAPONS[id]
 
 export const LOADOUT: CarryId[] = ['sniper', 'carbine', 'pistol', 'saw', 'tools']
 

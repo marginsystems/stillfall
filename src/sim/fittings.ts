@@ -116,8 +116,9 @@ export function fitted(arm: CarryId, fit: Fit | undefined): Weapon {
   for (const mount of MOUNTS) {
     const id = fit?.[mount]
     if (!id) continue
-    const { zoom, by = {} } = FITTINGS[id]
+    const { zoom, quiet, by = {} } = FITTINGS[id]
     if (zoom) spec.zoom = zoom
+    if (quiet) spec.quiet = quiet
     for (const key of Object.keys(by) as Scaled[]) spec[key] *= by[key] ?? 1
   }
   spec.mag = Math.round(spec.mag)

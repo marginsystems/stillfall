@@ -7,7 +7,7 @@ import { isGadget } from '../../sim/kinds.ts'
 import type { Level, Vec3 } from '../../sim/level.ts'
 import type { Actor, Gun, Kill, SimEvent, World } from '../../sim/types.ts'
 import { clamp, damp, dist, mix, sub, wrap, yawOf } from '../../sim/vec.ts'
-import { WEAPONS } from '../../sim/weapons.ts'
+import { specOf, WEAPONS } from '../../sim/weapons.ts'
 import { RESPAWN } from '../../sim/world.ts'
 import { createRaised } from '../scope.ts'
 import { DIM, FOE, FRIEND, GOLD, INK, TIME } from './brush.ts'
@@ -25,7 +25,7 @@ import type { Write } from './standings.ts'
 
 const BADGE = { y: 0.648, film: { x: 0.8, y: 0.69 }, sizes: [54, 54, 62, 68, 73, 77, 80] } as const
 const STAY = 2.1
-const isLow = (gun: Gun): boolean => gun.ammo <= Math.ceil(WEAPONS[gun.id].mag * 0.25)
+const isLow = (p: Actor, gun: Gun): boolean => gun.ammo <= Math.ceil(specOf(p, gun.id).mag * 0.25)
 const NAMED: ReadonlySet<string> = new Set(Object.values(AWARDS).map((a) => a.title))
 
 interface Pop {
@@ -356,16 +356,16 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       work.share = p.reload
     }
     shown.load = damp(shown.load, loading ? 1 : 0, 18, dt)
-    shown.low = damp(shown.low, gun && !loading && isLow(gun) && gun.reserve > 0 ? 1 : 0, 18, dt)
+    shown.low = damp(shown.low, gun && !loading && isLow(p, gun) && gun.reserve > 0 ? 1 : 0, 18, dt)
   }
 
   function ammo(w: World): void {
     const p = w.player
     const gun = gunOf(p)
-    const spec = WEAPONS[gun.id]
+    const spec = specOf(p, gun.id)
     const x = W - 44
     const y = H - 40
-    const low = isLow(gun)
+    const low = isLow(p, gun)
     veil(x - 60, y - 24, 150, 70, 0.25)
     font(16, 500)
     text(String(gun.reserve), x, y, DIM, 'right')
@@ -417,7 +417,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     const cx = W / 2
     const cy = H / 2
     const gun = gunOf(p)
-    const spec = WEAPONS[gun.id]
+    const spec = specOf(p, gun.id)
     const show = (1 - p.aim) * (1 - p.sprint)
     if (isGadget(gun.id)) {
       const r = mix(13, 9, p.aim)
@@ -769,7 +769,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
           }
           break
         case 'shot':
-          pings.set(e.id, now)
+          if (!e.quiet) pings.set(e.id, now)
           break
         case 'score':
           if (totalT > 3) {

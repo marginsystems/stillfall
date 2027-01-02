@@ -1,9 +1,11 @@
 import type { AwardId } from './awards.ts'
 import type { Field } from './collide.ts'
+import type { Outfit } from './fittings.ts'
 import type { ArmId, CarryId, GadgetId, Part, SoldierKind, WeaponId } from './kinds.ts'
 import type { Level, Surface, Team, Vec3 } from './level.ts'
 import type { Nav } from './nav.ts'
 import type { Seeded } from './random.ts'
+import type { Weapon } from './weapons.ts'
 
 export interface Controls {
   forward: number
@@ -78,6 +80,8 @@ export interface Actor extends Stance {
   side: number
   human: boolean
   person?: Person
+  outfit?: Outfit
+  gear?: Partial<Record<ArmId, Weapon>>
   prev: Vec3
   pitch: number
   prevYaw: number
@@ -206,7 +210,7 @@ export interface Kill {
 }
 
 export type SimEvent =
-  | { type: 'shot'; id: number; weapon: WeaponId; at: Vec3; dir: Vec3; bullet: number }
+  | { type: 'shot'; id: number; weapon: WeaponId; at: Vec3; dir: Vec3; bullet: number; quiet?: true }
   | { type: 'impact'; at: Vec3; normal: Vec3; dir: Vec3; surface: Surface; power: number }
   | { type: 'hit'; id: number; by: number; part: Part; at: Vec3; dir: Vec3; damage: number; killed: boolean }
   | {

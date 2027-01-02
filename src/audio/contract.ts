@@ -17,7 +17,7 @@ export type Callout =
   | 'hands'
 
 export type Cue =
-  | { type: 'shot'; weapon: WeaponId; at: Vec3; own: boolean }
+  | { type: 'shot'; weapon: WeaponId; at: Vec3; own: boolean; quiet?: boolean }
   | { type: 'bolt' }
   | { type: 'reload'; weapon: WeaponId; seconds: number }
   | { type: 'draw'; weapon: WeaponId }
