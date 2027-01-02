@@ -1,12 +1,13 @@
 import { Vector3 } from 'three'
 import type { Cue, Ear, Sound } from '../audio/contract.ts'
 import { eyeOf, gunOf, partAt } from '../sim/body.ts'
+import { crossing } from '../sim/collateral.ts'
 import { cast } from '../sim/collide.ts'
 import { nextTool } from '../sim/gadgets.ts'
 import { isGadget } from '../sim/kinds.ts'
 import type { HeldId, Part, WeaponId } from '../sim/kinds.ts'
 import type { Vec3 } from '../sim/level.ts'
-import { LINGER, SLOW_SELF } from '../sim/player.ts'
+import { LINGER, lingerOf, SLOW_SELF } from '../sim/player.ts'
 import type { Actor, SimEvent, World } from '../sim/types.ts'
 import { add, clamp, damp, dist, heading, lerp3, mix, norm, rightOf, sub, wrap, yawOf } from '../sim/vec.ts'
 import { createRig } from '../view/camera.ts'
@@ -128,7 +129,7 @@ export function createPresenter(parts: Parts): Presenter {
 
   function casing(w: World, id: WeaponId): void {
     const p = w.player
-    if (!p.alive) return
+    if (!p.alive || w.cinema?.passed) return
     const eye = arr(stage.camera.position)
     const port = arr(arms.eject(v))
     const at = add(eye, sub(port, eye), Math.max(1, 0.6 / Math.max(0.1, dist(eye, port))))
@@ -241,14 +242,18 @@ export function createPresenter(parts: Parts): Presenter {
       case 'death': {
         const a = w.actors.find((x) => x.id === e.id)
         if (e.id !== p.id) {
-          const filmed = w.cinema?.target === e.id
-          const clean = e.cause === 'sniper' && killer === p.id && (e.part === 'head' || (filmed && w.cinema?.through))
-          const bore = clean ? soldiers.bore?.(e.id, e.part, e.dir) : null
+          const filmed = e.filmed
+          const clean = e.cause === 'sniper' && killer === p.id && (e.part === 'head' || (filmed && e.through))
+          const next = filmed && clean ? e.next : undefined
+          const beyond = next && w.actors.find((x) => x.id === next.id)
+          const toward =
+            next && beyond?.alive ? (rig.joint(next.id, next.part) ?? partAt(beyond, next.part)) : undefined
+          const bore = clean ? soldiers.bore?.(e.id, e.part, e.dir, toward) : null
           if (bore) {
             pierced = true
-            fx.pierce?.(bore.entry, bore.exit, bore.dir, filmed)
+            fx.pierce?.(bore.entry, bore.exit, bore.dir, filmed, !!toward)
             cue({ type: 'pierce', at: bore.entry })
-            if (filmed && w.cinema) {
+            if (filmed && w.cinema && !toward) {
               const wall = cast(w.field, bore.exit, bore.dir, 30)
               exit = {
                 id: -1 - w.cinema.bullet,
@@ -412,7 +417,14 @@ export function createPresenter(parts: Parts): Presenter {
         body.aim = Math.max(0.6, p.aim) * (1 - p.sprint)
         poses.push(body)
       }
-      for (const f of fallen) poses.push(f.pose)
+      const film = w.cinema
+      for (const f of fallen) {
+        if (film?.passed?.some((s) => s.id === f.pose.id)) {
+          const waits = film.phase === 'fly' || film.t < lingerOf(film) * 0.8
+          f.pose.pace = waits ? 0.15 : 1
+        } else f.pose.pace = 1
+        poses.push(f.pose)
+      }
       soldiers.update(poses, frame)
 
       if (carrying && gadgets) gadgets.kick(kick)
@@ -457,13 +469,30 @@ export function createPresenter(parts: Parts): Presenter {
         let pos = lerp3(b.prev, b.pos, alpha)
         const off = offsets.get(b.id)
         if (off) pos = add(pos, off, clamp(1 - b.travelled / 25, 0, 1))
-        if (b.hero) pos = add(pos, rig.shift)
-        return { id: b.id, weapon: b.weapon, team: b.team, pos, vel: b.vel, from: b.from, age: b.age, hero: b.hero }
+        if (b.hero) pos = rig.carry ?? add(pos, rig.shift)
+        const round: Round = {
+          id: b.id,
+          weapon: b.weapon,
+          team: b.team,
+          pos,
+          vel: b.vel,
+          from: b.from,
+          age: b.age,
+          hero: b.hero,
+        }
+        const last = b.hero && rig.carry ? film?.passed?.at(-1) : undefined
+        if (last) {
+          const hole = rig.bore(last.id)
+          round.from = hole ? hole.at : last.at
+          round.calm = true
+        }
+        return round
       })
       if (exit) {
         exit.t += dt
-        exit.gone += dt * mix(0.8, 14, clamp(exit.t / LINGER, 0, 1) ** 2)
-        if (!w.cinema || exit.gone > exit.reach || exit.t > LINGER) exit = null
+        const span = (w.cinema && lingerOf(w.cinema)) || LINGER
+        exit.gone += dt * mix(0.8, 14, clamp(exit.t / span, 0, 1) ** 2)
+        if (!w.cinema || exit.gone > exit.reach || exit.t > span) exit = null
         else
           rounds.push({
             id: exit.id,
@@ -479,7 +508,7 @@ export function createPresenter(parts: Parts): Presenter {
       if (offsets.size > 64)
         for (const id of offsets.keys())
           if (!w.bullets.some((b) => b.id === id) && !w.thrown.some((b) => b.id === id)) offsets.delete(id)
-      air.dt = w.cinema?.through && w.cinema.phase === 'after' ? Math.max(wdt, dt * 0.22) : wdt
+      air.dt = w.cinema?.through && (w.cinema.phase === 'after' || crossing(w.cinema)) ? Math.max(wdt, dt * 0.22) : wdt
       air.real = dt
       air.time += air.dt
       air.slow = frame.slow

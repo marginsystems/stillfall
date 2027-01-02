@@ -95,7 +95,7 @@ export const loadEffects: LoadEffects = async (
     casing: (weapon, at, vel, floor) => kit.debris.casing(weapon, at[0], at[1], at[2], vel[0], vel[1], vel[2], floor),
     splash: (at, power) => footSplash(kit, at, power),
     clash: (at) => clash(kit, at),
-    pierce: (entry, exit, dir, held) => pierce(kit, entry, exit, dir, held),
+    pierce: (entry, exit, dir, held, clear) => pierce(kit, entry, exit, dir, held, clear),
     rounds(list, frame) {
       frame.camera.updateMatrixWorld()
       rounds.set(list, frame)

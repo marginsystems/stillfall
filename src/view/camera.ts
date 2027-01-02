@@ -1,13 +1,15 @@
 import { Vector3 } from 'three'
 import type { PerspectiveCamera } from 'three'
 import { gunOf, partAt } from '../sim/body.ts'
+import { crossing } from '../sim/collateral.ts'
 import { cast, rayPane } from '../sim/collide.ts'
 import type { Part } from '../sim/kinds.ts'
 import type { Vec3 } from '../sim/level.ts'
-import { AFTERMATH, LINGER } from '../sim/player.ts'
+import { AFTERMATH, LINGER, lingerOf } from '../sim/player.ts'
 import type { Cinema, World } from '../sim/types.ts'
 import { add, clamp, damp, dist, heading, lerp3, mix, norm, scale, sub } from '../sim/vec.ts'
 import { WEAPONS } from '../sim/weapons.ts'
+import { crossShot, ease, groupShot, seat as seatAt } from './crossing.ts'
 import { createJolt } from './jolt.ts'
 import type { Jolt } from './jolt.ts'
 
@@ -38,11 +40,7 @@ export interface Rig {
   bore: (id: number) => { at: Vec3; dir: Vec3 } | null
   close: number
   shift: Vec3
-}
-
-const ease = (t: number): number => {
-  const u = clamp(t, 0, 1)
-  return u * u * (3 - 2 * u)
+  carry: Vec3 | null
 }
 
 const zoomOf = (w: World): number => {
@@ -87,13 +85,47 @@ export function createRig(): Rig {
   let bulk = 1
   const target = new Vector3()
 
-  function near(at: Vec3, d: Vec3, right: Vec3, s: number, part: Part): Vec3 {
-    const turn = ease((s - 0.18) / 0.6)
-    const ang = mix(1.05 - 0.12 * ease(s / 0.3), 0.05, turn) * side
-    const r = mix(1.15, 0.8, ease(s)) * (part === 'head' ? 1 : 1.7) * bulk
-    const lift = mix(0.02, 0.012, turn)
-    const o = add(add(at, d, -Math.cos(ang) * r), right, Math.sin(ang) * r)
-    return [o[0], o[1] + lift, o[2]]
+  let leg = 0
+  let dive = false
+
+  const near = (at: Vec3, d: Vec3, _right: Vec3, s: number, part: Part): Vec3 => seatAt(at, d, s, part, side, bulk)
+
+  function cross(w: World, c: Cinema, cam: PerspectiveCamera, dt: number): Vec3 {
+    const legs = c.passed ?? []
+    const last = legs[legs.length - 1]
+    const hole = rig.bore(last.id)
+    const seen = rig.joint(c.target, c.part)
+    const goal = seen && dist(seen, c.at) < 0.6 ? seen : c.at
+    if (leg !== legs.length) {
+      leg = legs.length
+      held = hole ? hole.at : last.at
+      axis = hole ? hole.dir : c.dir
+      dive = !!hole && last.part === 'head' && c.length > 1.5
+      const from: Vec3 = [cam.position.x, cam.position.y, cam.position.z]
+      slip = sub(from, keepClear(w, held, near(held, axis, axis, 0, last.part)))
+    }
+    if (hole) held = lerp3(held, hole.at, 1 - Math.exp(-14 * dt))
+    const shot = crossShot({
+      hole: held,
+      axis,
+      goal,
+      part: last.part,
+      next: c.part,
+      t: c.t,
+      total: c.total,
+      side,
+      dive,
+    })
+    const pos = keepClear(w, shot.pivot, add(shot.pos, slip, 1 - ease(c.t / 0.35)))
+    lookAt = c.t < 0.4 ? lerp3(lookAt, shot.look, 1 - Math.exp(-20 * dt)) : shot.look
+    rig.carry = shot.round
+    rig.shift = [0, 0, 0]
+    rig.focus = shot.focus
+    rig.close = shot.close
+    fov = shot.fov
+    landed = goal
+    anchor = pos
+    return pos
   }
 
   function cine(w: World, c: Cinema, cam: PerspectiveCamera, alpha: number, dt: number): void {
@@ -102,6 +134,7 @@ export function createRig(): Rig {
     if (lastCine !== c) {
       lastCine = c
       wasAfter = false
+      leg = 0
       bulk = w.actors.find((x) => x.id === c.target)?.kind === 'warden' ? 1.6 : 1
       const mid = lerp3(c.from, c.at, 0.6)
       const a = cast(w.field, mid, right, 3)
@@ -126,8 +159,10 @@ export function createRig(): Rig {
       }
     }
     rig.close = 0
+    rig.carry = null
     let pos: Vec3
-    if (c.phase === 'fly') {
+    if (crossing(c)) pos = cross(w, c, cam, dt)
+    else if (c.phase === 'fly') {
       const b = w.bullets.find((x) => x.id === c.bullet)
       const at = b ? lerp3(b.prev, b.pos, alpha) : c.at
       const u = clamp(c.t / c.total, 0, 1)
@@ -170,7 +205,7 @@ export function createRig(): Rig {
       const head = rig.joint(c.target, 'head')
       const raw: Vec3 =
         chest && head
-          ? lerp3(chest, head, mix(0.2, 0, ease((c.t - (c.through ? LINGER : 0)) / 1.2)))
+          ? lerp3(chest, head, mix(0.2, 0, ease((c.t - lingerOf(c)) / 1.2)))
           : v
             ? [v.pos[0], v.pos[1] + mix(1.3, 0.5, ease(c.t / AFTERMATH)), v.pos[2]]
             : c.at
@@ -187,7 +222,8 @@ export function createRig(): Rig {
           slip = sub(anchor, keepClear(w, held, near(held, axis, norm([-axis[2], 0, axis[0]]), 0, c.part)))
         }
       }
-      const hold = c.through ? LINGER : 0
+      const hold = lingerOf(c)
+      const pace = LINGER / (hold || LINGER)
       const t = Math.max(0, c.t - hold)
       tracked = lerp3(tracked, raw, 1 - Math.exp(-8 * dt))
       const body = tracked
@@ -197,30 +233,39 @@ export function createRig(): Rig {
       const ang = (glazed ? mix(0.6, 1.1, u) : mix(0.75, 1.4, u)) * orbit
       const r = glazed ? mix(2.6, 3.2, u) : mix(3.1, 3.8, u)
       const flatD = norm([d[0], 0, d[2]])
-      const want: Vec3 = [
+      let want: Vec3 = [
         body[0] - flatD[0] * Math.cos(ang) * r + right[0] * Math.sin(ang) * r,
         Math.max(floor + 1.1, body[1] + mix(0.15, 0.5, u)),
         body[2] - flatD[2] * Math.cos(ang) * r + right[2] * Math.sin(ang) * r,
       ]
+      let crowd: Vec3 | null = null
+      let lens = 50
+      if (c.passed?.length) {
+        const all = c.passed.map((s) => rig.joint(s.id, 'chest') ?? s.at)
+        const shot = groupShot([...all, body], d, orbit, u, floor)
+        want = shot.pos
+        crowd = shot.look
+        lens = shot.fov
+      }
       if (hole) {
         held = lerp3(held, hole.at, 1 - Math.exp(-14 * dt))
         const steady = norm(lerp3(hole.dir, c.dir, 0.15))
         axis = norm(lerp3(axis, steady, 1 - Math.exp(-5 * dt)))
-        const s = clamp(c.t / LINGER, 0, 1)
+        const s = clamp((c.t * pace) / LINGER, 0, 1)
         const flatA = norm([-axis[2], 0, axis[0]])
         const seat = add(near(held, axis, flatA, s, c.part), slip, 1 - ease(c.t / (glazed ? 0.5 : 0.35)))
         anchor = keepClear(w, held, seat)
       }
       const k = ease(t / (hole ? 1.1 : 0.6))
       pos = keepClear(w, hole && k < 0.5 ? held : body, lerp3(anchor, want, k))
-      const mark = hole ? add(held, axis, 0.12 * (1 - ease((c.t / LINGER - 0.18) / 0.6))) : landed
+      const mark = hole ? add(held, axis, 0.12 * (1 - ease(((c.t * pace) / LINGER - 0.18) / 0.6))) : landed
       lookAt = lerp3(
         lookAt,
-        lerp3(mark, [body[0], body[1] - 0.15 * (1 - u), body[2]], ease(t / (hole ? 0.8 : 0.5))),
+        lerp3(mark, crowd ?? [body[0], body[1] - 0.15 * (1 - u), body[2]], ease(t / (hole ? 0.8 : 0.5))),
         1 - Math.exp(-(hole ? 20 : 12) * dt),
       )
       rig.focus = dist(pos, lookAt)
-      fov = hole ? mix(mix(40, 36, ease(c.t / LINGER)), 50, k) : 50
+      fov = hole ? mix(mix(40, 36, ease((c.t * pace) / LINGER)), lens, k) : lens
       rig.close = hole ? 1 - k : 0
     }
     cam.position.set(pos[0], pos[1], pos[2])
@@ -243,6 +288,7 @@ export function createRig(): Rig {
     bore: () => null,
     close: 0,
     shift: [0, 0, 0],
+    carry: null,
     snap() {
       fresh = true
       rig.jolt.reset()
@@ -254,6 +300,11 @@ export function createRig(): Rig {
       rig.punch = damp(rig.punch, 0, 10, dt)
       rig.dip = damp(rig.dip, 0, 8, dt)
       rig.jolt.step(dt)
+      const clip = w.cinema && crossing(w.cinema) ? 0.01 : 0.05
+      if (cam.near !== clip) {
+        cam.near = clip
+        cam.updateProjectionMatrix()
+      }
       if (w.cinema) {
         cine(w, w.cinema, cam, alpha, dt)
         fresh = true
@@ -261,6 +312,7 @@ export function createRig(): Rig {
         lastCine = null
         rig.close = 0
         rig.shift = [0, 0, 0]
+        rig.carry = null
         const pos = lerp3(p.prev, p.pos, alpha)
         const h = pos[1] + mix(1.64, 1.08, ease(p.crouch))
         if (fresh || Math.abs(h - eyeY) > 1.5) eyeY = h

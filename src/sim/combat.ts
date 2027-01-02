@@ -1,11 +1,12 @@
 import { eyeOf, GRAVITY, gunOf, muzzleOf, partAt, rayBody } from './body.ts'
+import { behind, CARRY, crossing, legShare, legTime, lineUp, screened } from './collateral.ts'
 import { cast, clear, rayCylinder, rayPane } from './collide.ts'
 import { isGadget } from './kinds.ts'
 import type { ArmId, Part } from './kinds.ts'
 import type { Vec3 } from './level.ts'
 import { between, rand } from './random.ts'
-import type { Actor, Bullet, Cause, Kill, Thrown, World } from './types.ts'
-import { add, clamp, copy, dist, dot, heading, len, norm, scale, sub, up } from './vec.ts'
+import type { Actor, Bullet, Cause, Cinema, Kill, Thrown, World } from './types.ts'
+import { add, clamp, copy, dist, dot, heading, len, lerp3, norm, scale, sub, up } from './vec.ts'
 import { PART_SCALE, WEAPONS } from './weapons.ts'
 
 export const actorById = (w: World, id: number): Actor | undefined => w.actors.find((a) => a.id === id)
@@ -22,6 +23,7 @@ export function damageOf(w: World, b: Bullet, by: Actor | undefined, victim: Act
     return base * k * (by?.human ? 1 : 0.25)
   }
   let dmg = base * PART_SCALE[part]
+  if (by?.human && b.weapon === 'sniper' && b.felled?.length) return Math.max(dmg, 130)
   if (by?.human) return b.weapon === 'sniper' && (part === 'chest' || part === 'gut') ? Math.max(dmg, 130) : dmg
   if (victim.human) {
     dmg = b.weapon === 'sniper' ? 38 : b.weapon === 'heavy' ? 6 : 9
@@ -62,7 +64,7 @@ export function launch(w: World, a: Actor, dir: Vec3, spread: number): Bullet {
     from: muzzle,
     age: 0,
     travelled: 0,
-    pierce: spec.pierce,
+    pierce: a.human && gun.id === 'sniper' ? CARRY : spec.pierce,
     passed: -1,
     glass: false,
     scoped: a.aim > 0.8,
@@ -142,11 +144,13 @@ function consider(w: World, b: Bullet): void {
   const lethal = damageOf(w, b, w.player, v, hit.part) >= v.health
   if (!lethal) return
   const ready = w.cinemaAt < 0 || w.real - w.cinemaAt > w.rules.cinemaGap
+  const ahead = pierces(b, v, hit.part) && v.shield <= 0 ? lineUp(w, v, hit.part, d) : []
+  const pair = ahead.length > 0 && hit.t > 6 && (w.cinemaAt < 0 || w.real - w.cinemaAt > Math.min(6, w.rules.cinemaGap))
   const worthy =
     v.kind === 'warden' ||
     (b.weapon === 'sniper' && hit.t > 18 && (hit.part === 'head' || hit.glass || hit.t > 40 || w.cinemaAt < 0)) ||
     (b.slowed && hit.part === 'head' && hit.t > 8)
-  if (!w.forceCinema && !(ready && worthy)) return
+  if (!w.forceCinema && !pair && !(ready && worthy)) return
   w.forceCinema = false
   b.hero = true
   w.cinemaAt = w.real
@@ -163,6 +167,7 @@ function consider(w: World, b: Bullet): void {
     part: hit.part,
     through: pierces(b, v, hit.part),
   }
+  if (ahead.length) Object.assign(w.cinema, { ahead, passed: [], range: hit.t })
   w.events.push({ type: 'cinema', on: true })
 }
 
@@ -222,7 +227,21 @@ export function hurt(
   v.reload = -1
   v.cycle = -1
   const force = cause === 'blast' ? 5 : WEAPONS[cause].force
-  w.events.push({ type: 'death', id: v.id, part, dir, force, cause })
+  const c = w.cinema?.target === v.id ? w.cinema : null
+  const next = c?.ahead?.[0]
+  const beyond = next && actorById(w, next.id)
+  if (c && next && beyond && screened(w, w.player.team, at, partAt(beyond, next.part))) c.ahead = []
+  w.events.push({
+    type: 'death',
+    id: v.id,
+    part,
+    dir,
+    force,
+    cause,
+    filmed: c !== null,
+    through: !!c?.through,
+    next: c?.ahead?.[0],
+  })
   if (v.human) w.chain = 0
   if (v.human && w.slowing) {
     w.slowing = false
@@ -387,11 +406,109 @@ function clash(w: World, b: Bullet, d: Vec3, l: number): boolean {
   return false
 }
 
+function onward(w: World, b: Bullet, c: Cinema, v: Actor, part: Part): boolean {
+  const next = c.ahead?.shift()
+  const n = next && actorById(w, next.id)
+  if (!next || !n || !n.alive || !c.passed) return false
+  c.passed.push({ id: v.id, part, at: copy(b.pos) })
+  b.felled = c.passed.map((s) => s.id)
+  b.passed = v.id
+  b.pierce--
+  c.target = n.id
+  c.part = next.part
+  c.from = copy(b.pos)
+  c.at = partAt(n, next.part)
+  c.dir = norm(sub(c.at, c.from))
+  c.length = dist(c.from, c.at)
+  c.range = (c.range ?? 0) + c.length
+  c.t = 0
+  c.total = legTime(c.length)
+  b.vel = scale(c.dir, len(b.vel))
+  return true
+}
+
+function strike(w: World, b: Bullet, v: Actor, part: Part, d: Vec3): void {
+  w.events.push({
+    type: 'impact',
+    at: copy(b.pos),
+    normal: scale(d, -1),
+    dir: d,
+    surface: v.kind === 'warden' && part !== 'pack' ? 'armor' : 'flesh',
+    power: WEAPONS[b.weapon].force,
+  })
+}
+
+function fell(w: World, b: Bullet, v: Actor): void {
+  b.felled = [...(b.felled ?? []), v.id]
+  const n = b.felled.length
+  if (n === 2) award(w, 150, 'One shot, two down')
+  if (n === 3) award(w, 250, 'One shot, three down')
+}
+
+function cross(w: World, b: Bullet, c: Cinema): void {
+  b.prev = copy(b.pos)
+  const v = actorById(w, c.target)
+  if (!v || !v.alive) {
+    b.dead = true
+    land(w, b)
+    return
+  }
+  c.at = partAt(v, c.part)
+  const d = norm(sub(c.at, c.from))
+  const to = lerp3(c.from, c.at, legShare(c.t, c.total, c.length))
+  const l = dist(b.pos, to)
+  const body = w.actors.some(
+    (a) => a.alive && a.id !== v.id && a.team !== b.team && rayBody(a, b.pos, d, l, 1.15) !== null,
+  )
+  if (body || screened(w, b.team, b.pos, to) || !clear(w.field, b.pos, to)) {
+    b.dead = true
+    land(w, b)
+    return
+  }
+  for (let i = 0; i < w.panes.length; i++) {
+    if (w.panes[i] !== 0) continue
+    const k = rayPane(w.level.panes[i], b.pos, d, l)
+    if (k >= 0) {
+      breakPane(w, i, add(b.pos, d, k), d)
+      b.glass = true
+    }
+  }
+  b.pos = to
+  b.travelled += l
+  b.vel = scale(d, len(b.vel))
+  if (c.t < c.total) return
+  const part = c.part
+  hurt(w, v, actorById(w, b.owner), damageOf(w, b, w.player, v, part), part, copy(b.pos), d, b.weapon, b)
+  c.through = !v.alive
+  if (!v.alive) fell(w, b, v)
+  strike(w, b, v, part, d)
+  if (!v.alive && onward(w, b, c, v, part)) return
+  land(w, b, true)
+  b.dead = true
+}
+
+function seek(w: World, b: Bullet): void {
+  const v = b.seek && actorById(w, b.seek.id)
+  if (!b.seek || !v || !v.alive) {
+    b.seek = null
+    b.dead = true
+    return
+  }
+  b.vel = scale(norm(sub(partAt(v, b.seek.part), b.pos)), len(b.vel))
+}
+
 function fly(w: World, b: Bullet, dt: number): void {
+  if (b.hero && w.cinema?.bullet === b.id && crossing(w.cinema)) {
+    cross(w, b, w.cinema)
+    return
+  }
   b.prev = copy(b.pos)
   b.age += dt
   if (b.hero) guide(w, b)
-  else b.vel[1] -= GRAVITY * dt
+  else if (b.seek) {
+    seek(w, b)
+    if (b.dead) return
+  } else b.vel[1] -= GRAVITY * dt
   const speed = len(b.vel)
   const d = scale(b.vel, 1 / speed)
   let l = speed * dt
@@ -413,6 +530,7 @@ function fly(w: World, b: Bullet, dt: number): void {
   let part: Part = 'chest'
   for (const a of w.actors) {
     if (!a.alive || a.team === b.team || a.id === b.passed) continue
+    if (b.hero && (w.cinema?.ahead || b.felled?.length) && a.id !== w.cinema?.target) continue
     const h = rayBody(a, b.pos, d, l, own ? 1.15 : 1)
     if (h) {
       l = h.t
@@ -445,21 +563,24 @@ function fly(w: World, b: Bullet, dt: number): void {
     const v: Actor = victim
     const c = b.hero ? w.cinema : null
     if (c?.through && c.target === v.id) part = c.part
+    if (b.seek?.id === v.id) part = b.seek.part
+    b.seek = null
     hurt(w, v, by, damageOf(w, b, by, v, part), part, copy(b.pos), d, b.weapon, b)
     if (c) c.through = c.target === v.id && !v.alive && pierces(b, v, part)
-    w.events.push({
-      type: 'impact',
-      at: copy(b.pos),
-      normal: scale(d, -1),
-      dir: d,
-      surface: v.kind === 'warden' && part !== 'pack' ? 'armor' : 'flesh',
-      power: spec.force,
-    })
+    const carries = own && b.weapon === 'sniper' && !v.alive && v.kind !== 'warden'
+    if (carries) fell(w, b, v)
+    strike(w, b, v, part, d)
+    if (c?.through && onward(w, b, c, v, part)) return
     if (b.hero) land(w, b, true)
     if (b.pierce > 0 && !v.alive && !b.hero) {
       b.pierce--
       b.passed = v.id
       b.vel = scale(b.vel, 0.7)
+      if (carries) {
+        const s = behind(w, b.team, b.pos, d, b.felled ?? [])
+        const next = s && actorById(w, s.id)
+        if (s && next && !screened(w, b.team, b.pos, partAt(next, s.part))) b.seek = s
+      }
     } else b.dead = true
     return
   }

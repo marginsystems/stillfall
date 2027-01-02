@@ -263,7 +263,7 @@ function place(anim: Posed, bone: number, local: Vector3, out: Vector3): Vector3
   return out.copy(local).applyQuaternion(anim.rig.wq[bone]).add(anim.rig.wp[bone]).applyMatrix4(anim.world)
 }
 
-export function drill(figure: Skin, anim: Posed, part: Part, dir: Vec3): Tunnel | null {
+export function drill(figure: Skin, anim: Posed, part: Part, way: Vec3, toward?: Vec3): Tunnel | null {
   const bone = BONE[part]
   const body = figure.meshes.find((m) => m.name === 'body')
   if (bone === undefined || !body) return null
@@ -274,18 +274,23 @@ export function drill(figure: Skin, anim: Posed, part: Part, dir: Vec3): Tunnel 
   )
   if (!shell.tris.length) return null
   const rest = anim.rig.rest[bone]
+  const head = bone === B.head
+  const o = head
+    ? shell.centre.clone()
+    : rest.clone().add(part === 'chest' ? new Vector3(0, 0.1 * anim.rig.scale, 0) : new Vector3(0, 0.06, 0))
+  let dir = way
+  if (toward) {
+    const mid = place(anim, bone, o.clone().sub(rest), new Vector3())
+    dir = arr(new Vector3(toward[0], toward[1], toward[2]).sub(mid).normalize())
+  }
   q.setFromRotationMatrix(inv.copy(anim.world).invert())
   const d = new Vector3(dir[0], dir[1], dir[2])
     .normalize()
     .applyQuaternion(q)
     .applyQuaternion(q.copy(anim.rig.wq[bone]).invert())
     .normalize()
-  const head = bone === B.head
-  const o = head
-    ? shell.centre.clone()
-    : rest.clone().add(part === 'chest' ? new Vector3(0, 0.1 * anim.rig.scale, 0) : new Vector3(0, 0.06, 0))
   const reach = head ? shell.size * 2.2 : 0.4
-  const r = head ? Math.min(shell.size * 0.44, 0.052) : 0.045
+  const r = (head ? Math.min(shell.size * 0.44, 0.052) : 0.045) * (toward ? 1.2 : 1)
   const u = new Vector3(0, 1, 0)
   if (Math.abs(d.y) > 0.9) u.set(1, 0, 0)
   u.cross(d).normalize()

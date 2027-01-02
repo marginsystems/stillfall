@@ -84,7 +84,34 @@ function crossing(w: World, l: Lane, foe: Actor, speed: number, lead: number, si
   send(foe, end, speed)
 }
 
+function lineup(want: Lane, gaps: number[], part: Part): Take {
+  return {
+    seconds: 12,
+    setup(game, w) {
+      quiet(w, true)
+      const l = lane(w, 26, want)
+      const them = foes(w).slice(0, gaps.length + 1)
+      banish(w, them)
+      enter(w, l, 0, 0.08)
+      const len = flat(l.from, l.to)
+      const back = yawOf(sub(l.from, l.to))
+      let along = len
+      them.forEach((f, i) => {
+        if (i > 0) along += gaps[i - 1]
+        stand(w, f, i ? beside(w, l, along, i % 2 ? 0.12 : -0.1) : l.to, l.from, 0)
+        rifleman(f)
+        f.yaw = f.prevYaw = back + (i % 2 ? -0.35 : 0.3)
+        watch(f, add(up(f.pos, 1.6), heading(f.yaw), 10), 0.2)
+      })
+      return oneShot(game, w, them[0], 1.1, part)
+    },
+  }
+}
+
 export const SCENES: Record<string, Take> = {
+  double: lineup(L(-1.5, 40, -2, 14), [4.5], 'head'),
+  tandem: lineup(L(-1.5, 40, -2, 16), [3], 'chest'),
+  triple: lineup(L(-1.5, 40, -2, 16), [4, 6], 'head'),
   pierce: {
     seconds: 8,
     setup(game, w) {

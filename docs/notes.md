@@ -38,11 +38,19 @@ A sniper round from the player that kills with a headshot leaves a hole through 
 
 After such a hit the world runs at 0.06 for 1.6 seconds (`LINGER`), about 0.1 seconds of animation, before the usual aftermath. The animator holds the head still for that long. Effects run at no less than 0.22 during the hold so that sparks have time to spread.
 
-The simulated round still stops at the target. The round seen leaving the far side is drawn by `src/game/present.ts` along the axis of the hole, which can lie several centimetres from the capsule.
+Unless another foe stands behind, the simulated round still stops at the target. The round seen leaving the far side is drawn by `src/game/present.ts` along the axis of the hole, which can lie several centimetres from the capsule.
 
 `src/view/soldiers/bore.ts` cuts the hole in the bind pose, so it follows the head. Rays through the triangles of that body part, lenses included, find where the surface lies at 16 points around the rim. The material discards fragments inside the cylinder or shades the inner wall found by intersecting the view ray with it. A matching depth material lets sunlight through. The inside is scorched and glows as it cools, and sparks and chips replace the blood.
 
 The camera takes its place beside the target before impact, on the side the face is turned to, then swings onto the axis to look through the hole.
+
+### Collateral kills
+
+The player's sniper round passes through up to two bodies, so one shot can kill three. After each kill `src/sim/collateral.ts` looks up to 30 m along the line for another foe whose head or chest lies within 0.4 m of it, plus 4 cm per metre up to 1 m. The round is steered into that foe and always kills. The Warden is never part of such a line, and rounds fired by bots are unchanged.
+
+A shot lined up this way from more than 6 m starts the bullet camera whenever 6 seconds have passed since the last one. The targets are chosen when the shot is fired. Between targets the world runs at 0.02 and the round is placed directly along its path: it creeps out of the body for 1 second, then crosses the gap in 1.2 to 1.9 seconds. Bodies already hit stay nearly still until the last one falls.
+
+The hole in each body but the last points at the next target and is 20 percent wider. `src/view/crossing.ts` moves the camera onto the axis to look through the hole, then follows the round. After a headshot the camera dives through the hole; after a body shot it swings around the side. The last hole is held for 0.9 seconds before a wide shot of everyone hit.
 
 ## Controls and taking damage
 

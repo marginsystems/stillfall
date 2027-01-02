@@ -232,7 +232,7 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
           mirror.holder = s.holder
           mirror.floor = p.pos[1]
         } else if (mirror.holder === s.holder) mirror.holder = null
-        animate(s.anim, p, frame.dt)
+        animate(s.anim, p, frame.dt * (p.pace ?? 1))
         show(s, frame.time)
         if (s.tunnel) age(s.tunnel, frame.real)
       }
@@ -264,10 +264,10 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
       if (s) jointOf(s.anim, part, out)
       return !!s
     },
-    bore(id, part, dir) {
+    bore(id, part, dir, toward) {
       const s = live.get(id)
       if (!s) return null
-      s.tunnel = drill(s.figure, s.anim, part, dir)
+      s.tunnel = drill(s.figure, s.anim, part, dir, toward)
       return s.tunnel?.bore ?? null
     },
     bored(id, at, dir) {

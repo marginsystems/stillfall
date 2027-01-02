@@ -1,9 +1,10 @@
 import { gunOf, walk } from './body.ts'
+import { BRIEF, crossing } from './collateral.ts'
 import { aimDir, endCinema, launch } from './combat.ts'
 import { toss } from './gadgets.ts'
 import { isGadget } from './kinds.ts'
 import type { CarryId } from './kinds.ts'
-import type { Actor, Controls, World } from './types.ts'
+import type { Actor, Cinema, Controls, World } from './types.ts'
 import { approach, clamp, damp, heading, mix, rightOf } from './vec.ts'
 import { WEAPONS } from './weapons.ts'
 
@@ -28,6 +29,7 @@ const SLOW_SCALE = 0.16
 export const SLOW_SELF = 0.62
 export const AFTERMATH = 2.1
 export const LINGER = 1.6
+export const lingerOf = (c: Cinema): number => (!c.through ? 0 : c.passed?.length ? BRIEF : LINGER)
 
 export function startReload(w: World, a: Actor): void {
   const g = gunOf(a)
@@ -115,6 +117,10 @@ export function stepTime(w: World, c: Controls, real: number): void {
       endCinema(w)
       return
     }
+    if (crossing(cin)) {
+      w.scale = 0.02
+      return
+    }
     const speed = Math.hypot(b.vel[0], b.vel[1], b.vel[2])
     const u = clamp(cin.t / cin.total, 0, 1)
     const left = Math.hypot(cin.at[0] - b.pos[0], cin.at[1] - b.pos[1], cin.at[2] - b.pos[2])
@@ -122,7 +128,7 @@ export function stepTime(w: World, c: Controls, real: number): void {
     const pace = u >= 1 ? 30 : Math.max(1.5, (left - want) / real)
     w.scale = clamp(pace / speed, 0.0005, 1)
   } else {
-    const hold = cin.through ? LINGER : 0
+    const hold = lingerOf(cin)
     const u = clamp((cin.t - hold - 0.2) / 1.2, 0, 1)
     w.scale = mix(0.25, 0.8, u * u * (3 - 2 * u))
     if (hold) w.scale = mix(0.06, w.scale, clamp((cin.t - hold + 0.15) / 0.45, 0, 1))

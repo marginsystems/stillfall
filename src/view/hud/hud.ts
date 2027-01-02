@@ -563,15 +563,23 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       font(12, 700)
       text(`CHAIN ×${w.chain}`, cx - 132, H - 55, hot, 'right', 2)
     }
-    if (chain < 2 || chainT > 1.8) return
-    const pop = 1 + 0.7 * Math.max(0, 1 - chainT / 0.16) ** 2
+    shout(chain, chainT, 1.8, H * 0.68, hot)
+  }
+
+  function shout(n: number, t: number, life: number, y: number, hot: string, note = ''): void {
+    if (n < 2 || t > life) return
+    const pop = 1 + 0.7 * Math.max(0, 1 - t / 0.16) ** 2
     g.save()
-    g.globalAlpha = clamp((1.8 - chainT) * 3, 0, 1)
-    g.translate(cx, H * 0.68)
+    g.globalAlpha = clamp((life - t) * 3, 0, 1)
+    g.translate(W / 2, y)
     g.scale(pop, pop)
     veil(0, -10, 240, 46, 0.4)
-    font(30 + Math.min(chain, 6) * 4, 700)
-    text(chainName(chain).toUpperCase(), 0, 0, hot, 'center', 5)
+    font(30 + Math.min(n, 6) * 4, 700)
+    text(chainName(n).toUpperCase(), 0, 0, hot, 'center', 5)
+    if (note) {
+      font(14, 600)
+      text(note, 0, 26, INK, 'center', 4)
+    }
     g.restore()
     g.globalAlpha = 1
   }
@@ -605,7 +613,23 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     const target = w.actors.find((a) => a.id === c.target)
     const y = H - H * 0.045
     font(13, 500)
-    if (c.phase === 'fly' && b) {
+    const down = (c.passed ?? []).map((s) => w.actors.find((a) => a.id === s.id)?.name ?? '')
+    if (down.length && c.phase === 'after' && target && !target.alive) {
+      const n = down.length + 1
+      const count = n === 2 ? 'TWO' : 'THREE'
+      shout(n, c.t, 2.8, H * 0.79, n > 2 ? GOLD : TIME, `ONE SHOT, ${count} DOWN`)
+      font(18, 600)
+      text([...down, target.name].join('  +  ').toUpperCase(), W / 2, y + 3, FOE, 'center', 6)
+      font(13, 500)
+      text('COLLATERAL', 60, y, INK, 'left', 3)
+      text(`${Math.round(c.range ?? c.length)} M`, W - 60, y, INK, 'right', 3)
+    } else if (down.length && c.phase === 'fly' && b) {
+      text(`${b.travelled.toFixed(1)} M`, 60, y, INK, 'left', 3)
+      font(18, 600)
+      text(down.join('  +  ').toUpperCase(), W / 2, y + 3, FOE, 'center', 6)
+      font(13, 500)
+      text('THROUGH AND THROUGH', W - 60, y, INK, 'right', 3)
+    } else if (c.phase === 'fly' && b) {
       text(`${b.travelled.toFixed(1)} M`, 60, y, INK, 'left', 3)
       text(`${Math.round(Math.hypot(b.vel[0], b.vel[1], b.vel[2]))} M/S`, W / 2, y, DIM, 'center', 3)
       text(`T+${(b.age * 1000).toFixed(1)} MS`, W - 60, y, INK, 'right', 3)

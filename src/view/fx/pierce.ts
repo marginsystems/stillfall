@@ -16,6 +16,7 @@ const ASH: Rgb = [0.2, 0.19, 0.18]
 const VAPOR: Rgb = [0.7, 0.7, 0.72]
 
 const OUT = shower(SPARK, [70, 0.42, 3, 12, 0.45, 0.0022, 3.5, 4, 0.04, 1.1])
+const WIDE = shower(SPARK, [60, 0.9, 3, 10, 0.35, 0.0022, 3.5, 4, 0.04, 1.1])
 const BACK = shower(SPARK, [14, 0.9, 1.5, 5, 0.22, 0.0013, 5, 4, 0.022, 0.9])
 const COALS = shower(EMBER, [24, 0.6, 0.8, 3.5, 1.1, 0.0024, 2.5, 1.2, 0.012, 1])
 const FLECKS = shower(GRIT, [22, 0.5, 2, 7, 0.9, 0.0018, 2.2, 8, 0.01, 1], ASH)
@@ -55,7 +56,7 @@ const r = new Vector3()
 const v = new Vector3()
 const o = new Vector3()
 
-export function pierce(k: Kit, entry: Vec3, exit: Vec3, dir: Vec3, held = false): void {
+export function pierce(k: Kit, entry: Vec3, exit: Vec3, dir: Vec3, held = false, clear = false): void {
   a.set(entry[0], entry[1], entry[2])
   b.set(exit[0], exit[1], exit[2])
   d.set(dir[0], dir[1], dir[2]).normalize()
@@ -75,7 +76,7 @@ export function pierce(k: Kit, entry: Vec3, exit: Vec3, dir: Vec3, held = false)
   f.add(SHOCK, b.x, b.y, b.z, 0, 1, 0, 0.18 * t, 0.08, 0.6 * big, 0.8, AIRY, 0.05)
   k.air.flash(a.x - d.x * 0.4, a.y, a.z - d.z * 0.4, 1, 0.68, 0.4, held ? 3 : 10, 5, held ? 70 : 22)
 
-  spray(k, b, d, OUT)
+  spray(k, b, d, clear ? WIDE : OUT)
   spray(k, a, r, BACK)
   spray(k, b, d, COALS)
   spray(k, b, d, FLECKS)
@@ -87,6 +88,7 @@ export function pierce(k: Kit, entry: Vec3, exit: Vec3, dir: Vec3, held = false)
     const size = k.dice.range(0.003, 0.007) * (held ? 1 : 1.5)
     k.debris.throw(false, o.x, o.y, o.z, v.x, v.y, v.z, size, i % 3 ? RUBBER : AMBER, floor, 2.5)
   }
+  if (clear) return
   for (let i = 0; i < 2; i++) {
     cloud(k, k.smoke, JET, b, cone(k.dice, d, 0.3), (1 - i * 0.25) * big)
     k.smoke.emit()

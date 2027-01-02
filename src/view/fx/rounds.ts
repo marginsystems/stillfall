@@ -35,6 +35,7 @@ interface Track {
   foe: number
   own: boolean
   hero: boolean
+  calm: number
   live: boolean
   seen: number
   head: Vector3
@@ -86,6 +87,7 @@ export class Rounds {
         foe: 0,
         own: false,
         hero: false,
+        calm: 1,
         live: false,
         seen: -1,
         head: new Vector3(),
@@ -158,6 +160,8 @@ export class Rounds {
       if (!t) continue
       t.seen = this.frame
       t.hero = r.hero
+      t.calm = r.calm ? 0.3 : 1
+      if (r.calm) t.from.set(r.from[0], r.from[1], r.from[2])
       t.head.set(r.pos[0], r.pos[1], r.pos[2])
       t.dir.set(r.vel[0], r.vel[1], r.vel[2])
       t.speed = t.dir.length()
@@ -225,9 +229,9 @@ export class Rounds {
         const back = t.live ? size * 0.4 * slow : 0
         P.put(o, t.head.x - t.dir.x * back, t.head.y - t.dir.y * back, t.head.z - t.dir.z * back, t.flown)
         P.put(o + 4, t.dir.x, t.dir.y, t.dir.z, len)
-        P.put(o + 8, slow, t.foe, c.width * 0.6, c.wake * (t.foe ? 0.6 : 0.45) * (t.hero ? 0.8 : 1))
+        P.put(o + 8, slow, t.foe, c.width * 0.6, c.wake * (t.foe ? 0.6 : 0.45) * (t.hero ? 0.8 * t.calm : 1))
         const power = slow > 0.5 ? (t.hero ? 0.25 : c.power) : c.power * (t.own ? 0.6 : 0.8)
-        P.put(o + 12, power, t.seed, t.lit, fade)
+        P.put(o + 12, power, t.seed, t.lit, fade * t.calm)
         P.put(o + 16, t.speed, t.live ? 0 : t.gone, t.hero ? 1 : 0, 0)
       }
       if (!t.live || slow < 0.05) continue
@@ -256,7 +260,7 @@ export class Rounds {
         W.put(wo, t.head.x, t.head.y, t.head.z, size)
         W.put(wo + 4, t.dir.x, t.dir.y, t.dir.z, len)
         W.put(wo + 8, t.flown, t.spin, t.hero ? 0 : t.foe, t.seed)
-        W.put(wo + 12, t.lit, slow * (t.hero ? 1 : 1 - smooth(18, 30, t.far)), t.hero ? 1 : 0, t.hero ? 20 : 6)
+        W.put(wo + 12, t.lit, slow * t.calm * (t.hero ? 1 : 1 - smooth(18, 30, t.far)), t.hero ? 1 : 0, t.hero ? 20 : 6)
         W.put(wo + 16, t.speed, t.hero ? 0.06 : 0.25, -0.2, t.hero ? 5 : 4)
       }
     }
@@ -293,7 +297,7 @@ export class Rounds {
       if (n >= TUNNELS || t.far > 20) break
       const c = CALIBER[t.weapon]
       const k = t.live ? 1 : 1 - smooth(0.1, LINGER, t.gone)
-      this.rain.tunA[n].set(t.from.x, t.from.y, t.from.z, c.tunnel * (t.hero ? 0.6 : 1))
+      this.rain.tunA[n].set(t.from.x, t.from.y, t.from.z, c.tunnel * (t.hero ? 0.6 * t.calm : 1))
       this.rain.tunB[n].set(t.head.x, t.head.y, t.head.z, k)
       const along = clamp(
         (eye.x - t.from.x) * t.dir.x + (eye.y - t.from.y) * t.dir.y + (eye.z - t.from.z) * t.dir.z,
