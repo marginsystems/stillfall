@@ -23,7 +23,7 @@ function lift(rig: Rig, pose: Pose, root: number, floor: number): void {
   const now = Math.asin(Math.min(1, Math.max(-1, way.y / length)))
   const want = Math.asin(Math.min(1, Math.max(-1, (floor - from.y) / length)))
   axis.crossVectors(way, UP)
-  if (axis.lengthSq() < 1e-8) return
+  if (axis.lengthSq() < 1e-8) axis.set(1, 0, 0)
   turnBone(rig, pose, root, turn.setFromAxisAngle(axis.normalize(), Math.min(MOST, Math.max(0, want - now))), UPPER_END)
 }
 

@@ -387,12 +387,13 @@ function letGo(a: Animator, d: Death): void {
   const rot = new Quaternion().setFromRotationMatrix(a.world).multiply(a.held.q)
   const c = hash(a.id * 31 + 7)
   const vel = a.vel.clone().multiplyScalar(0.7)
-  const push = isBlast(d.name) ? 3 : 1.3
+  const blown = isBlast(d.name) || d.blow.cause === 'blast'
+  const push = blown ? 3 : 1.3
   const ang = d.base + d.turn + d.entry.fall + (c < 0.5 ? -1 : 1) * (1.1 + hash(a.id + 3) * 0.6)
   vel.addScaledVector(d.way, d.toss.reach * 1.2)
   vel.x += -Math.sin(ang) * push * d.reach
   vel.z += -Math.cos(ang) * push * d.reach
-  vel.y = isBlast(d.name) ? 3 : d.brisk ? 0 : 0.5
+  vel.y = blown ? 3 : d.brisk ? 0 : 0.5
   const floor = d.slope ? heightAt(d.slope, pos) : a.at.y
   a.dropped = drop(pos, rot, vel, floor, c)
 }
@@ -544,7 +545,7 @@ export function kill(
   const pace = a.build.pace < 1 ? 0.86 : 1
   const loosen = a.rig.wq[B.chest].clone().invert()
   const power = brisk
-    ? (isBlast(chosen) ? 0 : clamp(0.55 + force * 0.3, 0.6, 1.3) * (hold ? 0.6 : 1)) * a.build.heft
+    ? (isBlast(chosen) || cause === 'blast' ? 0 : clamp(0.55 + force * 0.3, 0.6, 1.3) * (hold ? 0.6 : 1)) * a.build.heft
     : clamp(0.62 + force * 0.17, 0.7, 1.3) * (0.4 + 0.6 * a.build.heft)
   const rate = brisk ? clamp((entry.clip.land || 1) / 1.1, 1, 1.5) : pace
   a.death = {

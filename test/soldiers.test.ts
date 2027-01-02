@@ -213,6 +213,21 @@ test('a weapon thrown by a blast lies on the step under it', () => {
       }
 })
 
+test('a blast throws the weapon also when a wall forces an ordinary fall', () => {
+  let ordinary = 0
+  for (const lib of libs)
+    for (const wide of [0.6, 0.4, 0, -0.5]) {
+      const p = stand(1)
+      const a = soldier(lib, p)
+      kill(a, 'chest', [0, 0, 1], 5, undefined, (_at, _dx, dz, max) => (dz > wide ? 0.3 : max))
+      if (!a.death?.name.startsWith('die_blast')) ordinary++
+      p.alive = false
+      for (let i = 0; i < 240 && !a.dropped; i++) animate(a, p, 1 / 120)
+      assert.ok(a.dropped && a.dropped.vel.y > 2, `${a.death?.name} ${a.dropped?.vel.y}`)
+    }
+  assert.ok(ordinary > 0)
+})
+
 test('the blend ring and the choice of lower body direction', () => {
   assert.deepEqual(ringWeights(0), [0, 1, 0])
   assert.equal(ringWeights(-Math.PI / 2)[0], 6)
