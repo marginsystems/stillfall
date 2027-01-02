@@ -13,6 +13,7 @@
 | `grips.ts`, `reach.ts`, `hand/` | Where each hand holds each weapon, and the solver that closes fingers on the real mesh. |
 | `look.ts`, `room.ts`, `grain.ts`, `contact.ts` | Photographic reflections, a fill with a floor, rain film and beads, fine object-space surface variation, a brief muzzle glow, and contact shade under the fingers. |
 | `chrono.ts` | The wrist chronometer: second hand, balance wheel, the arc of marks that shows the stopped time left, and its light on sleeve and glove. |
+| `outfit.ts` | The sleeve and glove of the chosen character: loads them, puts them on every pair of hands, frees the old ones. |
 | `optics.ts`, `glass.ts` | The sights a player can put on a gun: which one hangs where, the line the eye takes through it, and the one shader for every glass. |
 | `model.ts`, `ammo.ts` | Moving parts and hiding the rounds of an empty magazine. Every model now has an `ammo` node, so `ammo.ts` is only a fallback. |
 
@@ -71,6 +72,45 @@ Metres, muzzle along -z, y up. The origin sits in the grip, with the trigger nea
 - The same value lights the sleeve, the glove and the gun near it. That light falls off as 1 / (1 + 420 d²) with d in metres, so it stays within a hand's width.
 - The watch follows the arm, never the other way round. Up to v0.4.4 the carry pose lifted the left elbow until the dial cleared the bar at the bottom of the screen. The forearm then lay flat across the picture while the hand went straight up to the rifle, and it read as a broken wrist. The dial now sits where a natural arm puts it: above the bar on the rifles (the sniper's hip pose was raised 9 mm for it, in `feel.ts`), at the lower edge under the launcher.
 
+## Characters
+
+`wear(look)` on the arms changes sleeve and glove to those of a character from `src/sim/cast.ts`. The surveyor is what `arms.glb` holds: this look loads nothing and stays as it was, pixel for pixel. For each of the others `public/arms/cast/` has four files, loaded only when that character is asked for.
+
+| File | What it holds |
+| --- | --- |
+| `<id>.webp` | colour, 2048 by 2560. The upper 2048 rows have the layout of `arms.glb`, the rest holds the cuffs and rings |
+| `<id>-normal.webp` | relief, 1536 by 1920, same layout |
+| `<id>-orm.webp` | shade, roughness and metal, 1024 by 1280, same layout |
+| `<id>.glb` | the cuffs, rings, buttons and plates of both arms, no pictures |
+
+| Character | Sleeve | At the wrist | Glove | Download |
+| --- | --- | --- | --- | --- |
+| aviator | worn red-brown leather | turned leather cuff with two rows of stitches | olive-brown leather, brass stud | 0.53 MB |
+| diver | coarse stained canvas | brass ring with eight nuts, verdigris around them | thick dark brown leather, heavy seams | 0.64 MB |
+| watchman | wet black oilcloth | wide open cuff with drops of rain | black leather, padded knuckles | 0.45 MB |
+| astronaut | faded orange suit cloth | aluminium ring with grip, marks and latch, cloth gathered into it | black rubber, bellows at the joints, grip dots on the palm | 0.40 MB |
+| surgeon | blue-black wool | deep turned cuff, three pewter buttons, drops of wax | waxed black-brown leather | 0.49 MB |
+| engineer | black ripstop | two bone-white bands, orange stripe | black, 15 grey plates on knuckles, fingers and thumb | 0.58 MB |
+
+The download counts the mesh as the build packs it. `test/arms-outfit.test.ts` fails at 0.7 MB.
+
+- The pictures go into the material the arms already have, so no shader is built when a character is put on (counted: 17 programs before and after). The cuffs are skinned meshes with the same material for the same reason, although all of them but the plates hang stiffly on the forearm.
+- The last call wins, whatever order the files arrive in. Until they arrive the old look stays. If they do not arrive it stays too, with a warning, and the next call tries again.
+- Whatever is no longer worn is freed: textures, meshes and the decoded pictures. The pictures of the surveyor stay, because the game lets go of their source after the upload and could not send them again.
+- The launcher and the thrown tools have their own pair of hands. `createReach` reports every pair to `OUTFIT`, so all of them change together.
+- The watch stays on everybody. Its puffed band is painted as the sleeve of the surveyor, so those triangles are left out for the others, and the cuff from `<id>.glb` takes their place. It is pressed in under the strap in the same way.
+- Putting a character on sends about 50 MB to the graphics card at once, which holds the page for 50 to 60 ms on a Mac with 8 GB. Going back to the surveyor takes 2 ms. Call `wear` in a menu or before a match, not in a fight.
+- `SHINE` in `outfit.ts` scales the reflected surroundings. Only the watchman has more, because the oilcloth is wet.
+
+How they are made: `tools/arms/cast.py` reads the finished `arms.glb`, finds the place in space of every texel and paints there with the materials of `cloths.py`, so stains and folds run across the borders of the texture. `cuffs.py` sweeps profiles around the measured section of the sleeve and writes the meshes. `looks.py` says what each character wears. Sizes are in millimetres, except where they go into a helper of `suit.py`. One character takes 8 seconds.
+
+- Large soft folds of the sleeve come from the relief in `arms.glb`, smoothed until the weave of the canvas is gone.
+- Under the amber sun every tone gets warmer and brighter. The blue of the wool and the orange of the suit are therefore duller in the picture than they look in the game.
+- Black cloth looked like brown satin, because its own colour was weaker than the 4 percent that every surface mirrors. `matt` in `cloths.py` marks it as half metal and raises its colour to match, which halves the mirror and keeps the colour.
+- Blacks darker than 5 percent in the picture vanish indoors, so the black gloves and sleeves start there.
+- A cuff casts no shadow, so the dark inside, the shade under its rear edge and the shade around plates and nuts are painted.
+- The rings end 10 mm behind the wrist. No skin comes through them in any pose of `tools/arms/rig.ts`.
+
 ## The supporting arm
 
 The left arm of the long guns was measured against eight recorded rifle clips (standing, aiming, walking, sprinting, reloading), with the same formula for both. `bendOf` in `tools/arms/wrist.ts` is that formula.
@@ -118,11 +158,12 @@ bash tools/arms/build.sh            # or name parts: sniper carbine pistol suit
 python3 tools/arms/repeater.py      # the second rifle, then bake.ts and halves.py
 python3 tools/arms/optics.py        # the sights
 node tools/arms/bake.ts             # only refit the grips
+python3 tools/arms/cast.py          # only the characters, or name them: cast.py diver surgeon
 ```
 
 `build.sh` ends with `tools/halves.py`, which writes the half-size copies of new pictures for the quick start (`docs/world.md`, Small pictures first). Run it after any other change to a picture in a model.
 
-The order matters for the arms: `suit.py`, then `chrono.py`, then `bake.ts`. `chrono.py` needs the finished sleeve and adds its parts to the file that `suit.py` wrote. It takes an older chronometer out of the file first, so it can be run again on its own.
+The order matters for the arms: `suit.py`, then `chrono.py`, then `bake.ts` and `cast.py`. `chrono.py` needs the finished sleeve and adds its parts to the file that `suit.py` wrote. It takes an older chronometer out of the file first, so it can be run again on its own.
 
 Sources download into `/tmp/arms-cache`. `ARMS_LOOK=1` writes layout plots to `work/look/`.
 
@@ -182,7 +223,7 @@ The pistol takes 85 percent of the reflection strength. The light was tuned in t
 
 ## Checks
 
-`node tools/bench.ts arms [filter] 960x540` captures hip, aim, fire, sprint, cycle, reload, 21:9 and 4:3, shade, close side views and bare views without hands into `shots/arms/`. After `npm run build`, `node tools/arms/capture.ts shots/held [names]` captures held poses in the real game in sun, against the sun and in a dim room.
+`node tools/bench.ts arms [filter] 960x540` captures hip, aim, fire, sprint, cycle, reload, 21:9 and 4:3, shade, close side views and bare views without hands into `shots/arms/`. `diver-` as filter captures one character with all three weapons, in two reloads, in shade, with the time stopped and from close by. `&look=diver` as fourth argument puts that character into every other shot. After `npm run build`, `node tools/arms/capture.ts shots/held [names]` captures held poses in the real game in sun, against the sun and in a dim room.
 
 - `test/arms-rig.test.ts` checks 513 poses (three weapons, three aspect ratios, aim, sprint, draw, reload and cycle) for visible sleeve ends. The sleeve is extended about 0.67 m past the elbow for this.
 - The same file and `test/gadgets-view.test.ts` check the supporting arm of both rifles and the launcher in every held pose (hip, aim, half aim, sprint, crouch, draw) against the range of a human arm, with the limits in `tools/arms/wrist.ts`. All 24 of those poses failed in v0.4.4. The trigger arm of all three weapons is checked the same way in every pose without aiming, reloading or cycling, where the sniper failed in all of them.
@@ -199,4 +240,5 @@ The pistol takes 85 percent of the reflection strength. The light was tuned in t
 - A hand whose five fingers all touch can still look wrong, because `gaps` says nothing about what shows between the hand and the gun. Run `seen` after every change of a grip and look at the hip and the sprint at full size.
 - Edge wear has to come from distances on the mesh, not from distances in the texture. Measured in the texture it drew zebra stripes along every seam of the atlas.
 - A dark surface under the storm turns navy, because its own colour is weaker than the sky it mirrors. Lower its `gloss` or its metalness before making it lighter.
+- The build looks for pictures in every model. A `.glb` without any still needs an empty `images` list, or the build stops. `cast.py` writes one.
 - Gun poses in the drills are absolute camera-space poses. A mark with only a time means the hip pose.

@@ -15,5 +15,6 @@ for p in $parts; do echo "== $p"; cat "work/look/$p.log"; done
 "$PY" -B tools/arms/chrono.py
 [ -f public/arms/room.webp ] || "$PY" -B tools/arms/room.py
 node tools/arms/bake.ts
+"$PY" -B tools/arms/cast.py
 "$PY" -B tools/halves.py
 du -sh public/arms

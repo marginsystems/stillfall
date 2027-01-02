@@ -10,14 +10,12 @@ import { FEEL, HELD } from './feel.ts'
 import { foldSights } from './fittings.ts'
 import { createLook } from './look.ts'
 import type { Model } from './model.ts'
+import { OUTFIT, rooted } from './outfit.ts'
 import type { Baked } from './reach.ts'
 import { createOptics, glaze } from './optics.ts'
 import { createRig } from './rig.ts'
 import { loadRoom } from './room.ts'
 import { clamp, ease, smooth } from './spring.ts'
-
-export const rooted = (path: string): string =>
-  import.meta.env.BASE_URL.startsWith('./') && /\/lab\/[^/]*$/.test(location.pathname) ? `../${path}` : path
 
 const AT_ONCE = HELD.filter((id) => id !== 'repeater')
 
@@ -141,5 +139,6 @@ export const loadArms: LoadArms = async (scene, coming) => {
     kick: (out) => out.set(motion.kick.pitch, motion.kick.yaw, motion.kick.roll),
     muzzle: (out) => rig.spot('muzzle', out),
     eject: (out) => rig.spot('eject', out),
+    wear: (look) => void OUTFIT.wear(look),
   }
 }

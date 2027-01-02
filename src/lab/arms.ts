@@ -10,17 +10,21 @@ import {
   RGBAFormat,
   Vector3,
 } from 'three'
+import { CAST, FIRST_LOOK, lookOf } from '../sim/cast.ts'
+import type { LookId } from '../sim/cast.ts'
 import type { HeldId } from '../sim/kinds.ts'
 import { ARMS_LAYER } from '../view/assets.ts'
 import { loadArms } from '../view/arms/index.ts'
 import type { Rig } from '../view/arms/rig.ts'
 import { FEEL, HELD } from '../view/arms/feel.ts'
+import { OUTFIT } from '../view/arms/outfit.ts'
 import type { ArmsState } from '../view/contract.ts'
 import { runBench } from './bench.ts'
 import { stubStage } from './stub.ts'
 
 interface Shot {
   weapon: HeldId
+  look?: LookId
   set?: Partial<ArmsState>
   fire?: number
   shots?: number
@@ -141,6 +145,18 @@ for (const r of [0.2, 0.36, 0.56, 0.66, 0.74, 0.8])
     set: { reload: r },
   })
 SHOTS.set('sniper-side-mag', { weapon: 'sniper', view: [-1, 0, 0.2, 0.55], set: { reload: 0.24 } })
+for (const { id: look } of [...CAST].reverse()) {
+  for (const weapon of HELD) SHOTS.set(`${look}-${weapon}`, { weapon, look })
+  SHOTS.set(`${look}-reload`, { weapon: 'carbine', look, set: { reload: 0.45 } })
+  SHOTS.set(`${look}-slide`, { weapon: 'pistol', look, set: { reload: 0.74 } })
+  SHOTS.set(`${look}-left`, { weapon: 'carbine', look, view: [-1, 0.5, 0.6, 0.4] })
+  SHOTS.set(`${look}-right`, { weapon: 'carbine', look, view: [1, 0.1, 0, 0.55] })
+  SHOTS.set(`${look}-below`, { weapon: 'carbine', look, view: [-1, 0.1, 0, 0.55] })
+  SHOTS.set(`${look}-wrist`, { weapon: 'carbine', look, watch: 0.2 })
+  SHOTS.set(`${look}-stopped`, { weapon: 'sniper', look, stop: 1.2, set: { charge: 0.62 } })
+  SHOTS.set(`${look}-shade`, { weapon: 'sniper', look, shade: true })
+}
+const LOOK = lookOf(new URLSearchParams(location.search).get('look')) ?? FIRST_LOOK
 
 for (const [weapon, optic] of [
   ['carbine', 'meridian'],
@@ -291,8 +307,9 @@ runBench(async (canvas) => {
   return {
     renderer,
     shots: [...SHOTS.keys()],
-    show(name) {
+    async show(name) {
       shot = SHOTS.get(name) ?? shot
+      await OUTFIT.wear(shot.look ?? LOOK)
       frame.camera.aspect = shot.aspect ?? innerWidth / innerHeight
       frame.camera.updateProjectionMatrix()
       frame.camera.position.set(shot.shade ? 8 : -8, 1.65, shot.shade ? 6 : 10)

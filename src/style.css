@@ -87,10 +87,6 @@ body[data-still] .act {
   display: none;
 }
 
-body[data-still] #cast {
-  display: none;
-}
-
 #veil {
   position: fixed;
   inset: 0;
@@ -569,9 +565,41 @@ button {
     0 0 10px 2px rgba(214, 176, 106, 0.6);
 }
 
+#cast {
+  position: relative;
+  padding: 0 16px 0 72px;
+  clip-path: inset(-20px -8px 0 0 round 0 0 5px 5px);
+  text-align: left;
+}
+
+#cast img {
+  position: absolute;
+  left: 2px;
+  bottom: 0;
+  width: auto;
+  height: calc(100% + 14px);
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.55));
+}
+
+#cast > span {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--dim);
+}
+
+#cast b {
+  display: block;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
 #cast .mark {
-  margin: 0 1px 8px 2px;
-  vertical-align: middle;
+  position: absolute;
+  top: -4px;
+  right: -4px;
 }
 
 .bust .mark {
@@ -635,7 +663,7 @@ button {
 }
 
 #muster .primary {
-  min-width: 330px;
+  min-width: min(330px, 100%);
   transition:
     box-shadow 0.3s var(--spring),
     color 0.3s var(--spring);
@@ -1661,6 +1689,23 @@ button {
   #title .row {
     gap: 0 20px;
     margin-top: 7px;
+  }
+
+  #title .act {
+    gap: 12px;
+  }
+
+  #title .primary {
+    min-width: 206px;
+  }
+
+  #title .second {
+    min-width: 92px;
+    padding: 0 14px;
+  }
+
+  #title #cast {
+    padding-left: 60px;
   }
 }
 

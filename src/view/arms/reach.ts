@@ -10,6 +10,7 @@ import type { Arm, Grips, Saved, Side } from './hand/arm.ts'
 import type { Fitted } from './hand/fitting.ts'
 import { longer } from './hand/sleeve.ts'
 import type { Model } from './model.ts'
+import { OUTFIT } from './outfit.ts'
 import { clamp, lerp, smooth } from './spring.ts'
 import type { Fingers, Key, P } from './track.ts'
 
@@ -104,6 +105,7 @@ export function createReach(scene: Object3D): Reach {
   root.name = 'hands'
   root.add(file)
   const watch = wearWatch(file)
+  OUTFIT.add({ left: left.mesh, right: right.mesh, watch: file.getObjectByName('chrono') })
 
   const known = new Map<HeldId, Known>()
   const last: Record<Side, Ask> = { left: { keys: null, t: 0 }, right: { keys: null, t: 0 } }
