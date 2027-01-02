@@ -214,15 +214,18 @@ test('a full start asks for nothing twice', async () => {
 })
 
 test('every picture of the town has a copy of half its width and height', () => {
-  for (const folder of ['surfaces', 'props']) {
-    const files = readdirSync(`${WORLD}/${folder}`).filter((n) => n.includes('.'))
-    assert.ok(files.length > 8)
-    assert.deepEqual(readdirSync(`${WORLD}/${folder}/half`).sort(), files.sort())
+  for (const folder of ['.', 'surfaces', 'props']) {
+    const all = readdirSync(`${WORLD}/${folder}`).filter((n) => n.includes('.'))
+    const files = folder === '.' ? ['decals.webp', 'leaves.webp', 'dial_c.webp', 'dial_d.jpg'] : all
+    assert.ok(files.length > 3 && files.every((n) => all.includes(n)))
+    const lighter = files.filter((n) => n.endsWith('.jpg')).map((n) => n.replace('.jpg', '.avif'))
+    assert.deepEqual(readdirSync(`${WORLD}/${folder}/half`).sort(), [...files, ...lighter].sort())
     for (const name of files) {
       const path = `${folder}/${name}`
       const [w, h] = areaOf(readFileSync(`${WORLD}/${path}`))
       const how = `${path}: run tools/halves.py ${name.replace(/\.\w+$/, '')}`
-      assert.deepEqual(areaOf(readFileSync(`${WORLD}/${halved(path)}`)), [w / 2, h / 2], how)
+      const copies = [halved(path), halved(path).replace('.jpg', '.avif')]
+      for (const copy of copies) assert.deepEqual(areaOf(readFileSync(`${WORLD}/${copy}`)), [w / 2, h / 2], how)
     }
   }
 })

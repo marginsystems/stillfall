@@ -14,5 +14,12 @@ function jpegArea(picture: Buffer): Area {
   return [picture.readUInt16BE(at + 7), picture.readUInt16BE(at + 5)]
 }
 
-export const areaOf = (picture: Buffer): Area =>
-  picture.toString('latin1', 8, 12) === 'WEBP' ? webpArea(picture) : jpegArea(picture)
+function avifArea(picture: Buffer): Area {
+  const at = picture.indexOf('ispe') + 8
+  return [picture.readUInt32BE(at), picture.readUInt32BE(at + 4)]
+}
+
+export function areaOf(picture: Buffer): Area {
+  if (picture.toString('latin1', 4, 12) === 'ftypavif') return avifArea(picture)
+  return picture.toString('latin1', 8, 12) === 'WEBP' ? webpArea(picture) : jpegArea(picture)
+}

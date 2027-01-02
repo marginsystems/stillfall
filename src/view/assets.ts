@@ -38,6 +38,18 @@ export const pictureFrom = (data: ArrayBuffer, flip = false): Promise<ImageBitma
     imageOrientation: flip ? 'flipY' : 'from-image',
   })
 
+const AVIF =
+  'AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUEAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAJQAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAACAAAAAgAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBIAAAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAALW1kYXQSAAoIOAi/aQENBpAyFxlCYwTDzzzzQAAAkEDJHEpcYhendapY'
+
+export const readsAvif = (): Promise<boolean> =>
+  pictureFrom(Uint8Array.from(atob(AVIF), (c) => c.charCodeAt(0)).buffer).then(
+    (picture) => {
+      picture.close()
+      return true
+    },
+    () => false,
+  )
+
 export const loadJson = (path: string): Promise<unknown> =>
   answered(path, async (r) => (await r.json()) as unknown, 'auto')
 

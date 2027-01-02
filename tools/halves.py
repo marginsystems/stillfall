@@ -3,7 +3,9 @@
 python3 tools/halves.py                     pictures of models that have no small copy yet
 python3 tools/halves.py plaster_c worn_d    these pictures of the town
 
-Pictures of the town go to public/world/<folder>/half under their own name. Pictures inside a model go to
+Pictures of the town go to public/world/<folder>/half under their own name. Data pictures (.jpg) get an .avif next
+to them, the smallest one that is in no channel further from the exact half than the .jpg, or than one percent. The
+.jpg stays for browsers that cannot read it. Pictures inside a model go to
 assets/half, named after their content, and the build puts them into the model (tools/models.ts). So a changed
 picture needs a new copy, and the script says which old ones are left over.
 
@@ -26,6 +28,8 @@ PUBLIC = ROOT / 'public'
 HALF = ROOT / 'assets/half'
 WEBP = dict(format='WEBP', quality=82, method=6, exact=True)
 JPEG = dict(format='JPEG', quality=82, subsampling=0, optimize=True)
+AVIF = dict(format='AVIF', subsampling='4:4:4', range='full', speed=6)
+ONE_PERCENT = 2.55
 
 
 def to_lin(a):
@@ -41,16 +45,37 @@ def mean(a):
     return (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
 
 
-def halve(data, colour, how):
+def half(data, colour):
     a = np.asarray(Image.open(io.BytesIO(data)), 'f4') / 255
     a = np.dstack([to_srgb(mean(to_lin(a[..., :3]))), mean(a[..., 3:])]) if colour else mean(a)
+    return np.clip(a, 0, 1) * 255
+
+
+def packed(a, how):
     out = io.BytesIO()
-    Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype('u1')).save(out, **how)
+    Image.fromarray((a + 0.5).astype('u1')).save(out, **how)
     return out.getvalue()
 
 
+def off(a, data):
+    return np.sqrt(((np.asarray(Image.open(io.BytesIO(data)), 'f4') - a) ** 2).mean((0, 1)))
+
+
+def lighter(a, jpeg):
+    most = np.maximum(off(a, jpeg), ONE_PERCENT)
+    low, high, best = 40, 95, None
+    while low <= high:
+        quality = (low + high) // 2
+        data = packed(a, dict(AVIF, quality=quality))
+        if (off(a, data) <= most).all():
+            best, high = data, quality - 1
+        else:
+            low = quality + 1
+    return best
+
+
 def town(names):
-    for folder in ('surfaces', 'props'):
+    for folder in ('.', 'surfaces', 'props'):
         for file in sorted((PUBLIC / 'world' / folder).iterdir()):
             if file.stem in names:
                 webp = file.suffix == '.webp'
@@ -77,10 +102,15 @@ def models():
 
 def write(job):
     target, data, colour, how = job
-    small = halve(data, colour, how)
+    exact = half(data, colour)
+    small = packed(exact, how)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(small)
-    return len(data), len(small)
+    if how is not JPEG:
+        return len(data), len(small)
+    light = lighter(exact, small)
+    target.with_suffix('.avif').write_bytes(light)
+    return len(data), len(light)
 
 
 names = sys.argv[1:]

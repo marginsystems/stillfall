@@ -93,6 +93,8 @@ const flat = (t: Texture): Texture => {
 
 export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived, exchange }) => {
   const load = createLoader(progress, arrived)
+  const single = (path: string, srgb: boolean): Promise<Texture> =>
+    exchange ? load.small(path, srgb) : load.texture(path, srgb)
   const slabs = createSlabs(renderer, exchange ?? null, (path) => load.bitmap(path), pictureLater)
   progress(0)
   const [level, info, skyInfo, lightInfo, surfaces, library] = await Promise.all([
@@ -143,8 +145,8 @@ export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived,
     load.texture('groundlight.webp', false),
     load.texture('sky.webp', false, true),
     load.hdr('sky.hdr'),
-    load.texture('decals.webp', true),
-    load.texture('leaves.webp', true),
+    single('decals.webp', true),
+    single('leaves.webp', true),
     Promise.all([
       nearGround(slabs, aniso),
       groundMaps(slabs, ['asphalt', 'dirt', 'paving'], surfaces, aniso),
@@ -152,11 +154,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived,
       loadProps(load, slabs, library, info.props, shared, aniso),
       groundMaps(slabs, ['rock', 'steppe'], surfaces, 4),
     ]),
-    Promise.all([
-      load.texture('dial_c.webp', true),
-      load.texture('dial_d.jpg', false),
-      load.texture('litter.webp', true),
-    ]),
+    Promise.all([single('dial_c.webp', true), single('dial_d.jpg', false), load.texture('litter.webp', true)]),
     loadStorm(load),
   ])
   load.listed()
