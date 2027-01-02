@@ -30,5 +30,6 @@ test('the light start offers no way into the game, which takes three times the m
     '<button class="plain" data-controls>',
     '<button class="plain" data-ranking>',
     '<button id="solo" class="plain" data-when="live" inert>',
+    '<button class="plain" data-update inert>',
   ])
 })

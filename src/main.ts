@@ -12,6 +12,7 @@ import { createOffer, wordsOf } from './game/offer.ts'
 import { createOnline, dialSocket } from './game/online.ts'
 import { createPace } from './game/pace.ts'
 import { levelNow, progress as career } from './game/progress.ts'
+import { createVisit, sendVisit } from './game/report.ts'
 import { loadSettings, saveSettings } from './game/settings.ts'
 import { createTrim, reined } from './game/trim.ts'
 import { createClock } from './loop.ts'
@@ -46,6 +47,7 @@ import { createRise } from './ui/rise.ts'
 import { createScreens, springy } from './ui/screens.ts'
 import { standby, touchOnly } from './ui/standby.ts'
 import { createTips } from './ui/tips.ts'
+import { offerUpdate } from './ui/update.ts'
 import { createVeil } from './ui/veil.ts'
 
 const SETTLE_MS = 560
@@ -64,6 +66,8 @@ const dial = createDial()
 const tips = unable ? null : createTips(find('tip', HTMLElement), settings.binds)
 const say = createLabel(find('status', HTMLElement))
 const canvas = find('game', HTMLCanvasElement)
+const visit = createVisit()
+if (!muted) sendVisit(visit, window)
 const screen = (name: string): void => {
   document.body.dataset.screen = name
 }
@@ -79,7 +83,17 @@ const handlers = {
   outfit: (): Outfit => ({}),
 }
 const lock = createLock(canvas, () => handlers.lost())
-const early = unable || debug || params.has('autoplay') ? null : createEarly(find('early', HTMLElement), lock)
+const waiting = {
+  take: (): void => {
+    visit.early(true)
+    lock.take()
+  },
+  drop: (): void => {
+    visit.early(false)
+    lock.drop()
+  },
+}
+const early = unable || debug || params.has('autoplay') ? null : createEarly(find('early', HTMLElement), waiting)
 if (early) handlers.lost = early.drop
 const online = createOnline({
   session,
@@ -102,6 +116,8 @@ const score = (points: number, final: boolean): void => {
 async function wait(): Promise<void> {
   await standby(dial, SETTLE_MS)
   screen('title')
+  visit.at('light')
+  visit.mark('ready')
   tell({ type: 'screen', screen: 'title' })
   ready()
 }
@@ -172,6 +188,7 @@ async function boot(): Promise<void> {
   handlers.outfit = () => game.wish
   game.onWear = (outfit) => online.wear(outfit)
   const sign = createLiveSign()
+  const update = offerUpdate(window.OWA?.update, () => saveSettings(settings))
 
   const screens = createScreens()
   const veil = createVeil()
@@ -245,6 +262,8 @@ async function boot(): Promise<void> {
     if (next !== 'play') online.rest()
     find('goeson', HTMLElement).hidden = !live
     screen(next)
+    visit.at(next)
+    update.fight(next === 'play')
     tell({ type: 'screen', screen: next })
     game.input.clear()
     applySound()
@@ -283,6 +302,8 @@ async function boot(): Promise<void> {
     go('play')
     game.parts.sound.play({ type: 'ui', name: 'start' })
     began = game.world.real
+    visit.mark('play')
+    if (live) visit.mark('online')
     hints = 0
     chain = 0
   }
@@ -360,6 +381,7 @@ async function boot(): Promise<void> {
     if (told.t === 'ranking') ranks.fill(told, offer.guest)
     if (told.t !== 'me') return
     career.greet(told.points)
+    visit.grow(levelNow(), career.points, true)
     offer.learn(told.guest)
     if (state !== 'play') showCareer()
   }
@@ -368,6 +390,7 @@ async function boot(): Promise<void> {
   if (arcade) {
     arcade.onchange = ({ name: who }) => {
       offer.learn(false)
+      visit.offer(true)
       showCareer()
       hud.hint(`Signed in as ${who ?? 'yourself'}. Your level stays with you.`)
       void online.sign()
@@ -394,6 +417,7 @@ async function boot(): Promise<void> {
 
   game.onEvent = (e) => {
     if (game.attract) return
+    visit.hear(e, game.world.player.id)
     if (e.type === 'score') tell({ type: 'score', ...tally() })
     if (e.type === 'over') {
       tell({ type: 'end', ...tally(), won: e.won })
@@ -412,6 +436,7 @@ async function boot(): Promise<void> {
     if (!live && !debug) career.gain(worth(e, game.world.player.id))
     if (e.type === 'death' && e.id === game.world.player.id) {
       offer.died()
+      if (offer.on) visit.offer(false)
       hud.climb.offer = offer.on
         ? { key: 'ENTER', words: wordsOf(levelNow(), career.points), call: 'Make a free account and keep them' }
         : null
@@ -639,6 +664,7 @@ async function boot(): Promise<void> {
     setTimeout(() => dial.open(), state === 'title' ? SETTLE_MS : 0)
   }
   ready()
+  visit.mark('ready')
   if (exchange) {
     void sharpen(exchange, 'arms/')
     void world.refine()
@@ -668,6 +694,8 @@ async function boot(): Promise<void> {
     if (live && state === 'pause') resting.advance(passed, online.coast)
     lost = live && !online.open ? lost + passed : 0
     if (lost > LOST_FOR) home()
+    if (state !== 'play') visit.pass(passed, 'title')
+    visit.grow(levelNow(), career.points)
     if (frozen || state === 'pause') return
     if (!debug && !reined(window, navigator) && trim.step(passed, leastShare))
       resizeStage(Math.max(1, innerWidth), Math.max(1, innerHeight))
@@ -685,6 +713,8 @@ async function boot(): Promise<void> {
       const w = game.world
       const p = w.player
       const d = document.body.dataset
+      visit.pass(passed, live ? 'online' : 'match', p.alive ? p.guns[p.slot]?.id : undefined)
+      visit.drawn(passed, Math.max(trim.share, leastShare))
       d.shots = String(w.stats.shots)
       d.slot = String(p.slot)
       d.slow = w.slowing ? '1' : '0'

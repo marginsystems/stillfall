@@ -1,4 +1,5 @@
 import type { Session } from '../net/link.ts'
+import type { Updates } from '../ui/update.ts'
 
 interface Signed {
   signedIn: boolean
@@ -15,6 +16,7 @@ export interface Account {
 interface Arcade {
   score?(value: number, options: { unit: 'pts'; board: string; checkpoint: boolean }): unknown
   ready?(): unknown
+  update?: Updates
   realtime?: { session?(): Promise<Session | null> }
   account?: Account
 }

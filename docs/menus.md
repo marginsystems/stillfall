@@ -19,6 +19,7 @@ The loading screen, the title, pause, match over and controls. The theme is the 
 | `src/ui/tips.ts` | The lines below the clock that say how to play |
 | `src/ui/result.ts` | The numbers of the match |
 | `src/ui/live.ts` | The two lines beside Deploy about the live match, and the buttons that need it. See `docs/online.md` |
+| `src/ui/update.ts` | The "New version. Update" buttons on the title, pause and match over, and the line in the corner during a fight |
 
 `document.body.dataset.screen` stays the one source of truth (`load`, `title`, `play`, `pause`, `over`) and changes at once. The pictures follow it. Tools and the playtest wait on it, so never delay it until an animation is over.
 
@@ -98,3 +99,7 @@ The shade under the text keeps clear of the sky, so the sunset stays warm. Every
 - Pointer lock and sound need the click itself. `lock.take()` and `wake()` stay outside the dissolve.
 - `max()` with a percentage inside a gradient's size is invalid in Chrome and drops the whole shade without a warning. Use `vw` and `vh`.
 - The `hidden` screens have no size. Measure boards inside `screens.behind`.
+
+## A new version
+
+Open Web Arcade tells a running game that a newer build is live (`OWA.update`). Nothing reloads by itself. The buttons save the settings and call `OWA.update.apply()` in the same press, because the arcade takes the call only while a press counts. During a fight a line below the map says to press Esc, and no key of the fight is taken. Outside the arcade nothing shows.

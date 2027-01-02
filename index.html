@@ -12,6 +12,7 @@
   <body data-screen="load">
     <canvas id="game" aria-label="Stillfall"></canvas>
     <canvas id="hud"></canvas>
+    <p id="fresh" role="status">New version. Press Esc to update.</p>
     <canvas id="veil" aria-hidden="true" hidden></canvas>
 
     <section id="title" class="screen" aria-label="Stillfall" hidden>
@@ -37,6 +38,7 @@
           <button class="plain" data-controls>Change controls</button>
           <button class="plain" data-ranking>Ranking</button>
           <button id="solo" class="plain" data-when="live" inert>Play against bots</button>
+          <button class="plain" data-update inert>New version. Update</button>
         </div>
       </div>
     </section>
@@ -48,7 +50,10 @@
         <p id="goeson" class="lede" hidden>
           The match goes on. You are out of the town until you resume, and your score stays.
         </p>
-        <div class="act"><button id="resume" class="primary">Resume</button></div>
+        <div class="act">
+          <button id="resume" class="primary">Resume</button>
+          <button class="plain" data-update inert>New version. Update</button>
+        </div>
         <div class="rise" data-rise hidden></div>
         <div class="fields">
           <div class="field">
@@ -89,6 +94,7 @@
           <button id="again" class="primary">Deploy again</button>
           <button class="plain" data-ranking>Ranking</button>
           <button class="plain" data-when="live" data-live inert>Join the live match</button>
+          <button class="plain" data-update inert>New version. Update</button>
         </div>
       </div>
     </section>
