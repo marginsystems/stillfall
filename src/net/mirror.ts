@@ -574,7 +574,11 @@ export function createMirror(
         if (a) Object.assign(a, { name: e.name, kills: e.kills, deaths: e.deaths })
       }
     },
-    wear: (outfit) => dress(p, outfit),
+    wear(outfit) {
+      const { reload } = p
+      dress(p, outfit)
+      p.reload = reload
+    },
     step(c) {
       w.tick++
       w.real += STEP

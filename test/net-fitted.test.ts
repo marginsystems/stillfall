@@ -88,6 +88,15 @@ test('a match that answers nothing after a cut leaves the plain weapons', () => 
   assert.equal(specOf(mirror.world.player, 'carbine'), WEAPONS.carbine)
 })
 
+test('an answer that comes while the page reloads does not break the reload off', () => {
+  const mirror = createMirror(ground, () => 0, nobody)
+  const { player } = mirror.world
+  player.reload = 0.4
+  mirror.wear({ carbine: { optic: 'meridian' } })
+  assert.equal(player.reload, 0.4)
+  assert.deepEqual(player.outfit, { carbine: { optic: 'meridian' } })
+})
+
 test('only parts that exist and fit are read', () => {
   const made: unknown = JSON.parse(
     '{"carbine":{"optic":"observatory","muzzle":"brake","grip":7,"junk":"hush"},"pistol":"second","sniper":[],"rocket":{"optic":"meridian"},"__proto__":{"optic":"meridian"}}',
