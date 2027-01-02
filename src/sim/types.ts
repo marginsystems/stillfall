@@ -20,6 +20,7 @@ export interface Controls {
   reload: boolean
   slow: boolean
   hold: boolean
+  stop: boolean
   slot: number
   swap: number
 }
@@ -107,6 +108,7 @@ export interface Actor extends Stance {
   kills: number
   deaths: number
   streak: number
+  full?: number
   life: number
   brain: Brain
 }
@@ -271,6 +273,7 @@ export type SimEvent =
   | { type: 'empty'; id: number }
   | { type: 'slow'; id: number; on: boolean }
   | { type: 'cinema'; on: boolean }
+  | { type: 'halt'; what: 'called' | 'begun' | 'ended'; by: string; own: boolean; at: Vec3; seconds: number }
   | { type: 'spawn'; id: number }
   | { type: 'boss'; id: number }
   | { type: 'score'; id: number; points: number; label: string; award: AwardId }
@@ -316,6 +319,15 @@ export interface Person extends Seeded {
   late?: number
   away?: boolean
   idle?: number
+  stall?: Stall | undefined
+}
+
+export type Stall = readonly [begin: number, end: number]
+
+export interface Halt {
+  by: number
+  begin: number
+  end: number
 }
 
 export type Past = Map<number, (Stance | undefined)[]>
@@ -349,4 +361,8 @@ export interface World extends Person {
   past?: Past
   slip?: Vec3
   caught?: number
+  halt?: Halt | undefined
+  beat?: number
+  hush?: number
+  left?: number
 }

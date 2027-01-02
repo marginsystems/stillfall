@@ -23,6 +23,7 @@ const TICK = 1
 const AHEAD = 0.15
 const FUSE = 0.055
 const TEETH = 4
+const BRAKE = 0.66
 const HUSHED = 2600
 
 export class Engine {
@@ -107,13 +108,13 @@ export class Engine {
     if (this.filming && m.now - this.filmSince > 12) this.film(false)
   }
 
-  private hold(on: boolean): void {
+  private hold(on: boolean, delay = 0): void {
     const m = this.mixer
     m.stop(this.held, on ? 0.1 : 0.15)
     m.stop(this.tick, 0.05)
     this.tick = null
-    this.held = on ? m.play('slow.on') : null
-    this.nextTick = on ? m.now + TICKS_FROM : Infinity
+    this.held = on ? m.play('slow.on', { delay }) : null
+    this.nextTick = on ? m.now + delay + TICKS_FROM : Infinity
   }
 
   rest(t: number): void {
@@ -125,6 +126,21 @@ export class Engine {
     if (this.filming) this.film(false, true)
     this.mixer.ear = { ...this.ear, slow: 0, health: 1 }
     this.apply(false)
+  }
+
+  private halt(what: 'called' | 'begun' | 'ended', seconds: number): void {
+    const m = this.mixer
+    if (what === 'begun') return
+    if (what === 'ended') {
+      this.hold(false)
+      m.play('slow.off')
+      return
+    }
+    m.play('kill.tower', { more: 3, rate: 0.75 })
+    m.play('kill.tower', { more: -3, rate: 1.5, delay: 0.02 })
+    m.duck(5, 1)
+    this.hold(true, Math.max(0, seconds - BRAKE))
+    this.nextBeat = Math.max(this.nextBeat, m.now + seconds + 0.6)
   }
 
   private shockNow(): number {
@@ -385,6 +401,9 @@ export class Engine {
         this.hold(cue.on)
         if (cue.on) this.nextBeat = Math.max(this.nextBeat, m.now + 0.6)
         else m.play('slow.off')
+        break
+      case 'halt':
+        this.halt(cue.what, cue.seconds)
         break
       case 'cinema':
         this.film(cue.on)

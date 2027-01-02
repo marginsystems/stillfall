@@ -40,6 +40,10 @@
 
 In the live match time stops within 9 m of whoever holds it. `bubbles([{ at, floor, open, reach }])` draws that border once a frame for everybody who holds time: a dome that is only bright where the eye looks along it, and a ring on the ground with 60 ticks like a watch dial, every fifth one longer. From inside the dome is almost invisible and the ring shows how far the calm reaches. It opens and closes with `open`, so nothing appears in one frame. One draw call for all of them, none while nobody holds time.
 
+## The wave of the Full Stop
+
+When somebody stops the clock of the whole map, `wave(at, back)` sends a wall of light from them through the town: 190 m in 1.25 s, 16 m high, brightest at the foot, with 60 hands like the border of held time. At the end it comes back in 0.95 s. It swells in and fades out, and it thins within 34 m of the camera, so it never fills the picture in one frame and does not stand in a room like a pane of glass. One draw call while it runs, none otherwise. It runs on real time.
+
 ## Stopping and starting the rain
 
 Pressing Q does not stop all drops at once. A front runs outward from the player at 34 m/s. Up to the front the rain falls at full speed, although the clock is already slow: the shader adds the time the clock has lost (`lag`) to each drop until the front reaches it. There the streak stretches, brakes within 70 ms and becomes a clear round drop that shows the scene upside down. When time resumes every drop catches up to the same lag within half a second. That is the push. Then the lag is added to the common clock, so nothing jumps.

@@ -393,6 +393,26 @@ test('stopped time ticks once a second, also after the page stood still', () => 
   assert.deepEqual(ticks, [1.5, 2.5, 3.5, 10, 11, 12, 13])
 })
 
+test('the bell of a Full Stop tolls at once, and the brake lands on the step the clock stops', () => {
+  const { engine, heard } = rig()
+  const starts = (name: string): number[] =>
+    heard.filter((h) => h.name === name).map((h) => Number(h.voice.start.toFixed(3)))
+  engine.play({ type: 'halt', what: 'called', seconds: 0.8 }, 1)
+  engine.play({ type: 'halt', what: 'begun', seconds: 3 }, 1.8)
+  assert.deepEqual(starts('kill.tower'), [1, 1.02])
+  assert.deepEqual(starts('slow.on'), [1.14])
+  const listen = (from: number, to: number): void => {
+    for (let t = from; t < to; t += 1 / 60) engine.listen({ ...ear, slow: 1 }, t)
+  }
+  listen(1.8, 4.8)
+  const ticks = starts('slow.tick')
+  assert.deepEqual(ticks, [2.64, 3.64, 4.64])
+  engine.play({ type: 'halt', what: 'ended', seconds: 0 }, 4.8)
+  assert.deepEqual(starts('slow.off'), [4.8])
+  listen(4.8, 8)
+  assert.deepEqual(starts('slow.tick'), ticks)
+})
+
 test('the fight steps back once for the badge and the line after it', () => {
   assert.deepEqual(joined([], 0.3), [])
   assert.deepEqual(

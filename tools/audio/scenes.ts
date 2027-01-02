@@ -64,6 +64,11 @@ class Tape {
     this.cue(a, { type: 'slow', on: true }).ramp(a, 0.2, 'slow', 1)
     return this.cue(b, { type: 'slow', on: false }).ramp(b, 0.33, 'slow', 0)
   }
+  halt(t: number, warning: number, seconds: number): this {
+    const end = t + warning + seconds
+    this.cue(t, { type: 'halt', what: 'called', seconds: warning }).ramp(t + warning - 0.25, 0.25, 'slow', 1)
+    return this.cue(end, { type: 'halt', what: 'ended', seconds: 0 }).ramp(end, 0.3, 'slow', 0)
+  }
   kill(t: number, chain: number, calls: Callout[] = [], streak = chain + 10): this {
     this.cue(t, { type: 'marker', kill: true, head: calls.includes('head') })
     return this.cue(t, { type: 'kill', chain, streak, calls })
@@ -161,6 +166,7 @@ export function scenes(): Scene[] {
   one('feel', 'death own', 3.5, { type: 'death', at: [0, 0, 0], own: true })
   add('feel', 'heartbeat', 3, new Tape({ health: 0.15 }))
   add('time', 'slow on+off', 5, new Tape().slow(0.1, 3.8))
+  add('time', 'full stop', 6.5, new Tape().halt(0.1, 0.8, 3))
   add('time', 'shot carbine slowed', 3, new Tape({ slow: 1 }).shot(0.1, 'carbine'))
   add('time', 'cinema', 6.5, new Tape().film(0.1, 5))
   one('time', 'pierce', 3, { type: 'pierce', at: ahead(3) })

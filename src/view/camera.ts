@@ -356,7 +356,7 @@ export function createRig(): Rig {
             roll + kick.z + n2 * shake * 0.04 + j.roll,
             'YXZ',
           )
-          const base = FOV + p.sprint * 5 - w.slow * 4 * (1 - p.aim) + rig.punch
+          const base = FOV + p.sprint * 5 - Math.max(w.slow, w.hush ?? 0) * 4 * (1 - p.aim) + rig.punch
           fov = (2 * Math.atan(Math.tan((base * Math.PI) / 360) / rig.zoom) * 180) / Math.PI
         }
         rig.focus = 20
