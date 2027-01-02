@@ -174,7 +174,7 @@ When something stalls:
 - No word from the match for half a second: the own player waits where they stand (`SILENT` in `mirror.ts`). The page would otherwise walk on alone and be taken back by up to 31 m.
 - A picture of the others is late: they go on the way they went between the last two pictures, for eight steps at most and never into a wall (`onward`). This bridges the slowest pictures, so `timeline.ts` waits for 82 of 100 and not for all.
 - The page was away: what lasts is played when it returns, which is falls, points, chains and broken glass. Sounds, sparks and steps older than half a second are left out. Before that, up to 71 of them played in one picture.
-- A fall older than the life on show is left out. A lost picture brings its news together with the next one, and by then the person may be back.
+- Falls are told before the others are placed. A lost picture brings its news together with the next one, and by then the person who fell may be back. The other way round they stayed undrawn until they fell again.
 
 Two rounds that meet in held time count when the match says so (`noClash` in the copy). The page shows the others a moment late, so it saw meetings that never were and promised points for them.
 
