@@ -81,7 +81,7 @@ function hands(late: Late): Hands {
     player,
     asked,
     press(c = {}) {
-      const order = orders({ read: () => ({ ...idle(), ...c }), lower: () => undefined }, player)
+      const order = orders({ read: () => ({ ...idle(), ...c }), lower: () => undefined, rise: () => undefined }, player)
       if (order.slot >= 0) player.slot = order.slot
       return order
     },

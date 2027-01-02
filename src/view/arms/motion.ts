@@ -52,6 +52,7 @@ export interface Motion {
 
 const WALK = 4.6
 const CADENCE = 1.9 / Math.PI
+const SKID: Offset = [-0.03, -0.012, 0.03, 0.035, 0.05, 0.3]
 const line = (): SightLine => ({ x: 0, y: 0.05, z: 0, tip: 0 })
 
 export function createMotion(): Motion {
@@ -68,6 +69,7 @@ export function createMotion(): Motion {
     aside = new Spring(2.7, 0.7),
     run = new Spring(2.9, 0.85),
     crouch = new Spring(2.8, 0.78),
+    skid = new Spring(2.3, 0.56),
     settleIn = new Spring(3.2, 0.62),
     pace = new Spring(3, 1),
     aimSpring = new Spring(4, 1)
@@ -107,7 +109,7 @@ export function createMotion(): Motion {
     run.hz = 3 * pace0
     along.hz = 2.6 * pace0
     settleIn.hz = 3.3 * pace0
-    for (const s of [swayYaw, swayPitch, fall, along, aside, run, crouch, pace, aimSpring, settleIn]) s.rest()
+    for (const s of [swayYaw, swayPitch, fall, along, aside, run, crouch, skid, pace, aimSpring, settleIn]) s.rest()
     soft.fill(0)
     since = 9
     air = falling = ride = pushed = busy = pull = 0
@@ -169,14 +171,16 @@ export function createMotion(): Motion {
     along.step(dt)
     aside.step(dt, clamp(-(i.side ?? 0) * 0.002, -0.012, 0.012))
     const wantRun = drill ? 0 : clamp(s.sprint, 0, 1)
-    const wantPace = s.grounded ? Math.min(s.speed / WALK, 1.6) : 0
+    const wantPace = s.grounded ? Math.min(s.speed / WALK, 1.6) * (1 - (s.low ?? 0)) : 0
     if (settle) {
       run.rest(wantRun)
       crouch.rest(s.crouch)
+      skid.rest(s.low ?? 0)
       pace.rest(wantPace)
     }
     run.step(dt, wantRun)
     crouch.step(dt, clamp(s.crouch, 0, 1))
+    skid.step(dt, clamp(s.low ?? 0, 0, 1))
     pace.step(dt, wantPace)
     stride += dt * Math.min(s.speed, 8) * CADENCE
   }
@@ -247,7 +251,8 @@ export function createMotion(): Motion {
       side * 0.014 * walk * thud +
       c * 0.07 * free +
       turn * 0.3
-    for (let k = 0; k < 6; k++) at[k] += soft[k]
+    const d = skid.x * lerp(1, 0.12, a)
+    for (let k = 0; k < 6; k++) at[k] += soft[k] + SKID[k] * d
   }
 
   return {

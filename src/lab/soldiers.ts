@@ -9,6 +9,8 @@ import {
   Vector3,
 } from 'three'
 import type { Part } from '../sim/kinds.ts'
+import { SLIDE } from '../sim/slide.ts'
+import { clamp } from '../sim/vec.ts'
 import { hasLocal } from '../view/assets.ts'
 import type { SoldierPose } from '../view/contract.ts'
 import { jointOf, kill, makeAnimator } from '../view/soldiers/animator.ts'
@@ -148,6 +150,49 @@ runBench(async (canvas) => {
     info.last = { phase: a.gait.phase, miss: a.held.miss }
   }
 
+  const sliding = (p: SoldierPose, t: number): void => {
+    const on = t > 0 && t < SLIDE.time
+    p.low = clamp(on ? t * SLIDE.drop : 1 - (t - SLIDE.time) * SLIDE.rise, 0, 1)
+    p.crouch = p.low
+    if (t < 0) p.low = p.crouch = 0
+    p.sprint = t < 0 || t > SLIDE.time + 0.1
+    walk(p, on ? Math.min(8.5, 9.3 - t * 7) : Math.max(5, 7 * (1 - p.low)), 0)
+  }
+
+  const skid = (angle: number, frames: number): void => {
+    const p = put(stand(3))
+    const rows = frames / 6
+    let t = -0.9
+    sliding(p, t)
+    reset(p)
+    const on = (until: number): void => {
+      while (t < until) {
+        t += 1 / 60
+        sliding(p, t)
+        step(1 / 60)
+      }
+    }
+    strip(6, rows, (i) => {
+      on(i < 12 ? i * 0.025 : 0.3 + (i - 12) * 0.075)
+      return orbit(centre(p, 0.6), angle, 4.2, 0.35, 30)
+    })
+    info.last = { miss: anim(3).held.miss }
+  }
+
+  const cast = (): void => {
+    const guns: SoldierPose['weapon'][] = ['carbine', 'repeater', 'sniper', 'pistol', 'carbine', 'pistol']
+    strip(6, 2, (i) => {
+      const p = put(stand(1, 'rifleman', 0, guns[i % 6]))
+      p.low = p.crouch = 1
+      p.blade = i % 6 === 5
+      walk(p, 6, 0)
+      if (i % 6 === 4) p.yaw += 1
+      reset(p)
+      step(0.5)
+      return orbit(centre(p, 0.55), i < 6 ? 1 : -1, 3.4, 0.3, 30)
+    })
+  }
+
   const shots: Record<string, () => void> = {
     'lineup-front': () => lineup(0),
     'lineup-side': () => lineup(Math.PI / 2),
@@ -195,6 +240,10 @@ runBench(async (canvas) => {
     'strafe-left': () => mover(2.5, Math.PI / 2, 0.3, { aim: 1 }, 0.8),
     'strafe-right': () => mover(2.5, -Math.PI / 2, -0.3, { aim: 1 }, 0.8),
     'walk-back': () => mover(1.6, Math.PI, 1.2, { aim: 1 }, 1.1),
+    'skid-side': () => skid(Math.PI / 2, 24),
+    'skid-front': () => skid(0.5, 24),
+    'skid-other': () => skid(-1.9, 24),
+    'skid-cast': () => cast(),
     'crouch-walk': () => mover(1.4, 0, 1.2, { crouch: 1, aim: 1 }, 1.3),
     'warden-walk': () => mover(2.5, 0, 1.0, { kind: 'warden', team: 1, weapon: 'heavy', aim: 1 }, 1),
     aim: () => {

@@ -53,6 +53,7 @@ export interface Drive {
   crouch: number
   aim: number
   sprint: boolean
+  low: number
 }
 
 interface Turning {
@@ -137,6 +138,7 @@ function curveAt(c: Clip, u: number): number {
 }
 
 const OCTANT = Math.PI / 4
+const SLIDES = 0.4
 
 function lowerBodyGoal(rel: number, back: boolean, aim: number): number {
   if (back) return clamp(wrap(rel - Math.PI) * 0.6, -0.6, 0.6)
@@ -154,8 +156,11 @@ export function pickOctant(rel: number, back: boolean, aim: number, held: number
 }
 
 function steer(g: Gait, set: Gaits, d: Drive, dt: number, moving: boolean): void {
-  if (!moving) g.octant = NaN
-  if (moving) {
+  if (!moving || d.low > SLIDES) g.octant = NaN
+  if (d.low > SLIDES) {
+    g.turning = null
+    followAngle(g.facing, g.heading.x, 0.08, dt)
+  } else if (moving) {
     g.turning = null
     const rel = wrap(g.heading.x - d.yaw)
     const a = Math.abs(rel)
@@ -239,7 +244,7 @@ export function gait(g: Gait, set: Gaits, m: Motion, d: Drive, dt: number, out: 
   }
   const body = speed / g.scale
   const pace = speed / g.pace
-  const moving = raw > (g.move > 0.5 ? 0.3 : 0.4) * g.pace
+  const moving = d.low < SLIDES && raw > (g.move > 0.5 ? 0.3 : 0.4) * g.pace
   g.crouch += (d.crouch - g.crouch) * damp(8, dt)
   g.aim = approach(g.aim, d.sprint ? 0 : d.aim, dt / 0.26)
   const walk = set.walk.speed

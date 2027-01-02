@@ -25,7 +25,7 @@ import { dip, makeFeet, plantFeet, release, shiftHips } from './feet.ts'
 import type { Feet } from './feet.ts'
 import { gait, makeGait } from './gait.ts'
 import type { Drive, Gait, Gaits } from './gait.ts'
-import { clampPitch, grip, keepInReach, kickCurve, place } from './hold.ts'
+import { clampPitch, grip, keepInReach, level, kickCurve, place } from './hold.ts'
 import type { Carry, GunSpec, Hands, Held } from './hold.ts'
 import { clipOf, copyPose, makePose, mixPose, mixUpper, sample } from './motion.ts'
 import type { Clip, Motion, Pose } from './motion.ts'
@@ -47,6 +47,8 @@ import {
 import type { DeathName, Reaction } from './react.ts'
 import { fitHips, makeRig, solve, turnBone } from './rig.ts'
 import type { Rig } from './rig.ts'
+import { easeSkid, makeSkid, skidPose } from './skid.ts'
+import type { Skid } from './skid.ts'
 import { B, LEGS, SPINE, UPPER_END } from './skeleton.ts'
 import { guard, lower, stroke, strokeAt } from './stroke.ts'
 import type { Stroke } from './stroke.ts'
@@ -103,6 +105,7 @@ export interface Animator {
   feet: Feet
   react: Reaction
   poise: Poise
+  skid: Skid
   spec: GunSpec
   hands: Hands
   held: Held
@@ -123,7 +126,8 @@ export interface Animator {
   fresh: boolean
 }
 
-const drive: Drive = { vx: 0, vz: 0, yaw: 0, crouch: 0, aim: 0, sprint: false }
+const LIFT = 0.04
+const drive: Drive = { vx: 0, vz: 0, yaw: 0, crouch: 0, aim: 0, sprint: false, low: 0 }
 const carry: Carry = { aim: 0, dir: new Vector3(), free: 0, kick: 0 }
 const stance: Stance = { vx: 0, vz: 0, facing: 0, ahead: 0, aim: 0, move: 0, crouch: 0, free: 0, heft: 1 }
 const blow: Stroke = { at: -1, weight: 0, turn: 0, lean: 0 }
@@ -142,7 +146,8 @@ function read(p: SoldierPose): Drive {
   drive.vz = p.vel[2]
   drive.yaw = p.yaw
   drive.crouch = clamp(p.crouch, 0, 1)
-  drive.aim = clamp(p.aim, 0, 1)
+  drive.low = clamp(p.low ?? 0, 0, 1)
+  drive.aim = clamp(Math.max(p.aim, drive.low), 0, 1)
   drive.sprint = p.sprint
   return drive
 }
@@ -159,6 +164,7 @@ export function makeAnimator(lib: Library, build: Build, spec: GunSpec, hands: H
     feet: makeFeet(rig),
     react: makeReaction(),
     poise: makePoise(p.id),
+    skid: makeSkid(),
     spec,
     hands,
     held: { pos: new Vector3(), q: new Quaternion(), miss: [0, 0] },
@@ -259,8 +265,15 @@ function live(a: Animator, p: SoldierPose, dt: number): void {
   poise(a.poise, rig, pose, stance, dt)
   const raw = Math.hypot(p.vel[0], p.vel[2])
   const still = g.move < 0.05 && !g.turning && Math.abs(g.facing.v) < 0.2
+  const skid = easeSkid(a.skid, clamp(p.low ?? 0, 0, 1), dt)
   const easing = !still && !g.turning && g.move < 0.75 && raw < 1.2 * a.build.pace && g.shift > 0
-  plantFeet(rig, pose, a.feet, a.world, dt, still || easing ? 1 : 0, easing)
+  plantFeet(rig, pose, a.feet, a.world, dt, skid < 0.02 && (still || easing) ? 1 : 0, easing)
+  if (skid > 0) {
+    skidPose(rig, pose, skid, raw / (8 * a.build.pace), a.skid.clock)
+    const sunk = Math.min(-lowest(a, true) - 0.01, LIFT)
+    if (sunk > 0) pose.hips.y += sunk
+    if (sunk > 0) solve(rig, pose)
+  }
 
   a.sinceShot += dt
   const kick = kickCurve(a.sinceShot)
@@ -274,10 +287,11 @@ function live(a: Animator, p: SoldierPose, dt: number): void {
   carry.dir.set(Math.sin(twist) * Math.cos(a.pitch), Math.sin(a.pitch), Math.cos(twist) * Math.cos(a.pitch))
   carry.free = Math.max(carry.free, blow.weight)
   place(rig, pose, a.spec, a.hands, carry, a.held)
+  if (skid > 0 && a.spec.id !== 'pistol') level(rig, a.held, skid)
   if (blow.weight > 0) lower(a.held, twist, rig.scale, blow.weight)
   const left = pose.hold * (1 - a.guard)
   keepInReach(rig, a.spec, a.hands, a.held, left)
-  grip(rig, pose, a.spec, a.hands, a.held, 1, left)
+  grip(rig, pose, a.spec, a.hands, a.held, 1, left, skid)
   if (blow.weight > 0) stroke(rig, pose, blow, twist)
   if (a.guard > 0) guard(rig, pose, a.guard, twist)
   a.fresh = false

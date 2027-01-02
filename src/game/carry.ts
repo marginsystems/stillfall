@@ -30,7 +30,7 @@ export function swingOf(a: Actor): number {
   return Math.min(1, LANDS + ((1 - LANDS) * (a.strike - lands)) / (time - lands))
 }
 
-type Orders = (input: Pick<Input, 'read' | 'lower'>, p: Actor) => Controls
+type Orders = (input: Pick<Input, 'read' | 'lower' | 'rise'>, p: Actor) => Controls
 
 export function createOrders(holster: Holster = EMPTY): Orders {
   let wanted = -1
@@ -41,6 +41,8 @@ export function createOrders(holster: Holster = EMPTY): Orders {
     if (!n || !p.alive) wanted = -1
     if (!n) return c
     if (isBlade(gunOf(p).id)) input.lower()
+    const running = c.sprint && c.forward > 0.3 && !c.fire && p.grounded && p.sprint > 0.5
+    if (running && p.ducked && p.slide === 0) input.rise()
     const pressed = c.slot < 0 && c.swap ? ((wanted < 0 ? p.slot : wanted) + c.swap + n) % n : c.slot
     const slot = pressed < 0 ? wanted : pressed
     const melee = c.melee && holster.has('knife')

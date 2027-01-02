@@ -149,6 +149,8 @@ export function place(rig: Rig, pose: Pose, spec: GunSpec, hands: Hands, c: Carr
   }
 }
 
+const AWAY = 0.09
+const SAG = { out: 0.7, ahead: -0.2, pull: 0.5 }
 const target = new Vector3()
 const pole = new Vector3()
 const hq = new Quaternion()
@@ -162,6 +164,14 @@ function wristFor(spec: GunSpec, hands: Hands, held: Held, k: number, out: Vecto
   if (!k && spec.id === 'heavy') out.y += 0.026 * spec.size
   out.applyQuaternion(held.q)
   return out.add(held.pos).sub(v.copy(hands.palm[k]).applyQuaternion(hq))
+}
+
+export function level(rig: Rig, held: Held, weight: number): void {
+  const shoulder = rig.wp[B.rArm]
+  fwd.set(0, 1, 0).applyQuaternion(rig.wq[B.chest])
+  const lean = Math.max(0, Math.atan2(-fwd.z, fwd.y))
+  held.pos.sub(shoulder).applyAxisAngle(v.set(1, 0, 0), lean * weight)
+  held.pos.add(shoulder).addScaledVector(v.set(0, 0, 1).applyQuaternion(held.q), AWAY * weight)
 }
 
 export function keepInReach(rig: Rig, spec: GunSpec, hands: Hands, held: Held, left: number): void {
@@ -186,6 +196,7 @@ export function grip(
   held: Held,
   weight: number,
   left: number,
+  sag = 0,
 ): void {
   held.miss[0] = held.miss[1] = 0
   if (weight <= 0) return
@@ -198,6 +209,7 @@ export function grip(
     bendOf(rig, limb, pole)
     w.set(limb.side * 0.5, -1, -0.1).applyQuaternion(rig.wq[B.chest])
     pole.addScaledVector(w, 0.04)
+    if (sag > 0) pole.addScaledVector(w.set(limb.side * SAG.out, -1, SAG.ahead), SAG.pull * sag)
     if (spec.id === 'pistol')
       pole.lerp(
         w

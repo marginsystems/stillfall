@@ -163,7 +163,21 @@ runBench(async (canvas) => {
     draw(V(MIDDLE.x, 4.6, MIDDLE.z + 8.5), V(MIDDLE.x, 0.2, MIDDLE.z - 0.6), 36)
   }
 
+  const skid = (side: number) => async (): Promise<void> => {
+    await dressed(ids, (i) => at(stand(i + 1, 'rifleman', 0, i === 3 ? 'sniper' : 'carbine'), (i - 3) * 4))
+    for (const p of poses) walk(p, 7, 0)
+    step(0.5)
+    for (const p of poses) p.low = p.crouch = 1
+    step(0.45)
+    poses.forEach((p, i) => {
+      const [x, , z] = p.pos
+      draw(V(x + side * 3.4, 0.8, z + 1.6), V(x, 0.45, z + 0.05), 40, i, poses.length)
+    })
+  }
+
   const shots: Record<string, () => Promise<void>> = {
+    'skid-left': skid(1),
+    'skid-right': skid(-1),
     'row-front': row(0, 0),
     'row-aim': row(0.9, 1),
     'row-back': row(Math.PI, 0),
