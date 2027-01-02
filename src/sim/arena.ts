@@ -156,7 +156,7 @@ function quietSpawn(w: World, a: Actor): Spawn {
     top = v
     best = { at, yaw: near ? yawOf(sub(near.pos, at)) : 0, team: a.team }
   }
-  if (a.human) best.yaw = openView(w.field, best.at, best.yaw) ?? best.yaw
+  if (a.human) best.yaw = openView(w.field, best.at, best.yaw) ?? openView(w.field, best.at, 0) ?? best.yaw
   return best
 }
 
