@@ -127,6 +127,7 @@ const score = (points: number, final: boolean): void => {
 
 async function wait(): Promise<void> {
   await standby(dial, SETTLE_MS)
+  offerCommunity(window.OWA)
   screen('title')
   visit.at('light')
   visit.mark('ready')
@@ -424,6 +425,7 @@ async function boot(): Promise<void> {
     screens.show(on ?? (state === 'play' ? null : state))
   }
   const ranks = createRanks((on) => sheet(on ? 'ranking' : null))
+  offerCommunity(window.OWA)
   const sheets = createSheets((open) => {
     options.attend(open === 'settings')
     if (open === 'notes') notes.hush()
@@ -817,7 +819,6 @@ async function boot(): Promise<void> {
 
 canvas.addEventListener('webglcontextrestored', () => location.reload())
 
-offerCommunity(window.OWA)
 const start = unable ? wait() : boot()
 start.catch((e: unknown) => {
   console.error(e)
