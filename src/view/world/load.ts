@@ -1,12 +1,14 @@
 import { NoColorSpace, SRGBColorSpace, Texture } from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import type { DataTexture } from 'three'
-import { asset, inflate, pictureFrom } from '../assets.ts'
+import { asset, inflate } from '../assets.ts'
+import { pictureFrom } from '../decode.ts'
+import type { Picture } from '../decode.ts'
 
 export interface Loader {
   json<T>(path: string): Promise<T>
   packed(path: string): Promise<ArrayBuffer>
-  bitmap(path: string): Promise<ImageBitmap>
+  bitmap(path: string): Promise<Picture>
   texture(path: string, srgb: boolean, flip?: boolean): Promise<Texture>
   hdr(path: string): Promise<DataTexture>
   listed(): void
@@ -22,7 +24,7 @@ async function bytes(path: string, priority: RequestPriority = 'auto'): Promise<
   return r.arrayBuffer()
 }
 
-export const pictureLater = (path: string): Promise<ImageBitmap> => bytes(path, 'low').then((data) => pictureFrom(data))
+export const pictureLater = (path: string): Promise<Picture> => bytes(path, 'low').then((data) => pictureFrom(data))
 
 export function createLoader(progress: (share: number) => void, arrived?: () => void): Loader {
   let asked = 0

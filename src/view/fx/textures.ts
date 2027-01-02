@@ -19,7 +19,9 @@ import {
   WebGLRenderTarget,
 } from 'three'
 import type { PixelFormat, WebGLRenderer } from 'three'
-import { loadBytes, pictureFrom } from '../assets.ts'
+import { loadBytes } from '../assets.ts'
+import { pictureFrom } from '../decode.ts'
+import type { Picture } from '../decode.ts'
 import { builtSoFar } from '../render/ready.ts'
 import type { Cover } from './cover.ts'
 import { clamp, Dice } from './util.ts'
@@ -162,7 +164,7 @@ export interface Books {
 
 export interface BookIO {
   bytes: (path: string) => Promise<ArrayBuffer>
-  decode: (data: ArrayBuffer) => Promise<ImageBitmap>
+  decode: (data: ArrayBuffer) => Promise<Picture>
 }
 
 const defaultBase = (): string => (import.meta.env as { BASE_URL?: string } | undefined)?.BASE_URL ?? './'
@@ -179,10 +181,10 @@ const defaultIO: BookIO = {
 
 interface DecodedGrey {
   texture: Texture
-  bitmap: ImageBitmap
+  bitmap: Picture
 }
 
-async function greyFrom(bytes: ArrayBuffer, decode: (data: ArrayBuffer) => Promise<ImageBitmap>): Promise<DecodedGrey> {
+async function greyFrom(bytes: ArrayBuffer, decode: (data: ArrayBuffer) => Promise<Picture>): Promise<DecodedGrey> {
   const bitmap = await decode(bytes)
   const texture = new Texture(bitmap)
   texture.flipY = false
