@@ -9,12 +9,15 @@ Everybody against everybody, all the time. A server runs the same rules as the o
 | `src/sim/arena.ts` | the shared match: twelve places, bots fill it up to ten fighters, a round ends at 25 kills or after 240 s, the board stays for 8 s, then the next round begins with everybody in it |
 | `src/sim/person.ts` | what belongs to one person: held time, charge, breath, points, chains. Offline the world itself is that person, so `w.charge` still reads the same |
 | `src/sim/bubble.ts` | time held by one person slows a bubble around them instead of the whole world |
+| `src/sim/fullstop.ts` | the Full Stop: counting the streak, calling it, when it begins and ends, and how slow it makes whom |
 | `src/sim/past.ts` | where everybody was in the last quarter of a second, so that a shot counts where the shooter saw the target |
 | `src/net/host.ts` | one match with its seats: takes orders, steps the match, writes snapshots. A server wraps it |
 | `src/net/mirror.ts` | the match as one browser sees it. It looks like a `World`, so view and sound read it unchanged |
 | `src/net/timeline.ts` | how far behind the others are shown |
 | `src/net/link.ts` | the connection: ticket, join, rest, tries again after a loss |
 | `src/net/scene.ts`, `news.ts`, `orders.ts`, `wire.ts` | the messages, in bytes |
+| `src/net/tail.ts` | what stands at the end of a picture: who stops the clock and from when to when |
+| `src/net/halts.ts` | turns that into the moments the page shows and plays |
 | `src/net/messages.ts` | the messages in text: hello, roster, refusals |
 
 `src/net` may not import Three.js or the view. Node runs it as it is.
@@ -30,6 +33,8 @@ On the page:
 | `src/view/hud/race.ts` | the texts of the race: own place, the best of the others, who won, when to return |
 | `src/view/hud/names.ts` | names over heads |
 | `src/view/hud/standings.ts` | the scoreboard: two columns offline, one list online |
+| `src/view/hud/fullstop.ts` | the five marks of the streak, "Full Stop ready" with its key, the time left |
+| `src/view/fx/wave.ts` | the wave that runs through the town from whoever stops the clock, and back |
 | `src/view/fx/bubbles.ts` | the border of held time |
 
 ## From the title to the town
@@ -52,9 +57,23 @@ To try it: run a match server on your computer that accepts test tickets, and op
 
 - `a.side` says who can hurt whom. Offline it is the team, online everybody is their own side.
 - Held time reaches 9 m. Others inside walk, aim and reload at 0.35 of their pace, rounds and thrown things fly at 0.03. Whoever holds time is not slowed by it, and neither are their own rounds. A full charge lasts 4 s instead of 6.
+- The bubble goes with its holder. A bubble that stays where it was set was tried in January 2027, 16 rounds against bots each: 915 kills and 7 deaths with the one that follows, 923 and 4 with the one that stays, 930 and 4 without holding time at all. On average 0.04 to 0.11 bots stood inside it, so bots cannot settle the question, people can.
 - No bullet camera, no boss. A living player always keeps their view.
 - A person who rests (menu open, tab hidden) leaves the town after 3 s without being hurt, and comes back at a quiet place.
 - At the end of a round everything eases to a standstill behind the board.
+
+## The Full Stop
+
+Five kills in one life earn a stop of the whole map for 3 s, ten kills one for 5 s, and so on with every fifth and tenth kill after that. It stays until it is used (key T) or its owner falls. Offline the fifth kill only fills the charge of held time.
+
+- The server answers the key with two steps: the stop begins 48 steps (0.8 s) later and ends 180 or 300 steps after that. Everybody hears the bell and reads the name in between.
+- Everybody but the owner then walks, aims, reloads, heals and loses their shield at 0.15 of their pace. Their rounds and throws fly at 0.004, a carbine round moves about 2 m in a second. The round clock and the barrels about to blow wait too. The owner and the owner's rounds are as fast as ever.
+- It sets in over the 15 steps after the beginning and lets go over the 18 steps after the end.
+- Held time protects: inside the own bubble a person keeps their pace, and their rounds do until they leave it.
+- When the owner falls, the clock runs again 15 steps later. That quarter of a second is the time the pages need to hear of it before it happens, so nobody is corrected. A stop further away than that is called off.
+- One stop at a time. Bots earn them like everybody, but only one bot in a round uses it, and only with somebody in sight while a person is alive.
+
+A page predicts its own player exactly through a stop, because the server does not count in steps of the match but in orders of each person (`stall`): the numbers go down by one with every order served, here and there. They are tied to the match again only when a person's line has fallen more than 12 steps behind.
 
 ## Messages
 
@@ -74,10 +93,12 @@ A page can be older than the server, because people keep it open. So the server 
 - events of a new kind, more bytes at the end of an event, a cause of death or a weapon the page has never heard of. Every event carries its length, so the page skips what it cannot read. An unknown cause counts as a blast, an unknown gun in somebody's hands looks like the carbine.
 - more bytes at the end of the own state, which carries its length too
 - more bytes behind every living fighter. Their number stands once in front of the list (`LATER` in `scene.ts`).
-- more bytes at the end of the whole picture
+- more bytes at the end of the whole picture. They come in parts, each with a kind, its length and its content (`tail.ts`). Kind 1 is the Full Stop; a page skips every kind it does not know.
 - the upper four bits of a weapon in a shot and in the own weapons, and an explosion at no barrel (255)
 
 Everything else needs a new `PROTOCOL`, and then the title says "New version, reload the page" and Deploy starts a match against bots.
+
+The key of the Full Stop is the upper bit of the number of steps in an order. A page sets it only after the server said that a stop is ready, so a server that knows none never sees it.
 
 ## Measured (January 2027, `test/net-online.test.ts` and `tools/net-rig.ts`)
 

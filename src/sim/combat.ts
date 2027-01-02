@@ -2,6 +2,7 @@ import { AWARDS, chainAward, FAR } from './awards.ts'
 import type { AwardId } from './awards.ts'
 import { eyeOf, GRAVITY, gunOf, muzzleOf, partAt, rayBody } from './body.ts'
 import { roundRate } from './bubble.ts'
+import { STREAK } from './fullstop.ts'
 import { behind, CARRY, crossing, legShare, legTime, lineUp, screened } from './collateral.ts'
 import { cast, clear, rayCylinder, rayPane } from './collide.ts'
 import { isGadget } from './kinds.ts'
@@ -305,7 +306,7 @@ interface Manner {
 
 function reward(w: World, p: Actor, k: Kill, v: Actor, how: Manner): void {
   const me = personOf(w, p)
-  me.charge = Math.min(1, me.charge + (k.head ? 0.4 : 0.28))
+  me.charge = !w.rules.free && p.streak % STREAK === 0 ? 1 : Math.min(1, me.charge + (k.head ? 0.4 : 0.28))
   for (const g of p.guns) {
     const { reserve, mag } = specOf(p, g.id)
     g.reserve = Math.min(reserve, g.reserve + Math.ceil(mag * 0.4))

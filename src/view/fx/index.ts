@@ -21,6 +21,7 @@ import { Sheets } from './sheets.ts'
 import { Smoke } from './smoke.ts'
 import { loadBooks } from './textures.ts'
 import { Town } from './town.ts'
+import { Wave } from './wave.ts'
 
 export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
   const books = await loadBooks(renderer)
@@ -49,6 +50,7 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
   const blasts = new Blasts(kit)
   const regulators = new Regulators(kit, town, group)
   const bubbles = new Bubbles(air, group)
+  const wave = new Wave(air, group)
   const pools = [kit.bits.pool, kit.flashes.pool, kit.flashes.bends, kit.sheets.pool, kit.marks.pool, kit.curls.pool]
   for (const m of [
     kit.flashes.bends.mesh,
@@ -115,6 +117,7 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
       rain.gust(at[0], at[1], at[2], boss ? 0.7 : 0.4, boss ? 1.3 : 0.8)
     },
     bubbles: (list) => bubbles.set(list),
+    wave: (at, back) => wave.run(at, back),
     rounds(list, frame) {
       frame.camera.updateMatrixWorld()
       rounds.set(list, frame)
@@ -128,6 +131,7 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
       air.update(frame, dt, size.y)
       blasts.update(dt)
       regulators.update(dt, Math.min(Math.max(frame.real, 0), 0.1))
+      wave.update(Math.min(Math.max(frame.real, 0), 0.1))
       kit.debris.update(dt, rounds.heroOn || rounds.hush > 0 ? dt : Math.max(dt, Math.min(frame.real, 0.1) * 0.55))
       kit.glass.update(dt)
       kit.smoke.flush(Math.max(0, Math.min(frame.real, 0.1) - dt))
@@ -142,6 +146,7 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
       rounds.clear()
       regulators.clear()
       bubbles.clear()
+      wave.clear()
       kit.smoke.clear()
       kit.blast.clear()
       kit.debris.clear()

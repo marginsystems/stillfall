@@ -23,6 +23,7 @@ Every round is a simulated projectile. A long or precise kill plays a bullet cam
 | Left button        | Fire                                                                      |
 | Right button or Z  | Aim. Z toggles, the right button holds                                    |
 | Q                  | Stop time                                                                 |
+| T                  | Full Stop: five kills in one life stop the whole map's clock (live match) |
 | Shift              | Sprint, or hold your breath while scoped                                  |
 | 1 2 3 4 5 or wheel | Sniper rifle, automatic rifle, hand cannon, saw launcher, throwable tools |
 | R                  | Reload                                                                    |

@@ -1,6 +1,7 @@
 import type { Vec3 } from './level.ts'
 
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v)
+export const ease = (u: number): number => u * u * (3 - 2 * u)
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t
 export const approach = (v: number, to: number, by: number): number =>
   v < to ? Math.min(to, v + by) : Math.max(to, v - by)

@@ -34,6 +34,7 @@ export type Cue =
   | { type: 'death'; at: Vec3; own: boolean }
   | { type: 'slow'; on: boolean }
   | { type: 'cinema'; on: boolean }
+  | { type: 'halt'; what: 'called' | 'begun' | 'ended'; seconds: number }
   | { type: 'clash'; at: Vec3 }
   | { type: 'pierce'; at: Vec3 }
   | { type: 'boss'; at: Vec3 }

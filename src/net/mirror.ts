@@ -10,6 +10,7 @@ import { add, clamp, copy, damp, dist, lerp3, mix, scale, sub, up, wrap } from '
 import { WEAPONS } from '../sim/weapons.ts'
 import { actor, createWorld, STEP } from '../sim/world.ts'
 import type { Ground } from '../sim/world.ts'
+import { createHalts } from './halts.ts'
 import type { Entry } from './messages.ts'
 import type { Fresh } from './news.ts'
 import { trim, writeOrders } from './orders.ts'
@@ -27,6 +28,7 @@ const WAITING = 90
 const SNAP = 1.6
 const CATCH_UP = 2
 const HELD_SCALE = 0.16
+const STOPPED_TOWN = 0.04
 const MENDS = 60
 const MOST_NEWS = 400
 
@@ -66,6 +68,7 @@ export function createMirror(
   w.nextId = OWN_IDS
   w.slip = [0, 0, 0]
   const time = createTimeline(now)
+  const halts = createHalts()
   const shown = new Map<number, Shown>()
   const roster = new Map<number, Entry>()
   const behind = new Map<number, number>()
@@ -289,7 +292,14 @@ export function createMirror(
     const born = s.life !== life
     const then = given.find((g) => g.seq === s.ack)
     given = given.filter((g) => g.seq > s.ack)
-    Object.assign(p, { health: s.health, shield: s.shield, streak: s.streak, kills: s.kills, deaths: s.deaths })
+    Object.assign(p, {
+      health: s.health,
+      shield: s.shield,
+      streak: s.streak,
+      kills: s.kills,
+      deaths: s.deaths,
+      full: s.full,
+    })
     w.points = s.points
     if (!born && s.alive === p.alive && then && !differs(then.after, s)) return
     const was = copy(p.pos)
@@ -351,6 +361,7 @@ export function createMirror(
     scenes.push(scene)
     if (scenes.length > SCENES) scenes.shift()
     barrels(scene)
+    halts.take(w, scene.halt, scene.tick)
     if (self) {
       if (self.id !== me) life = -1
       me = self.id
@@ -515,6 +526,7 @@ export function createMirror(
   function order(c: Controls): void {
     if (!Number.isFinite(time.at)) return
     const o = trim(c)
+    o.stop = c.stop && !!p.full
     obey(w, p, o)
     given.push({ seq: ++seq, order: o, after: keep(w, p) })
     if (given.length > WAITING) given.shift()
@@ -539,6 +551,7 @@ export function createMirror(
     },
     take,
     restart() {
+      w.halt = undefined
       scenes = []
       later = []
       given = []
@@ -572,6 +585,7 @@ export function createMirror(
       if (scenes.length) {
         const at = time.step()
         const from = stand(at)
+        halts.step(w, at, nameOf)
         const due = later.filter((n) => n.tick <= at)
         later = later.filter((n) => n.tick > at)
         for (const n of due) happen(n)
@@ -581,7 +595,7 @@ export function createMirror(
       order(c)
       flights()
       w.caught = p.alive ? dragAt(w, up(p.pos, 1), p) : 0
-      const pace = Math.min(mix(1, HELD_SCALE, w.slow), mix(1, HELD_BODY, w.caught))
+      const pace = Math.min(mix(1, HELD_SCALE, w.slow), mix(1, HELD_BODY, w.caught), mix(1, STOPPED_TOWN, w.hush ?? 0))
       w.scale = w.over ? Math.min(pace, stillness(w.overFor)) : pace
       w.slip = (w.slip ?? [0, 0, 0]).map((v) => damp(v, 0, 11, STEP)) as Vec3
       const out = w.events

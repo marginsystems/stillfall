@@ -178,6 +178,7 @@ export interface Effects {
   regulator?(at: Vec3, facing: Vec3, dir: Vec3, boss: boolean): void
   rounds(list: readonly Round[], frame: Frame): void
   bubbles?(list: readonly Bubble[]): void
+  wave?(at: Vec3, back: boolean): void
   update(frame: Frame): void
   clear(): void
 }

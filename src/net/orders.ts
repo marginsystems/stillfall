@@ -6,6 +6,7 @@ const ORDERS = 1
 export const MOST_ORDERS = 16
 const HEAD = 11
 const EACH = 6
+const STOP = 128
 const FLAGS = ['fire', 'aim', 'sprint', 'crouch', 'jump', 'reload', 'slow', 'hold'] as const
 
 export interface Batch {
@@ -27,7 +28,7 @@ export function writeOrders(first: number, view: number, list: readonly Controls
   out.u32(first)
   out.u32(Math.floor(view))
   out.u8(Math.floor((view % 1) * 256))
-  out.u8(list.length)
+  out.u8(list.length | (list.some((c) => c.stop) ? STOP : 0))
   for (const c of list) {
     let flags = 0
     FLAGS.forEach((k, i) => {
@@ -47,7 +48,8 @@ export function readOrders(bytes: Uint8Array): Batch | null {
   r.u8()
   const first = r.u32()
   const view = r.u32() + r.u8() / 256
-  const count = r.u8()
+  const head = r.u8()
+  const count = head & ~STOP
   if (!count || count > MOST_ORDERS || r.left !== count * EACH) return null
   const orders: Order[] = []
   for (let i = 0; i < count; i++) {
@@ -71,6 +73,7 @@ export function readOrders(bytes: Uint8Array): Batch | null {
       reload: on('reload'),
       slow: on('slow'),
       hold: on('hold'),
+      stop: i === count - 1 && (head & STOP) !== 0,
       view: view + i,
     })
   }

@@ -1,4 +1,7 @@
 import { renderTape } from '../audio/index.ts'
+import { createHost } from '../net/host.ts'
+import type { Host } from '../net/host.ts'
+import { createMirror } from '../net/mirror.ts'
 import { STEP } from '../sim/world.ts'
 import { inspect } from '../view/render/index.ts'
 import { autopilot } from './game.ts'
@@ -19,6 +22,7 @@ interface Hook {
   hold(on: boolean): void
   start(seed: number, auto?: boolean): void
   take(name: string, seed?: number): number
+  live(seed: number, auto?: boolean): Host
   advance(seconds: number): void
   settle(frames?: number): void
   cost(frames?: number): Record<string, number>
@@ -99,6 +103,23 @@ export function expose(game: Game, canvas: HTMLCanvasElement, shell: Shell): voi
       game.show.reset(game.world)
       game.show.reveal()
       return take.seconds
+    },
+    live(seed, auto = true) {
+      reset()
+      const { level, field, nav } = game.world
+      const host = createHost({ level, field, nav }, seed)
+      const seat = host.enter('Anna', seed, (bytes) => mirror.take(bytes))
+      const mirror = createMirror(
+        { level, field, nav },
+        () => t,
+        (bytes) => host.obey(seat, bytes),
+      )
+      for (let i = 0; i < 4; i++) host.step()
+      mirror.who(host.roster())
+      if (auto) autopilot(game, seed)
+      game.join(mirror)
+      run = () => host.step()
+      return host
     },
     advance: (s) => stepFor(s, true),
     cost(frames = 120) {

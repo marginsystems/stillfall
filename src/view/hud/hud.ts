@@ -16,6 +16,7 @@ import { Caption } from './caption.ts'
 import { Feed } from './feed.ts'
 import { Board, letters } from './flaps.ts'
 import type { Deck } from './flaps.ts'
+import { FullStop } from './fullstop.ts'
 import { icon } from './icons.ts'
 import { Names } from './names.ts'
 import { Plate } from './plate.ts'
@@ -48,6 +49,13 @@ interface Honour {
   t: number
 }
 
+interface Keys {
+  slow: string
+  stop: string
+  reload: string
+  breath: string
+}
+
 export interface Hud {
   canvas: HTMLCanvasElement
   handle(e: SimEvent, w: World): void
@@ -59,7 +67,7 @@ export interface Hud {
   notice(text: string): void
   spot(): { x: number; y: number; r: number }
   visible: boolean
-  keys: { slow: string; reload: string; breath: string }
+  keys: Keys
 }
 
 const MAP = 1024
@@ -128,6 +136,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   const teams = { feed: new Feed(inks, 9), standings: new Standings(inks, TEAMS) }
   const free = { feed: new Feed(inks, 12), standings: new Standings(inks, FREE) }
   const names = new Names()
+  const fullstop = new FullStop()
   const sides = [new Caption(), new Caption()] as const
   const ready = new Caption()
   const notice = new Caption()
@@ -348,6 +357,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       g.strokeRect(cx + bw / 2 + 10, y - 12, kw, 16)
       text(hud.keys.slow, cx + bw / 2 + 10 + kw / 2, y, TIME, 'center')
     }
+    if (w.rules.free) fullstop.own(brush, y - 14, hud.keys.stop)
   }
 
   function prompts(p: Actor, dt: number): void {
@@ -618,7 +628,12 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     g.globalAlpha = 1
   }
 
-  function announce(): void {
+  function headline(): void {
+    const top = H * 0.24 - 46
+    const size = mix(1, 0.7, fullstop.lift)
+    g.save()
+    g.translate((W / 2) * (1 - size), top * (1 - size) - fullstop.lift * H * 0.05)
+    g.scale(size, size)
     if (banner) {
       const b = banner
       const a = clamp(Math.min(b.t * 4, (b.life - b.t) * 2), 0, 1)
@@ -628,7 +643,15 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       text(b.note, W / 2, H * 0.24 + 40, INK, 'center', 1.5)
       g.globalAlpha = 1
     }
-    flat(() => news.draw(g, W / 2, H * 0.24 - 26))
+    flat(() => {
+      news.draw(g, W / 2, H * 0.24 - 26)
+      fullstop.clock(brush, H * 0.24 + 54)
+    })
+    g.restore()
+  }
+
+  function announce(): void {
+    headline()
     if (tipT < 5 && tip) {
       g.globalAlpha = clamp(Math.min(tipT * 3, 5 - tipT), 0, 1)
       font(least(14, 11.5), 500)
@@ -700,7 +723,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   const hud: Hud = {
     canvas,
     visible: true,
-    keys: { slow: 'Q', reload: 'R', breath: 'SHIFT' },
+    keys: { slow: 'Q', stop: 'T', reload: 'R', breath: 'SHIFT' },
     resize(width, height, ratio) {
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
@@ -716,7 +739,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     minute: (w) => say('ONE MINUTE', leadOf(w), INK),
     reset() {
       for (const p of [...Object.values(teams), ...Object.values(free), ...plates]) p.reset()
-      for (const c of [...sides, ready, notice, names]) c.reset()
+      for (const c of [...sides, ready, notice, names, fullstop]) c.reset()
       noted = ''
       honour = null
       pops = []
@@ -798,6 +821,19 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
         case 'round':
           say(`ROUND ${e.number}`, `Everybody for themselves. First to ${w.rules.goal}.`, INK, 3)
           break
+        case 'halt':
+          if (e.what === 'called') {
+            tipT = Math.max(tipT, 4.7)
+            say(
+              'FULL STOP',
+              e.own
+                ? 'You stop the clock of the whole town.'
+                : `${e.by} stops the clock. Press ${hud.keys.slow} to keep moving.`,
+              e.own ? TIME : FOE,
+              e.seconds + 2.6,
+            )
+          }
+          break
         case 'boss':
           met = 0
           say('THE WARDEN', 'Heavy armour inbound. Hit the tanks on its back.', FOE, 4.5)
@@ -833,6 +869,9 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       tipT += dt
       swapT += dt
       prompts(w.player, dt)
+      fullstop.step(w, dt)
+      const lesson = fullstop.lesson(w, hud.keys.stop)
+      if (lesson) hud.hint(lesson)
       g.setTransform(1, 0, 0, 1, 0, 0)
       g.clearRect(0, 0, canvas.width, canvas.height)
       if (!hud.visible) return

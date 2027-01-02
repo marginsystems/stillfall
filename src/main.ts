@@ -426,6 +426,7 @@ async function boot(): Promise<void> {
     game.input.aimMode = settings.aim
     game.input.wheelSwap = settings.wheel
     hud.keys.slow = firstKey(settings.binds, 'slow')
+    hud.keys.stop = firstKey(settings.binds, 'stop')
     hud.keys.reload = firstKey(settings.binds, 'reload')
     hud.keys.breath = firstKey(settings.binds, 'sprint').toUpperCase()
   }
@@ -512,7 +513,11 @@ async function boot(): Promise<void> {
       hud.hint(`Press ${hud.keys.slow} to stop time${live ? ' around you' : ''}. Kills recharge it.`)
     } else if (hints === 1 && t > 30) {
       hints = 2
-      hud.hint('In stopped time you can dodge rounds, or shoot them out of the air.')
+      hud.hint(
+        live
+          ? `Five kills in one life stop the clock for everybody else. Press ${hud.keys.stop} when it is ready.`
+          : 'In stopped time you can dodge rounds, or shoot them out of the air.',
+      )
     }
   }
 

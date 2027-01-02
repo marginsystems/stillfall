@@ -9,7 +9,7 @@ export interface Harness {
   page: Page
   problems: string[]
   run<T>(body: string): Promise<T>
-  shot(name: string): Promise<void>
+  shot(name: string, fps?: number): Promise<void>
   grab(fps?: number): Promise<Buffer>
   close(): Promise<void>
 }
@@ -40,8 +40,8 @@ export async function harness(out: string, width = 1280, height = 720, query = '
     run: <T>(body: string) =>
       page.evaluate<T>(`((h, g, s) => { ${body} })(window.stillfall, window.stillfall.game, window.stillfall.staging)`),
     grab,
-    async shot(name) {
-      const img = await grab()
+    async shot(name, fps) {
+      const img = await grab(fps)
       writeFileSync(`${out}/${name}.jpg`, img)
       taken.push([name, img])
       console.log(name)

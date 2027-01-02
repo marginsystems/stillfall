@@ -3,7 +3,7 @@ import type { Cue, Ear, Sound } from '../audio/contract.ts'
 import { eyeOf, gunOf, partAt } from '../sim/body.ts'
 import { BOARD, outcome, PATIENCE } from '../sim/arena.ts'
 import { awardsFor } from '../sim/awards.ts'
-import { bodyRate, BUBBLE, HELD_BODY } from '../sim/bubble.ts'
+import { bodyRate, BUBBLE } from '../sim/bubble.ts'
 import { crossing } from '../sim/collateral.ts'
 import { cast } from '../sim/collide.ts'
 import { nextTool } from '../sim/gadgets.ts'
@@ -139,6 +139,7 @@ export function createPresenter(parts: Parts): Presenter {
   const aim = new Vector3()
   rig.bore = (id) => (soldiers.bored?.(id, bone, aim) ? { at: arr(bone), dir: arr(aim) } : null)
   let exit: Exit | null = null
+  let stopped = false
   let pierced = false
   let killer = -1
   let fallen: { pose: SoldierPose; age: number }[] = []
@@ -373,6 +374,11 @@ export function createPresenter(parts: Parts): Presenter {
         cue({ type: 'slow', on: e.on })
         if (e.on) rig.punch = -4
         break
+      case 'halt':
+        cue({ type: 'halt', what: e.what, seconds: e.seconds })
+        if (e.what === 'begun' || stopped) fx.wave?.(e.at, e.what === 'ended')
+        stopped = e.what === 'begun'
+        break
       case 'cinema':
         cue({ type: 'cinema', on: e.on })
         break
@@ -419,7 +425,7 @@ export function createPresenter(parts: Parts): Presenter {
       fallen = []
       struck = null
       exit = null
-      pierced = false
+      pierced = stopped = false
       fx.clear()
       gadgets?.clear()
       swap.reset()
@@ -443,14 +449,15 @@ export function createPresenter(parts: Parts): Presenter {
         hud.minute(w)
       }
       const drag = w.rules.free ? (w.caught ?? 0) : 0
-      const still = Math.max(w.slow, drag)
+      const hush = w.hush ?? 0
+      const still = Math.max(w.slow, drag, hush)
       const wdt = dt * w.scale
       time += wdt
       frame.dt = wdt
       frame.real = dt
       frame.time = time
       frame.slow = w.cinema ? 1 : still
-      self.dt = w.cinema ? wdt : dt * (w.rules.free ? mix(1, HELD_BODY, drag) : mix(1, SLOW_SELF, w.slow))
+      self.dt = w.cinema ? wdt : dt * (w.rules.free ? bodyRate(w, p) : mix(1, SLOW_SELF, w.slow))
       self.real = dt
       self.time += self.dt
       self.slow = w.slow
@@ -592,7 +599,7 @@ export function createPresenter(parts: Parts): Presenter {
       flash = damp(flash, 0, 6, dt)
       fade = closing(w, view.asked) ? damp(fade, 1, 15, dt) : damp(fade, 0, 5, dt)
       cine = w.cinema ? damp(cine, 1, 14, dt) : damp(cine, 0, 10, dt)
-      slowLook = damp(slowLook, w.cinema ? 0.35 : Math.max(w.slow, drag * 0.7), 8, dt)
+      slowLook = damp(slowLook, w.cinema ? 0.35 : Math.max(w.slow, drag * 0.7, hush), 8, dt)
       const L = stage.look
       const low = p.alive ? clamp(1 - p.health / 60, 0, 1) * 0.7 : p.life > 0 ? 1 : 0
       L.slow = slowLook

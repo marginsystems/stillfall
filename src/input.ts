@@ -113,6 +113,7 @@ export function createInput(): Input {
       c.jump = take('jump')
       c.reload = take('reload')
       c.slow = take('slow')
+      c.stop = take('stop')
       c.slot = SLOT_KEYS.findIndex(take)
       c.swap = take('swap') ? 1 : swap
       swap = 0

@@ -22,6 +22,7 @@ export const idle = (yaw = 0, pitch = 0): Controls => ({
   reload: false,
   slow: false,
   hold: false,
+  stop: false,
   slot: -1,
   swap: 0,
 })

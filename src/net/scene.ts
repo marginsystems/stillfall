@@ -4,13 +4,15 @@ import { nextTool } from '../sim/gadgets.ts'
 import type { ArmId } from '../sim/kinds.ts'
 import type { Vec3 } from '../sim/level.ts'
 import { personOf } from '../sim/person.ts'
-import type { Actor, Gun } from '../sim/types.ts'
+import type { Actor, Gun, Halt } from '../sim/types.ts'
 import { ARMS, readNews, writeNews } from './news.ts'
 import type { Fresh } from './news.ts'
 import { BODY, MIND } from './own.ts'
 import type { Body, Mind, Own } from './own.ts'
 import { createReader, createWriter, openPitch, openYaw, packPitch, packYaw } from './wire.ts'
 import type { Reader, Writer } from './wire.ts'
+import { readTail, writeTail } from './tail.ts'
+import type { Tail } from './tail.ts'
 
 const SNAPSHOT = 2
 export const EVERY = 2
@@ -48,9 +50,11 @@ export interface Scene {
   hazards: boolean[]
   fighters: Fighter[]
   news: Fresh[]
+  halt?: Halt | undefined
 }
 
 export interface Self extends Own {
+  full: number
   ack: number
   id: number
   life: number
@@ -232,7 +236,7 @@ function writeSelf(out: Writer, w: Arena, a: Actor, ack: number, news: readonly 
   writeNews(out, w.tick, news)
 }
 
-function readSelf(r: Reader): (tick: number) => Self {
+function readSelf(r: Reader): (tick: number, tail: Tail) => Self {
   const ack = r.u32()
   const id = r.u8()
   const life = r.u8()
@@ -259,7 +263,9 @@ function readSelf(r: Reader): (tick: number) => Self {
   const points = r.u32()
   const [streak, kills, deaths] = [r.u8(), r.u8(), r.u8()]
   const fresh = readNews(r, 0)
-  return (tick) => ({
+  return (tick, { full, stall }) => ({
+    full,
+    stall,
     ack,
     id,
     life,
@@ -300,6 +306,7 @@ export function writeSnapshot(
   out.u8(a ? 1 : 0)
   if (a) out.boxed(2, () => writeSelf(out, w, a, ack, own))
   out.bytes(scene)
+  writeTail(out, w, a)
   return out.done()
 }
 
@@ -310,7 +317,9 @@ export function readSnapshot(bytes: Uint8Array): Snapshot | null {
     r.u8()
     const self = r.u8() ? readSelf(r.box(r.u16())) : null
     const scene = readScene(r)
-    return { self: self ? self(scene.tick) : null, scene }
+    const tail = readTail(r, scene.tick)
+    scene.halt = tail.halt
+    return { self: self ? self(scene.tick, tail) : null, scene }
   } catch {
     return null
   }

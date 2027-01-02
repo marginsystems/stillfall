@@ -114,6 +114,7 @@ A hit that does not kill is one tick of a watch: 45 ms, steel on brass, tick and
 - Stopping (`slow.on`, 2.6 s): two heavy ticks that slow down, a brake, a dull stop at 0.66 s and one overtone (A5) that stays in the air.
 - Stopped: `slow.drone`, that overtone at the edge of hearing, and from 1.5 s on one very soft tick every second of real time. The ticks are scheduled 0.15 s ahead, so they are exact live and in a tape (measured 1.000 s apart). When the page stood still for a while, one tick comes at once and the next second counts from there, instead of every missed tick in the next few frames. The heart is silent unless health is low.
 - Running again (`slow.off`, 1 s): the spring lets go, the ticks catch up within 0.36 s and the world lands on a thump at 0.37 s.
+- Full Stop (`halt`, online only): the town bell tolls twice, low and then an octave above, when somebody calls it. `slow.on` starts so that its dull stop falls on the step the clock stops, and `slow.off` starts at the end. Both share the drone and the ticks with held time.
 
 ## Announcer
 

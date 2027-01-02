@@ -2,6 +2,7 @@ import { sees, stepBot } from './bots.ts'
 import { bodyRate } from './bubble.ts'
 import { clear } from './collide.ts'
 import { stepBullets, stepHazards } from './combat.ts'
+import { callHalt, earn, haltedBody, haltedTown, keepHalt, passed } from './fullstop.ts'
 import { stepThrown } from './gadgets.ts'
 import type { Spawn, Vec3 } from './level.ts'
 import { FARTHEST, forget, remember } from './past.ts'
@@ -62,10 +63,11 @@ export interface Order extends Controls {
 export interface Arena extends World {
   round: number
   cursor: number
+  lent: boolean
 }
 
 export function createArena(ground: Ground, seed: number, rules: Partial<Rules> = {}): Arena {
-  const w: Arena = { ...createWorld(ground, seed, { ...ARENA, ...rules }), round: 1, cursor: 0 }
+  const w: Arena = { ...createWorld(ground, seed, { ...ARENA, ...rules }), round: 1, cursor: 0, lent: false }
   w.actors = []
   w.player.life = 1
   crowd(w)
@@ -173,6 +175,8 @@ export function obey(w: World, a: Actor, c: Controls): void {
   if (!w.over) stepHold(w, a, c, STEP)
   if (!w.over && a.alive) stepPlayer(w, a, c, STEP * bodyRate(w, a))
   else a.trigger = c.fire
+  const me = personOf(w, a)
+  me.stall = passed(me.stall)
 }
 
 function serve(w: World, a: Actor, orders: readonly Order[]): void {
@@ -185,6 +189,7 @@ function serve(w: World, a: Actor, orders: readonly Order[]): void {
     const waits = !w.over && !a.alive && !me.away && a.deadFor > REDEPLOY
     const pressed = c.jump || (c.fire && !a.trigger)
     obey(w, a, c)
+    if (c.stop) callHalt(w, a)
     if (me.stats.shots > shots) a.shield = 0
     if (waits && pressed) deploy(w, a)
   }
@@ -193,8 +198,9 @@ function serve(w: World, a: Actor, orders: readonly Order[]): void {
 function fight(w: World, dt: number): void {
   w.time += dt
   for (const a of w.actors) {
-    a.hurtAgo += dt
-    a.shield -= dt
+    const own = dt * haltedBody(w, a)
+    a.hurtAgo += own
+    a.shield -= own
     if (!a.alive) {
       a.deadFor += STEP
       if (!w.over && !isAway(w, a) && a.deadFor > (a.human ? PATIENCE : BOT_BACK)) deploy(w, a)
@@ -204,7 +210,7 @@ function fight(w: World, dt: number): void {
       stepBot(w, a, dt * bodyRate(w, a))
       continue
     }
-    if (a.hurtAgo > 4.5) a.health = Math.min(a.maxHealth, a.health + 22 * dt)
+    if (a.hurtAgo > 4.5) a.health = Math.min(a.maxHealth, a.health + 22 * own)
     if (isAway(w, a) && a.hurtAgo > CALM) {
       setSlow(w, false, a)
       a.alive = false
@@ -214,7 +220,13 @@ function fight(w: World, dt: number): void {
   remember(w)
   stepBullets(w, dt)
   stepThrown(w, dt)
-  stepHazards(w, dt)
+  stepHazards(w, dt * haltedTown(w))
+}
+
+function lend(w: Arena): void {
+  if (w.lent || !people(w).some((a) => a.alive)) return
+  const bot = w.actors.find((a) => !a.human && a.full && a.brain.target >= 0)
+  if (bot) w.lent = callHalt(w, bot)
 }
 
 function nextRound(w: Arena): void {
@@ -225,10 +237,12 @@ function nextRound(w: Arena): void {
   w.feed = []
   w.bullets = []
   w.thrown = []
+  w.halt = undefined
+  w.lent = false
   w.panes.fill(0)
   for (const h of w.hazards) Object.assign(h, { health: 40, fuse: -1, by: -1, back: 0 })
   for (const a of w.actors) {
-    a.kills = a.deaths = a.streak = 0
+    a.kills = a.deaths = a.streak = a.full = 0
     a.alive = false
     if (a.person) Object.assign(a.person, { ...createPerson(a.person.seed), away: a.person.away })
   }
@@ -242,14 +256,17 @@ export function stepArena(w: Arena, orders: (a: Actor) => readonly Order[]): Sim
     a.prev = copy(a.pos)
     a.prevYaw = a.yaw
   }
+  keepHalt(w)
   for (const a of people(w)) serve(w, a, orders(a))
   if (!w.over) crowd(w)
   fight(w, STEP * (w.over ? stillness(w.overFor) : 1))
+  earn(w)
+  lend(w)
   if (w.over) {
     w.overFor += STEP
     if (w.overFor >= BOARD) nextRound(w)
   } else {
-    w.clock += STEP
+    w.clock += STEP * haltedTown(w)
     if (w.clock >= w.rules.length || w.actors.some((a) => a.kills >= w.rules.goal)) {
       w.over = true
       w.overFor = 0
