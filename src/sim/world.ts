@@ -4,6 +4,7 @@ import { clear, createField } from './collide.ts'
 import type { Field } from './collide.ts'
 import { stepBullets, stepHazards } from './combat.ts'
 import { stepThrown } from './gadgets.ts'
+import { fill, stepLobs } from './grenades.ts'
 import { ISSUED } from './kinds.ts'
 import type { ArmId, SoldierKind } from './kinds.ts'
 import type { Level, Spawn, Team, Vec3 } from './level.ts'
@@ -155,6 +156,8 @@ export function place(w: World, a: Actor, s: Spawn): void {
   a.hurtAgo = 99
   a.life++
   a.shield = a.human ? 2.5 : 1
+  a.blind = 0
+  a.pouch = fill()
   if (a.human) {
     a.guns = armsOf(a).map((id) => gun(a, id))
   } else {
@@ -182,6 +185,8 @@ export function createWorld(ground: Ground, seed: number, rules: Partial<Rules> 
     player,
     bullets: [],
     thrown: [],
+    lobs: [],
+    clouds: [],
     events: [],
     nextId: 100,
     panes: ground.level.panes.map(() => 0),
@@ -294,6 +299,7 @@ function advance(w: World, dt: number): void {
       if (a.hurtAgo > 4.5) a.health = Math.min(a.maxHealth, a.health + 22 * dt)
     } else stepBot(w, a, dt)
   }
+  stepLobs(w, dt)
   stepBullets(w, dt)
   stepThrown(w, dt)
   stepHazards(w, dt)

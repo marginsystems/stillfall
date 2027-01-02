@@ -242,7 +242,7 @@ function chain(m: Material, u: Record<string, IUniform>, key: string, swaps: [st
   m.needsUpdate = true
 }
 
-function detach(m: MeshStandardMaterial): MeshStandardMaterial {
+export function detach(m: MeshStandardMaterial): MeshStandardMaterial {
   if (m.userData.shared !== true) return m
   const copy = m.clone()
   copy.userData.shared = false

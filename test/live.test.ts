@@ -13,7 +13,7 @@ import { idle } from '../src/sim/player.ts'
 import { createWorld } from '../src/sim/world.ts'
 import { loadGround } from '../tools/net-rig.ts'
 import { signText } from '../src/ui/live.ts'
-import { leadOf, nextRound, ordinal, redeploy, sidesOf, verdict } from '../src/view/hud/race.ts'
+import { leadOf, nextRound, ordinal, redeploy, secondsLeft, sidesOf, verdict } from '../src/view/hud/race.ts'
 
 const ground = loadGround()
 const breathe = (): Promise<void> => new Promise((done) => setImmediate(done))
@@ -271,4 +271,14 @@ test('after a fall the line counts down, then asks, and a finished round asks no
   w.overFor = 2.5
   assert.equal(redeploy(w), '')
   assert.equal(nextRound(w), 'NEXT ROUND IN 6')
+})
+
+test('the clock counts up to the full second while a round runs, and stands at zero when its time is up', () => {
+  const w = createWorld(ground, 1)
+  w.clock = w.rules.length - 0.03
+  assert.equal(secondsLeft(w), 1)
+  w.over = true
+  assert.equal(secondsLeft(w), 0)
+  w.clock = w.rules.length - 139.5
+  assert.equal(secondsLeft(w), 139)
 })

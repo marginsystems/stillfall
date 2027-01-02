@@ -40,6 +40,7 @@ export function createPicker<T extends string>(plan: Plan<T>): Picker<T> {
   const rows = items.map((item) => {
     const button = el('button', item.locked ? 'option locked' : 'option')
     button.type = 'button'
+    button.dataset.id = item.id
     button.setAttribute('role', 'radio')
     button.setAttribute('aria-label', [item.label, item.aside, item.says].filter(Boolean).join(', '))
     const aside = el('span', 'aside')

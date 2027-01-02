@@ -447,6 +447,7 @@ function roof(
           [0, -half - over],
         ]
     for (const [za, zb] of slopes) {
+      site.slope(-L2, L2, [za, yAt(za)], [zb, yAt(zb)], 0.14, cover.surface)
       const A: V = [-L2, yAt(za), za]
       const du: V = [2 * L2, 0, 0]
       const dv: V = [0, yAt(zb) - yAt(za), zb - za]
@@ -502,14 +503,13 @@ function roof(
       g.at([-long, 0, 0], Math.PI / 2, () => g.prism(wallLook, prof, 0.3))
       if (shed) g.box(wallLook, [-long + 0.3, 0, -half], [long - 0.3, rise, -half + 0.3], ['ny'])
     })
-    const steps = 4
+    const steps = 8
     for (let i = 0; i < steps; i++) {
       const f0 = i / steps
       const f1 = (i + 1) / steps
-      if (shed)
-        site.solid([-long, rise * f0, -half], [long, rise * f1, half - 2 * half * ((f0 + f1) / 2)], 'metal', 'shoot')
+      if (shed) site.solid([-long, rise * f0, -half], [long, rise * f1, half - 2 * half * f1], 'metal', 'shoot')
       else {
-        const hz = half * (1 - (f0 + f1) / 2)
+        const hz = half * (1 - f1)
         site.solid([-long, rise * f0, -hz], [long, rise * f1, hz], 'metal', 'shoot')
       }
     }

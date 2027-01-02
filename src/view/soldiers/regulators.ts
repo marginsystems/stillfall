@@ -8,7 +8,7 @@ import { makeDial } from './dial.ts'
 import { hash } from './ease.ts'
 import { DIAL, mountOf, regulatorGeometry } from './regulator.ts'
 import type { Mount } from './regulator.ts'
-import { regulatorMaterial } from './regulator-shade.ts'
+import { CRUMBLES, regulatorMaterial } from './regulator-shade.ts'
 import { B } from './skeleton.ts'
 import { thin } from './thin.ts'
 
@@ -22,7 +22,7 @@ interface Batch {
 
 interface Regulators {
   begin(): void
-  add(kind: SoldierKind, a: Animator, t: Ticker, far: boolean): void
+  add(kind: SoldierKind, a: Animator, t: Ticker, far: boolean, gone?: number): void
   end(): void
   face(kind: SoldierKind, a: Animator, at: Vector3, facing: Vector3): void
 }
@@ -89,7 +89,7 @@ export function createRegulators(
     begin() {
       for (const b of all()) b.mesh.count = 0
     },
-    add(kind, a, t, far) {
+    add(kind, a, t, far, gone = 0) {
       const b = (far ? small : near).get(kind)
       if (!b || b.mesh.count >= ROOM[kind]) return
       const i = b.mesh.count++
@@ -104,7 +104,7 @@ export function createRegulators(
         .applyMatrix4(back)
       way.copy(b.mount.way).applyQuaternion(rig.wq[B.head]).transformDirection(back)
       b.live.setXYZW(i, t.minute, t.hour, t.second, t.light)
-      b.tail.setXYZW(i, at.x, at.y, at.z, hash(a.id * 23 + 4))
+      b.tail.setXYZW(i, at.x, at.y, at.z, Math.floor(gone * CRUMBLES) + hash(a.id * 23 + 4) * 0.99)
       b.way.setXYZW(i, way.x, way.y, way.z, t.broken ? 1 : 0)
     },
     end() {

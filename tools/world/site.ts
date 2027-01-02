@@ -126,6 +126,8 @@ const SURFACE_OF: Record<string, Surface> = {
   stone2: 'stone',
 }
 
+const TREAD = 0.08
+
 export class Site {
   g = new Geo()
   dice = new Dice(1974)
@@ -149,6 +151,8 @@ export class Site {
   buildings: Building[] = []
   shots: Shot[] = []
   keep: Box[] = []
+  held: (() => number)[] = []
+  ledges = Infinity
   fixtures: Box[] = []
   portals: Portal[] = []
   moods: number[] = []
@@ -184,6 +188,35 @@ export class Site {
     if (only) s.only = only
     this.owners.push(this.current)
     return this.solids.push(s) - 1
+  }
+
+  ledge(lo: V, hi: V, surface: Surface, only?: 'move' | 'shoot'): void {
+    const c = this.g.world([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2])
+    const h: V = [(hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2, (hi[2] - lo[2]) / 2]
+    const yaw = this.yaw()
+    const owner = this.current
+    this.held.push(() => {
+      this.current = owner
+      return this.turned(c, h, yaw, surface, only)
+    })
+  }
+
+  slope(x0: number, x1: number, a: [number, number], b: [number, number], thick: number, surface: Surface): void {
+    const n = Math.max(1, Math.ceil(Math.abs(b[1] - a[1]) / TREAD))
+    for (let i = 0; i < n; i++) {
+      const z0 = a[0] + ((b[0] - a[0]) * i) / n
+      const z1 = a[0] + ((b[0] - a[0]) * (i + 1)) / n
+      const y = a[1] + ((b[1] - a[1]) * (i + 0.5)) / n
+      this.ledge([x0, y - thick, Math.min(z0, z1)], [x1, y, Math.max(z0, z1)], surface)
+    }
+  }
+
+  settle(): void {
+    this.ledges = this.solids.length
+    const before = this.current
+    for (const put of this.held) put()
+    this.current = before
+    this.held = []
   }
 
   wall(look: Look, lo: V, hi: V, skip: Side[] = [], top?: Look): void {

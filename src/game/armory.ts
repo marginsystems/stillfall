@@ -1,4 +1,6 @@
 import type { Object3D, WebGLRenderer } from 'three'
+import { finishedAt } from '../sim/finishes.ts'
+import type { Finishes } from '../sim/finishes.ts'
 import type { Mount, Outfit } from '../sim/fittings.ts'
 import type { CarryId, HeldId, RifleId } from '../sim/kinds.ts'
 import type { Armory } from '../ui/armory/index.ts'
@@ -13,7 +15,7 @@ import type { GadgetRig } from '../view/gadgets/rig.ts'
 import { calm } from '../ui/dom.ts'
 import { createLabel } from '../ui/label.ts'
 import { loadModel } from '../view/models.ts'
-import { onOutfit, outfitNow, rifleNow, SHELF, welcome } from './outfit.ts'
+import { finishesNow, onOutfit, outfitNow, rifleNow, SHELF, welcome } from './outfit.ts'
 
 interface Rack {
   mounts: readonly Mount[]
@@ -26,6 +28,7 @@ interface Plan {
   gadgets: Object3D
   buttons: Iterable<HTMLButtonElement>
   wear?: (outfit: Outfit, level: number, rifle: RifleId) => void
+  polish?: (finishes: Finishes) => void
   progress?: () => Progress
   wake(): void
   free(): boolean
@@ -152,13 +155,17 @@ export function createDoor(plan: Plan): Door {
         .finally(() => say('Armory'))
     }
   }
-  let worn = ''
+  const last = { worn: '', polished: '' }
+  const differs = (what: keyof typeof last, now: unknown): boolean => {
+    const before = last[what]
+    last[what] = JSON.stringify(now)
+    return last[what] !== before
+  }
   const dress = (): void => {
     const { level } = progress()
-    const next = JSON.stringify([level, outfitNow(), rifleNow()])
-    if (next === worn) return
-    worn = next
-    plan.wear?.(outfitNow(), level, rifleNow())
+    const finishes = finishedAt(finishesNow(), level)
+    if (differs('worn', [level, outfitNow(), rifleNow()])) plan.wear?.(outfitNow(), level, rifleNow())
+    if (differs('polished', finishes)) plan.polish?.(finishes)
   }
   onOutfit(dress)
   dress()

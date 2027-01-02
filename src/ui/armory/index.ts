@@ -1,10 +1,12 @@
 import './armory.css'
-import { carry, choose, onOutfit, outfitNow, rifleNow, SHELF } from '../../game/outfit.ts'
+import { carry, choose, finishesNow, onOutfit, outfitNow, polish, rifleNow, SHELF } from '../../game/outfit.ts'
+import { FINISHES, finishedAt, TAKERS } from '../../sim/finishes.ts'
+import type { FinishId } from '../../sim/finishes.ts'
 import { FITTINGS, fittingsFor, MOUNTS, permitted, rifleAt, RIFLES } from '../../sim/fittings.ts'
 import type { Fit, FittingId, Mount } from '../../sim/fittings.ts'
-import type { CarryId } from '../../sim/kinds.ts'
+import type { CarryId, HeldId } from '../../sim/kinds.ts'
 import { WEAPONS } from '../../sim/weapons.ts'
-import type { Margins, Workshop } from '../../view/armory/index.ts'
+import type { Workshop } from '../../view/armory/index.ts'
 import { calm, el } from '../dom.ts'
 import { createLabel } from '../label.ts'
 import { createMover } from '../mover.ts'
@@ -17,6 +19,8 @@ import type { Picker } from './picker.ts'
 import { createRank } from './rank.ts'
 import type { Progress } from './rank.ts'
 import { statsOf } from './stats.ts'
+import { createSwatches, nameOf, OWN, sayOf } from './swatches.ts'
+import type { Tint } from './swatches.ts'
 
 interface Plan {
   shop: Workshop
@@ -34,8 +38,15 @@ export interface Armory {
 }
 
 type Option = FittingId | 'none'
+type Row = Mount | 'finish'
 
-const NAMES: Readonly<Record<Mount, string>> = { optic: 'Scope', muzzle: 'Muzzle', grip: 'Grip', magazine: 'Magazine' }
+const NAMES: Readonly<Record<Row, string>> = {
+  optic: 'Scope',
+  muzzle: 'Muzzle',
+  grip: 'Grip',
+  magazine: 'Magazine',
+  finish: 'Finish',
+}
 const SLOTS: readonly CarryId[][] = [['sniper'], SHELF, ['pistol'], ['saw']]
 const BARE: Readonly<Record<Mount, string>> = {
   optic: 'Own sights',
@@ -44,7 +55,7 @@ const BARE: Readonly<Record<Mount, string>> = {
   magazine: 'Own magazine',
 }
 const TURN = 0.0075
-const ROW = 0.9
+const AIR = 12
 
 const bareName = (arm: CarryId, mount: Mount): string =>
   arm === 'sniper' && mount === 'optic' ? `Own scope ${WEAPONS.sniper.zoom}x` : BARE[mount]
@@ -52,11 +63,13 @@ const bareName = (arm: CarryId, mount: Mount): string =>
 export function createArmory({ shop, mounts: offered, progress, click, close }: Plan): Armory {
   const takes = (id: CarryId): Mount[] => MOUNTS.filter((m) => fittingsFor(id, m).length > 0)
   const mountsOf = (id: CarryId): Mount[] => takes(id).filter((m) => offered.includes(m))
+  const takerOf = (id: CarryId): HeldId | undefined => TAKERS.find((t) => t === id)
+  const rowsOf = (id: CarryId): Row[] => [...mountsOf(id), ...(takerOf(id) ? (['finish'] as const) : [])]
   const arms = SLOTS.flat()
   let arm: CarryId = rifleAt(rifleNow(), progress().level)
-  let mount: Mount | null = null
+  let row: Row | null = null
   let looked: { mount: Mount; id: FittingId } | null = null
-  let margins: Margins = { left: 0, right: 0, top: 0, bottom: 0 }
+  let admired: FinishId | null = null
 
   const root = el('section', 'armory')
   root.setAttribute('role', 'dialog')
@@ -98,33 +111,55 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
   const kept = (): Fit => permitted(outfitNow(), level())[arm] ?? {}
   const shown = (): Fit => (looked ? { ...kept(), [looked.mount]: looked.id } : kept())
 
-  let mounts: Picker<Mount> | null = null
+  const keptFinish = (): FinishId | null => {
+    const taker = takerOf(arm)
+    return (taker && finishedAt(finishesNow(), level())[taker]) ?? null
+  }
+
+  let mounts: Picker<Row> | null = null
   let options: Picker<Option> | null = null
+  let swatches: Picker<Tint> | null = null
   let optionPane: ReturnType<typeof createPane> | null = null
   let tellCarry: (() => void) | null = null
 
-  const partName = (m: Mount): string => {
-    const id = kept()[m]
-    return id ? FITTINGS[id].name : bareName(arm, m)
+  const wornName = (r: Row): string => {
+    if (r === 'finish') return nameOf(keptFinish())
+    const id = kept()[r]
+    return id ? FITTINGS[id].name : bareName(arm, r)
   }
   const explain = (): string => {
-    const id = mount && shown()[mount]
-    if (!id) return mount ? 'As it left the workshop.' : 'Drag to turn it, use the wheel to come closer.'
+    if (row === 'finish') return sayOf(admired ?? keptFinish(), level())
+    const id = row && shown()[row]
+    if (!id) return row ? 'As it left the workshop.' : 'Drag to turn it, use the wheel to come closer.'
     const f = FITTINGS[id]
     return f.level > level() ? `Opens at level ${f.level}. ${f.note}` : f.note
   }
   const update = (jump: boolean): void => {
     const fit = shown()
     shop.fit(fit, jump)
+    shop.polish(admired ?? keptFinish())
     bars.show(statsOf(arm, fit), statsOf(arm, {}), jump)
-    for (const m of mountsOf(arm)) mounts?.aside(m, partName(m))
-    mounts?.mark(mount)
-    if (mount) options?.mark(fit[mount] ?? 'none')
+    for (const r of rowsOf(arm)) mounts?.aside(r, wornName(r))
+    mounts?.mark(row)
+    if (row === 'finish') swatches?.mark(admired ?? keptFinish() ?? 'none')
+    else if (row) options?.mark(fit[row] ?? 'none')
     writeNote(explain())
   }
 
+  const dip = (id: Tint): void => {
+    const taker = takerOf(arm)
+    if (!taker) return
+    const f = FINISHES.find((x) => x.id === id)
+    admired = f && f.level > level() ? f.id : null
+    if (!admired) polish(taker, f?.id)
+    update(false)
+    live.textContent = f
+      ? `${f.name}. ${admired ? `Locked until level ${f.level}. Only shown, not kept.` : 'Chosen.'}`
+      : `${OWN}. Chosen.`
+  }
   const pick = (id: Option): void => {
-    if (!mount) return
+    if (!row || row === 'finish') return
+    const mount = row
     const part = id === 'none' ? undefined : id
     if (part && FITTINGS[part].level > level()) looked = { mount, id: part }
     else {
@@ -137,8 +172,12 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
       ? `${f.name}. ${looked ? `Locked until level ${f.level}. Only shown, not kept.` : 'Fitted.'}`
       : `${bareName(arm, mount)}. Fitted.`
   }
-  const buildOptions = (m: Mount): HTMLElement => {
+  const buildOptions = (m: Row): HTMLElement => {
     listed = level()
+    if (m === 'finish') {
+      swatches = createSwatches({ level: listed, value: admired ?? keptFinish() ?? 'none', pick: dip })
+      return swatches.root
+    }
     const items = fittingsFor(arm, m).map((id) => {
       const f = FITTINGS[id]
       const locked = f.level > level()
@@ -153,16 +192,15 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
     })
     return options.root
   }
-  const open = (m: Mount): void => {
-    const again = mount === m
-    mount = again ? null : m
+  const open = (r: Row): void => {
+    row = row === r ? null : r
     looked = null
+    admired = null
     options = null
+    swatches = null
     update(false)
-    shop.look(mount)
-    const host = optionPane
-    if (mount) host?.show(buildOptions(mount))
-    else host?.show(el('div'))
+    shop.look(row === 'finish' ? null : row)
+    optionPane?.show(row ? buildOptions(row) : el('div'))
   }
   const opensAt = (id: CarryId): number => {
     const rifle = SHELF.find((r) => r === id)
@@ -170,7 +208,7 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
   }
   const buildFit = (): HTMLElement => {
     const sheet = el('div')
-    const list = mountsOf(arm)
+    const list = rowsOf(arm)
     const mine = SHELF.find((id) => id === arm)
     tellCarry = null
     if (mine) {
@@ -194,6 +232,7 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
     }
     mounts = null
     options = null
+    swatches = null
     optionPane = null
     if (!list.length) {
       sheet.append(
@@ -201,10 +240,10 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
       )
       return sheet
     }
-    mounts = createPicker<Mount>({
+    mounts = createPicker<Row>({
       name: 'Mount',
       cls: 'mounts',
-      items: list.map((m) => ({ id: m, label: NAMES[m], aside: partName(m) })),
+      items: list.map((m) => ({ id: m, label: NAMES[m], aside: wornName(m) })),
       value: null,
       pick: open,
     })
@@ -218,9 +257,10 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
   const take = (next: CarryId, jump = false): void => {
     if (next === arm && !jump) return
     arm = next
-    mount = null
+    row = null
     looked = null
-    shop.take(arm, kept(), jump)
+    admired = null
+    shop.take(arm, kept(), keptFinish(), jump)
     rack.mark(arm)
     writeName(WEAPONS[arm].name)
     fitPane.show(buildFit())
@@ -251,21 +291,19 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
   }
 
   const measure = (): void => {
-    const w = Math.max(1, innerWidth)
-    const h = Math.max(1, innerHeight)
-    const { paddingLeft, paddingBottom } = getComputedStyle(root)
-    const side = (e: HTMLElement): number => e.offsetWidth + 2 * parseFloat(paddingLeft)
+    const width = Math.max(1, innerWidth)
+    const height = Math.max(1, innerHeight)
     const under = left.offsetTop + left.offsetHeight
-    if (right.offsetTop >= under) {
-      margins = { left: 0, right: 0, top: under / h, bottom: 1 - right.offsetTop / h }
-      return
-    }
-    margins = {
-      left: side(left) / w,
-      right: side(right) / w,
-      top: (head.offsetHeight * ROW) / h,
-      bottom: (foot.offsetHeight + parseFloat(paddingBottom)) / h,
-    }
+    const room =
+      right.offsetTop >= under
+        ? { left: AIR, right: AIR, top: under, bottom: height - right.offsetTop }
+        : {
+            left: left.offsetLeft + left.offsetWidth + AIR,
+            right: width - right.offsetLeft + AIR,
+            top: head.offsetTop + head.offsetHeight,
+            bottom: height - foot.offsetTop,
+          }
+    shop.room({ width, height, ...room })
   }
 
   let drag: { x: number; y: number; t: number } | null = null
@@ -352,6 +390,7 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
     leave() {
       on = false
       looked = null
+      admired = null
       root.inert = true
       forget()
       removeEventListener('keydown', keys, true)
@@ -373,7 +412,7 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
       bars.step(dt)
       if (shop.step(dt)) click()
       if (Math.abs(shop.turn.yaw - spoken) > (document.activeElement === stage ? 0.5 : 0.1)) speak()
-      if (seen) shop.draw(margins)
+      if (seen) shop.draw()
     },
     refresh() {
       if (!on) return
@@ -393,10 +432,13 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
         )
       }
       if (looked && FITTINGS[looked.id].level <= level()) looked = null
-      if (mount && listed !== level()) {
-        const typing = options?.root.contains(document.activeElement)
-        optionPane?.show(buildOptions(mount))
-        if (typing) options?.root.querySelector<HTMLElement>('[aria-checked=true]')?.focus({ preventScroll: true })
+      const gained = FINISHES.find((f) => f.id === admired)
+      if (gained && gained.level <= level()) admired = null
+      if (row && listed !== level()) {
+        const typing = [options, swatches].some((p) => p?.root.contains(document.activeElement))
+        const list = buildOptions(row)
+        optionPane?.show(list)
+        if (typing) list.querySelector<HTMLElement>('[aria-checked=true]')?.focus({ preventScroll: true })
       }
       update(false)
     },

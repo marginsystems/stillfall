@@ -138,6 +138,17 @@ test('whoever stays alive for 25 seconds has level 2, and a second is worth one 
   assert.ok(Math.abs(ben.points - then - 10) < 0.1, `${ben.points - then} points in 10 s`)
 })
 
+test('waiting alone in a match without bots earns nothing', () => {
+  const host = createHost(ground, 5, undefined, { crowd: 0 })
+  const ben = host.enter('Ben', 1, () => undefined)
+  for (let i = 0; i < 60 * 30; i++) host.step()
+  assert.equal(ben.actor.alive, true)
+  assert.equal(ben.points, 0)
+  host.enter('Ana', 2, () => undefined)
+  for (let i = 0; i < 60; i++) host.step()
+  assert.ok(ben.points > 0)
+})
+
 test('the host lets nobody come as somebody above their level', () => {
   const host = createHost(ground, 3)
   const ana = host.enter('Ana', 1, () => undefined, { points: 300, look: 'watchman' })

@@ -118,12 +118,31 @@ The title shows riflemen and marksmen only, so that was not enough for the Warde
 
 A soldier of a new kind needs an entry in `ABSENT` as well. `test/standin.test.ts` fails when a match brings one that neither the title nor the stand-ins have shown.
 
+## Graphics settings
+
+`src/game/graphics.ts` holds the settings of a player, their saved form and one table, `graphicsRows`, from which a menu draws everything. `drawingOf` turns them into a `Drawing`, and `Stage.adjust` applies that to the running match. Without a call the stage draws the full picture.
+
+| Setting | High | Medium | Low |
+| --- | --- | --- | --- |
+| Anti-aliasing | 4 samples | 4 samples | 2 samples |
+| Shadows | 4096 pixels over 80 m | 2048 | 1024 |
+| Reflections | the whole picture | half its width and height | none, only the sky's light |
+| Light and haze | occlusion, shafts and dust | the same | fog only |
+| Depth of field | on | on | off |
+
+- A setting on Auto follows Quality. Quality on Auto is High and follows `ease` of `trim.ts`: the first step down in resolution takes Medium with it, and Low comes with the lowest resolution. If three steps do not help, both come back to full.
+- The first picture with another number of samples would have every shader prepared again, in one piece. `ahead.ts` draws one thing for each material, hidden weapons and soldiers included, into a target of 16 pixels first, a few at a time, while the old target goes on. `adjust` resolves when the new target is in use, so a paused menu knows when to draw again. The graphics driver builds the shader of one big material in one piece, and that cannot be divided: on a first change, with a busy M4 Max, single frames took 250 to 430 ms, and 21 ms on every later one. So only the player changes the samples, in the menu. Auto keeps 4 in all its steps and never stops a match for them.
+- The widest angle counts for the world only. The weapon keeps its own camera, and while aiming the world goes back to 60 degrees, so sights and scopes look and magnify the same for everybody.
+- `applyGraphics` is the one call that hands all of it over, the field of view to the camera and the rest to the stage.
+- Anti-aliasing switched off means no smoothing at all. Only a card that cannot smooth edges draws a larger picture instead, and that stays as it is.
+- Brightness is a power on the finished picture, so black stays black and white stays white.
+
 ## Slow computers
 
 A frame costs about 4 ms plus 3 ms per million pixels on an M4 Max. A chip with a seventh of that power would show 11 frames a second at the 2560 x 1440 a Retina laptop gets. `src/game/trim.ts` finds a resolution that runs, already behind the title screen.
 
 - It looks at the time between frames in windows of 0.9 s, without those longer than three times the median. A computer that holds 45 frames a second keeps the full resolution, stutters included.
-- Below that the share of the resolution drops by up to 40% at a time, down to 960 x 540 pixels.
+- Below that the share of the resolution drops by up to 40% at a time, down to 960 x 540 pixels. The quality goes down with it, see Graphics settings.
 - If three steps did not make the frames clearly faster, the pixels are not the reason, for example when a battery saver caps the display at 30 Hz. Then the full resolution comes back and stays.
 - Safari draws a frame from another origin at about 23 pictures a second until the player clicks or presses a key in it. `reined` keeps the helper still until then. Otherwise the title turns blurry and sharp again, and both searches are used up before the match.
 - After 12 smooth seconds it tries a higher share, so a short slow spell is undone. Two failed tries end that.

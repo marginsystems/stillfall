@@ -7,6 +7,7 @@ import { PLAIN } from './fittings.ts'
 import type { Kit } from './fittings.ts'
 import { callHalt, earn, haltedBody, haltedTown, keepHalt, passed } from './fullstop.ts'
 import { stepThrown } from './gadgets.ts'
+import { handling, stepLobs } from './grenades.ts'
 import type { Spawn, Vec3 } from './level.ts'
 import { FARTHEST, forget, remember } from './past.ts'
 import { createPerson, dress, personOf } from './person.ts'
@@ -41,6 +42,7 @@ export const ARENA: Rules = {
   cinemaGap: 999,
   god: false,
   free: true,
+  crowd: CROWD,
 }
 
 const BOTS = [
@@ -98,6 +100,7 @@ export function outcome(w: World): 'won' | 'draw' | 'lost' {
   return first === w.player ? 'won' : 'lost'
 }
 const fighting = (w: World): Actor[] => w.actors.filter((a) => !isAway(w, a))
+export const waits = (w: World): boolean => fighting(w).length < 2
 
 function openView(f: Field, at: Vec3, toward: number): number | null {
   const sight = (yaw: number): number => cast(f, up(at, 1.6), heading(yaw), ENOUGH)?.t ?? ENOUGH
@@ -191,7 +194,7 @@ const unseen = (w: World, a: Actor): boolean => !w.actors.some((o) => o.human &&
 
 function crowd(w: Arena): void {
   const bots = w.actors.filter((a) => !a.human)
-  const extra = fighting(w).length - CROWD
+  const extra = fighting(w).length - (w.rules.crowd ?? CROWD)
   if (extra > 0 && bots.length) {
     const out = bots.find((a) => !a.alive) ?? bots.find((a) => unseen(w, a))
     if (out) leave(w, out)
@@ -226,7 +229,7 @@ function serve(w: World, a: Actor, orders: readonly Order[]): void {
     const pressed = c.jump || (c.fire && !a.trigger)
     obey(w, a, c)
     if (c.stop) callHalt(w, a)
-    if (me.stats.shots > shots || a.strike >= 0) a.shield = 0
+    if (me.stats.shots > shots || a.strike >= 0 || handling(a)) a.shield = 0
     if (waits && pressed) deploy(w, a)
   }
 }
@@ -254,6 +257,7 @@ function fight(w: World, dt: number): void {
     }
   }
   remember(w)
+  stepLobs(w, dt)
   stepBullets(w, dt)
   stepThrown(w, dt)
   stepHazards(w, dt * haltedTown(w))
@@ -273,6 +277,8 @@ function nextRound(w: Arena): void {
   w.feed = []
   w.bullets = []
   w.thrown = []
+  w.lobs = []
+  w.clouds = []
   w.halt = undefined
   w.lent = false
   w.panes.fill(0)
@@ -302,7 +308,7 @@ export function stepArena(w: Arena, orders: (a: Actor) => readonly Order[]): Sim
     w.overFor += STEP
     if (w.overFor >= BOARD) nextRound(w)
   } else {
-    w.clock += STEP * haltedTown(w)
+    if (!waits(w)) w.clock += STEP * haltedTown(w)
     if (w.clock >= w.rules.length || w.actors.some((a) => a.kills >= w.rules.goal)) {
       w.over = true
       w.overFor = 0

@@ -12,6 +12,8 @@ import {
 } from 'three'
 import { CAST, FIRST_LOOK, lookOf } from '../sim/cast.ts'
 import type { LookId } from '../sim/cast.ts'
+import { FINISHES } from '../sim/finishes.ts'
+import type { FinishId } from '../sim/finishes.ts'
 import type { HeldId } from '../sim/kinds.ts'
 import { ARMS_LAYER } from '../view/assets.ts'
 import { loadArms } from '../view/arms/index.ts'
@@ -25,6 +27,7 @@ import { stubStage } from './stub.ts'
 interface Shot {
   weapon: HeldId
   look?: LookId
+  finish?: FinishId
   set?: Partial<ArmsState>
   fire?: number
   shots?: number
@@ -156,6 +159,13 @@ for (const { id: look } of [...CAST].reverse()) {
   SHOTS.set(`${look}-stopped`, { weapon: 'sniper', look, stop: 1.2, set: { charge: 0.62 } })
   SHOTS.set(`${look}-shade`, { weapon: 'sniper', look, shade: true })
 }
+for (const finish of [undefined, ...FINISHES.map((f) => f.id)])
+  for (const weapon of HELD) {
+    const d = weapon === 'pistol' ? 0.5 : weapon === 'sniper' ? 0.62 : 0.5
+    const name = `coat-${finish ?? 'own'}-${weapon}`
+    SHOTS.set(name, { weapon, finish })
+    SHOTS.set(`${name}-near`, { weapon, finish, view: [-1, 0.35, 0.45, d], bare: true })
+  }
 const LOOK = lookOf(new URLSearchParams(location.search).get('look')) ?? FIRST_LOOK
 
 for (const [weapon, optic] of [
@@ -329,6 +339,7 @@ runBench(async (canvas) => {
     async show(name) {
       shot = SHOTS.get(name) ?? shot
       await OUTFIT.wear(shot.look ?? LOOK)
+      arms.polish?.(Object.fromEntries(HELD.map((id) => [id, shot.finish])), () => undefined)
       frame.camera.aspect = shot.aspect ?? innerWidth / innerHeight
       frame.camera.updateProjectionMatrix()
       frame.camera.position.set(shot.shade ? 8 : -8, 1.65, shot.shade ? 6 : 10)
