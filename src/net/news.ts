@@ -1,14 +1,15 @@
 import { AWARDS } from '../sim/awards.ts'
 import type { AwardId } from '../sim/awards.ts'
 import { isBlade, isGadget } from '../sim/kinds.ts'
-import type { ArmId, Blow, GadgetId, Part, WeaponId } from '../sim/kinds.ts'
+import type { ArmId, Blow, GadgetId, LobId, Part, WeaponId } from '../sim/kinds.ts'
 import type { Surface } from '../sim/level.ts'
 import type { Cause, Kill, SimEvent } from '../sim/types.ts'
 import type { Reader, Writer } from './wire.ts'
 
 export const ARMS: readonly ArmId[] = ['sniper', 'carbine', 'pistol', 'heavy', 'saw', 'tools', 'knife', 'repeater']
 export const BLOW_IDS: readonly Blow[] = ['quick', 'slash', 'return', 'stab', 'hack']
-const CAUSES: readonly Cause[] = ['blast', ...ARMS]
+export const LOB_IDS: readonly LobId[] = ['frag', 'flash', 'smoke']
+const CAUSES: readonly Cause[] = ['blast', ...ARMS, 'frag']
 const PARTS: readonly Part[] = ['head', 'chest', 'gut', 'arm', 'leg', 'pack']
 const SURFACES: readonly Surface[] = [
   'concrete',
@@ -39,9 +40,11 @@ const KINDS = [
   'chain',
   'strike',
   'cut',
+  'lob',
 ] as const
 type Told = (typeof KINDS)[number]
-type News = Extract<SimEvent, { type: Told }>
+export type LobNews = Extract<SimEvent, { type: 'lob'; what: 'throw' | 'burst' }>
+type News = Extract<SimEvent, { type: Exclude<Told, 'lob'> }> | LobNews
 
 const AWARD_IDS = Object.keys(AWARDS) as AwardId[]
 const FORCE = 20
@@ -53,7 +56,8 @@ export interface Fresh {
   event: SimEvent
 }
 
-const told = (e: SimEvent): e is News => (KINDS as readonly string[]).includes(e.type)
+const told = (e: SimEvent): e is News =>
+  e.type === 'lob' ? e.what === 'throw' || e.what === 'burst' : (KINDS as readonly string[]).includes(e.type)
 export const ownerOf = (e: SimEvent): number | null =>
   e.type === 'score' ? e.id : e.type === 'chain' ? e.kill.by : null
 export const isNews = (e: SimEvent): boolean => told(e)
@@ -192,6 +196,16 @@ function writeEvent(out: Writer, e: News): void {
       out.way(e.normal)
       out.way(e.dir)
       break
+    case 'lob': {
+      const burst = e.what === 'burst'
+      out.u8(LOB_IDS.indexOf(e.kind) | (Number(burst) << 4) | (Number(burst ? e.shot : e.free) << 5))
+      out.u16(e.lob & 0xffff)
+      out.place(e.at)
+      if (burst) break
+      out.u8(e.id)
+      out.place(e.vel)
+      break
+    }
   }
 }
 
@@ -286,6 +300,13 @@ function readEvent(r: Reader, type: Told): News {
       const surface = at(SURFACES, r.u8())
       const power = r.share() * MOST_POWER
       return { type, id, surface, power, at: r.place(), normal: r.way(), dir: r.way() }
+    }
+    case 'lob': {
+      const flags = r.u8()
+      const known = { type, kind: at(LOB_IDS, flags & 15), lob: r.u16(), at: r.place() }
+      const sign = (flags & 32) !== 0
+      if (flags & 16) return { ...known, what: 'burst', shot: sign }
+      return { ...known, what: 'throw', free: sign, id: r.u8(), vel: r.place() }
     }
   }
 }

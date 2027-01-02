@@ -8,6 +8,7 @@ import { personOf } from '../sim/person.ts'
 import { upright } from '../sim/slide.ts'
 import type { Actor, Gun, Halt, Sliding } from '../sim/types.ts'
 import { ARMS, BLOW_IDS, readNews, writeNews } from './news.ts'
+import type { Drifting, Flying } from './lobs.ts'
 import type { Fresh } from './news.ts'
 import { BODY, MIND, SLID } from './own.ts'
 import type { Body, Mind, Own } from './own.ts'
@@ -57,10 +58,13 @@ export interface Scene {
   fighters: Fighter[]
   news: Fresh[]
   halt?: Halt | undefined
+  lobs?: readonly Flying[]
+  clouds?: readonly Drifting[]
 }
 
 export interface Self extends Own {
   full: number
+  blind: number
   ack: number
   id: number
   life: number
@@ -310,9 +314,11 @@ function readSelf(r: Reader): (tick: number, tail: Tail) => Self {
   const fresh = readNews(r, 0)
   const blade = readBlade(r)
   const slid = readSlid(r)
-  return (tick, { full, stall }) => ({
+  return (tick, { full, stall, pouch, blind }) => ({
     full,
     stall,
+    pouch,
+    blind,
     ack,
     id,
     life,
@@ -367,7 +373,7 @@ export function readSnapshot(bytes: Uint8Array): Snapshot | null {
     const self = r.u8() ? readSelf(r.box(r.u16())) : null
     const scene = readScene(r)
     const tail = readTail(r, scene.tick)
-    scene.halt = tail.halt
+    Object.assign(scene, { halt: tail.halt, lobs: tail.lobs, clouds: tail.clouds })
     return { self: self ? self(scene.tick, tail) : null, scene }
   } catch {
     return null

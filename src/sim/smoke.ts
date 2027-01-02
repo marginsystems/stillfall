@@ -5,7 +5,7 @@ import type { Actor, Cloud, Puff, World } from './types.ts'
 import { add, clamp, dot, ease, len, mix, scale, sub } from './vec.ts'
 
 export const CLOUD_LIFE = 12
-const CLOUD_FADE = 3
+export const CLOUD_FADE = 3
 const CLOUD_GROWS = 0.55
 const CLOUD_REACH = 3
 const MOST_CLOUDS = 6
@@ -41,10 +41,16 @@ function puffsAt(f: Field, at: Vec3): Puff[] {
   })
 }
 
+export const cloudIn = (f: Field, id: number, at: Vec3, age: number): Cloud => ({
+  id,
+  at,
+  age,
+  puffs: puffsAt(f, at),
+})
+
 export function cloudAt(f: Field, id: number, from: Vec3, age = 0): Cloud {
   const roof = cast(f, from, [0, 1, 0], CENTRE * 2)?.t ?? CENTRE * 2
-  const at = add(from, [0, 1, 0], roof / 2)
-  return { id, at, age, puffs: puffsAt(f, at) }
+  return cloudIn(f, id, add(from, [0, 1, 0], roof / 2), age)
 }
 
 const grownOf = (age: number): number => 1 - Math.exp(-age / CLOUD_GROWS)

@@ -234,7 +234,7 @@ function burst(w: World, t: Lob, shot: boolean): void {
   const by = actorById(w, t.owner)
   w.events.push({ type: 'lob', what: 'burst', kind: t.kind, lob: t.id, at, shot })
   if (t.kind === 'flash') flare(w, t, at)
-  if (t.kind === 'smoke') addCloud(w, cloudAt(w.field, t.id, at))
+  if (t.kind === 'smoke') addCloud(w, cloudAt(w.field, t.id & 0xffff, at))
   if (t.kind !== 'frag') return
   w.events.push({ type: 'explode', at, radius: HURTS, hazard: NO_BARREL })
   const felled = shatter(w, t, at, by)
@@ -287,6 +287,18 @@ function fly(w: World, t: Lob, dt: number): void {
   }
 }
 
+export function driftLob(w: World, t: Lob, dt: number): void {
+  const pace = paceOf(w, t)
+  t.hung = clamp(1 - pace, 0, 1)
+  fly(w, t, dt * pace)
+}
+
+export function foresee(w: World, t: Lob, dt: number): void {
+  const pace = paceOf(w, t)
+  t.age += dt * pace
+  glide(w, t, dt * pace)
+}
+
 export function stepLobs(w: World, dt: number): void {
   for (const a of w.actors) if (a.blind) a.blind = a.alive ? Math.max(0, a.blind - dt) : 0
   if (dt <= 0) return
@@ -295,9 +307,7 @@ export function stepLobs(w: World, dt: number): void {
   if (!w.lobs.length) return
   const over = new Set<Lob>()
   for (const t of w.lobs) {
-    const pace = paceOf(w, t)
-    t.hung = clamp(1 - pace, 0, 1)
-    fly(w, t, dt * pace)
+    driftLob(w, t, dt)
     if (w.rules.mirror) {
       if (t.age > FUSE[t.kind] + WAITS) over.add(t)
       continue

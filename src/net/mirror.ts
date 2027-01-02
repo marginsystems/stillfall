@@ -5,6 +5,7 @@ import { stepBullets } from '../sim/combat.ts'
 import { PLAIN } from '../sim/fittings.ts'
 import type { Kit } from '../sim/fittings.ts'
 import { stepThrown } from '../sim/gadgets.ts'
+import { stepLobs } from '../sim/grenades.ts'
 import type { Vec3 } from '../sim/level.ts'
 import { createPerson, dress } from '../sim/person.ts'
 import type { Actor, Bullet, Controls, Kill, SimEvent, Thrown, World } from '../sim/types.ts'
@@ -13,8 +14,9 @@ import { WEAPONS } from '../sim/weapons.ts'
 import { actor, createWorld, STEP } from '../sim/world.ts'
 import type { Ground } from '../sim/world.ts'
 import { createHalts } from './halts.ts'
+import { createLobs } from './lobs.ts'
 import type { Entry } from './messages.ts'
-import type { Fresh } from './news.ts'
+import type { Fresh, LobNews } from './news.ts'
 import { trim, writeOrders } from './orders.ts'
 import { adopt, differs, keep } from './own.ts'
 import type { Own } from './own.ts'
@@ -29,6 +31,8 @@ const NO_BARREL = 255
 const WAITING = 90
 const SNAP = 1.6
 const CATCH_UP = 2
+const AHEAD = 4
+const BLIND_OFF = 0.15
 const HELD_SCALE = 0.16
 const STOPPED_TOWN = 0.04
 const MENDS = 60
@@ -72,6 +76,7 @@ export function createMirror(
   w.slip = [0, 0, 0]
   const time = createTimeline(now)
   const halts = createHalts()
+  const lobs = createLobs(w, OWN_IDS)
   const shown = new Map<number, Shown>()
   const roster = new Map<number, Entry>()
   const behind = new Map<number, number>()
@@ -183,8 +188,32 @@ export function createMirror(
     w.events.push({ ...e, id: by.actor.id })
   }
 
+  const throwerOf = (id: number): Actor | undefined => (id === me ? p : shown.get(id)?.actor)
+
+  function lobbed(e: LobNews): void {
+    if (e.what === 'burst') return lobs.burst(e)
+    const own = e.id === me
+    const by = throwerOf(e.id) ?? { id: -1, side: e.id }
+    lobs.threw(e, by, own, own ? given.length : Math.max(0, Math.round(time.delay) + AHEAD))
+  }
+
+  function grenades(s: Scene, blind: number): void {
+    const coming = new Set(later.flatMap(({ event: e }) => (e.type === 'lob' && e.what === 'throw' ? [e.lob] : [])))
+    lobs.correct(
+      s.lobs ?? [],
+      (f) => (f.owner === me ? given.length : AHEAD),
+      (f) => (coming.has(f.id) ? null : (throwerOf(f.owner) ?? { id: -1, side: f.owner })),
+    )
+    lobs.drift(s.clouds ?? [])
+    const left = blind - given.length * STEP
+    if (left > (p.blind ?? 0) + BLIND_OFF) p.blind = left
+  }
+
   function happen({ event: e }: Fresh): void {
     switch (e.type) {
+      case 'lob':
+        if (e.what === 'throw' || e.what === 'burst') lobbed(e)
+        break
       case 'shot':
         fly(e)
         break
@@ -263,6 +292,8 @@ export function createMirror(
         return e.kill.by === me || e.kill.victim === me ? 'now' : 'later'
       case 'explode':
         return 'now'
+      case 'lob':
+        return e.what === 'throw' && e.id !== me ? 'later' : 'now'
       default:
         return 'later'
     }
@@ -317,8 +348,8 @@ export function createMirror(
     if (!born && s.alive === p.alive && then && !differs(then.after, s)) return
     const was = copy(p.pos)
     const died = p.alive && !s.alive && !born
-    const { events, bullets, thrown, nextId } = w
-    Object.assign(w, { events: [], bullets: [], thrown: [] })
+    const { events, bullets, thrown, lobs: flying, nextId } = w
+    Object.assign(w, { events: [], bullets: [], thrown: [], lobs: [] })
     adopt(w, p, s)
     p.alive = s.alive
     p.deadFor = s.deadFor
@@ -326,7 +357,7 @@ export function createMirror(
       obey(w, p, g.order)
       g.after = keep(w, p)
     }
-    Object.assign(w, { events, bullets, thrown, nextId })
+    Object.assign(w, { events, bullets, thrown, lobs: flying, nextId })
     if (died)
       w.events.push({
         type: 'death',
@@ -386,6 +417,7 @@ export function createMirror(
       w.feed = []
       w.bullets = []
       w.thrown = []
+      lobs.clear()
       mirror.round = scene.round
       w.events.push({ type: 'round', number: scene.round })
     }
@@ -402,8 +434,9 @@ export function createMirror(
     }
     if (later.length > MOST_NEWS) later = later.slice(-MOST_NEWS)
     bleed()
+    if (self) reconcile(self)
+    grenades(scene, self?.alive ? self.blind : 0)
     if (!self) return
-    reconcile(self)
     for (const n of self.news) happen(n)
   }
 
@@ -504,6 +537,8 @@ export function createMirror(
     w.events = []
     stepBullets(w, STEP)
     stepThrown(w, STEP)
+    stepLobs(w, STEP)
+    lobs.step()
     hurry()
     w.events = [...before, ...w.events.filter((e) => e.type !== 'clank' || (e.thrown ?? 0) >= OWN_IDS)]
   }
@@ -544,6 +579,7 @@ export function createMirror(
     if (!Number.isFinite(time.at)) return
     const o = trim(c)
     o.stop = c.stop && !!p.full
+    o.lob = (p.pouch && c.lob) ?? null
     obey(w, p, o)
     given.push({ seq: ++seq, order: o, after: keep(w, p) })
     if (given.length > WAITING) given.shift()
@@ -577,6 +613,7 @@ export function createMirror(
       life = -1
       behind.clear()
       mine.clear()
+      lobs.clear()
       dress(p, {})
       time.restart()
     },
