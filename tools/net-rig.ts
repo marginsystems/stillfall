@@ -55,6 +55,8 @@ export interface Visitor {
   jumps: number[]
   behind: number[]
   waits: number[]
+  held: number
+  drags: number[]
   events: SimEvent[]
   cut: boolean
   step(): void
@@ -63,6 +65,7 @@ export interface Visitor {
 
 const RESEND = 0.06
 const SLICES = 12
+const SETTLED = 0.5
 const LEVEL = fileURLToPath(new URL('../public/world/level.json', import.meta.url))
 
 export const loadGround = (): Ground => prepare(parseLevel(JSON.parse(readFileSync(LEVEL, 'utf8')) as unknown))
@@ -124,6 +127,8 @@ export function createVisitor(
   let due = 0
   let last = 0
   let inbox: Uint8Array[] = []
+  let mended = 0
+  let free = 1
   const send: Send = (bytes) => {
     visitor.down += bytes.length
     down(() => {
@@ -162,10 +167,14 @@ export function createVisitor(
     jumps: [],
     behind: [],
     waits: [],
+    held: 0,
+    drags: [],
     events: [],
     cut: false,
     step() {
       const { world } = mirror
+      if ((world.caught ?? 0) > 0) visitor.held += mirror.mended - mended
+      mended = mirror.mended
       const me = world.player
       const c = mirror.ready ? { ...pilot(world, flyer, STEP) } : idle()
       if (!me.alive && me.deadFor > 1.6 && world.tick % 9 === 0) c.jump = true
@@ -175,7 +184,9 @@ export function createVisitor(
         if (e.type === 'spawn' && e.id === me.id) Object.assign(flyer.c, { yaw: me.yaw, pitch: 0 })
         if (e.type === 'hit' && e.by === me.id) visitor.marks++
       }
-      visitor.slips.push(Math.hypot(...(world.slip ?? [0, 0, 0])))
+      free = (world.caught ?? 0) > 0 ? 0 : free + STEP
+      const list = free > SETTLED ? visitor.slips : visitor.drags
+      list.push(Math.hypot(...(world.slip ?? [0, 0, 0])))
       if (world.beat !== undefined) visitor.behind.push(host.arena.tick - world.beat)
       visitor.waits.push(seat.queue.waiting)
     },

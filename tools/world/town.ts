@@ -254,6 +254,7 @@ function dorm(site: Site): Built {
     site.g.with({ mode: 'map', density: 0.4 }, () =>
       site.g.box(L.brick, [-3, b.top, -5], [-2, b.top + 3.6, -4], ['ny']),
     )
+    site.ledge([-3, b.top, -5], [-2, b.top + 3.75, -4], 'concrete')
     site.g.with({ mode: 'probe' }, () =>
       site.g.soft(L.trimDark, [-3.1, b.top + 3.6, -5.1], [-1.9, b.top + 3.75, -3.9], 0.02),
     )
@@ -360,6 +361,10 @@ function admin(site: Site): Built {
     g.with({ mode: 'map', density: 0.4 }, () => g.box(L.concreteWarm, [-5, b.top, -3], [-1, b.top + 2.8, 3], ['ny']))
     g.with({ mode: 'probe' }, () => {
       g.soft(L.trimLight, [-5.15, b.top + 2.8, -3.15], [-0.85, b.top + 3.0, 3.15], 0.03)
+      site.ledge([-5, b.top, -3], [-1, b.top + 3, 3], 'concrete')
+      site.ledge([2.45, b.top, -6.55], [3.55, b.top + 4.5, -5.45], 'metal', 'move')
+      site.ledge([0.7, b.top + 1.2, 4.7], [3.3, b.top + 3.4, 7.3], 'metal')
+      site.ledge([1.3, b.top + 3.4, 5.3], [2.7, b.top + 3.8, 6.7], 'metal')
       lattice(site, 3, b.top, -6, 9, 1.2, 0.3, L.red, 0.05)
       g.cyl(L.beacon, [3, b.top + 9, -6], [3, b.top + 9.3, -6], 0.12, 0.1, 8)
       for (let i = 0; i < 6; i++)
@@ -767,6 +772,7 @@ function bunker(site: Site): Built {
           ['ny'],
         )
       g.box(L.concreteDark, [-4.8, 2.1, d / 2], [5.3, 2.4, d / 2 + 0.7], ['nz'])
+      site.ledge([-4.8, 2.1, d / 2], [5.3, 2.4, d / 2 + 0.7], 'concrete')
       site.wall(L.concreteDark, [2.5, top, -3.5], [4.5, top + 1.3, -1.5], ['ny'])
     })
     railing(site, [x - 0.8, top, -4.55], [x - 0.8, top, -2.4])

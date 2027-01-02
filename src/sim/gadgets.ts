@@ -15,6 +15,7 @@ const FALL: Record<GadgetId, number> = { saw: 0, tools: GRAVITY }
 const LOFT = 0.5
 const BOUNCES = 3
 const LINGER = 6
+const SCENT = 24
 
 export const nextTool = (me: Person): number => me.tosses % TOOLS
 
@@ -89,7 +90,7 @@ function steer(w: World, t: Thrown, dt: number): void {
     if (!a.alive || a.side === t.side || t.struck.includes(a.id)) continue
     const c = partAt(asSeen(w, a, late), 'chest')
     const gap = dist(c, t.pos)
-    if (gap > 45 || gap < 0.5) continue
+    if (gap > (t.kind === 'saw' ? SCENT : 45) || gap < 0.5) continue
     const to = norm(sub(c, t.pos))
     const k = dot(to, d)
     if (k > top && clear(w.field, t.pos, c)) {

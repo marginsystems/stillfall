@@ -358,7 +358,7 @@ export function stepBot(w: World, a: Actor, dt: number): void {
     }
   } else if (br.mode === 'hunt') {
     br.wantCrouch = false
-    if (!br.path.length && br.repath <= 0 && flat(a.pos, br.last) > 3) go(w, a, br.last)
+    if (!br.path.length && br.repath <= 0 && flat(a.pos, br.last) > 3 && !go(w, a, br.last)) br.stay = 0
     ;[vx, vz] = follow(a, flat(a.pos, br.last) > 20 ? run : 2.1)
     aim = 0.5
     if (br.stay <= 0 || flat(a.pos, br.last) < 3) {

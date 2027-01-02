@@ -17,6 +17,8 @@ import { animate, jointOf, kill, makeAnimator, muzzleOf, shoot, strike } from '.
 import type { Animator, Library, Room } from './animator.ts'
 import { age, drill, follow } from './bore.ts'
 import type { Tunnel } from './bore.ts'
+import { mayCrumble } from './crumble.ts'
+import { createDust } from './dust.ts'
 import { jolt, makeTicker, tick as turnClock } from './clock.ts'
 import type { Ticker } from './clock.ts'
 import { makeGaits } from './gait.ts'
@@ -30,6 +32,8 @@ import type { Motion } from './motion.ts'
 import { createParade } from './parade.ts'
 import { createRegulators } from './regulators.ts'
 import { B, COUNT } from './skeleton.ts'
+import { begin, freeze, restsNow, TAKES, wither } from './remains.ts'
+import type { Remains } from './remains.ts'
 import { createSteam } from './steam.ts'
 import { SEAT } from './stroke.ts'
 import { thin } from './thin.ts'
@@ -67,6 +71,8 @@ interface Soldier {
   level: number
   blade: Mesh
   tunnel?: Tunnel | null
+  still: boolean
+  dust: Remains | null
 }
 
 interface SoldierView extends Soldiers {
@@ -160,6 +166,8 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     bodies.map((b) => ({ kind: b.kind, chest: b.pieces.map((p) => p.geometry) })),
   )
   const steam = createSteam(layer, world)
+  const dust = createDust(layer, world)
+  const passing = new Set<Soldier>()
   let tick = 0
   let field: Field | null = null
   let shown: Promise<Motion> | null = null
@@ -208,6 +216,9 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     figure.swaps.push({ mesh: edge, levels: blades })
     holder.add(gun, edge)
     layer.add(holder)
+    holder.traverse((o) => {
+      if (o instanceof Mesh && o.material instanceof MeshStandardMaterial) mayCrumble(o.material)
+    })
     world.light(holder)
     const blob = makeBlob()
     blob.layers.set(UNMIRRORED_LAYER)
@@ -231,6 +242,8 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
       glow: figure.glow.map((m) => m.emissiveIntensity),
       level: 1,
       blade: edge,
+      still: false,
+      dust: null,
     }
   }
 
@@ -238,6 +251,22 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     if (mirror.holder === s.holder) mirror.holder = null
     layer.remove(s.holder, s.blob)
     disposeHolder(s.holder, s.figure.skeleton)
+  }
+
+  function turnToDust(s: Soldier): void {
+    const meshes: Mesh[] = [...s.figure.meshes]
+    if (s.gun.visible) meshes.push(...s.gun.children.filter((o): o is Mesh => o instanceof Mesh))
+    if (s.blade.visible) meshes.push(s.blade)
+    s.holder.updateWorldMatrix(true, true)
+    dust.from(meshes, TAKES, s.anim.id)
+    s.dust = begin(meshes)
+    passing.add(s)
+  }
+
+  function part(s: Soldier, id: number): void {
+    live.delete(id)
+    if (s.ghost || id < 0 || !s.holder.visible) remove(s)
+    else turnToDust(s)
   }
 
   function detail(s: Soldier, reach: number): void {
@@ -252,9 +281,9 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     const eye = camera.getWorldPosition(v)
     const half = Math.tan((camera.fov * Math.PI) / 360)
     clocks.begin()
-    for (const s of live.values()) {
+    for (const s of [...live.values(), ...passing]) {
       detail(s, eye.distanceTo(s.anim.at) * half)
-      if (s.clock) clocks.add(s.kind, s.anim, s.clock, s.level > 1)
+      if (s.clock && s.holder.visible) clocks.add(s.kind, s.anim, s.clock, s.level > 1, s.dust?.gone.value)
     }
     clocks.end()
   }
@@ -356,28 +385,40 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
           live.set(p.id, s)
         }
         s.seen = tick
+        s.holder.visible = p.hidden !== true
         const ghost = p.ghost === true
         if (ghost !== s.ghost) {
           s.ghost = ghost
           s.holder.traverse((o) => (o.userData.ghost = ghost))
-          s.blob.visible = !ghost
         }
+        s.blob.visible = !ghost && !p.hidden
         if (ghost) {
           mirror.holder = s.holder
           mirror.floor = p.pos[1]
         } else if (mirror.holder === s.holder) mirror.holder = null
+        if (s.tunnel) age(s.tunnel, frame.real)
+        if (s.still) continue
         const dt = frame.dt * (p.pace ?? 1)
         animate(s.anim, p, dt)
         if (s.clock) turnClock(s.clock, !s.anim.death, frame.slow > 0.5 && !s.anim.death ? 0 : dt)
         if (s.kind === 'warden') steam.add(s.anim, dt)
         show(s, p, frame.time, dt)
-        if (s.tunnel) age(s.tunnel, frame.real)
-      }
-      for (const [id, s] of live)
-        if (s.seen !== tick) {
-          remove(s)
-          live.delete(id)
+        if (restsNow(s.anim, s.clock)) {
+          s.still = true
+          freeze(s.holder)
         }
+      }
+      for (const [id, s] of live) if (s.seen !== tick) part(s, id)
+      for (const s of passing) {
+        if (!s.dust) continue
+        const over = wither(s.dust, frame.dt)
+        s.blob.scale.multiplyScalar(1 - frame.dt / TAKES)
+        if (!over) continue
+        passing.delete(s)
+        remove(s)
+      }
+      if (poses.some((p) => p.id < 0)) dust.warm()
+      dust.step(frame.dt)
       steam.end()
     },
     fire(id) {
@@ -429,8 +470,10 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
       return true
     },
     clear() {
-      for (const s of live.values()) remove(s)
+      for (const s of [...live.values(), ...passing]) remove(s)
       live.clear()
+      passing.clear()
+      dust.clear()
       steam.clear()
     },
   }

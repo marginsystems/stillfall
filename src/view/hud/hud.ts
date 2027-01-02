@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import type { PerspectiveCamera } from 'three'
+import { spreadNow } from '../../sim/accuracy.ts'
 import { gunOf, sizeOf } from '../../sim/body.ts'
 import { AWARDS, awardsFor } from '../../sim/awards.ts'
 import { CHAIN } from '../../sim/combat.ts'
@@ -22,7 +23,7 @@ import { FullStop } from './fullstop.ts'
 import { icon } from './icons.ts'
 import { Names } from './names.ts'
 import { Plate } from './plate.ts'
-import { leadOf, redeploy, sidesOf } from './race.ts'
+import { leadOf, redeploy, secondsLeft, sidesOf } from './race.ts'
 import { FREE, Standings, TEAMS } from './standings.ts'
 import type { Write } from './standings.ts'
 
@@ -227,7 +228,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   function score(w: World): void {
     const cx = W / 2
     const y = 24
-    const left = Math.max(0, Math.ceil(w.rules.length - w.clock))
+    const left = secondsLeft(w)
     clock[0].set(two(Math.floor(left / 60)), now, 1)
     clock[1].set(two(left % 60), now, 1)
     const race = sidesOf(w)
@@ -434,13 +435,16 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     g.globalAlpha = 1
   }
 
-  function crosshair(w: World, cam: PerspectiveCamera): void {
+  let loose = 0
+
+  function crosshair(w: World, cam: PerspectiveCamera, dt: number): void {
     const p = w.player
     const cx = W / 2
     const cy = H / 2
     const gun = gunOf(p)
     const spec = specOf(p, gun.id)
-    const show = (1 - p.aim) * (1 - p.sprint)
+    loose = damp(loose, spreadNow(w, p, spec), 30, dt)
+    const show = Math.max(1 - p.aim, clamp((loose - 0.008) / 0.02, 0, 1)) * (1 - p.sprint)
     if (isBlade(gun.id)) {
       g.globalAlpha = (1 - p.sprint) * 0.9
       g.fillStyle = INK
@@ -462,9 +466,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       g.fillRect(cx - 1.2, cy - 1.2, 2.4, 2.4)
       g.globalAlpha = 1
     } else if (show > 0.02) {
-      const pace = Math.hypot(p.vel[0], p.vel[2])
-      const spread = spec.hip * (1 + pace * 0.12) + p.bloom
-      const gap = clamp((Math.tan(spread) / Math.tan((cam.fov * Math.PI) / 360)) * (H / 2), 5, 60)
+      const gap = clamp((Math.tan(loose) / Math.tan((cam.fov * Math.PI) / 360)) * (H / 2), 5, H * 0.2)
       g.globalAlpha = show * 0.85
       g.fillStyle = INK
       g.fillRect(cx - 0.8, cy - gap - 7, 1.6, 7)
@@ -928,7 +930,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       score(w)
       flat(() => feed.draw(g, W - 40, 26, p.id))
       if (p.alive) {
-        crosshair(w, cam)
+        crosshair(w, cam, dt)
         minimap(w)
         vitals(w)
         ammo(w)

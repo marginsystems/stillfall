@@ -44,11 +44,18 @@ export function cleanStep(real: number): number {
   return clamp(finite(real), 0, 1)
 }
 
+export function sharedSamples(color: ArrayLike<number> | null, depth: ArrayLike<number> | null): number[] {
+  if (!color || !depth) return []
+  const other = Array.from(depth)
+  return Array.from(color)
+    .filter((n) => n > 1 && other.includes(n))
+    .sort((a, b) => a - b)
+}
+
 export function pickSamples(color: ArrayLike<number> | null, depth: ArrayLike<number> | null, want = 4): number {
-  if (!color || !depth) return 0
-  const both = Array.from(color).filter((n) => n > 0 && Array.from(depth).includes(n))
+  const both = sharedSamples(color, depth)
   if (both.includes(want)) return want
-  const above = both.filter((n) => n > want).sort((a, b) => a - b)
+  const above = both.filter((n) => n > want)
   if (above.length) return above[0]
   return both.length ? Math.max(...both) : 0
 }

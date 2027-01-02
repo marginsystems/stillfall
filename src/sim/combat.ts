@@ -13,8 +13,8 @@ import { personOf } from './person.ts'
 import { between, rand } from './random.ts'
 import type { Seeded } from './random.ts'
 import type { Actor, Bullet, Cause, Cinema, Kill, World } from './types.ts'
-import { add, clamp, copy, dist, dot, heading, len, lerp3, norm, scale, sub, up } from './vec.ts'
-import { PART_SCALE, specOf, WEAPONS } from './weapons.ts'
+import { add, clamp, copy, dist, dot, len, lerp3, norm, scale, sub, up } from './vec.ts'
+import { carried, PART_SCALE, specOf, WEAPONS } from './weapons.ts'
 
 export const actorById = (w: World, id: number): Actor | undefined => w.actors.find((a) => a.id === id)
 
@@ -23,8 +23,16 @@ export function award(w: World, a: Actor, points: number, id: AwardId, more = ''
   w.events.push({ type: 'score', id: a.id, points, label: AWARDS[id].title + more, award: id })
 }
 
-export function damageOf(w: World, b: Bullet, by: Actor | undefined, victim: Actor, part: Part): number {
-  const base = specOf(by, b.weapon).damage
+export function damageOf(
+  w: World,
+  b: Bullet,
+  by: Actor | undefined,
+  victim: Actor,
+  part: Part,
+  away = b.travelled,
+): number {
+  const spec = specOf(by, b.weapon)
+  const base = spec.damage * carried(spec, away)
   if (victim.kind === 'warden') {
     const k = part === 'pack' ? 3 : part === 'head' ? 1.3 : 0.45
     return base * k * (by?.human ? 1 : 0.25)
@@ -154,7 +162,7 @@ function consider(w: World, b: Bullet): void {
   const hit = trace(w, b.side, b.pos, d, 250, 1.15)
   const v = hit.victim
   if (!v) return
-  const lethal = damageOf(w, b, w.player, v, hit.part) >= v.health
+  const lethal = damageOf(w, b, w.player, v, hit.part, hit.t) >= v.health
   if (!lethal) return
   const ready = w.cinemaAt < 0 || w.real - w.cinemaAt > w.rules.cinemaGap
   const ahead = pierces(b, v, hit.part) && v.shield <= 0 ? lineUp(w, v, hit.part, d) : []
@@ -192,6 +200,9 @@ export function endCinema(w: World): void {
   w.events.push({ type: 'cinema', on: false })
 }
 
+const FLINCH = 1
+const SHOVE: Partial<Record<Cause, number>> = { blast: 6, frag: 6, knife: 4, saw: 4, tools: 4 }
+
 interface Means {
   glass?: boolean
   slowed?: boolean
@@ -218,7 +229,7 @@ export function hurt(
   v.hurtAgo = 0
   if (v.human && dmg > 0) {
     const l = Math.hypot(dir[0], dir[2]) || 1
-    const shove = cause === 'blast' || cause === 'frag' ? 6 : clamp(1.6 + dmg / 10, 1.6, 4.5)
+    const shove = SHOVE[cause] ?? clamp(dmg / 40, 0.4, FLINCH)
     v.vel[0] += (dir[0] / l) * shove
     v.vel[2] += (dir[2] / l) * shove
   }
@@ -686,10 +697,6 @@ function land(w: World, b: Bullet, struck = false): void {
 export function stepBullets(w: World, dt: number): void {
   for (const b of w.bullets) if (!b.dead) fly(w, b, dt * bulletRate(w, b))
   if (w.bullets.some((b) => b.dead)) w.bullets = w.bullets.filter((b) => !b.dead)
-}
-
-export function aimDir(a: Actor): Vec3 {
-  return heading(a.yaw, a.pitch + a.recoil)
 }
 
 export function lead(from: Vec3, target: Actor, part: Part, weapon: ArmId): Vec3 {

@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import type { PerspectiveCamera } from 'three'
+import { drift } from '../sim/accuracy.ts'
 import { gunOf, partAt } from '../sim/body.ts'
 import { crossing } from '../sim/collateral.ts'
 import { cast, rayPane } from '../sim/collide.ts'
@@ -22,6 +23,7 @@ export interface Rig {
   punch: number
   dip: number
   zoom: number
+  wide: number
   raised: ArmId
   sway: number
   swayX: number
@@ -281,6 +283,7 @@ export function createRig(): Rig {
     punch: 0,
     dip: 0,
     zoom: 1,
+    wide: FOV,
     raised: 'sniper',
     sway: 0,
     swayX: 0,
@@ -343,7 +346,7 @@ export function createRig(): Rig {
           const u = ease(p.deadFor / 0.8)
           cam.position.y = mix(h, pos[1] + 0.3, u)
           cam.rotation.set(mix(pitch, 0.15, u), deadYaw, u * 0.9, 'YXZ')
-          fov = FOV
+          fov = rig.wide
         } else {
           deadYaw = yaw
           const swayAmt = rig.raised === 'sniper' ? p.aim * (steady ? 0.15 : 1) * (1 - w.slow * 0.7) : 0
@@ -352,11 +355,12 @@ export function createRig(): Rig {
           rig.swayY = swayY(t) * rig.sway
           cam.rotation.set(
             pitch + p.recoil + kick.x + n1 * shake * 0.03 + rig.swayY + j.pitch * give,
-            yaw + kick.y + n2 * shake * 0.03 + rig.swayX + j.yaw * give,
+            yaw + drift(p) + kick.y + n2 * shake * 0.03 + rig.swayX + j.yaw * give,
             roll + kick.z + n2 * shake * 0.04 + j.roll,
             'YXZ',
           )
-          const base = FOV + p.sprint * 5 - Math.max(w.slow, w.hush ?? 0) * 4 * (1 - p.aim) + rig.punch
+          const base =
+            mix(rig.wide, FOV, p.aim) + p.sprint * 5 - Math.max(w.slow, w.hush ?? 0) * 4 * (1 - p.aim) + rig.punch
           fov = (2 * Math.atan(Math.tan((base * Math.PI) / 360) / rig.zoom) * 180) / Math.PI
         }
         rig.focus = 20

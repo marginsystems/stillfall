@@ -23,7 +23,9 @@ Standing takes 1.8 m of room and crouching 1.25 m. A box counts as a wall for `p
 
 Every round is a projectile with gravity, swept each step against boxes, bodies, panes and tanks. The player's rounds start at the eye so that they land under the crosshair; the view blends them in from the muzzle over the first 25 m. Bodies are seven capsules, fitted to the joints measured on the animated soldiers in both motion sets. The head sits at 1.61 m standing and 1.07 m crouched, and sinks 6 cm at a run. The player's rounds get 15% larger targets. Each kill returns 40% of a magazine to every reserve. Impacts on the head and torso are drawn at the rendered joint.
 
-The hand cannon (`pistol`) deals 55 damage and its round passes through one body it kills.
+How spread, recoil and force over distance work is in `docs/balance.md`.
+
+The hand cannon (`pistol`) deals 55 damage up to 20 m and its round passes through one body it kills.
 
 ## Saw blades and thrown tools
 
@@ -71,7 +73,7 @@ The hole in each body but the last points at the next target and is 20 percent w
 
 `src/binds.ts` holds two keys or mouse buttons per action, saved with the settings. Binding a key that is in use swaps the two. By default an aim key toggles and an aim mouse button holds, so a one-button mouse or a trackpad can aim and fire together. Switching weapons, reloading and the bullet camera drop a toggled aim.
 
-A hit on the player adds 1.6 to 4.5 m/s along the shot (6 for a blast), which carries about 0.2 to 0.5 m. `src/view/jolt.ts` throws the view on a spring away from the hit and settles in under half a second. The jolt is only drawn and does not move the aim.
+A round that hits the player adds at most 1 m/s along the shot, a blade 4 and a blast 6. Why so little: `docs/balance.md`. `src/view/jolt.ts` throws the view on a spring away from the hit and settles in under half a second. The jolt is only drawn and does not move the aim.
 
 ## The player's own body
 

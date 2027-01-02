@@ -37,6 +37,11 @@ export function verdict(w: World): string {
   return how === 'draw' ? 'THE ROUND IS A DRAW' : `${shortName(ranking(w)[0].name).slice(0, 16)} WINS THE ROUND`
 }
 
+export function secondsLeft(w: World): number {
+  const left = w.rules.length - w.clock
+  return Math.max(0, w.over ? Math.floor(left) : Math.ceil(left))
+}
+
 export const nextRound = (w: World): string => `NEXT ROUND IN ${Math.max(1, Math.ceil(BOARD - w.overFor))}`
 
 export function leadOf(w: World): string {

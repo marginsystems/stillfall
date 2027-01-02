@@ -79,7 +79,7 @@ function row(c: Case, seed: number): string {
     c.name.padEnd(42),
     fixes.toFixed(1).padStart(6),
     share(
-      all((v) => v.slips),
+      all((v) => [...v.slips, ...v.drags]),
       0.99,
     )
       .toFixed(2)

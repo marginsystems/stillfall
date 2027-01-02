@@ -18,6 +18,7 @@ uniform vec2 drift;
 uniform vec4 pulse;
 uniform vec2 place;
 uniform float starry;
+uniform float light;
 
 const float PIVOT = ${f(FILM.pivot)};
 const float TOP = ${f(FILM.top)};
@@ -314,6 +315,7 @@ void main() {
     o *= 1.0 - outside * smoothstep(0.0, 0.7, scope);
   }
 
+  if (light != 1.0) o = pow(max(o, 0.0), vec3(light));
   vec2 cellPx = floor(gl_FragCoord.xy);
   float seed = floor(clock * 24.0);
   vec2 jump = fract(seed * vec2(0.7548777, 0.5698403)) * 512.0;

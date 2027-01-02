@@ -67,6 +67,7 @@ interface Air {
   lay: ShaderMaterial
   light(l: AirLight): void
   resize(width: number, height: number): void
+  rest(f: AirFrame): void
   gather(f: AirFrame): void
   readonly shadowed: boolean
 }
@@ -210,6 +211,11 @@ export function makeAir(screen: Screen, scene: Texture, view: ViewSlots, layView
     })
   }
 
+  const fogOf = (): number => {
+    const close = MathUtils.smoothstep(1 / view.lens.value.y, SCOPE.from, SCOPE.full)
+    return AIR_MIX.fog * (1 - AIR_MIX.scopeClear * close)
+  }
+
   const blur = (src: WebGLRenderTarget, dst: WebGLRenderTarget, x: number, y: number): void => {
     from.value = src.texture
     along.value.set(x, y)
@@ -239,6 +245,15 @@ export function makeAir(screen: Screen, scene: Texture, view: ViewSlots, layView
       for (const t of [raw, mid, calm, ...history]) t.setSize(Math.ceil(w / d), Math.ceil(h / d))
       fresh = true
     },
+    rest(f) {
+      shadowed = false
+      fresh = true
+      shared.eyeWorld.value.copy(f.eye)
+      shared.toSun.value.copy(f.toSun)
+      shared.medium.value.set(on.fog ? fogOf() : 0, 0, 0, 0)
+      l.mixAir.value.set(0, probed ? AIR_MIX.probe : 0, AIR_MIX.skyBand, HAZE_LEVEL)
+      l.airMap.value = none
+    },
     gather(f) {
       const { sun } = f.world
       const map = sun.shadow.map
@@ -264,9 +279,7 @@ export function makeAir(screen: Screen, scene: Texture, view: ViewSlots, layView
       g.turn.value = (count * 0.61803398875) % 1
       const size = view.fullSize.value
       g.contact.value.set(1.1, (size.y * 0.5) / view.lens.value.y, on.occlusion ? 45 : 0, 0.27 / anchor)
-      const close = MathUtils.smoothstep(1 / view.lens.value.y, SCOPE.from, SCOPE.full)
-      const fog = AIR_MIX.fog * (1 - AIR_MIX.scopeClear * close)
-      shared.medium.value.set(on.fog ? fog : 0, shadowed ? AIR_MIX.shaft : 0, AIR_MIX.dust, AIR_MIX.dustTop)
+      shared.medium.value.set(on.fog ? fogOf() : 0, shadowed ? AIR_MIX.shaft : 0, AIR_MIX.dust, AIR_MIX.dustTop)
       l.mixAir.value.set(on.occlusion ? AIR_MIX.occlusion : 0, probed ? AIR_MIX.probe : 0, AIR_MIX.skyBand, HAZE_LEVEL)
       const vsm = sm.type === VSMShadowMap
       if (shadowed) {

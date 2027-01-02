@@ -26,7 +26,8 @@ interface Junk {
 const LONGEST = 700
 const QUARTER = Math.PI / 2
 const TEXTS = [
-  '{"t":"welcome","people":4}',
+  '{"t":"welcome","people":4,"friends":true}',
+  '{"t":"friends","code":"23456789","of":"Ana","here":["Ana"],"coming":["Ben"],"fill":"anyone"}',
   '{"t":"refused","code":"busy"}',
   '{"t":"who","list":[[3,"Ana",1,4,1,900,6,"diver"],[7,"Marsh",0,2,2,0,1]]}',
   '{"t":"wear","outfit":{"carbine":{"optic":"meridian"}},"rifle":"repeater"}',

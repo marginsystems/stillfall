@@ -119,7 +119,7 @@
   position: absolute;
   left: 0;
   top: 0;
-  border-radius: 4px;
+  border-radius: var(--cut);
   background: rgba(214, 176, 106, 0.24);
   z-index: -1;
 }
@@ -132,7 +132,7 @@
   gap: 12px;
   height: 32px;
   padding: 0 10px;
-  border-radius: 4px;
+  border-radius: var(--cut);
   color: var(--ink);
   font-weight: 600;
   white-space: nowrap;
@@ -184,6 +184,99 @@
   margin-top: 14px;
 }
 
+.picker.swatches {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.picker.swatches .plate {
+  border-radius: 0;
+  background: linear-gradient(var(--brass), var(--brass)) bottom / 100% 2px no-repeat;
+  box-shadow: none;
+}
+
+.picker.swatches .option {
+  height: 46px;
+  padding: 0;
+}
+
+.picker.swatches .option::before {
+  inset: 0 0 5px;
+  background: url('/armory/finishes.webp') var(--part, 0%) 0 / 800% 100%;
+  filter: brightness(0.66);
+  opacity: 1;
+  transition: filter 0.3s var(--spring);
+}
+
+.picker.swatches .locked::before {
+  filter: brightness(0.4) saturate(0.7);
+}
+
+.picker.swatches .option:hover::before,
+.picker.swatches .option:focus-visible::before,
+.picker.swatches .option[aria-checked='true']::before {
+  filter: none;
+}
+
+.picker.swatches .locked[aria-checked='true']::before {
+  filter: brightness(0.62);
+}
+
+.picker.swatches .name {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.picker.swatches .aside {
+  position: absolute;
+  right: 6px;
+  bottom: 8px;
+  gap: 4px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 14px;
+  text-shadow:
+    0 0 3px #000,
+    0 0 6px #000;
+}
+
+.picker.swatches .aside svg {
+  width: 9px;
+  height: 11px;
+}
+
+.swatches [data-id='stonewash'] {
+  --part: 14.286%;
+}
+
+.swatches [data-id='sand'] {
+  --part: 28.571%;
+}
+
+.swatches [data-id='casehard'] {
+  --part: 42.857%;
+}
+
+.swatches [data-id='perlage'] {
+  --part: 57.143%;
+}
+
+.swatches [data-id='geneva'] {
+  --part: 71.429%;
+}
+
+.swatches [data-id='rosegold'] {
+  --part: 85.714%;
+}
+
+.swatches [data-id='meteorite'] {
+  --part: 100%;
+}
+
 .picker.guns {
   grid-auto-flow: column;
   gap: 4px;
@@ -200,7 +293,7 @@
   height: 30px;
   margin: 0 0 12px;
   padding: 0 10px;
-  border-radius: 4px;
+  border-radius: var(--cut);
   background: rgba(245, 237, 219, 0.14);
   font-weight: 650;
 }
@@ -300,6 +393,10 @@
 }
 
 @media (max-height: 560px), (max-width: 1000px) {
+  body:has(.armory:not([hidden], [inert])) #fresh {
+    translate: 0 42px;
+  }
+
   .armory {
     --gap: 16px;
     grid-template-columns: minmax(0, 218px) minmax(0, 1fr) minmax(0, 178px);
@@ -334,6 +431,16 @@
 
   .picker.parts {
     margin-top: 8px;
+  }
+
+  .picker.swatches {
+    gap: 4px;
+    margin-top: 8px;
+  }
+
+  .picker.swatches .option {
+    height: 40px;
+    padding: 0;
   }
 
   .armory .facts h3 {
