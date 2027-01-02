@@ -101,6 +101,39 @@ test('one press joins the running match as soon as the own person stands in the 
   assert.equal(t.online.mirror?.world.player.alive, true)
 })
 
+test('a server that can move people to another match is waited for before the own person counts', async () => {
+  const t = await reached()
+  t.tell({ t: 'welcome', people: 1, friends: true })
+  const [open, friends] = [createHost(ground, 3), createHost(ground, 8)]
+  for (let i = 0; i < 900; i++) open.step()
+  const step = (): void => {
+    for (const host of [open, friends]) host.step()
+  }
+  const send = (bytes: Uint8Array): void => t.ears?.bytes(bytes)
+  const answer = (): void => {
+    t.tell({ t: 'place' })
+    t.tell({ t: 'wear', outfit: {}, rifle: 'carbine' })
+  }
+  const first = open.enter('Ana', 1, send)
+  join(t)
+  await t.pass(0.2, step)
+  assert.deepEqual(t.answers, [])
+  answer()
+  await t.pass(0.2, step)
+  assert.deepEqual(t.answers, [true])
+  t.online.rest()
+  join(t)
+  await t.pass(0.2, step)
+  assert.deepEqual(t.answers, [true], 'the picture of the old match is no answer')
+  open.leave(first)
+  const second = friends.enter('Ana', 2, send)
+  answer()
+  await t.pass(0.2, step)
+  assert.deepEqual(t.answers, [true, true])
+  assert.equal(t.online.mirror?.world.player.id, second.actor.id)
+  assert.ok(Math.abs((t.online.mirror?.world.clock ?? 0) - friends.arena.clock) < 0.2)
+})
+
 test('whoever joins while the board is up sees the board, from a place in the town', async () => {
   const t = await reached()
   t.tell({ t: 'welcome', people: 1 })
@@ -208,13 +241,17 @@ test('the test address works on the own computer only', () => {
 
 test('the sign on the title says what the main button will do', () => {
   const sign = (over: object): string =>
-    signText({ open: false, people: 0, code: '', reaching: false, lost: false, ...over }).join(' / ')
+    signText({ open: false, people: 0, code: '', reaching: false, lost: false, friends: null, ...over }).join(' / ')
   assert.equal(sign({ open: true, people: 1 }), 'Live match / 1 player in it now')
   assert.equal(sign({ open: true, people: 4 }), 'Live match / 4 players in it now')
   assert.equal(sign({ open: true }), 'Live match / Always running, drop in')
   assert.equal(sign({ reaching: true }), 'Live match / Looking for it')
   assert.equal(sign({ lost: true }), 'Against bots / The live match is out of reach')
   assert.equal(sign({ code: 'version' }), 'New version / Reload the page for the live match')
+  const friends = ["Ana's match", 'Ana is playing']
+  assert.equal(sign({ open: true, people: 4, friends }), "Ana's match / Ana is playing")
+  assert.equal(sign({ lost: true, friends }), 'Against bots / The live match is out of reach')
+  assert.equal(sign({ code: 'version', friends }), 'New version / Reload the page for the live match')
   assert.equal(sign({}), ' / ')
 })
 

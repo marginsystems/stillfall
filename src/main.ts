@@ -1,6 +1,6 @@
 import { loadSound } from './audio/index.ts'
 import { firstKey, isBound } from './binds.ts'
-import { account, feedback, ready, report, session, trialSession } from './game/arcade.ts'
+import { account, feedback, ready, report, room, session, trialSession } from './game/arcade.ts'
 import { createDoor } from './game/armory.ts'
 import { expose } from './game/debug.ts'
 import { bothHands } from './game/carry.ts'
@@ -11,6 +11,7 @@ import { createLock } from './game/lock.ts'
 import { CALL, createOffer, wordsOf } from './game/offer.ts'
 import { createOnline, dialSocket } from './game/online.ts'
 import { createPace } from './game/pace.ts'
+import { createParty } from './game/party.ts'
 import { levelNow, progress as career } from './game/progress.ts'
 import { createVisit, sendVisit } from './game/report.ts'
 import { applyGraphics, createRate } from './game/graphics.ts'
@@ -43,10 +44,11 @@ import { createDial } from './ui/dial.ts'
 import { find, nextFrame, spread } from './ui/dom.ts'
 import { createEarly } from './ui/early.ts'
 import { createBoard } from './ui/flaps.ts'
-import { createLiveSign } from './ui/live.ts'
+import { createLiveSign, signText } from './ui/live.ts'
 import { createRoster, welcome } from './ui/muster.ts'
 import { createNotes } from './ui/notes.ts'
 import { createOptions } from './ui/options.ts'
+import { createInvitation, createPartyRows, KEY as INVITE_KEY, partyText, waitingText } from './ui/party.ts'
 import { createRanks } from './ui/ranks.ts'
 import { createResult } from './ui/result.ts'
 import { createRise } from './ui/rise.ts'
@@ -96,6 +98,7 @@ const handlers = {
   change: (): void => undefined,
   heard: (_told: Told): void => undefined,
   lost: (): void => undefined,
+  away: (): void => undefined,
   kit: (): Kit => PLAIN,
 }
 const lock = createLock(canvas, () => handlers.lost())
@@ -111,6 +114,13 @@ const waiting = {
 }
 const early = unable || debug || params.has('autoplay') ? null : createEarly(find('early', HTMLElement), waiting)
 if (early) handlers.lost = early.drop
+const party = createParty({
+  room: room(),
+  random: (bytes) => crypto.getRandomValues(bytes),
+  tell: (wish) => online.friends(wish),
+  change: () => changed(),
+})
+const invitation = createInvitation(find('guest', HTMLElement), party.code !== null && !unable)
 const online = createOnline({
   session,
   dial: dialSocket,
@@ -119,10 +129,30 @@ const online = createOnline({
     return () => clearTimeout(timer)
   },
   now: () => performance.now() / 1000,
-  change: () => handlers.change(),
-  heard: (told) => handlers.heard(told),
-  wishes: () => ({ solo: career.solo, look: settings.look, ...handlers.kit() }),
+  change: () => changed(),
+  heard(told) {
+    const away = party.hear(told)
+    handlers.heard(told)
+    if (away) handlers.away()
+  },
+  wishes: () => ({ solo: career.solo, look: settings.look, ...handlers.kit(), code: party.code ?? undefined }),
 })
+const signs = (): Parameters<typeof signText>[0] => {
+  const { open, people, code, standing } = online
+  return {
+    open,
+    people,
+    code,
+    reaching: standing === 'reaching',
+    lost: standing === 'lost',
+    friends: partyText(party),
+  }
+}
+const changed = (): void => {
+  invitation.show(signText(signs()))
+  handlers.change()
+}
+changed()
 if (!unable) online.start()
 
 const score = (points: number, final: boolean): void => {
@@ -130,6 +160,9 @@ const score = (points: number, final: boolean): void => {
 }
 
 async function wait(): Promise<void> {
+  if (party.code !== null)
+    find('needs', HTMLElement).textContent =
+      'A friend has invited you. Stillfall needs a keyboard and a mouse, so open this link on a computer.'
   await standby(dial, SETTLE_MS)
   screen('title')
   visit.at('light')
@@ -203,6 +236,7 @@ async function boot(): Promise<void> {
     visit.wear(worn.outfit)
   }
   const sign = createLiveSign()
+  const rows = createPartyRows(party)
   const update = offerUpdate(window.OWA?.update, () => saveSettings(settings))
 
   const screens = createScreens()
@@ -267,6 +301,7 @@ async function boot(): Promise<void> {
   let lost = 0
   let began = 0
   let chain = 0
+  let waits = false
   resize()
   adorn()
   addEventListener('resize', resize)
@@ -412,7 +447,9 @@ async function boot(): Promise<void> {
     handlers.change()
   }
   const enter = (): void => {
+    const why = party.ended || party.news?.full ? partyText(party)?.[0] : ''
     joining = true
+    party.enter()
     say(WORDS.join)
     screens.show(null)
     online.enter((there) => {
@@ -425,6 +462,7 @@ async function boot(): Promise<void> {
         game.join(mirror)
         deployed(0)
         handlers.change()
+        if (why) hud.hint(`${why}. This is the live match.`)
       })
     })
   }
@@ -446,6 +484,22 @@ async function boot(): Promise<void> {
   const halt = (): void => {
     lock.drop()
     go('pause')
+  }
+  handlers.away = () => {
+    const stranded = live && state === 'play' && !online.mirror?.ready
+    if (!joining && !stranded) return
+    joining = false
+    lock.drop()
+    if (state === 'title') go('title')
+    else home()
+  }
+  const passOn = async (): Promise<void> => {
+    const { copied } = await party.invite()
+    hud.hint(copied ? 'Link copied. Send it to your friends.' : 'The link could not be copied. Press Esc to see it.')
+  }
+  const note = (): string => {
+    if (!online.open) return 'Connection lost. Trying to reach the match again.'
+    return waits && party.code !== null ? waitingText(party, !isBound(settings.binds, INVITE_KEY)) : ''
   }
   const sheet = (on: Sheet | null): void => {
     screens.show(on ?? (state === 'play' ? null : state))
@@ -494,6 +548,10 @@ async function boot(): Promise<void> {
     if (told.t === 'rest' && live && state === 'play') halt()
     if (told.t === 'progress' && live) career.take(told.points)
     if (told.t === 'ranking') ranks.fill(told, offer.guest)
+    if (told.t === 'who') {
+      waits = told.list.filter(({ away }) => !away).length < 2
+      if (live) hud.notice(note())
+    }
     if (told.t !== 'me') return
     career.greet(told.points)
     dress()
@@ -520,9 +578,10 @@ async function boot(): Promise<void> {
     )
   }
   handlers.change = () => {
-    const { open, people, code, standing } = online
-    sign.show({ open, people, code, inside: live, reaching: standing === 'reaching', lost: standing === 'lost' })
-    if (live) hud.notice(open ? '' : 'Connection lost. Trying to reach the match again.')
+    const { open, standing } = online
+    sign.show({ ...signs(), inside: live })
+    rows.show(party, live)
+    if (live) hud.notice(note())
     if (open && !live && !alone && !offered && state === 'play') {
       offered = true
       hud.hint('The live match is open again. Press J to join it.')
@@ -691,6 +750,7 @@ async function boot(): Promise<void> {
     if (game.input.press(e.code)) e.preventDefault()
     else if (e.code === UPDATE_KEY) update.take()
     else if (e.code === 'KeyJ' && !live && online.open) choose(false)
+    else if (e.code === INVITE_KEY && live && party.code !== null && !e.repeat) void passOn()
   })
   addEventListener('keyup', (e) => {
     if (e.code === 'Enter') hud.climb.release()
@@ -781,6 +841,7 @@ async function boot(): Promise<void> {
   setTimeout(() => spread(screens.behind('muster', () => roster.needs())), PAINT_MS)
   dial.stop()
   tips?.close()
+  invitation.close()
   handlers.lost = () => {
     if (state === 'play' && !game.auto) go('pause')
   }

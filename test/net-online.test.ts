@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createVisitor, createWeather, loadGround, playOnline } from '../tools/net-rig.ts'
 import { createHost } from '../src/net/host.ts'
+import { createMirror } from '../src/net/mirror.ts'
 import { createTimeline } from '../src/net/timeline.ts'
+import { PLAIN } from '../src/sim/fittings.ts'
 import { personOf } from '../src/sim/person.ts'
 import { idle } from '../src/sim/player.ts'
 import { dist } from '../src/sim/vec.ts'
@@ -120,6 +122,53 @@ test('a page plays on alone in a match without bots until somebody comes', () =>
   play(300, [ana, ben])
   assert.equal(ana.mirror.world.actors.length, 2)
   assert.ok(ana.mirror.world.clock > 3)
+})
+
+test('somebody who moves to a younger match on the same line plays on at once', () => {
+  const ground = loadGround()
+  const weather = createWeather({ rtt: 0.12, jitter: 0.01, loss: 0 })
+  const [up, down] = [weather.pipe(), weather.pipe()]
+  const [old, young] = [createHost(ground, 4), createHost(ground, 9)]
+  for (let i = 0; i < 2000; i++) old.step()
+  const send = (bytes: Uint8Array): void => down(() => mirror.take(bytes))
+  let at = { host: old, seat: old.enter('Ana', 1, send) }
+  let refused = 0
+  const mirror = createMirror(
+    ground,
+    () => weather.now,
+    (bytes) => up(() => void (at.host.obey(at.seat, bytes) || refused++)),
+  )
+  const play = (steps: number): void => {
+    for (let i = 0; i < steps; i++) {
+      weather.pass()
+      for (const host of [old, young]) host.step()
+      mirror.step({ ...idle(mirror.world.player.yaw), forward: 1 })
+    }
+  }
+  play(120)
+  assert.equal(mirror.ready, true)
+  const bots = new Set(mirror.world.actors)
+  mirror.ask()
+  assert.equal(mirror.ready, false)
+  up(() => {
+    old.leave(at.seat)
+    at = { host: young, seat: young.enter('Ana', 1, send) }
+    down(() => mirror.move())
+    down(() => mirror.wear(PLAIN))
+  })
+  play(24)
+  assert.equal(mirror.ready, true, 'the new match stands after one round trip')
+  play(120)
+  const { world } = mirror
+  assert.equal(refused, 0, 'no order reached the wrong match')
+  assert.equal(world.player.id, at.seat.actor.id)
+  assert.ok(dist(world.player.pos, at.seat.actor.pos) < 1.5)
+  assert.ok(Math.abs(world.clock - young.arena.clock) < 0.5)
+  assert.equal(world.actors.length, young.arena.actors.length)
+  assert.ok(
+    world.actors.every((a) => a === world.player || !bots.has(a)),
+    'nobody came along from the old match',
+  )
 })
 
 test('a lost connection picks the same person up again', () => {

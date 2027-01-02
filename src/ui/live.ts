@@ -10,6 +10,7 @@ interface News {
   code: string
   reaching: boolean
   lost: boolean
+  friends: [string, string] | null
 }
 
 interface LiveSign {
@@ -18,7 +19,8 @@ interface LiveSign {
 
 const count = (n: number): string => `${n} ${n === 1 ? 'player' : 'players'} in it now`
 
-export function signText({ open, people, code, reaching, lost }: Omit<News, 'inside'>): [string, string] {
+export function signText({ open, people, code, reaching, lost, friends }: Omit<News, 'inside'>): [string, string] {
+  if (friends && (open || reaching)) return friends
   if (open) return ['Live match', people > 0 ? count(people) : 'Always running, drop in']
   if (code === 'version') return ['New version', 'Reload the page for the live match']
   if (code === 'replaced') return ['Already playing', 'The live match runs in another window']

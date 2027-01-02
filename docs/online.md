@@ -27,11 +27,13 @@ On the page:
 
 | File | What it does |
 | --- | --- |
-| `src/game/arcade.ts` | asks the arcade for the address and the ticket, sends the score |
+| `src/game/arcade.ts` | asks the arcade for the address, the ticket and the link for friends, sends the score |
 | `src/game/online.ts` | reaches for the match while the game still loads, joins, rests, and says after two seconds that nobody answered |
 | `src/game/game.ts` | `join(mirror)` plays the copy of the live match in place of an own one |
 | `src/game/progress.ts` | points and level of this browser, `levelNow()` |
 | `src/game/offer.ts` | when a guest is asked to make an account |
+| `src/game/party.ts` | the code this page holds and what the server last said about it. No DOM, tested |
+| `src/ui/party.ts` | the button "Play with friends", its row on title and pause, its words, and the two lines on the loading screen |
 | `src/view/hud/climb.ts` | level, way to the next one and the offer, drawn over the town |
 | `src/ui/rise.ts`, `src/ui/ranks.ts` | the level on title, pause and result, and the ranking |
 | `src/ui/live.ts` | the two lines beside the main button, and the buttons that only make sense while the match can be reached |
@@ -54,9 +56,11 @@ Whoever joins while the board is up has no body until the next round starts. The
 
 A broken line is mended by `link.ts` in the background. The overlay says so, and after twelve seconds the page goes back to the title. Two refusals are final: another version (the page is older than the server) and the same account in a second window.
 
+Somebody can move to another match on the same connection: into the match of friends, back to the open one, or into any match with a place after a pause of more than three minutes. The server says `{"t":"place"}` before the first picture of a new place, and the copy starts over (`move` in `mirror.ts`). Without that the page froze: another match counts its steps from elsewhere, and older steps are left out. Between its wish for a place and the answer (`wear`) the page gives no orders, because orders for the old place would reach the new one, and the server closes the line when their numbers do not fit. It waits like this only with a server that knows friends. Older ones answer less and never move anybody while the page plays.
+
 Names show only with a clear line of sight (`sees`, asked eight times a second), within 30 m, or up to 90 m near the middle of the picture. They never pass through a wall.
 
-To try it: run a match server on your computer that accepts test tickets, and open the built game with `?server=ws://127.0.0.1:8834/v1/stillfall&as=Ana`. The address works on localhost only. `node tools/duel.ts local ws://127.0.0.1:8834/v1/stillfall` lets two muted browsers join, fight, fall, return, pause and come back, and puts the pictures into `shots/duel`.
+To try it: run a match server on your computer that accepts test tickets, and open the built game with `?server=ws://127.0.0.1:8834/v1/stillfall&as=Ana`. The address works on localhost only. `node tools/duel.ts local ws://127.0.0.1:8834/v1/stillfall` lets two muted browsers join, fight, fall, return, pause and come back, and puts the pictures into `shots/duel`. `node tools/meet.ts ws://127.0.0.1:8834/v1/stillfall` lets two friends meet through a link in 25 seconds: one copies it, the other opens it, they play, send the bots away, part, and one goes back to the open match. It reads in the server's `/healthz` who sits where.
 
 ## Rules that differ from the offline match
 
@@ -134,7 +138,7 @@ People who hold the same code play in the same match. The code is in the link so
 | `{"t":"friends","code":"k7m3p9qx","fill":"nobody"}` | up | who fills the free places from now on. Only whoever made the code is obeyed |
 | `{"t":"friends"}` | up | no longer with them. This gives up the place in their match |
 | `{"t":"join","code":"k7m3p9qx"}` | up | a place in the match of these friends. Without a code it is a place in the open match |
-| `{"t":"friends","code":"k7m3p9qx","of":"Ana","own":false,"here":["Ana"],"coming":["Ben"],"full":false,"fill":"bots"}` | down | who made the code, who has a place, who has the link open without one, whether the match is full, and who fills it |
+| `{"t":"friends","code":"k7m3p9qx","of":"Ana","own":false,"here":["Ana"],"coming":["Ben"],"full":false,"fill":"bots"}` | down | who made the code, who has a place, who has the link open without one, whether there is no place left for the person who is told, and who fills it |
 | `{"t":"friends","code":"k7m3p9qx","gone":true}` | down | nobody has made this code, or it has ended |
 
 - `welcome` says `"friends":true` when the server knows codes. Without that a page offers nothing of this, so an older server does no harm. An older page sends no code and always gets into the open match.
@@ -142,6 +146,16 @@ People who hold the same code play in the same match. The code is in the link so
 - `here` and `coming` leave out the person who is told, bots and strangers.
 - A full match does not end the connection. The page hears `full` and can ask for the open match.
 - A code is eight of 32 letters and digits, 40 bits, without 0, 1, l and o, which are easy to mix up. Whoever has it can come in, so it is random and never in a log.
+
+On the page:
+
+- The code comes from the address (`?room=`), which the arcade passes on to its frame, and `OWA.room` builds the link and copies it. The button makes the code, tells the server and shares the link all in the same press, because browsers copy only while a press counts. Without `OWA.room` the button is not there, except on localhost (below).
+- The address of the page follows the code, so a reload leads back to the friends. A link that has ended leaves the address again.
+- The page asks `{"t":"friends"}` after every `welcome`, before its wish for a place. A code the server has not confirmed yet goes up with `make` again.
+- Whoever comes through a link reads on the loading screen whose match it is, a round trip after the page has opened.
+- Play online goes into the match of the friends. When that is full or has ended, the line beside it says so, and Play online then leads to the open match. The first line there repeats why, for whoever pressed it on the clock or came from the pause screen. The same happens when the last place goes in the moment of the press, or while a line was broken for too long: the title comes back and says why. Whoever still gets pictures of the match is never sent away.
+- Alone in a match without bots the page says that it waits, or who is on the way. Key K copies the link again, unless the player has put something else on it, and so does the pause screen.
+- On localhost `trialRoom` in `arcade.ts` stands in for the arcade.
 
 ## The Full Stop
 

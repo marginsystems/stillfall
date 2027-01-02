@@ -1,62 +1,19 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, writeFileSync } from 'node:fs'
-import type { Browser, Frame, Page } from 'playwright-core'
+import type { Browser } from 'playwright-core'
 import { preview } from 'vite'
-import { launch, sheet, watch } from './bench.ts'
+import { launch, sheet } from './bench.ts'
+import { createRecord, data, loaded, open, until } from './visitors.ts'
+import type { Visitor } from './visitors.ts'
 
 const [target = 'local', server = '', out = 'shots/duel', size = '793x446', length = '40'] = process.argv.slice(2)
 const [width, height] = size.split('x').map(Number)
 assert.ok(server || target !== 'local', 'a local run needs the address of a match server')
-const PATIENCE = 240_000
-const began = Date.now()
-const say = (line: string): void => console.log(`${((Date.now() - began) / 1000).toFixed(1)}s ${line}`)
-mkdirSync(out, { recursive: true })
-
-interface Visitor {
-  name: string
-  page: Page
-  frame: Frame
-  problems: string[]
-}
-
-const shots: [string, Buffer][] = []
-
-async function shoot({ name, page }: Visitor, what: string): Promise<void> {
-  const label = `${String(shots.length + 1).padStart(2, '0')}-${name}-${what}`
-  const image = await page.screenshot({ type: 'jpeg', quality: 88, timeout: PATIENCE })
-  writeFileSync(`${out}/${label}.jpg`, image)
-  shots.push([label, image])
-}
-
-const data = ({ frame }: Visitor, key: string): Promise<string> =>
-  frame.evaluate((k) => document.body.dataset[k] ?? '', key)
-
-const until = ({ frame }: Visitor, selector: string): Promise<unknown> =>
-  frame.waitForSelector(selector, { state: 'attached', timeout: PATIENCE })
+const { shots, say, shoot } = createRecord(out)
 
 async function visit(browser: Browser, address: string, name: string, extra = ''): Promise<Visitor> {
-  const context = await browser.newContext({ viewport: { width, height } })
-  const page = await context.newPage()
-  await page.addInitScript(() => {
-    try {
-      localStorage.setItem('stillfall.settings', '{"sound":false}')
-    } catch {
-      return
-    }
-  })
-  page.setDefaultTimeout(PATIENCE)
-  const problems = watch(page)
   const own = server ? `?mute&server=${encodeURIComponent(server)}&as=${name}${extra}` : ''
-  await page.goto(address + own)
-  let frame: Frame | undefined
-  while (!frame) {
-    frame = target === 'local' ? page.mainFrame() : page.frames().find((f) => f.url().includes('/b/'))
-    if (!frame) await page.waitForTimeout(250)
-    assert.ok(Date.now() - began < PATIENCE, 'the game never appeared')
-  }
-  const visitor = { name, page, frame, problems }
-  await until(visitor, 'body[data-screen="title"], body[data-screen="play"], body[data-error]')
-  assert.equal(await data(visitor, 'error'), '')
+  const visitor = await open(browser, address + own, { name, width, height, framed: target !== 'local' })
+  await loaded(visitor)
   say(`${name} has loaded`)
   return visitor
 }

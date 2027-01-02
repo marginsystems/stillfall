@@ -54,6 +54,7 @@ export type Told =
   | { t: 'who'; list: Entry[] }
   | { t: 'pong'; at: number }
   | { t: 'rest' }
+  | { t: 'place' }
   | { t: 'me'; points: number; guest: boolean }
   | { t: 'progress'; points: number }
   | ({ t: 'wear' } & Kit)
@@ -179,7 +180,8 @@ export function readText(text: string): Told | null {
     case 'pong':
       return { t: 'pong', at: count(raw.at) }
     case 'rest':
-      return { t: 'rest' }
+    case 'place':
+      return { t: raw.t }
     case 'me':
       return { t: 'me', points: pointsOf(raw.points), guest: raw.guest === true }
     case 'progress':

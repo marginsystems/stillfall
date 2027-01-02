@@ -5,7 +5,7 @@ import { CALL, wordsOf } from '../game/offer.ts'
 import { readSettings } from '../game/settings.ts'
 import { createHost } from '../net/host.ts'
 import type { Seat } from '../net/host.ts'
-import type { Ranked, Ranking } from '../net/messages.ts'
+import type { Friends, Ranked, Ranking } from '../net/messages.ts'
 import { createMirror } from '../net/mirror.ts'
 import type { Mirror } from '../net/mirror.ts'
 import { eyeOf } from '../sim/body.ts'
@@ -20,6 +20,7 @@ import { createBoard } from '../ui/flaps.ts'
 import { createLiveSign } from '../ui/live.ts'
 import { createNotes } from '../ui/notes.ts'
 import { createOptions } from '../ui/options.ts'
+import { createPartyRows, partyText } from '../ui/party.ts'
 import { createRanks } from '../ui/ranks.ts'
 import { createResult } from '../ui/result.ts'
 import { createRise } from '../ui/rise.ts'
@@ -49,6 +50,19 @@ const FULL: Ranking = {
   mine: ranked(37, 812),
   of: 214,
 }
+
+const LINK = 'https://stillfall.openwebarcade.com/?room=k7m3p9qx'
+const OWN: Friends = {
+  code: 'k7m3p9qx',
+  gone: false,
+  of: 'mari',
+  own: true,
+  here: [],
+  coming: ['Kestrel_09'],
+  full: false,
+  fill: 'bots',
+}
+const HERS: Friends = { ...OWN, own: false, here: ['mari', 'Odd Lantern', 'tove', 'Blue Hour'], coming: [] }
 
 interface Match {
   mirror: Mirror
@@ -95,6 +109,10 @@ runBench(async (canvas): Promise<Bench> => {
   const ranks = createRanks(() => undefined)
   const rise = createRise(() => undefined)
   const sign = createLiveSign()
+  const nothing = (): void => undefined
+  let copied = true
+  const party = { invite: () => Promise.resolve({ link: LINK, copied }), choose: nothing, leave: nothing }
+  const rows = createPartyRows(party)
 
   const join = (points: number): Match => {
     let now = 0
@@ -165,7 +183,7 @@ runBench(async (canvas): Promise<Bench> => {
   const sheet = async (which: ScreenName, live: boolean, ms = SETTLED): Promise<void> => {
     document.body.dataset.screen = which
     const inside = live && which === 'pause'
-    sign.show({ open: live, inside, people: live ? 3 : 0, code: '', reaching: false, lost: false })
+    sign.show({ open: live, inside, people: live ? 3 : 0, code: '', reaching: false, lost: false, friends: null })
     find('goeson', HTMLElement).hidden = !live
     screens.show(which)
     if (which === 'title') name.show('STILLFALL', 120)
@@ -173,7 +191,34 @@ runBench(async (canvas): Promise<Bench> => {
     await rest(ms)
   }
 
+  const friends = async (news: Friends | null, which: 'title' | 'pause' = 'title', byHand = false): Promise<void> => {
+    const shared = byHand ? { link: LINK, copied: false } : null
+    const view = { able: true, code: news && news.code, news, ended: false, shared }
+    rise.show(410, true, true)
+    rows.show(view, which === 'pause')
+    await sheet(which, true, 60)
+    sign.show({
+      open: true,
+      inside: which === 'pause',
+      people: 3,
+      code: '',
+      reaching: false,
+      lost: false,
+      friends: partyText(view),
+    })
+    copied = !byHand
+    if (byHand) document.querySelector<HTMLButtonElement>('#title [data-invite]')?.click()
+    await rest(SETTLED)
+  }
+
   const shots: Record<string, () => void | Promise<void>> = {
+    'friends-none': () => friends(null),
+    'friends-own': () => friends(OWN),
+    'friends-through-a-link': () => friends(HERS),
+    'friends-full': () => friends({ ...HERS, full: true }),
+    'friends-long-names': () => friends({ ...HERS, here: ['A name of twenty-four let', 'Another just as long as i'] }),
+    'friends-by-hand': () => friends(OWN, 'title', true),
+    'friends-pause': () => friends({ ...OWN, here: ['Kestrel_09'], coming: [], fill: 'nobody' }, 'pause'),
     title: async () => {
       rise.show(0, false, true)
       await sheet('title', false)

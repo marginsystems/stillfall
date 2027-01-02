@@ -35,6 +35,7 @@ export interface Online {
   ask(): void
   sign(): Promise<void>
   wear(kit: Kit): void
+  friends(wish: object): void
   watch(): void
   coast: () => void
 }
@@ -61,9 +62,14 @@ export function createOnline({ session, dial, after, now, change, heard, wishes 
   let mirror: Mirror | null = null
   let me: Told | null = null
   let wait: Wait | null = null
+  let moves = false
 
   const hear = (told: Told): void => {
-    if (told.t === 'welcome') mirror?.restart()
+    if (told.t === 'welcome') {
+      moves = told.friends
+      mirror?.restart()
+    }
+    if (told.t === 'place') mirror?.move()
     if (told.t === 'who') mirror?.who(told.list)
     if (told.t === 'me') me = told
     if (told.t === 'wear') mirror?.wear(told)
@@ -80,7 +86,10 @@ export function createOnline({ session, dial, after, now, change, heard, wishes 
     bytes: (bytes) => mirror?.take(bytes),
     text: hear,
     change,
-    wishes,
+    wishes() {
+      if (moves) mirror?.ask()
+      return wishes()
+    },
   })
   const standing = (): boolean => !!mirror?.ready && (mirror.world.player.alive || mirror.world.over)
   const answer = (there: boolean): void => {
@@ -120,6 +129,7 @@ export function createOnline({ session, dial, after, now, change, heard, wishes 
     join: () => link.join(),
     ask: () => link.ask(),
     wear: (kit) => link.wear(kit),
+    friends: (wish) => link.friends(wish),
     async sign() {
       const fresh = await session().catch(() => null)
       if (fresh) link.account(fresh.ticket)

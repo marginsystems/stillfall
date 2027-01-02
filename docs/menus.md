@@ -23,6 +23,7 @@ The loading screen, the title, the characters, pause, match over, settings, lead
 | `src/ui/muster.ts` | The character screen: the boards, the strip, the lock, the keys |
 | `src/ui/result.ts` | The numbers of the match |
 | `src/ui/live.ts` | The line beside Play online about the live match, and the buttons that need it. See `docs/online.md` |
+| `src/ui/party.ts` | The button "Play with friends", the row that opens below it, and whose match it is while the game loads |
 | `src/ui/update.ts` | The bar that offers a new version, in a fight and in the menus |
 
 `document.body.dataset.screen` stays the one source of truth (`load`, `title`, `muster`, `play`, `pause`, `over`) and changes at once. The pictures follow it. Tools and the playtest wait on it, so never delay it until an animation is over.
@@ -69,6 +70,21 @@ The people of `src/sim/cast.ts` come from different years, so each has a name on
 - Left and right or A and D switch, Enter chooses, Escape goes back. A held key switches every 220 ms, because every switch loads a figure. The strip is a radio group, so Tab enters it once and the arrows take the focus along.
 - The button on the title is not there on a phone, because the screen needs the loaded game.
 - The letters are painted 3.5 s after the title, three at a time, so that the first opening does not stall.
+
+## Play with friends
+
+The button stands beside Play online and Single player, as the third way to play. It comes when the page knows that the arcade and the match server can do it, and leaves no gap before.
+
+- One press makes the match and copies the link. The button says "Link copied" for 2.6 s and is "Copy the link" from then on. It keeps the width of its longest word, so nothing beside it moves.
+- A row then opens below: three choices for the free places (friends and bots, strangers too, just friends) and "Back to the live match", which lets go of the friends. Whoever came through a link gets only the way back. The row opens with its height, because the panel stands in the middle and would jump otherwise. Closed it takes no room.
+- The pause screen has the same row with the button in it, but only in a match of friends.
+- Whose match it is and who is there stands in the line beside the buttons, because that is where Play online leads. Names longer than the window end in an ellipsis.
+- When the browser refuses to copy, the link stands in the row in place of the choices, selected, until the player clicks elsewhere.
+- On the loading screen two lines stand below the early button. The page knows from its address that it needs them, so nothing moves when the answer comes. Below 620 px of height they take the place of the line that says how to play.
+- On a phone the title says that a friend has invited you, and to open the link on a computer.
+- At 793 x 446, the stage on the arcade's page, three large buttons and the line do not fit side by side. Below 480 px of height the buttons are a little smaller there and the line stands in two.
+
+`node tools/bench.ts hud friends 793x446` shows every state without loading the town.
 
 ## Motion
 

@@ -1,5 +1,6 @@
 import type { Session } from '../net/link.ts'
 import type { Updates } from '../ui/update.ts'
+import type { Room } from './party.ts'
 
 interface Signed {
   signedIn: boolean
@@ -20,6 +21,7 @@ interface Arcade {
   realtime?: { session?(): Promise<Session | null> }
   feedback?: { open(): unknown }
   account?: Account
+  room?: Room
 }
 
 declare global {
@@ -64,3 +66,36 @@ export function trialSession(search: string, host: string): Session | null {
 export async function session(): Promise<Session | null> {
   return trialSession(location.search, location.hostname) ?? (await window.OWA?.realtime?.session?.()) ?? null
 }
+
+export function trialLink(href: string, name: string | null, forOthers: boolean): string {
+  const url = new URL(href)
+  url.searchParams.delete('room')
+  if (name !== null) url.searchParams.set('room', name)
+  if (forOthers) url.searchParams.delete('as')
+  return url.href
+}
+
+async function copy(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function trialRoom(): Room | null {
+  if (!trialSession(location.search, location.hostname)) return null
+  const put = (name: string | null): void => history.replaceState(null, '', trialLink(location.href, name, false))
+  return {
+    name: new URLSearchParams(location.search).get('room'),
+    set: put,
+    async share(name) {
+      put(name)
+      const link = trialLink(location.href, name, true)
+      return { link, copied: await copy(link) }
+    },
+  }
+}
+
+export const room = (): Room | null => window.OWA?.room ?? trialRoom()

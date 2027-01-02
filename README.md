@@ -18,6 +18,8 @@ Every round is a simulated projectile. A long or precise kill plays a bullet cam
 
 You start as the Surveyor of 1974. Six more people from other years are caught in the same storm, and higher levels open them: an aviator of 1917, a diver of 1898, a night watchman, an astronaut, a plague surgeon of 1665 and an engineer who will not be born for another century. **Character** on the title screen shows them all.
 
+**Play with friends** on the title copies a link. Whoever opens it meets you in a match of your own, with bots in the free places, with strangers too, or with nobody else.
+
 | Input              | Action                                                                    |
 | ------------------ | ------------------------------------------------------------------------- |
 | W A S D            | Move                                                                      |

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createLink } from '../src/net/link.ts'
 import type { Ears, Link, Session } from '../src/net/link.ts'
+import type { Told } from '../src/net/messages.ts'
 
 interface Desk {
   link: Link
@@ -9,6 +10,7 @@ interface Desk {
   ears: Ears[]
   closed: number
   session: Session | null
+  heard: (told: Told) => void
   pass(seconds: number): Promise<void>
 }
 
@@ -22,6 +24,7 @@ function desk(): Desk {
     ears: [],
     closed: 0,
     session: { server: 'wss://rt.test/v1/stillfall', ticket: 'dev:Ana' },
+    heard: () => undefined,
     link: createLink({
       session: () => Promise.resolve(d.session),
       dial(_address, ears) {
@@ -38,7 +41,7 @@ function desk(): Desk {
       },
       now: () => now,
       bytes: () => undefined,
-      text: () => undefined,
+      text: (told) => d.heard(told),
       change: () => undefined,
       wishes: () => ({ solo: 12 }),
     }),
@@ -133,4 +136,19 @@ test('a player with an old build is told so and not asked again', async () => {
   d.link.start()
   await settle()
   assert.equal(d.ears.length, 2)
+})
+
+test('what the page says to a welcome comes before its wish for a place', async () => {
+  const d = desk()
+  d.heard = (told) => void (told.t === 'welcome' && d.link.friends({ code: 'k7m3p9qx' }))
+  d.link.start()
+  await settle()
+  d.link.join()
+  d.ears[0].open()
+  d.ears[0].text('{"t":"welcome","people":2,"friends":true}')
+  assert.deepEqual(
+    d.sent.map((text) => (JSON.parse(text) as { t: string }).t),
+    ['hello', 'friends', 'join'],
+  )
+  assert.equal(d.sent[1], '{"t":"friends","code":"k7m3p9qx"}')
 })

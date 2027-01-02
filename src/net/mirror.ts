@@ -56,6 +56,8 @@ export interface Mirror {
   round: number
   take(bytes: Uint8Array): void
   restart(): void
+  ask(): void
+  move(): void
   who(list: readonly Entry[]): void
   wear(kit: Kit): void
   step(c: Controls): SimEvent[]
@@ -89,6 +91,7 @@ export function createMirror(
   let life = -1
   let sentAt = 0
   let mended = 0
+  let asked = false
 
   function local(id: number): number {
     if (id === me) return p.id
@@ -550,7 +553,7 @@ export function createMirror(
   }
 
   function order(c: Controls): void {
-    if (!Number.isFinite(time.at)) return
+    if (asked || !Number.isFinite(time.at)) return
     const o = trim(c)
     o.stop = c.stop && !!p.full
     obey(w, p, o)
@@ -567,7 +570,7 @@ export function createMirror(
     world: w,
     round: 0,
     get ready() {
-      return life >= 0
+      return life >= 0 && !asked
     },
     get delay() {
       return time.delay
@@ -584,10 +587,30 @@ export function createMirror(
       outbox = []
       seq = 0
       life = -1
+      asked = false
       behind.clear()
       mine.clear()
       dress(p, {})
       time.restart()
+    },
+    ask() {
+      asked = true
+    },
+    move() {
+      mirror.restart()
+      for (const known of [shown, roster, broken]) known.clear()
+      wounds = []
+      Object.assign(w, {
+        actors: [p],
+        bullets: [],
+        thrown: [],
+        feed: [],
+        events: [],
+        over: false,
+        overFor: 0,
+        clock: 0,
+      })
+      asked = true
     },
     who(list) {
       roster.clear()
@@ -601,6 +624,7 @@ export function createMirror(
       }
     },
     wear({ outfit, rifle }) {
+      asked = false
       const { reload } = p
       const same = rifle === (p.rifle ?? PLAIN.rifle)
       dress(p, outfit, rifle)

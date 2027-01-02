@@ -16,6 +16,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `node tools/shots.ts shots/game open,snipe=1/2.5` | after `npm run build`, captures frames of the staged takes |
 | `node tools/playtest.ts` | plays the build inside a sandboxed frame like the one on Open Web Arcade |
 | `node tools/duel.ts local ws://127.0.0.1:8834/v1/stillfall` | after `npm run build`, lets two browsers play in one live match on a match server of your own |
+| `node tools/meet.ts ws://127.0.0.1:8834/v1/stillfall` | after `npm run build`, lets two friends meet through a link on a match server of your own |
 | `node tools/bench.ts <lab>` | captures a test bench from `lab/` |
 | `node tools/start.ts dist 50 100` | times a start of the build over a slow line (Mbit/s, latency in ms) |
 | `node tools/sharpen.ts world:street,arms:sniper-hip` | proves that the change from small to full pictures cannot be seen |

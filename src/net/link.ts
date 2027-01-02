@@ -44,6 +44,7 @@ export interface Link {
   send(bytes: Uint8Array<ArrayBuffer>): void
   account(ticket: string): void
   wear(kit: Kit): void
+  friends(wish: object): void
 }
 
 const WAITS = [0.4, 1, 2, 4, 6]
@@ -110,13 +111,14 @@ export function createLink(parts: LinkParts): Link {
     c.heard = parts.now()
     if (told.t === 'refused') ({ code } = told)
     if (told.t === 'pong') trip = parts.now() - told.at / 1000
-    if (told.t === 'welcome' && !c.welcome) {
+    const opens = told.t === 'welcome' && !c.welcome
+    if (opens) {
       c.welcome = true
       tries = 0
       set('open')
-      if (wanted) enter()
     }
     parts.text(told)
+    if (opens && wanted) enter()
   }
 
   async function reach(): Promise<void> {
@@ -182,5 +184,6 @@ export function createLink(parts: LinkParts): Link {
     },
     account: (ticket) => say({ t: 'account', ticket }),
     wear: (kit) => say({ t: 'wear', ...kit }),
+    friends: (wish) => say({ t: 'friends', ...wish }),
   }
 }

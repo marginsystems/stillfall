@@ -28,6 +28,7 @@ test('the light start offers no way into the game, which takes three times the m
   assert.deepEqual(buttons, [
     '<button id="go" class="primary">',
     '<button id="solo" class="second">',
+    '<button class="second" data-invite hidden>',
     '<button class="second" data-armory>',
     '<button id="cast" class="second">',
     '<button class="second" data-ranking>',
@@ -43,6 +44,14 @@ test('the light start offers no way into the game, which takes three times the m
     /body\[data-still\] \.act,\s*body\[data-still\] \.nav,\s*body\[data-still\] #title \.row \{\s*display: none;/,
   )
   const ways = title.slice(title.indexOf('<div class="act">'), title.indexOf('<div class="rise"'))
-  for (const way of ['id="go"', 'id="solo"', 'data-armory', 'id="cast"', 'data-ranking', 'data-settings'])
+  for (const way of [
+    'id="go"',
+    'id="solo"',
+    'data-invite',
+    'data-armory',
+    'id="cast"',
+    'data-ranking',
+    'data-settings',
+  ])
     assert.ok(ways.includes(way), `${way} stays on a phone`)
 })

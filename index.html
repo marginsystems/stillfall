@@ -28,8 +28,10 @@
         <div class="act">
           <button id="go" class="primary">Play online <kbd aria-hidden="true">Enter</kbd></button>
           <button id="solo" class="second">Single player</button>
+          <button class="second" data-invite hidden>Play with friends</button>
           <p id="sign" class="sign" role="status"><b id="signhead"></b><span id="signline"></span></p>
         </div>
+        <div class="friends" data-friends="title" inert><div></div></div>
         <div class="nav">
           <button class="second" data-armory>Armory</button>
           <button id="cast" class="second">
@@ -48,7 +50,7 @@
               d="M2 4h26v14H2zM6 8h2m3 0h2m3 0h2m3 0h2M9 14h12M38 1a5 5 0 0 1 5 5v10a5 5 0 0 1-10 0V6a5 5 0 0 1 5-5zm0 4v4"
             />
           </svg>
-          Stillfall needs a keyboard and a mouse. Open it on a computer to play.
+          <span id="needs">Stillfall needs a keyboard and a mouse. Open it on a computer to play.</span>
         </p>
         <dl class="keys" id="keys"></dl>
         <div class="row">
@@ -82,6 +84,9 @@
           <button class="second" data-settings>Settings</button>
           <button id="quit" class="second">Leave match</button>
           <button class="second" data-when="live" data-live inert>Play online</button>
+        </div>
+        <div class="friends" data-friends="live" inert>
+          <div><button class="second" data-invite>Copy the link</button></div>
         </div>
         <div class="rise" data-rise hidden></div>
         <div class="row">
@@ -246,6 +251,7 @@
           <span>Play online</span><kbd aria-hidden="true"><span>Enter</span></kbd>
         </button>
       </div>
+      <p id="guest" role="status" hidden></p>
       <p id="status" role="status">Loading the town</p>
       <div id="tip"></div>
     </section>
