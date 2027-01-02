@@ -63,6 +63,7 @@ void main() {
   vec3 along = cross(ev, sd);
   float px = uPix * depth;
   float w0 = hot ? slim(iC.x * (1. - .4 * u), px) : iC.x;
+  if (kind > 3.5 && kind < 4.5) w0 = min(w0, depth / (120. * projectionMatrix[1][1]));
   float far = length(d) * abs(dot(dv, along)) * min(tail, t) / max(w0, px);
   float line = sat(far * .2);
   float w = w0;
@@ -120,6 +121,7 @@ void main() {
     return;
   }
   vec2 q = vec2(max(1. - (1. - vAt.x) * n, 0.) - max(1. - vAt.x * n, 0.), vAt.y);
+  if (kind > 3.5 && kind < 4.5) q.y /= mix(1., .25 + .75 * vAt.x, line);
   float r2 = dot(q, q);
   if (r2 > 1.) discard;
   float edge = 1. - smoothstep(1. - max(px * 1.5, .15), 1., sqrt(r2));

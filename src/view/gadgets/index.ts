@@ -76,7 +76,7 @@ export const loadGadgets: LoadGadgets = async (scene, coming) => {
     strike: (blow) => blade.strike(blow),
     cut(at, normal, dir, surface, power, own) {
       if (own) blade.bite(power)
-      slice(flyers.fx, at, normal, dir, surface, power)
+      slice(flyers.fx, at, normal, dir, surface)
     },
     kick: (out) =>
       out.set(

@@ -52,6 +52,8 @@ const GLINTS = shower(GLINT, [30, 0.8, 1, 7, 1.1, 0.004, 1.5, 9.8, 0, 1], [0.85,
 const DROPS = shower(WATER, [70, 0.3, 2, 7, 1.4, 0.005, 1.2, 9.8, 0.025, 1])
 const CROWN = shower(WATER, [50, 1.1, 1.2, 3.5, 1, 0.0045, 1.2, 9.8, 0.025, 1])
 const GORE = shower(BLOOD, [12, 0.35, 1, 3.5, 0.5, 0.0038, 3, 9.8, 0.01, 0.9], [0.12, 0.012, 0.01])
+const FINE = shower(BLOOD, [30, 0.5, 0.6, 3.5, 0.5, 0.0019, 3, 9.8, 0.01, 0.9], [0.12, 0.012, 0.01])
+const CLOSE = 3
 const grit = shower(GRIT, [30, 0.7, 1.5, 9, 1.2, 0.0045, 1.8, 9.8, 0.015, 1])
 
 const HOT: Rgb = [1, 0.7, 0.45]
@@ -364,8 +366,9 @@ export function impact(k: Kit, pos: Vec3, normal: Vec3, travel: Vec3, surface: S
       const b = Math.min(s, 1.6)
       emit(k, BLEED, exit, dir, b * 0.8)
       emit(k, HAZE, exit, dir, b * 0.8)
-      spray(k, exit, dir, GORE, b)
-      spray(k, o, out, GORE, b * 0.25)
+      const drops = k.air.eye.distanceTo(at) < CLOSE ? FINE : GORE
+      spray(k, exit, dir, drops, b)
+      spray(k, o, out, drops, b * 0.25)
       k.sheets.add(true, exit.x, exit.y, exit.z, dir.x, dir.y, dir.z, 2.2 * b, 0.35, JET, 0.28, 0.45, floor, lit)
       return
     }

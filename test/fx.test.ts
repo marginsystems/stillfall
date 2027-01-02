@@ -20,17 +20,25 @@ import {
 import type { BufferGeometry, WebGLRenderer, WebGLRenderTarget } from 'three'
 import type { Level } from '../src/sim/level.ts'
 import type { Frame, Round, WorldView } from '../src/view/contract.ts'
+import { Bits } from '../src/view/fx/bits.ts'
 import { Bodies } from '../src/view/fx/bodies.ts'
 import { balance, bezel, bridge, hand, jewel, mainspring, pinion, screw, wheel } from '../src/view/fx/clockwork.ts'
 import { buildCover, coverAt, Ground } from '../src/view/fx/cover.ts'
+import { Curls } from '../src/view/fx/curls.ts'
 import { Debris } from '../src/view/fx/debris.ts'
+import { Flashes } from '../src/view/fx/flash.ts'
 import { fracture } from '../src/view/fx/fracture.ts'
+import { Glass } from '../src/view/fx/glass.ts'
+import { impact } from '../src/view/fx/impacts.ts'
+import type { Kit } from '../src/view/fx/kit.ts'
 import { Air } from '../src/view/fx/light.ts'
+import { Marks } from '../src/view/fx/marks.ts'
 import { bulletRings } from '../src/view/fx/metal.ts'
 import { Rain } from '../src/view/fx/rain.ts'
 import { crackDisc } from '../src/view/fx/regulator.ts'
 import { Rehearsal } from '../src/view/fx/rehearsal.ts'
 import { Rounds } from '../src/view/fx/rounds.ts'
+import { Sheets } from '../src/view/fx/sheets.ts'
 import { Smoke, WISP } from '../src/view/fx/smoke.ts'
 import { fxPath, loadBooks, noiseTexture } from '../src/view/fx/textures.ts'
 import type { BookIO } from '../src/view/fx/textures.ts'
@@ -471,4 +479,36 @@ test('debris heaps stay hidden at zero instances and toggle visibility with live
   assert.equal(chips.count, 0)
   assert.equal(slivers.visible, false)
   assert.equal(slivers.count, 0)
+})
+
+function dropsOf(away: number): number[] {
+  const group = new Group()
+  const air = new Air(world, group)
+  air.eye.set(0, 1.6, 20)
+  const kit: Kit = {
+    air,
+    dice: new Dice(7),
+    smoke: new Smoke(air, books, group, 8, false),
+    blast: new Smoke(air, books, group, 8, true),
+    bits: new Bits(air, group, 200),
+    flashes: new Flashes(air, group),
+    sheets: new Sheets(air, blank, group),
+    marks: new Marks(air, group),
+    debris: new Debris(air, new Town(level), group),
+    glass: new Glass(air, group),
+    curls: new Curls(air, group),
+  }
+  impact(kit, [0, 1.3, 20 - away], [0, 0, 1], [0, 0, -1], 'flesh', 1)
+  const { data, stride, used } = kit.bits.pool
+  return Array.from({ length: used }, (_, i) => data[i * stride + 8])
+}
+
+test("a hit at arm's length throws many fine drops, one across the street the few it always had", () => {
+  const near = dropsOf(1)
+  const far = dropsOf(10)
+  assert.ok(near.length >= 36 && near.length <= 50, `${near.length} drops near`)
+  assert.ok(far.length >= 14 && far.length <= 20, `${far.length} drops far`)
+  assert.ok(near.every((half) => half < 0.0041))
+  assert.ok(far.every((half) => half > 0.0018 && half < 0.0081))
+  assert.deepEqual(dropsOf(3.2), far)
 })
