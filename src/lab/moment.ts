@@ -1,9 +1,12 @@
 import { bothHands } from '../game/carry.ts'
 import { createGame, SILENT } from '../game/game.ts'
 import type { Game } from '../game/game.ts'
+import type { Moment } from '../moment/recorder.ts'
+import { TIMES } from '../moment/script.ts'
 import { BOARD } from '../sim/arena.ts'
 import { createPilot } from '../sim/pilot.ts'
 import { prepare, STEP } from '../sim/world.ts'
+import type { Ground } from '../sim/world.ts'
 import { loadArms } from '../view/arms/index.ts'
 import { mintBadge } from '../view/badge/index.ts'
 import { loadEffects } from '../view/fx/index.ts'
@@ -20,23 +23,30 @@ const CALM = 2
 const LONGEST = 300
 const SHORT = 90
 const DRESSING = 2500
+const FAR = 50
+const NEAR = 35
+const TRIES = 40
 
 const ANA: Guest = { name: 'Ana', look: 'watchman' }
 const BRUNO: Guest = { name: 'Bruno', look: 'diver' }
 const CLEO: Guest = { name: 'Cleo', look: 'aviator' }
+const ALL = [ANA, BRUNO, CLEO]
 
 interface Act {
-  seed: number
-  guests?: readonly Guest[]
+  guests: readonly Guest[]
+  fits: (m: Moment) => boolean
 }
 
+const mine = (m: Moment): boolean => m.name === ANA.name
+const reach = ({ chain }: Moment): number => chain.deeds[chain.deeds.length - 1].kill.distance
+
 const ACTS: Record<string, Act> = {
-  far: { seed: 9, guests: [ANA, BRUNO, CLEO] },
-  near: { seed: 6, guests: [ANA, BRUNO, CLEO] },
-  own: { seed: 8, guests: [ANA, BRUNO, CLEO] },
-  bot: { seed: 8, guests: [{ ...ANA, quiet: true }] },
-  solo: { seed: 14 },
+  far: { guests: ALL, fits: (m) => !mine(m) && reach(m) > FAR },
+  near: { guests: ALL, fits: (m) => !mine(m) && reach(m) < NEAR },
+  own: { guests: ALL, fits: mine },
+  bot: { guests: [{ ...ANA, quiet: true }], fits: (m) => !mine(m) },
 }
+const SOLO = { name: 'solo', seed: 14 }
 
 interface Past {
   over: number
@@ -60,6 +70,23 @@ const SCENES: Record<string, (p: Past) => boolean> = {
 
 const count = (on: boolean, seconds: number): number => (on ? seconds + STEP : 0)
 const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
+
+function playRound(ground: Ground, seed: number, guests: readonly Guest[]): Party {
+  const party = createParty(ground, seed, guests)
+  for (let t = 0; t < LONGEST && !party.host.arena.over; t += STEP) party.tick(true)
+  return party
+}
+
+function seedFor(ground: Ground, name: string): number {
+  const { guests, fits } = ACTS[name]
+  for (let seed = 1; seed <= TRIES; seed++) {
+    const party = playRound(ground, seed, guests)
+    for (let t = 0; t < TIMES.alone; t += STEP) party.tick(true)
+    const { best } = party.recorder
+    if (best && fits(best)) return seed
+  }
+  throw Error(`No round for ${name} in ${TRIES}`)
+}
 
 function overlay(): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
@@ -88,24 +115,24 @@ runBench(async (canvas) => {
   hud.resize(innerWidth, innerHeight, devicePixelRatio)
   const ground = prepare(world.level)
   const game: Game = createGame(ground, { stage, world, soldiers, arms, gadgets, fx, hud, badge, sound: SILENT })
+  const seeds: Record<string, number> = {}
   let party: Party | null = null
   let playing = ''
   let past = START
 
   function begin(name: string): void {
-    const { seed, guests } = ACTS[name]
-    party = guests ? createParty(ground, seed, guests) : null
     playing = name
     past = START
+    party = null
     game.auto = game.driver = null
-    if (party) {
-      for (let t = 0; t < LONGEST && !party.host.arena.over; t += STEP) party.tick(true)
+    if (name === SOLO.name) {
+      game.start(SOLO.seed, { length: SHORT })
+      game.auto = createPilot(SOLO.seed)
+      for (let t = 0; t < LONGEST && !game.world.over; t += STEP) game.tick()
+    } else {
+      party = playRound(ground, (seeds[name] ??= seedFor(ground, name)), ACTS[name].guests)
       game.driver = (_w, c) => c
       game.join(party.mirror, party.recorder)
-    } else {
-      game.start(seed, { length: SHORT })
-      game.auto = createPilot(seed)
-      for (let t = 0; t < LONGEST && !game.world.over; t += STEP) game.tick()
     }
     step(false)
   }
@@ -127,8 +154,8 @@ runBench(async (canvas) => {
 
   return {
     renderer: stage.renderer,
-    shots: Object.entries(ACTS).flatMap(([act, { guests }]) =>
-      Object.keys(SCENES).flatMap((scene) => (guests || scene !== 'next' ? [`${act}-${scene}`] : [])),
+    shots: [...Object.keys(ACTS), SOLO.name].flatMap((act) =>
+      Object.keys(SCENES).flatMap((scene) => (act !== SOLO.name || scene !== 'next' ? [`${act}-${scene}`] : [])),
     ),
     async show(shot) {
       const [act, scene] = shot.split('-')

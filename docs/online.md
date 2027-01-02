@@ -184,7 +184,7 @@ While the board is up, everybody sees the best few seconds of the round once mor
 
 **Against bots** there are no bytes to keep, but the same world and the same keys give the same run. So the page copies the world every 2 s (without town, field and paths, which never change), notes the keys, and at the end lets the last copy before the moment run again with them. The player is one of the soldiers then, and a dummy takes their place. Time in the bullet camera is skipped. When something from outside changes the match, such as a rifle from the armory, the notes begin anew. The result waits until the replay is over. In Node on a cloud machine a copy took 0.36 ms (median of 20, 2.8 ms at most).
 
-`node tools/bench.ts moment near` plays a round in the page and captures its moment: `far`, `near`, `own` (the viewer did it), `bot` (nobody else did anything) and `solo` (the match against bots) at `board`, `lead`, `first`, `kill`, `rush`, `fall` and `next`.
+`node tools/bench.ts moment near` plays a round in the page and captures its moment: `far` and `near` (somebody else, the last one more than 50 m or less than 35 m away), `own` (the viewer did it), `bot` (nobody else did anything) and `solo` (the match against bots) at `board`, `lead`, `first`, `kill`, `rush`, `fall` and `next`. It plays rounds until one fits the name, because every change to the rules makes other rounds of the same seeds.
 
 ## Messages
 
