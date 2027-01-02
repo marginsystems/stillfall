@@ -23,14 +23,19 @@ test('a copy of a world takes the same way with the same keys', () => {
   const w = createWorld(ground, SEED)
   deploy(w)
   const mind = createPilot(SEED)
-  for (let i = 0; i < steps(3); i++) step(w, { ...pilot(w, mind, STEP) })
+  for (let i = 0; i < steps(3); i++) {
+    const throws = i > steps(2) && i < steps(2.5)
+    step(w, { ...pilot(w, mind, STEP), lob: throws ? 'frag' : null })
+  }
   const twin = copyOf(w)
   assert.equal(twin.actors[0], twin.player)
+  assert.equal(twin.lobs.length, 1, 'the copy is taken while a grenade flies')
   for (let i = 0; i < steps(8); i++) {
     const c = { ...pilot(w, mind, STEP) }
     step(w, c)
     step(twin, { ...c })
   }
+  assert.equal(w.lobs.length, 0)
   assert.deepEqual(twin, w)
 })
 
