@@ -13,7 +13,6 @@ export const TIMES = {
   slack: 0.1,
   hurry: 0.5,
   slip: 1.5,
-  fall: 0.8,
 } as const
 
 export const TAPE = {

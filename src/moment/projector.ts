@@ -1,12 +1,9 @@
 import { createMirror } from '../net/mirror.ts'
-import { stillness } from '../sim/arena.ts'
 import { idle } from '../sim/player.ts'
 import type { Actor, SimEvent, World } from '../sim/types.ts'
-import { scale } from '../sim/vec.ts'
 import type { Ground } from '../sim/world.ts'
 import { RATE } from './reel.ts'
 import type { Tape } from './reel.ts'
-import { TIMES } from './script.ts'
 
 const BEHIND = 6
 
@@ -30,17 +27,11 @@ export function createProjector(ground: Ground, { shots, roster }: Tape, from: n
   mirror.who(roster)
   const at = (): number => world.beat ?? now
 
-  function rest(): void {
-    world.scale = Math.max(world.scale, TIMES.fall)
-    for (const a of world.actors) if (a.alive) a.vel = scale(a.vel, stillness(world.overFor))
-  }
-
   function step(): SimEvent[] {
     now++
     for (; next < shots.length && shots[next].tick <= now; next++) mirror.take(shots[next].bytes)
     const events = mirror.step(idle())
     world.player.deadFor = 0
-    if (world.over) rest()
     return events
   }
 
