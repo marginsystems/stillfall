@@ -8,13 +8,16 @@ export interface Note {
 export const NOTES: readonly Note[] = [
   {
     version: '0.8.2',
-    at: '2027-01-02T20:30:00Z',
-    title: 'Time bubbles you can see, and aim you can learn',
+    at: '2027-01-02T20:40:00Z',
+    title: 'Slide, grenades, and a time bubble that protects you',
     lines: [
-      'Time bubble on Q: everybody sees it now, and whoever opens first owns the place.',
-      'One hit breaks a bubble. It lasts two and a half seconds.',
-      'Moving and jumping cost accuracy, and recoil climbs the same way every time.',
-      'The fallen stay down for a while, and you can stand on canopies and roofs.',
+      'Slide: press crouch while you run. Jump out of it to keep your speed, or crouch again to be up at once.',
+      'Time bubbles everybody can see. Who opens one first owns the place, and one hit breaks it.',
+      'Grenades in single player: G throws a frag, E a flashbang or smoke, B changes which. Hold time, and they hang in the air.',
+      'After a round everybody keeps walking. Bots say that they are bots, and the scoreboard shows the ping.',
+      'Graphics settings, a lower mouse sensitivity and one of its own for aiming. Turning is much quicker when the graphics card is busy.',
+      'Moving and jumping cost accuracy, and recoil climbs the same way every time, so you can learn it.',
+      'The fallen stay where they fell, and you can stand on canopies, awnings and roofs.',
     ],
   },
   {
