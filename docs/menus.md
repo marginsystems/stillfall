@@ -58,7 +58,7 @@ The render scale is applied when the slider is let go, because every step builds
 
 Cyan belongs to stopped time. In the menus only the key cap of "Stop time" has it.
 
-On a touch device or below 720 px the key table is replaced by a line that says the game needs a keyboard and a mouse. The title fits without scrolling down to 366 x 229, the box of a phone's arcade page.
+On a touch device or below 720 px the key table is replaced by a line that says the game needs a keyboard and a mouse. A device that has nothing but a touch screen does not load the game at all (`standby.ts`): it gets the title over a still picture, `ui/still.webp`, and the button "Load it here anyway", which reloads the page with `#full`. The game makes the picture itself: the street at 0.7 m, 79 degrees, square, so that both clocks fit into the strip that a phone shows upright. The title fits without scrolling down to 366 x 229, the box of a phone's arcade page.
 
 ## Numbers
 

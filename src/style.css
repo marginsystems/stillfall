@@ -70,6 +70,24 @@ body[data-screen='play'] {
   cursor: none;
 }
 
+#still {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  object-fit: cover;
+  object-position: 53% 18%;
+}
+
+#anyway,
+body[data-still] .act {
+  display: none;
+}
+
+body[data-still] #anyway {
+  display: block;
+}
+
 #veil {
   position: fixed;
   inset: 0;

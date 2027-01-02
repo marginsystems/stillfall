@@ -27,6 +27,7 @@ import { createBoard } from './ui/flaps.ts'
 import { createLabel } from './ui/label.ts'
 import { createResult } from './ui/result.ts'
 import { createScreens, springy } from './ui/screens.ts'
+import { standby, touchOnly } from './ui/standby.ts'
 import { createVeil } from './ui/veil.ts'
 
 interface Arcade {
@@ -70,6 +71,21 @@ function report(points: number, final: boolean): void {
   }
 }
 
+function ready(): void {
+  try {
+    window.OWA?.ready?.()
+  } catch (e) {
+    console.warn(e)
+  }
+}
+
+async function wait(): Promise<void> {
+  await standby(dial, SETTLE_MS)
+  screen('title')
+  tell({ type: 'screen', screen: 'title' })
+  ready()
+}
+
 async function boot(): Promise<void> {
   const stage = createStage(canvas)
   stage.renderer.debug.checkShaderErrors = debug
@@ -87,12 +103,12 @@ async function boot(): Promise<void> {
   stage.prime(LAMPS)
   progress(0.68, 0.72, 'Loading soldiers and weapons')
   const ground = prepare(world.level)
-  let ready = 0
+  let parts = 0
   const part = async <T>(load: Promise<T>): Promise<T> => {
     const done = await load
     stage.prime(LAMPS)
-    ready++
-    progress(0.68 + ready * 0.055, 0.73 + ready * 0.055)
+    parts++
+    progress(0.68 + parts * 0.055, 0.73 + parts * 0.055)
     return done
   }
   const [soldiers, arms, gadgets, fx] = await Promise.all([
@@ -406,11 +422,7 @@ async function boot(): Promise<void> {
   dial.stop()
   if (state === 'title') go('title', SETTLE_MS + 300)
   setTimeout(() => dial.open(), state === 'title' ? SETTLE_MS : 0)
-  try {
-    window.OWA?.ready?.()
-  } catch (e) {
-    console.warn(e)
-  }
+  ready()
 
   let frozen = false
   if (debug)
@@ -446,7 +458,9 @@ async function boot(): Promise<void> {
   requestAnimationFrame(loop)
 }
 
-boot().catch((e: unknown) => {
+const unable = !debug && touchOnly((query) => matchMedia(query).matches, location.hash)
+const start = unable ? wait() : boot()
+start.catch((e: unknown) => {
   console.error(e)
   screen('load')
   dial.fail()

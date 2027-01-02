@@ -22,7 +22,7 @@ interface Run {
   began: number
 }
 
-interface Dial {
+export interface Dial {
   turn(share: number, next: number): void
   stop(): void
   fail(): void
