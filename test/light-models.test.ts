@@ -2,15 +2,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { halfOf, HALVES, lighten, MODELS, readModel, RUN, viewOf } from '../tools/models/light.ts'
-
-function sideOf(b: Buffer): [number, number] {
-  const kind = b.toString('latin1', 12, 16)
-  if (kind === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)]
-  if (kind === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]
-  const bits = b.readUInt32LE(21)
-  return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1]
-}
+import { halfOf, HALVES, lighten, MODELS, readModel, RUN, sidesOf, viewOf } from '../tools/models/light.ts'
 
 const models = MODELS.flatMap((folder) =>
   readdirSync(join('public', folder))
@@ -47,9 +39,9 @@ test('every picture of the models has a copy of exactly half its size, and no co
   const wanted = new Set<string>()
   const check = (name: string, full: Buffer): void => {
     wanted.add(`${name}.webp`)
-    const [wide, high] = sideOf(full)
+    const [wide, high] = sidesOf(full)
     assert.equal(Math.max(wide, high) % Math.min(512, wide, high), 0, `${name} does not fall into whole tiles`)
-    assert.deepEqual(sideOf(halfOf(name)), [wide / 2, high / 2], `${name}: ${RUN}`)
+    assert.deepEqual(sidesOf(halfOf(name)), [wide / 2, high / 2], `${name}: ${RUN}`)
   }
   for (const name of models) {
     const model = readModel(readFileSync(`public/${name}.glb`))
@@ -64,4 +56,23 @@ test('every picture of the models has a copy of exactly half its size, and no co
 
 test('a model without its small pictures says what to run', () => {
   assert.throws(() => halfOf('arms/no-such-gun-0'), /halves\/arms\/no-such-gun-0\.webp is missing\. Run python3 tools/)
+})
+
+test('a picture of one pixel stays as it is', () => {
+  const name = 'arms/pistol'
+  const dot = Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64')
+  assert.deepEqual(sidesOf(dot), [1, 1])
+  const model = readModel(readFileSync(`public/${name}.glb`))
+  const [image] = model.doc.images ?? []
+  const at = model.doc.bufferViews[image.bufferView].byteOffset ?? 0
+  const glb = Buffer.from(readFileSync(`public/${name}.glb`))
+  const from = glb.length - model.body.length + at
+  dot.copy(glb, from)
+  const asked: number[] = []
+  const { full } = lighten(glb, name, (i) => {
+    asked.push(i)
+    return halfOf(`${name}-${i}`)
+  })
+  assert.ok(!asked.includes(0) && asked.includes(1))
+  assert.ok(!full.has(`full/${name}-0.webp`))
 })

@@ -43,6 +43,14 @@ export function halfOf(name: string): Buffer {
   return readFileSync(file)
 }
 
+export function sidesOf(b: Buffer): [number, number] {
+  const kind = b.toString('latin1', 12, 16)
+  if (kind === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)]
+  if (kind === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]
+  const bits = b.readUInt32LE(21)
+  return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1]
+}
+
 export function readModel(glb: Buffer): Model {
   const size = glb.readUInt32LE(12)
   const from = 28 + size
@@ -77,7 +85,7 @@ export function lighten(glb: Buffer, name: string, half: (i: number) => Buffer):
   const fresh = new Map<number, Buffer>()
   doc.images?.forEach((image, i) => {
     const own = viewOf(model, image.bufferView)
-    if (image.mimeType !== 'image/webp') return
+    if (image.mimeType !== 'image/webp' || Math.min(...sidesOf(own)) < 2) return
     const path = `full/${name}-${i}.webp`
     full.set(path, own)
     image.extras = { ...image.extras, full: path }
