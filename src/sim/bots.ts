@@ -3,10 +3,12 @@ import { blocked, clear } from './collide.ts'
 import { actorById, launch, lead } from './combat.ts'
 import type { Spot, Vec3 } from './level.ts'
 import { BLOWS, stepStrike, swing } from './melee.ts'
+import { handling } from './grenades.ts'
 import { findPath } from './nav.ts'
 import { personOf } from './person.ts'
 import { afterShot, canFire, startReload, stepGun } from './player.ts'
 import { between, pick, rand } from './random.ts'
+import { stepDodge, stepThrow } from './throwers.ts'
 import type { Actor, Brain, World } from './types.ts'
 import { dazed, veiled } from './smoke.ts'
 import {
@@ -50,6 +52,9 @@ export const createBrain = (skill: number): Brain => ({
   skill,
   wantCrouch: false,
   rest: 1,
+  idea: -1,
+  lob: null,
+  dodge: null,
 })
 
 export function sees(w: World, a: Actor, b: Actor): boolean {
@@ -415,8 +420,12 @@ export function stepBot(w: World, a: Actor, dt: number): void {
     }
   } else br.mode = 'roam'
 
-  if (br.wantCrouch && !br.path.length) vx = vz = 0
-  if (t && a.strike >= 0) {
+  const flee = heavy ? null : stepDodge(w, a, dt)
+  const toss = heavy || flee ? null : stepThrow(w, a, dt)
+  const busy = handling(a)
+  if (flee) [vx, vz] = [flee[0] * 5.6, flee[2] * 5.6]
+  else if (toss || busy || (br.wantCrouch && !br.path.length)) vx = vz = 0
+  if (t && a.strike >= 0 && !flee) {
     const d = flat(t.pos, a.pos)
     const step = a.strike < BLOWS[a.blow].lands && d > 1 ? 2.4 / d : 0
     vx = (t.pos[0] - a.pos[0]) * step
@@ -431,6 +440,16 @@ export function stepBot(w: World, a: Actor, dt: number): void {
     aim = 1
     sprint = false
   } else if (pace > 0.5) face = yawOf([vx, 0, vz])
+  if (toss) {
+    face = toss.yaw
+    pitch = toss.pitch
+    aim = 0
+    sprint = false
+  } else if (flee && pace > 0.5) {
+    face = yawOf([vx, 0, vz])
+    pitch = aim = 0
+    sprint = true
+  }
 
   a.yaw = turn(a.yaw, face, dt * (heavy ? 1.8 : t ? 6 : 4.5))
   a.pitch = turn(a.pitch, clamp(pitch, -0.8, 0.8), dt * 3)
@@ -460,6 +479,7 @@ export function stepBot(w: World, a: Actor, dt: number): void {
       br.anchor = copy(a.pos)
     }
   }
+  if (busy || toss) return
   if (t) menace(w, a, t, dt)
   if (t && !(br.mode === 'cover' && (br.wantCrouch || br.path.length))) shoot(w, a, t, dt)
   if (!t && g.ammo === 0) startReload(w, a)
