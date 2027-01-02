@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { deflateSync, inflateSync } from 'node:zlib'
 import { MeshoptEncoder } from 'meshoptimizer'
+import { ROT } from '../src/view/soldiers/motion.ts'
 import type { LightInfo, MeshInfo, PropLibrary, SceneInfo } from '../src/view/world/format.ts'
 import { GRAIN, guess, KIND, LINKS, MARK } from '../src/view/world/lanes.ts'
 
@@ -175,6 +176,25 @@ export async function packTown(from: string, to: string): Promise<void> {
   const probes = openPacked(join(from, 'probes.bin'))
   const all = { kind: picture, at: 0, stride: 3, count: probes.length / 3, line: volume[0] * volume[1] }
   await seal(join(to, 'probes.bin'), probes, [all])
+  const ground = openPacked(join(from, 'ground.bin'))
+  await seal(join(to, 'ground.bin'), ground, [{ kind: bytes, at: 0, stride: 4, count: ground.length / 4 }])
   const sky = flatSky(readFileSync(join(from, 'sky.hdr')))
   await seal(join(to, 'sky.hdr'), sky.raw, sky.rows)
+}
+
+export function motionRows(raw: Buffer): Row[] {
+  const start = 8 + raw.readUInt32LE(4)
+  const { frames } = JSON.parse(raw.toString('utf8', 8, start)) as { frames: number }
+  const turns = start + frames * 24
+  return [
+    { kind: bytes, at: 0, stride: 1, count: start },
+    { kind: bytes, at: start, stride: 24, count: frames },
+    { kind: shorts, at: turns, stride: ROT * 2, count: frames },
+    { kind: shorts, at: turns + frames * ROT * 2, stride: 6, count: frames },
+  ]
+}
+
+export async function packMotion(from: string, to: string): Promise<void> {
+  const raw = readFileSync(join(from, 'motion.bin'))
+  await seal(join(to, 'motion.bin'), raw, motionRows(raw))
 }

@@ -137,7 +137,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived,
 
   const pending = Promise.all([
     load.packed('scene.bin').then(straighten),
-    load.packed('ground.bin'),
+    load.packed('ground.bin').then(straighten),
     load.packed('probes.bin').then(straighten),
     load.texture('light.webp', false),
     load.texture('groundlight.webp', false),

@@ -2,7 +2,7 @@ import { cpSync, createReadStream, existsSync, readdirSync, statSync } from 'nod
 import { join, resolve, sep } from 'node:path'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
-import { packTown } from './tools/lanes.ts'
+import { packMotion, packTown } from './tools/lanes.ts'
 import { lightenAll } from './tools/models.ts'
 
 const data = resolve('private')
@@ -31,6 +31,7 @@ const lightFiles: Plugin = {
   async writeBundle({ dir = 'dist' }) {
     await lightenAll('public', dir)
     await packTown('public/world', join(dir, 'world'))
+    await packMotion('public/soldiers', join(dir, 'soldiers'))
   },
 }
 

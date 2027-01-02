@@ -5,7 +5,7 @@ import { inflateSync } from 'node:zlib'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import type { LightInfo, PropLibrary, SceneInfo } from '../src/view/world/format.ts'
 import { GRAIN, KIND, straighten } from '../src/view/world/lanes.ts'
-import { flatSky, inLanes, orderly, rowsOf } from '../tools/lanes.ts'
+import { flatSky, inLanes, motionRows, orderly, rowsOf } from '../tools/lanes.ts'
 import type { Row } from '../tools/lanes.ts'
 
 const WORLD = 'public/world'
@@ -66,6 +66,11 @@ test('the baked light comes back to the byte', async () => {
   const raw = open('probes.bin')
   const all = { kind: KIND.picture, at: 0, stride: 3, count: raw.length / 3, line: volume[0] * volume[1] }
   assert.ok((await again(raw, [all])).equals(raw))
+})
+
+test('the motions of the soldiers come back to the byte', async () => {
+  const raw = readFileSync('public/soldiers/motion.bin')
+  assert.ok((await again(raw, motionRows(raw))).equals(raw))
 })
 
 test('the light of the sky is the same picture', async () => {

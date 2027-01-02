@@ -7,10 +7,11 @@ import type { Field } from '../../sim/collide.ts'
 import { ISSUED } from '../../sim/kinds.ts'
 import type { SoldierKind, WeaponId } from '../../sim/kinds.ts'
 import type { Team } from '../../sim/level.ts'
-import { hasLocal, loadBytes, pictureFrom, UNMIRRORED_LAYER } from '../assets.ts'
+import { hasLocal, inflate, loadBytes, pictureFrom, UNMIRRORED_LAYER } from '../assets.ts'
 import type { Arrival, LoadSoldiers, SoldierPose, Soldiers, WorldSoon } from '../contract.ts'
 import { shapeOf } from '../gadgets/models.ts'
 import { loadModel } from '../models.ts'
+import { straighten } from '../world/lanes.ts'
 import { texturesOf } from '../render/pictures.ts'
 import { clockwork } from './armour-shade.ts'
 import { sway } from './cloth.ts'
@@ -26,7 +27,7 @@ import { gunSpec, makeHands } from './hold.ts'
 import type { GunSpec, Hands } from './hold.ts'
 import { disposeHolder, makeBlob, makeFigure, readBody } from './looks.ts'
 import type { BodyAsset, Figure } from './looks.ts'
-import { parseMotion } from './motion.ts'
+import { parseMotion, isMotion } from './motion.ts'
 import type { Motion } from './motion.ts'
 import { createParade } from './parade.ts'
 import { createRegulators } from './regulators.ts'
@@ -97,12 +98,13 @@ async function loadMotion(local: boolean): Promise<ArrayBuffer> {
   if (local) {
     try {
       const bytes = await loadBytes(`${up}local/soldiers/motion.bin`)
-      if (bytes.byteLength > 8 && new DataView(bytes).getUint32(0) === 0x53464d31) return bytes
+      if (isMotion(bytes)) return bytes
     } catch (e) {
       console.warn('soldiers: private motion unavailable, using the public set', e)
     }
   }
-  return loadBytes(file('motion.bin'))
+  const bytes = await loadBytes(file('motion.bin'))
+  return isMotion(bytes) ? bytes : straighten(await inflate(bytes))
 }
 
 const skinFile = (kind: SoldierKind): string => file(`${kind}1.webp`)
