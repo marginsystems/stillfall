@@ -56,7 +56,7 @@ It takes `progress`, `arrived` (called when its last file is in) and `quick` (sm
 
 `root` is in the main scene with every mesh on `ARMS_LAYER`. `camera` is the camera the arms are drawn with; the stage clears depth and draws `ARMS_LAYER` with it after the world. `Arms.update` places `root` and `camera` from `frame.camera`.
 
-`aim`, `sprint`, `crouch` run 0..1. `speed` is m/s. `turnX`, `turnY` are look deltas in radians this frame. `reload` and `cycle` (working the bolt) are -1 when idle, else 0..1. `draw` runs 0..1 while raising a weapon and is 1 when ready. `charge` is how much stopped time is left, 0..1, for the clock on the player's wrist. `kick` returns the view kick in radians (x pitch up, y yaw, z roll) for the game to add to the camera. `muzzle` and `eject` return world positions that line up on screen with the drawn weapon as seen by `frame.camera`.
+`aim`, `sprint`, `crouch` run 0..1. `speed` is m/s. `turnX`, `turnY` are look deltas in radians this frame. `reload` and `cycle` (working the bolt) are -1 when idle, else 0..1. `draw` runs 0..1 while raising a weapon and is 1 when ready. `charge` is how much stopped time is left, 0..1, for the clock on the player's wrist. `kick` returns the view kick in radians (x pitch up, y yaw, z roll) for the game to add to the camera. `muzzle` and `eject` return world positions that line up on screen with the drawn weapon as seen by `frame.camera`. `wear` puts the sleeves and gloves of somebody of the cast on the arms.
 
 ## Gadgets
 

@@ -23,6 +23,11 @@
         <div class="act">
           <button id="go" class="primary">Deploy <kbd aria-hidden="true">Enter</kbd></button>
           <button class="second" data-armory><span>Armory</span></button>
+          <button id="cast" class="second">
+            <img id="castbust" src="./ui/cast/surveyor.webp" width="48" height="48" alt="" draggable="false" />
+            <span>Character <b id="casting">Surveyor</b></span>
+            <i id="castnews" class="mark" hidden><span class="sr">New character unlocked</span></i>
+          </button>
           <p id="sign" class="sign" role="status"><b id="signhead"></b><span id="signline"></span></p>
         </div>
         <div class="rise" data-rise hidden></div>
@@ -36,10 +41,6 @@
         </p>
         <dl class="keys" id="keys"></dl>
         <div class="row">
-          <button id="cast" class="plain">
-            <span id="casting">Character</span>
-            <i id="castnews" class="mark" hidden><span class="sr">New character unlocked</span></i>
-          </button>
           <button class="plain" data-controls>Change controls</button>
           <button class="plain" data-ranking>Ranking</button>
           <button id="solo" class="plain" data-when="live" inert>Play against bots</button>

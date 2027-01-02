@@ -140,7 +140,11 @@ export function createLook(contact: IUniform<Float32Array>): Look {
         gunSun: { value: sun },
         gunSky: { value: sky },
         gunGround: { value: ground },
-        gunGloss: { value: f.gloss },
+        gunGloss: {
+          get value() {
+            return f.gloss * ((m.userData.shine as number | undefined) ?? 1)
+          },
+        },
         gunScale: { value: f.scale },
         gunDetail: { value: f.detail },
         gunOpen: { value: f.open ?? WHOLE },

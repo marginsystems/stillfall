@@ -55,6 +55,8 @@ const OUT = { fade: 0, size: 0.4 }
 const IN = { fade: 1, size: 1 }
 const SOLO_TOP = levelOf(SOLO_MOST)
 
+const bustOf = (look: LookId): string => `./ui/cast/${look}.webp`
+
 export const unlockedBetween = (before: number, after: number): LookFacts[] =>
   CAST.filter((c) => c.level > before && c.level <= after)
 
@@ -107,6 +109,7 @@ export function createRoster(choice: Choice, parts: MusterParts): Roster {
   const says = createLabel(find('locksays', HTMLElement))
   const offer = createLabel(find('wearsays', HTMLElement))
   const casting = createLabel(find('casting', HTMLElement))
+  const castbust = find('castbust', HTMLElement)
   const dusk = createMover(find('dusk', HTMLElement), { fade: 0 })
   const pour = createMover(find('pour', HTMLElement))
   const shackle = createMover(find('padlock', HTMLElement))
@@ -127,7 +130,7 @@ export function createRoster(choice: Choice, parts: MusterParts): Roster {
     const mark = el('i', 'mark')
     img.alt = ''
     img.draggable = false
-    img.src = `./ui/cast/${c.id}.webp`
+    img.src = bustOf(c.id)
     button.type = 'button'
     button.setAttribute('role', 'radio')
     button.append(img, el('span', 'grade', String(c.level)), pin, mark)
@@ -245,7 +248,8 @@ export function createRoster(choice: Choice, parts: MusterParts): Roster {
     },
     sign() {
       news.hidden = !freshAt(parts.level(), choice.seen).length
-      casting(`Character: ${factsOf(wornNow()).name}`)
+      casting(factsOf(wornNow()).name)
+      castbust.setAttribute('src', bustOf(wornNow()))
     },
     prepare() {
       looked = factsOf(wornNow())

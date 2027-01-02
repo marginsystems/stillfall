@@ -2,7 +2,7 @@ import type { MeshStandardMaterial, Object3D, Vector3, WebGLRenderer } from 'thr
 import { fittingsFor, MOUNTS } from '../../sim/fittings.ts'
 import type { Fit, Mount } from '../../sim/fittings.ts'
 import type { CarryId } from '../../sim/kinds.ts'
-import { rooted } from '../arms/index.ts'
+import { rooted } from '../arms/outfit.ts'
 import { clamp, Spring } from '../arms/spring.ts'
 import { createBench } from './bench.ts'
 import type { Margins } from './bench.ts'
