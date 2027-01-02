@@ -29,6 +29,7 @@ interface Plan {
   buttons: Iterable<HTMLButtonElement>
   wear?: (outfit: Outfit, level: number, rifle: RifleId) => void
   polish?: (finishes: Finishes) => void
+  rank?: (level: number) => void
   progress?: () => Progress
   wake(): void
   free(): boolean
@@ -155,7 +156,7 @@ export function createDoor(plan: Plan): Door {
         .finally(() => say('Armory'))
     }
   }
-  const last = { worn: '', polished: '' }
+  const last = { worn: '', polished: '', rank: '' }
   const differs = (what: keyof typeof last, now: unknown): boolean => {
     const before = last[what]
     last[what] = JSON.stringify(now)
@@ -166,6 +167,7 @@ export function createDoor(plan: Plan): Door {
     const finishes = finishedAt(finishesNow(), level)
     if (differs('worn', [level, outfitNow(), rifleNow()])) plan.wear?.(outfitNow(), level, rifleNow())
     if (differs('polished', finishes)) plan.polish?.(finishes)
+    if (differs('rank', level)) plan.rank?.(level)
   }
   onOutfit(dress)
   dress()

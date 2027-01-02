@@ -1,5 +1,6 @@
 import { CAST, factsOf, wornAt } from '../sim/cast.ts'
 import type { LookFacts, LookId } from '../sim/cast.ts'
+import { dialAt } from '../sim/dials.ts'
 import { levelOf, SOLO_MOST } from '../sim/ladder.ts'
 import { opened } from './armory/stock.ts'
 import { calm, el, find } from './dom.ts'
@@ -73,9 +74,14 @@ function greeting(names: string[]): string {
 export function welcome(before: number, after: number): string | null {
   const who = greeting(unlockedBetween(before, after).map((c) => c.name))
   const kit = opened(before, after)
-  if (!kit.length) return who || null
   const what = kit.length > 2 ? `${kit.length} new things` : kit.join(' and ')
-  return [who, `${who ? 'In' : 'New in'} the armory: ${what}.`].filter(Boolean).join(' ')
+  const dial = dialAt(after)
+  const said = [
+    who,
+    what ? `${who ? 'In' : 'New in'} the armory: ${what}.` : '',
+    dial === dialAt(before) ? '' : `Your watch has a new dial: ${dial.name}.`,
+  ]
+  return said.filter(Boolean).join(' ') || null
 }
 
 export const leap = (from: number, to: number): number =>

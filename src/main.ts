@@ -324,6 +324,7 @@ async function boot(): Promise<void> {
     free: () => state !== 'play' && !leaving && !joining,
     wear: (outfit, level, rifle) => game.wear(outfit, level, rifle),
     polish: (finishes) => game.polish(finishes),
+    rank: (level) => game.rank(level),
     progress: () => {
       const { level, points } = career
       return { level, points, from: needOf(level), to: needOf(level + 1) }
