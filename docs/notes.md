@@ -8,6 +8,17 @@ The rules run 60 steps a second of real time. Each step advances the world by `S
 
 Real bullet speeds are useless for dodging even at 0.16, so in stopped time enemy rounds are slowed further (about 23 m/s on screen) and the player's own rounds are sped up (about 170 m/s) to stay responsive.
 
+## Where a body fits
+
+Standing takes 1.8 m of room and crouching 1.25 m. A box counts as a wall for `push` when it begins below the head, so everything that lets a head get into a ceiling pushes the body out at the nearest edge of that ceiling. Under the slab of a floor that was up to 8 m away, often on the other side of a wall. In a survey of the town every second jump from a place with less than 3.2 m above it ended that way. Four rules in `walk` and `stepPlayer` keep the head out:
+
+- A jump ends with the head at the underside.
+- A head may brush a ceiling by 6 cm (`BRUSH`). Without that a rounding error in the last digit still pushed the body aside.
+- A ledge within reach of a step counts as a wall when there is no room for the body on top of it.
+- Whoever crouches stays down until there is room to stand.
+
+`test/body.test.ts` tries all of them at every such place in the town.
+
 ## Ballistics
 
 Every round is a projectile with gravity, swept each step against boxes, bodies, panes and tanks. The player's rounds start at the eye so that they land under the crosshair; the view blends them in from the muzzle over the first 25 m. Bodies are seven capsules, fitted to the joints measured on the animated soldiers in both motion sets. The head sits at 1.61 m standing and 1.07 m crouched, and sinks 6 cm at a run. The player's rounds get 15% larger targets. Each kill returns 40% of a magazine to every reserve. Impacts on the head and torso are drawn at the rendered joint.

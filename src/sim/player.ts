@@ -1,4 +1,5 @@
-import { gunOf, walk } from './body.ts'
+import { gunOf, STANDING, walk } from './body.ts'
+import { ceilingAt } from './collide.ts'
 import { BRIEF, crossing } from './collateral.ts'
 import { aimDir, endCinema, launch } from './combat.ts'
 import { toss } from './gadgets.ts'
@@ -151,6 +152,9 @@ export function stepTime(w: World, c: Controls, real: number): void {
   }
 }
 
+const tight = (w: World, { crouch, pos: [x, y, z] }: Actor): boolean =>
+  crouch > 0 && ceilingAt(w.field, x, y, z) - y < STANDING
+
 export function stepPlayer(w: World, p: Actor, c: Controls, dt: number): void {
   if (!p.alive) return
   const me = personOf(w, p)
@@ -184,7 +188,7 @@ export function stepPlayer(w: World, p: Actor, c: Controls, dt: number): void {
   const moving = Math.hypot(c.forward, c.right)
   const wantsSprint = c.sprint && c.forward > 0.3 && !c.aim && !c.fire && !busy && p.grounded
   p.sprint = approach(p.sprint, wantsSprint ? 1 : 0, dt * 5)
-  p.crouch = approach(p.crouch, c.crouch && !wantsSprint ? 1 : 0, dt * 6)
+  p.crouch = approach(p.crouch, (c.crouch && !wantsSprint) || tight(w, p) ? 1 : 0, dt * 6)
   const working = p.cycle > 0.12 && p.cycle < 0.85
   const aiming = c.aim && p.reload < 0 && p.draw > 0.6 && !working && (blade || !busy)
   p.aim = approach(p.aim, aiming ? 1 : 0, dt / spec.aimTime)
