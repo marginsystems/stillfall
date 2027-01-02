@@ -1,6 +1,8 @@
 import { bothHands } from '../game/carry.ts'
 import { createGame, SILENT } from '../game/game.ts'
 import type { Game } from '../game/game.ts'
+import { BOARD } from '../sim/arena.ts'
+import { createPilot } from '../sim/pilot.ts'
 import { prepare, STEP } from '../sim/world.ts'
 import { loadArms } from '../view/arms/index.ts'
 import { mintBadge } from '../view/badge/index.ts'
@@ -16,6 +18,7 @@ import type { Guest, Party } from './party.ts'
 
 const CALM = 2
 const LONGEST = 300
+const SHORT = 90
 const DRESSING = 2500
 
 const ANA: Guest = { name: 'Ana', look: 'watchman' }
@@ -24,13 +27,15 @@ const CLEO: Guest = { name: 'Cleo', look: 'aviator' }
 
 interface Act {
   seed: number
-  guests: readonly Guest[]
+  guests?: readonly Guest[]
 }
 
 const ACTS: Record<string, Act> = {
   far: { seed: 9, guests: [ANA, BRUNO, CLEO] },
   near: { seed: 6, guests: [ANA, BRUNO, CLEO] },
+  own: { seed: 8, guests: [ANA, BRUNO, CLEO] },
   bot: { seed: 8, guests: [{ ...ANA, quiet: true }] },
+  solo: { seed: 14 },
 }
 
 interface Past {
@@ -87,23 +92,28 @@ runBench(async (canvas) => {
   let playing = ''
   let past = START
 
-  function begin(name: string): Party {
+  function begin(name: string): void {
     const { seed, guests } = ACTS[name]
-    const p = createParty(ground, seed, guests)
-    for (let t = 0; t < LONGEST && !p.host.arena.over; t += STEP) p.tick(true)
-    game.driver = (_w, c) => c
-    game.join(p.mirror, p.recorder)
+    party = guests ? createParty(ground, seed, guests) : null
     playing = name
-    party = p
     past = START
-    step(p, false)
-    return p
+    game.auto = game.driver = null
+    if (party) {
+      for (let t = 0; t < LONGEST && !party.host.arena.over; t += STEP) party.tick(true)
+      game.driver = (_w, c) => c
+      game.join(party.mirror, party.recorder)
+    } else {
+      game.start(seed, { length: SHORT })
+      game.auto = createPilot(seed)
+      for (let t = 0; t < LONGEST && !game.world.over; t += STEP) game.tick()
+    }
+    step(false)
   }
 
-  function step(p: Party, render: boolean): void {
-    p.tick(false)
+  function step(render: boolean): void {
+    party?.tick(false)
     game.advance(STEP, render)
-    const { over, overFor } = p.host.arena
+    const { over, overFor } = game.world
     const { on } = game.replay
     const { done = 0, kills = 0 } = hud.moment ?? {}
     past = {
@@ -117,24 +127,25 @@ runBench(async (canvas) => {
 
   return {
     renderer: stage.renderer,
-    shots: Object.keys(ACTS).flatMap((act) => Object.keys(SCENES).map((scene) => `${act}-${scene}`)),
+    shots: Object.entries(ACTS).flatMap(([act, { guests }]) =>
+      Object.keys(SCENES).flatMap((scene) => (guests || scene !== 'next' ? [`${act}-${scene}`] : [])),
+    ),
     async show(shot) {
       const [act, scene] = shot.split('-')
       const reached = SCENES[scene]
-      if (playing !== act || !party || reached(past)) {
+      if (playing !== act || reached(past)) {
         begin(act)
         await pause(DRESSING)
       }
-      if (!party) return
-      for (let t = 0; t < LONGEST && !reached(past); t += STEP) step(party, false)
-      for (let i = 0; i < CALM; i++) step(party, true)
+      for (let t = 0; t < LONGEST && !reached(past); t += STEP) step(false)
+      for (let i = 0; i < CALM; i++) step(true)
       inspect(stage)?.snap()
       stage.draw({ ...game.show.frame, dt: 0, real: 0 })
     },
     advance(seconds) {
-      if (!party) return
-      for (let t = 0; t < seconds; t += STEP) step(party, t + STEP >= seconds)
-      if (past.next > CALM) begin(playing)
+      if (!playing) return
+      for (let t = 0; t < seconds; t += STEP) step(t + STEP >= seconds)
+      if (past.next > CALM || past.over > BOARD + CALM) begin(playing)
     },
     info() {
       const { name = '', words = '', detail = '' } = hud.moment ?? {}

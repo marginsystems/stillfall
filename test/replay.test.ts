@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Group, PerspectiveCamera, Vector3 } from 'three'
+import { Vector3 } from 'three'
 import type { Cue } from '../src/audio/contract.ts'
-import { createGame, SILENT } from '../src/game/game.ts'
+import { createGame } from '../src/game/game.ts'
 import type { Game } from '../src/game/game.ts'
 import type { Parts } from '../src/game/present.ts'
 import { createParty } from '../src/lab/party.ts'
 import type { Guest, Party } from '../src/lab/party.ts'
 import { createProjector } from '../src/moment/projector.ts'
 import { createRecorder } from '../src/moment/recorder.ts'
-import type { Moment, Recorder } from '../src/moment/recorder.ts'
+import type { Recorder, Source, Taped } from '../src/moment/recorder.ts'
 import { RATE } from '../src/moment/reel.ts'
 import { LENS, PACE, TIMES } from '../src/moment/script.ts'
 import { readSnapshot } from '../src/net/scene.ts'
@@ -21,9 +21,7 @@ import type { Vec3 } from '../src/sim/level.ts'
 import type { Controls } from '../src/sim/types.ts'
 import { dist, norm, sub, up } from '../src/sim/vec.ts'
 import { STEP } from '../src/sim/world.ts'
-import type { Badge } from '../src/view/badge/index.ts'
-import type { Arms, Effects, Look, Soldiers, Stage, WorldView } from '../src/view/contract.ts'
-import type { Hud } from '../src/view/hud/hud.ts'
+import { hollowParts } from '../tools/hollow.ts'
 import { loadGround } from '../tools/net-rig.ts'
 
 const ground = loadGround()
@@ -33,10 +31,6 @@ const GUESTS: readonly Guest[] = [
   { name: 'Cleo', look: 'aviator' },
 ]
 
-function hollow<T extends object>(own: Partial<T>): T {
-  return new Proxy(own, { get: (o, key) => (key in o ? (Reflect.get(o, key) as unknown) : () => undefined) }) as T
-}
-
 interface Seat {
   game: Game
   party: Party
@@ -45,36 +39,9 @@ interface Seat {
   step(): void
 }
 
-function fakeParts(cues: Cue[]): Parts {
-  const look: Look = {
-    slow: 0,
-    hurt: 0,
-    flash: 0,
-    scope: 0,
-    starry: 0,
-    focus: 0,
-    blur: 0,
-    cinema: 0,
-    shake: 0,
-    fade: 0,
-    exposure: 1,
-  }
-  const same = (v: Vector3): Vector3 => v
-  return {
-    stage: hollow<Stage>({ camera: new PerspectiveCamera(60, 16 / 9, 0.05, 3000), look }),
-    world: hollow<WorldView>({ level: ground.level, shelter: () => 0 }),
-    soldiers: hollow<Soldiers>({ parade: undefined, joint: () => false, muzzle: () => false }),
-    arms: hollow<Arms>({ root: new Group(), kick: (v) => v.set(0, 0, 0), muzzle: same, eject: same }),
-    fx: hollow<Effects>({}),
-    hud: hollow<Hud>({ moment: null, visible: true }),
-    badge: hollow<Badge>({ live: false }),
-    sound: { ...SILENT, play: (cue) => void cues.push(cue) },
-  }
-}
-
 function sit(seed: number, recorded: boolean, party = createParty(ground, seed, GUESTS)): Seat {
   const cues: Cue[] = []
-  const parts = fakeParts(cues)
+  const parts = hollowParts(ground.level, (cue) => void cues.push(cue))
   const game = createGame(ground, parts)
   const mind = createPilot(seed)
   const driver = (w: Game['world'], c: Controls): Controls =>
@@ -140,16 +107,16 @@ test('a replay leaves the live match alone', () => {
   assert.ok(seen.game.world.clock > 1.5, 'the next round runs')
 })
 
-interface Taped {
-  best: Moment
+interface Played {
+  best: Taped
   trail: Map<number, Map<number, readonly number[]>>
 }
 
-function playRound(seed: number): Taped {
+function playRound(seed: number): Played {
   const party = createParty(ground, seed, GUESTS)
   const { arena } = party.host
   arena.clock = arena.rules.length - LAST
-  const trail: Taped['trail'] = new Map()
+  const trail: Played['trail'] = new Map()
   for (let after = 0; after < 1.2; after += arena.over ? STEP : 0) {
     party.tick(true)
     trail.set(arena.tick, new Map(arena.actors.map((a) => [a.side, [...a.pos]])))
@@ -159,10 +126,10 @@ function playRound(seed: number): Taped {
   return { best, trail }
 }
 
-const taped = playRound(SEED)
+const played = playRound(SEED)
 
 test('the tape shows everybody where the server had them', () => {
-  const { best, trail } = taped
+  const { best, trail } = played
   const film = createProjector(ground, best.tape, best.tape.shots[0].tick + 30)
   const last = best.chain.deeds[best.chain.deeds.length - 1]
   let off = 0
@@ -182,7 +149,7 @@ test('the tape shows everybody where the server had them', () => {
 })
 
 test('whoever dies on the tape is seen falling once, also in the very step of a picture', () => {
-  const { tape } = taped.best
+  const { tape } = played.best
   const from = tape.shots[0].tick + 30
   const film = createProjector(ground, tape, from)
   const told = tape.shots
@@ -205,12 +172,12 @@ interface Screen {
   hang: (seconds: number) => void
 }
 
-function screenFor(recorder: Recorder): Screen {
+function screenFor(source: Source): Screen {
   const seat = sit(SEED, true)
   const { game } = seat
   const live = game.world
   live.over = true
-  game.replay.recorder = recorder
+  game.replay.source = source
   let at = 0
   return {
     seat,
@@ -227,12 +194,12 @@ function screenFor(recorder: Recorder): Screen {
 
 const fixed = (more: Partial<Recorder> = {}): Recorder => ({
   ...createRecorder(() => 0),
-  best: taped.best,
+  best: played.best,
   stale: false,
   ...more,
 })
 
-function follow(best: Moment): void {
+function follow(best: Taped): void {
   const { seat, on } = screenFor(fixed({ best }))
   const { camera, look } = seat.parts.stage
   const { by, deeds } = best.chain
@@ -276,7 +243,7 @@ function follow(best: Moment): void {
 }
 
 test('the camera stays behind the person, in the open, and then sees the last one fall', () => {
-  follow(taped.best)
+  follow(played.best)
 })
 
 test('with two kills close together the camera goes to the last one', () => {
@@ -335,7 +302,7 @@ test('a short hang is caught up, after a long one the board comes back', () => {
   assert.equal(on(3.2), true)
   let done = 0
   for (let t = 3.2; t < BOARD; t += STEP) if (on(t)) done = seat.parts.hud.moment?.done ?? 0
-  assert.equal(done, taped.best.chain.deeds.length)
+  assert.equal(done, played.best.chain.deeds.length)
   const gone = screenFor(fixed())
   assert.equal(gone.on(3), true)
   gone.hang(2)

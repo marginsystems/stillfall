@@ -59,6 +59,7 @@ const LEAST_PIXELS = 960 * 540
 const BLINK = 1e-4
 const LOST_FOR = 12
 const PAINT_MS = 3500
+const LINGER_MS = 100
 
 const params = new URLSearchParams(location.search)
 const debug = params.has('debug') || params.has('film')
@@ -502,12 +503,15 @@ async function boot(): Promise<void> {
       if (live) return
       result.write(game.world, e.won, chain)
       spread(screens.behind('over', () => result.needs()))
-      setTimeout(() => {
-        if (game.world.over && state === 'play') {
+      const leave = (): void => {
+        if (!game.world.over || state !== 'play') return
+        if (game.replay.on) setTimeout(leave, LINGER_MS)
+        else {
           lock.drop()
           go('over')
         }
-      }, 2500)
+      }
+      setTimeout(leave, 2500)
     }
     if (e.type === 'kill' && e.kill.by === game.world.player.id) score(game.world.points, false)
     if (!live && !debug) career.gain(worth(e, game.world.player.id))

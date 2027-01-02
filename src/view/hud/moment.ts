@@ -9,6 +9,7 @@ import { nextRound, shortName, verdict } from './race.ts'
 const TICK = { apart: 13, wide: 4, low: 7, high: 12 } as const
 
 export interface Billing {
+  title: string
   name: string
   words: string
   detail: string
@@ -50,7 +51,7 @@ export class Credits {
     g.globalAlpha = this.shown
     font(least(13, 10), 600)
     if (now) text(`${verdict(w)}  ·  ${nextRound(w)}`, x, 96, GOLD, 'center', 3)
-    text(WORDS.title, x, y, GOLD, 'center', 4)
+    text(bill.title, x, y, GOLD, 'center', 4)
     g.save()
     g.shadowColor = 'transparent'
     this.name.draw(g, x, y + 11)

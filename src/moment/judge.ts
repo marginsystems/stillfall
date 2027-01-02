@@ -29,8 +29,14 @@ interface Life {
   deeds: Deed[]
 }
 
+type Seen = Pick<Fighter, 'id' | 'life' | 'alive' | 'human'>
+
+interface Sight extends Pick<Scene, 'tick' | 'round' | 'over' | 'since' | 'halt' | 'news'> {
+  fighters: readonly Seen[]
+}
+
 interface Judge {
-  see(scene: Scene): Chain | null
+  see(sight: Sight): Chain | null
   clear(): void
 }
 
@@ -59,7 +65,7 @@ export function createJudge(): Judge {
     best = null
   }
 
-  function meet(f: Fighter, tick: number): Life {
+  function meet(f: Seen, tick: number): Life {
     const known = lives.get(f.id)
     if (known?.life === f.life) return known
     const fresh = { life: f.life, born: tick, streak: 0, deeds: [] }
@@ -67,7 +73,7 @@ export function createJudge(): Judge {
     return fresh
   }
 
-  function add(s: Scene, tick: number, kill: Kill): Chain | null {
+  function add(s: Sight, tick: number, kill: Kill): Chain | null {
     const by = s.fighters.find((f) => f.id === kill.by)
     const victim = s.fighters.find((f) => f.id === kill.victim)
     if (!by || kill.by === kill.victim) return null

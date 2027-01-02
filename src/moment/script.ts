@@ -95,7 +95,7 @@ const NUMBERS = [
 const inWords = (n: number): string => NUMBERS[n] ?? String(n)
 
 export const WORDS = {
-  title: 'MOMENT OF THE ROUND',
+  title: { round: 'MOMENT OF THE ROUND', match: 'MOMENT OF THE MATCH' },
   skip: 'ANY KEY TO SKIP',
   atOnce: (n: number, what: string): string => `${inWords(n)} WITH ONE ${what}`,
   within: (n: number, seconds: number): string =>

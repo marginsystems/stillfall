@@ -4,7 +4,8 @@ import type { Input } from '../input.ts'
 import { createClock } from '../loop.ts'
 import { FIRST_LOOK } from '../sim/cast.ts'
 import type { LookId } from '../sim/cast.ts'
-import type { Recorder } from '../moment/recorder.ts'
+import type { Source } from '../moment/recorder.ts'
+import { createNotes } from '../moment/rerun.ts'
 import type { Mirror } from '../net/mirror.ts'
 import { REDEPLOY } from '../sim/arena.ts'
 import type { Vec3 } from '../sim/level.ts'
@@ -50,7 +51,7 @@ export interface Game {
   wish: Kit
   start(seed: number, rules?: Partial<Rules>, warmup?: number): void
   lobby(seed: number): void
-  join(mirror: Mirror, recorder?: Recorder | null): void
+  join(mirror: Mirror, source?: Source | null): void
   wear(outfit: Outfit, level: number, rifle?: RifleId): void
   tick(): void
   frame(dt: number): void
@@ -77,6 +78,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
   const heard = { ...parts, sound: bus }
   const show = createPresenter(heard)
   const replay = createReplay(ground, heard, show)
+  const notes = createNotes()
   const input = createInput()
   const clock = createClock()
   const muster = createMuster(parts.soldiers.parade, ground.level)
@@ -111,7 +113,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
     const w = createWorld(ground, seed, rules)
     warm(w, warmup)
     game.live = null
-    replay.recorder = null
+    replay.source = null
     settle(w)
   }
   const look = (yaw: number): void => {
@@ -153,17 +155,20 @@ export function createGame(ground: Ground, parts: Parts): Game {
       game.attract = false
       view.free = null
       dress(game.world.player, worn.outfit, worn.rifle)
+      game.world.player.look = view.look
       deploy(game.world)
+      notes.restart()
+      replay.source = notes
     },
     lobby(seed) {
       fresh(seed, LOBBY, 14)
       game.attract = true
       drift = 0
     },
-    join(mirror, recorder = null) {
+    join(mirror, source = null) {
       const w = mirror.world
       game.live = mirror
-      replay.recorder = recorder
+      replay.source = source
       game.attract = false
       view.free = null
       settle(w)
@@ -200,7 +205,10 @@ export function createGame(ground: Ground, parts: Parts): Game {
         view.pitch = c.pitch
       }
       if (game.live) wish(w, c)
+      const noted = replay.source === notes
+      if (noted) notes.before(w, c)
       const events = game.live ? game.live.step(c) : step(w, c)
+      if (noted) notes.after(w, events)
       replay.watch(w)
       for (const e of events) {
         if (e.type === 'spawn' && e.id === w.player.id) look(w.player.yaw)
@@ -262,7 +270,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
     lastYaw = view.yaw
     lastPitch = view.pitch
     view.board = input.held('board')
-    if (game.live && replay.draw(w, dt, view.board, render)) return
+    if (replay.draw(w, dt, view.board, render)) return
     view.shade = replay.shade
     still(w, flow, () => show.draw(w, alpha, dt, view, render))
   }

@@ -3,9 +3,8 @@ import { createChase } from '../moment/chase.ts'
 import type { Mark } from '../moment/chase.ts'
 import { planOf } from '../moment/pace.ts'
 import type { Plan } from '../moment/pace.ts'
-import { createProjector } from '../moment/projector.ts'
 import type { Projector } from '../moment/projector.ts'
-import type { Moment, Recorder } from '../moment/recorder.ts'
+import type { Moment, Source } from '../moment/recorder.ts'
 import { RATE } from '../moment/reel.ts'
 import { LENS, TIMES } from '../moment/script.ts'
 import { detailFor, wordsFor } from '../moment/words.ts'
@@ -20,9 +19,11 @@ import { createPresenter } from './present.ts'
 import type { Parts, Presenter, View } from './present.ts'
 
 interface Showing {
+  title: string
   moment: Moment
   plan: Plan
   start: number
+  until: number
 }
 
 interface Running extends Showing {
@@ -34,7 +35,7 @@ interface Running extends Showing {
 }
 
 export interface Replay {
-  recorder: Recorder | null
+  source: Source | null
   readonly on: boolean
   readonly film: Projector | null
   readonly shade: number
@@ -94,21 +95,27 @@ export function createReplay(ground: Ground, parts: Parts, show: Presenter): Rep
     },
   })
 
-  function choose(live: World, { best, stale }: Recorder): Showing | null {
+  function choose(live: World, { title, best, stale, until }: Source): Showing | null {
     const late = live.overFor - TIMES.alone
     if (!best || stale || late > TIMES.leave) return null
-    const { shots } = best.tape
-    const budget = Math.min(TIMES.most, TIMES.over - TIMES.alone - TIMES.leave)
-    const kills = best.chain.deeds.map((d) => d.tick)
-    const plan = planOf(kills, shots[0].tick, shots[shots.length - 1].tick, budget)
-    return { moment: best, plan, start: Math.max(TIMES.alone, TIMES.over - TIMES.leave - plan.seconds) }
+    const { chain, from, to } = best
+    const budget = Math.min(TIMES.most, until - TIMES.alone) - TIMES.leave
+    const plan = planOf(
+      chain.deeds.map((d) => d.tick),
+      from,
+      to,
+      budget,
+    )
+    const wait = until - TIMES.leave - plan.seconds
+    return { title, moment: best, plan, until, start: wait < Infinity ? Math.max(TIMES.alone, wait) : TIMES.alone }
   }
 
   function begin(s: Showing, born: number): Running {
-    const { chain, tape, name } = s.moment
-    const film = createProjector(ground, tape, s.plan.from)
+    const { chain, name } = s.moment
+    const film = s.moment.film(ground, s.plan.from)
     const { deeds } = chain
     const bill: Billing = {
+      title: s.title,
       name,
       words: wordsFor(deeds),
       detail: detailFor(deeds),
@@ -157,7 +164,7 @@ export function createReplay(ground: Ground, parts: Parts, show: Presenter): Rep
     const close = soft(since / LENS.eager + 1)
     const rush = soft((since - LENS.rush.from) / LENS.rush.takes)
     if (hero) view.free = r.chase({ world, hero, mark: markOf(r, close > 0), alpha, dt: dt * rate, close, rush })
-    const left = Math.min(plan.seconds - r.t, TIMES.over - (now?.overFor ?? 0))
+    const left = Math.min(plan.seconds - r.t, r.until - (now?.overFor ?? 0))
     view.shade = Math.max(1 - soft(r.t / TIMES.open), 1 - soft(left / TIMES.close))
     const { slow } = world
     world.slow = Math.max(slow, plan.slow(film.at))
@@ -166,7 +173,7 @@ export function createReplay(ground: Ground, parts: Parts, show: Presenter): Rep
   }
 
   return {
-    recorder: null,
+    source: null,
     get on() {
       return run !== null
     },
@@ -183,11 +190,11 @@ export function createReplay(ground: Ground, parts: Parts, show: Presenter): Rep
       asked = false
     },
     draw(live, dt, board, render) {
-      const { recorder } = this
+      const { source } = this
       now = live
       Object.assign(glance, { dt, board })
-      if (!recorder || !live.over || live.overFor < TIMES.alone) return false
-      if (!asked) next = choose(live, recorder)
+      if (!source || !live.over || live.overFor < TIMES.alone) return false
+      if (!asked) next = choose(live, source)
       asked = true
       if (next && !run) {
         shade = clamp((live.overFor - next.start) / TIMES.leave, 0, 1)
@@ -195,9 +202,9 @@ export function createReplay(ground: Ground, parts: Parts, show: Presenter): Rep
         run = begin(next, live.overFor)
       }
       if (!run) return false
-      const ended = run.t >= run.plan.seconds || live.overFor >= TIMES.over
+      const ended = run.t >= run.plan.seconds || live.overFor >= run.until
       const lag = live.overFor - run.born - run.t
-      if (ended || recorder.stale || lag > TIMES.slip) {
+      if (ended || source.stale || lag > TIMES.slip) {
         end(ended)
         return false
       }

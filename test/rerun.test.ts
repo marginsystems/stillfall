@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createGame } from '../src/game/game.ts'
+import type { Game } from '../src/game/game.ts'
+import type { Parts } from '../src/game/present.ts'
+import { copyOf, createNotes } from '../src/moment/rerun.ts'
+import type { Notes } from '../src/moment/rerun.ts'
+import { RATE } from '../src/moment/reel.ts'
+import { TAPE, TIMES } from '../src/moment/script.ts'
+import { createPilot, pilot } from '../src/sim/pilot.ts'
+import type { Kill, Rules, World } from '../src/sim/types.ts'
+import { createWorld, deploy, step, STEP } from '../src/sim/world.ts'
+import { hollowParts } from '../tools/hollow.ts'
+import { loadGround } from '../tools/net-rig.ts'
+
+const ground = loadGround()
+const SEED = 5
+const SHORT: Partial<Rules> = { length: 45, cinema: true }
+
+const steps = (seconds: number): number => Math.round(seconds * RATE)
+
+test('a copy of a world takes the same way with the same keys', () => {
+  const w = createWorld(ground, SEED)
+  deploy(w)
+  const mind = createPilot(SEED)
+  for (let i = 0; i < steps(3); i++) step(w, { ...pilot(w, mind, STEP) })
+  const twin = copyOf(w)
+  assert.equal(twin.actors[0], twin.player)
+  for (let i = 0; i < steps(8); i++) {
+    const c = { ...pilot(w, mind, STEP) }
+    step(w, c)
+    step(twin, { ...c })
+  }
+  assert.deepEqual(twin, w)
+})
+
+interface Match {
+  w: World
+  notes: Notes
+  kills: Kill[]
+}
+
+function play(seed: number, each?: (w: World, t: number) => void): Match {
+  const w = createWorld(ground, seed, SHORT)
+  deploy(w)
+  const mind = createPilot(seed)
+  const notes = createNotes()
+  const kills: Kill[] = []
+  for (let t = 0; !w.over || w.overFor < TIMES.alone; t++) {
+    const c = { ...pilot(w, mind, STEP) }
+    each?.(w, t)
+    notes.before(w, c)
+    const events = step(w, c)
+    notes.after(w, events)
+    for (const e of events) if (e.type === 'kill') kills.push(e.kill)
+  }
+  return { w, notes, kills }
+}
+
+test('the match against bots runs again from a copy and the keys', () => {
+  const { w, notes, kills } = play(SEED)
+  const { best } = notes
+  assert.ok(best)
+  const { by, deeds, human } = best.chain
+  assert.equal(human, true)
+  assert.equal(by, w.player.id)
+  assert.equal(best.name, w.player.name)
+  for (const { kill } of deeds) assert.ok(kills.includes(kill))
+  const film = best.film(ground, best.from)
+  assert.ok(Math.abs(film.at - best.from) < 2)
+  assert.notEqual(film.world.player.id, by)
+  assert.ok(film.find(by)?.alive, 'the player is one of the soldiers now')
+  const again: { at: number; victim: number }[] = []
+  let pace = 0
+  while (!film.done) {
+    const { at } = film
+    for (const e of film.step())
+      if (e.type === 'kill' && e.kill.by === by) again.push({ at: film.at, victim: e.kill.victim })
+    assert.equal(film.world.cinema, null)
+    pace = Math.max(pace, film.at - at)
+  }
+  assert.ok(pace < 2, 'the bullet camera takes no time')
+  assert.deepEqual(
+    again.map(({ victim }) => victim),
+    deeds.map(({ kill }) => kill.victim),
+  )
+  again.forEach(({ at }, i) => assert.ok(Math.abs(at - deeds[i].tick) < 2, `kill ${i} at ${at}, was ${deeds[i].tick}`))
+  assert.ok(best.to - deeds[deeds.length - 1].tick <= TAPE.after * RATE + 1)
+  const first = best.film(ground, best.from)
+  assert.ok(first.at < film.at, 'and it can be shown twice')
+})
+
+test('a change from outside makes the notes begin anew', () => {
+  const cut = steps(20)
+  const { notes } = play(SEED, (w, t) => {
+    if (t === cut) w.rules.cinema = false
+  })
+  const { best } = notes
+  assert.ok(best)
+  const film = best.film(ground, best.from)
+  const again: number[] = []
+  while (!film.done)
+    for (const e of film.step()) if (e.type === 'kill' && e.kill.by === best.chain.by) again.push(e.kill.victim)
+  assert.deepEqual(
+    again,
+    best.chain.deeds.map(({ kill }) => kill.victim),
+  )
+})
+
+interface Table {
+  game: Game
+  parts: Parts
+}
+
+function table(): Table {
+  const parts = hollowParts(ground.level, () => undefined)
+  const game = createGame(ground, parts)
+  game.start(SEED, SHORT)
+  game.auto = createPilot(SEED)
+  return { game, parts }
+}
+
+test('after the match against bots the replay runs by itself and changes nothing', () => {
+  const [seen, plain] = [table(), table()]
+  plain.game.replay.source = null
+  let on = 0
+  let first = 0
+  for (let i = 0; !seen.game.world.over || seen.game.world.overFor < TIMES.alone + TIMES.most + 0.5; i++) {
+    seen.game.advance(STEP)
+    plain.game.advance(STEP)
+    if (seen.game.world.over || i % 60 === 0) assert.deepEqual(seen.game.world, plain.game.world)
+    assert.equal(plain.game.replay.on, false)
+    if (!seen.game.replay.on) continue
+    first ||= seen.game.world.overFor
+    on++
+  }
+  assert.ok(on > 3 * RATE, `${on} steps`)
+  assert.ok((on + steps(TIMES.leave)) / RATE <= TIMES.most + 0.05, `${on / RATE} s`)
+  assert.ok(first >= TIMES.alone && first < TIMES.alone + 0.4, `began after ${first} s`)
+  assert.equal(seen.game.replay.on, false)
+})
