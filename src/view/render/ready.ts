@@ -2,6 +2,8 @@ import type { WebGLRenderer } from 'three'
 
 const LINKED = 0x91b1
 const LOOK_MS = 20
+const GLANCE_MS = 8
+const DRAWN_WITHIN_MS = 8000
 const PATIENCE_MS = 60000
 
 type Ready = (program: unknown) => boolean
@@ -26,4 +28,15 @@ export async function builtSoFar(renderer: WebGLRenderer): Promise<void> {
     while (open.length > 0 && ready(open[0].program)) open.shift()
     if (open.length > 0) await new Promise((next) => setTimeout(next, LOOK_MS))
   }
+}
+
+export async function drawn(renderer: WebGLRenderer): Promise<void> {
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  if (!mark) return
+  gl.flush()
+  const began = performance.now()
+  do await new Promise((next) => setTimeout(next, GLANCE_MS))
+  while (gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.UNSIGNALED && performance.now() - began < DRAWN_WITHIN_MS)
+  gl.deleteSync(mark)
 }

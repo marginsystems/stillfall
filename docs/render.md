@@ -69,21 +69,21 @@ The look leans toward the cover of the first version while keeping natural colou
 
 Measured on 960 x 540 frames without the overlay. Tints are mean RGB divided by luminance for the darkest quarter, the middle half and the brightest quarter. Chroma is max minus min channel. In colour balance the base look sits between halfway and two thirds of the way from the original to the first pass.
 
-| Frame | Mean RGB | Saturation | Chroma | Luminance p5 / 25 / 50 / 75 / 95 | Shadows | Midtones | Highlights |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Cover | 109 / 111 / 108 | 0.27 | 0.106 | 18 / 56 / 101 / 167 / 212 | 0.75 / 1.05 / 1.24 | 0.98 / 1.01 / 0.97 | 1.02 / 1.00 / 0.94 |
-| open 0.5 before | 133 / 117 / 102 | 0.31 | 0.132 | 23 / 59 / 111 / 192 / 215 | 1.29 / 0.94 / 0.70 | 1.15 / 0.97 / 0.81 | 1.04 / 0.99 / 0.92 |
-| open 0.5 after | 116 / 116 / 113 | 0.20 | 0.076 | 21 / 51 / 102 / 194 / 221 | 0.80 / 1.04 / 1.20 | 0.99 / 1.00 / 0.99 | 1.04 / 0.99 / 0.92 |
-| weave 0.5 before | 132 / 107 / 90 | 0.49 | 0.261 | 40 / 75 / 110 / 152 / 178 | 1.47 / 0.91 / 0.54 | 1.19 / 0.96 / 0.82 | 1.09 / 0.98 / 0.88 |
-| weave 0.5 after | 107 / 105 / 104 | 0.21 | 0.101 | 21 / 53 / 95 / 161 / 203 | 0.92 / 1.02 / 1.06 | 1.00 / 1.00 / 1.02 | 1.05 / 0.99 / 0.94 |
-| blast 1.68 (base look) before | 147 / 117 / 91 | 0.44 | 0.228 | 24 / 69 / 117 / 180 / 210 | 1.55 / 0.89 / 0.48 | 1.28 / 0.95 / 0.68 | 1.07 / 0.99 / 0.88 |
-| blast 1.68 (base look) after | 128 / 116 / 103 | 0.25 | 0.133 | 17 / 59 / 110 / 183 / 220 | 0.95 / 1.01 / 1.03 | 1.13 / 0.98 / 0.83 | 1.07 / 0.99 / 0.88 |
-| blast 1.68 (stopped) before | 118 / 114 / 105 | 0.23 | 0.106 | 20 / 62 / 107 / 172 / 207 | 0.97 / 1.01 / 1.01 | 1.05 / 1.00 / 0.90 | 1.04 / 1.00 / 0.92 |
-| blast 1.68 (stopped) after | 116 / 113 / 105 | 0.24 | 0.113 | 19 / 61 / 105 / 173 / 207 | 0.96 / 1.01 / 1.02 | 1.03 / 1.00 / 0.92 | 1.04 / 1.00 / 0.92 |
-| close 2 (stopped) before | 106 / 114 / 115 | 0.24 | 0.075 | 10 / 42 / 107 / 188 / 205 | 0.72 / 1.05 / 1.28 | 0.91 / 1.02 / 1.05 | 1.00 / 1.00 / 0.97 |
-| close 2 (stopped) after | 104 / 113 / 117 | 0.28 | 0.089 | 9 / 40 / 106 / 189 / 206 | 0.69 / 1.06 / 1.34 | 0.89 / 1.02 / 1.09 | 1.00 / 1.00 / 0.97 |
-| inside 0.5 before | 103 / 91 / 77 | 0.28 | 0.110 | 40 / 73 / 93 / 112 / 144 | 1.17 / 0.97 / 0.76 | 1.11 / 0.98 / 0.84 | 1.09 / 0.99 / 0.85 |
-| inside 0.5 after | 95 / 89 / 79 | 0.19 | 0.070 | 31 / 64 / 88 / 113 / 157 | 1.06 / 0.99 / 0.86 | 1.06 / 0.99 / 0.88 | 1.06 / 0.99 / 0.89 |
+| Frame                         | Mean RGB        | Saturation | Chroma | Luminance p5 / 25 / 50 / 75 / 95 | Shadows            | Midtones           | Highlights         |
+| ----------------------------- | --------------- | ---------- | ------ | -------------------------------- | ------------------ | ------------------ | ------------------ |
+| Cover                         | 109 / 111 / 108 | 0.27       | 0.106  | 18 / 56 / 101 / 167 / 212        | 0.75 / 1.05 / 1.24 | 0.98 / 1.01 / 0.97 | 1.02 / 1.00 / 0.94 |
+| open 0.5 before               | 133 / 117 / 102 | 0.31       | 0.132  | 23 / 59 / 111 / 192 / 215        | 1.29 / 0.94 / 0.70 | 1.15 / 0.97 / 0.81 | 1.04 / 0.99 / 0.92 |
+| open 0.5 after                | 116 / 116 / 113 | 0.20       | 0.076  | 21 / 51 / 102 / 194 / 221        | 0.80 / 1.04 / 1.20 | 0.99 / 1.00 / 0.99 | 1.04 / 0.99 / 0.92 |
+| weave 0.5 before              | 132 / 107 / 90  | 0.49       | 0.261  | 40 / 75 / 110 / 152 / 178        | 1.47 / 0.91 / 0.54 | 1.19 / 0.96 / 0.82 | 1.09 / 0.98 / 0.88 |
+| weave 0.5 after               | 107 / 105 / 104 | 0.21       | 0.101  | 21 / 53 / 95 / 161 / 203         | 0.92 / 1.02 / 1.06 | 1.00 / 1.00 / 1.02 | 1.05 / 0.99 / 0.94 |
+| blast 1.68 (base look) before | 147 / 117 / 91  | 0.44       | 0.228  | 24 / 69 / 117 / 180 / 210        | 1.55 / 0.89 / 0.48 | 1.28 / 0.95 / 0.68 | 1.07 / 0.99 / 0.88 |
+| blast 1.68 (base look) after  | 128 / 116 / 103 | 0.25       | 0.133  | 17 / 59 / 110 / 183 / 220        | 0.95 / 1.01 / 1.03 | 1.13 / 0.98 / 0.83 | 1.07 / 0.99 / 0.88 |
+| blast 1.68 (stopped) before   | 118 / 114 / 105 | 0.23       | 0.106  | 20 / 62 / 107 / 172 / 207        | 0.97 / 1.01 / 1.01 | 1.05 / 1.00 / 0.90 | 1.04 / 1.00 / 0.92 |
+| blast 1.68 (stopped) after    | 116 / 113 / 105 | 0.24       | 0.113  | 19 / 61 / 105 / 173 / 207        | 0.96 / 1.01 / 1.02 | 1.03 / 1.00 / 0.92 | 1.04 / 1.00 / 0.92 |
+| close 2 (stopped) before      | 106 / 114 / 115 | 0.24       | 0.075  | 10 / 42 / 107 / 188 / 205        | 0.72 / 1.05 / 1.28 | 0.91 / 1.02 / 1.05 | 1.00 / 1.00 / 0.97 |
+| close 2 (stopped) after       | 104 / 113 / 117 | 0.28       | 0.089  | 9 / 40 / 106 / 189 / 206         | 0.69 / 1.06 / 1.34 | 0.89 / 1.02 / 1.09 | 1.00 / 1.00 / 0.97 |
+| inside 0.5 before             | 103 / 91 / 77   | 0.28       | 0.110  | 40 / 73 / 93 / 112 / 144         | 1.17 / 0.97 / 0.76 | 1.11 / 0.98 / 0.84 | 1.09 / 0.99 / 0.85 |
+| inside 0.5 after              | 95 / 89 / 79    | 0.19       | 0.070  | 31 / 64 / 88 / 113 / 157         | 1.06 / 0.99 / 0.86 | 1.06 / 0.99 / 0.88 | 1.06 / 0.99 / 0.89 |
 
 ## Look controls
 
@@ -111,10 +111,10 @@ On the first frame after `attach`, every material in the scene, hidden ones incl
 
 The title shows riflemen and marksmen only, so that was not enough for the Warden. His coat, plates, tanks and visor have programs of their own, and the frame he arrived in had to wait for them. `src/game/standin.ts` therefore puts him into the frames behind the loading clock, at 5, 16 and 45 m, one for each level of detail. His programs are asked for together with all others, and one hidden frame draws him before the title shows. `node tools/arrival.ts` times single frames around his arrival and counts what reaches the graphics card since the frame before:
 
-| In the frame | Before | Now |
-| --- | --- | --- |
-| he arrives in | 4 programs, 28 buffers with 0.91 MB | nothing |
-| he first comes near enough for the finer geometry | 16 buffers with 3.74 MB | nothing |
+| In the frame                                      | Before                              | Now     |
+| ------------------------------------------------- | ----------------------------------- | ------- |
+| he arrives in                                     | 4 programs, 28 buffers with 0.91 MB | nothing |
+| he first comes near enough for the finer geometry | 16 buffers with 3.74 MB             | nothing |
 
 A soldier of a new kind needs an entry in `ABSENT` as well. `test/standin.test.ts` fails when a match brings one that neither the title nor the stand-ins have shown.
 
@@ -134,13 +134,13 @@ A frame costs about 4 ms plus 3 ms per million pixels on an M4 Max. A chip with 
 
 Measured on an NVIDIA L4 (ANGLE D3D11) at 1920 x 1080 with GPU timer queries, in the real world:
 
-| Pass | ms |
-| --- | --- |
-| Occlusion, shafts, blur, temporal | 0.44 to 0.51 |
-| Atmosphere composite and transparents | 0.33 |
-| Exposure and bloom | 0.14 |
-| Final grade | 0.20 |
-| Depth of field when active | 0.6 |
+| Pass                                  | ms           |
+| ------------------------------------- | ------------ |
+| Occlusion, shafts, blur, temporal     | 0.44 to 0.51 |
+| Atmosphere composite and transparents | 0.33         |
+| Exposure and bloom                    | 0.14         |
+| Final grade                           | 0.20         |
+| Depth of field when active            | 0.6          |
 
 That is about 1.1 ms per frame, 1.7 ms with depth of field. The whole frame with the world took about 5 ms. Above 1350 pixels of height the low resolution passes use a larger divisor so their cost stays flat.
 
@@ -152,6 +152,9 @@ That is about 1.1 ms per frame, 1.7 ms with depth of field. The whole frame with
 
 - A shader is prepared once for every kind of target it draws into: format, number of samples, depth. Drawing the town into a cube of 256 pixels for the reflections in shards and casings (`fx/town.ts`) had all its 28 shaders prepared a second time, 1.5 s on a first visit, right after the title appeared. It is drawn into a target of the same kind as the main one now and copied to the cube.
 - Never draw with a shader that is not built yet. The page then waits for it and for every shader asked for before it, and the graphics process waits as well, so even the loading picture stands still. The kill badge is made while the files are still on their way, asks for its shaders and draws only once they are there (`mintBadge`, `render/ready.ts`). Before, it cost 1.7 s in one piece.
+- The smoke pictures (`loadBooks`) are drawn once while the town loads. They ask for their shader and wait for it as the badge does. Drawing at once held the page for 1.4 s.
+- The title waits until the card has drawn everything asked of it (`drawn`), and the canvas stays hidden until then. A visible canvas is part of every picture the browser shows, so the loading picture waits for its first frame as well. The stop after the button went from 1.1 and 1.6 s to 0.5 s, the button comes 0.4 s later.
+- A long `texSubImage2D` in a profile of the start is not the copying. On an idle card a picture of 2048 pixels takes 5 ms. The call waits while the graphics process prepares shaders, so cutting large pictures into strips only moves the wait into the first strip. Tried and dropped.
 - Tried and dropped, all measured by turns on a first visit: sending the geometry in portions, drawing each thing as soon as its shader is ready, a few at a time, and building the weapons only after the button. Together 11.5 s to the button against 10.8 without them, in three of three runs. The compiler of the driver is the limit, and every extra step takes time from it.
 - A `flat` varying must have the same value at all three corners of a triangle. WebGL reads it from the last corner, Metal and Direct3D from the first. To give WebGL's answer, the browser writes a new index buffer for every draw on a Mac, about 300 MB more in the graphics process, and sends every triangle through a geometry shader on Windows. `takeFirstCorner` picks the first corner instead, which saves both. `aInfo` is the only flat value that differs between vertices of one draw, and `test/world-level.test.ts` checks it for every triangle of `scene.bin`. The clocks pass theirs per instance (`aHands`, `aSpot`) and the hills one value for the whole draw (`vScope`).
 - The in place composite samples the resolved depth texture while drawing into the multisampled framebuffer of the same target. This was verified on llvmpipe and D3D11. Without separate multisample buffers a copy of the depth is used.

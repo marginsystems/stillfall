@@ -370,15 +370,22 @@ test('loadBooks packs books[0] as RGFormat, decodes smoke books sequentially, an
   const events: string[] = []
   const targets: WebGLRenderTarget[] = []
   let active: WebGLRenderTarget | null = null
+  let asked = false
+  let unbuilt = 2
+  class Built {}
+  Object.assign(globalThis, { WebGLProgram: Built })
   const renderer = {
     autoClear: false,
     initTexture: () => events.push('init:liquid'),
     getRenderTarget: () => active,
     setRenderTarget(t: WebGLRenderTarget | null) {
       active = t
-      if (t) targets.push(t)
+      if (t && asked) targets.push(t)
     },
-    render: () => events.push(`render:${targets.length}`),
+    compile: () => (asked = active !== null),
+    getContext: () => ({ getExtension: () => ({}), getProgramParameter: () => --unbuilt < 0 }),
+    info: { programs: [{ program: new Built() }] },
+    render: () => events.push(`render:${targets.length}:${unbuilt < 0 ? 'built' : 'not built'}`),
   } as unknown as WebGLRenderer
   const labels = new Map<ArrayBuffer, string>()
   const closed: string[] = []
@@ -418,6 +425,10 @@ test('loadBooks packs books[0] as RGFormat, decodes smoke books sequentially, an
   assert.equal(renderer.autoClear, false)
   assert.deepEqual(closed, ['fx/liquid.webp', 'fx/smoke.webp', 'fx/smoke-light.webp'])
   assert.deepEqual(events.slice(0, 3), ['fetch:fx/smoke.webp', 'fetch:fx/smoke-light.webp', 'fetch:fx/liquid.webp'])
+  assert.deepEqual(
+    events.filter((e) => e.startsWith('render')),
+    ['render:1:built', 'render:2:built', 'render:3:built'],
+  )
   assert.ok(events.indexOf('close:fx/liquid.webp') > events.indexOf('init:liquid'))
   assert.ok(events.indexOf('close:fx/smoke.webp') < events.indexOf('decode:fx/smoke-light.webp'))
 })
