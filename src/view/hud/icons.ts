@@ -1,8 +1,11 @@
+import type { LobId } from '../../sim/kinds.ts'
 import type { Cause } from '../../sim/types.ts'
 
 type Pen = CanvasRenderingContext2D
 
-const SHAPES: Record<Cause, number[][]> = {
+type Shape = Cause | LobId
+
+const SHAPES: Record<Shape, number[][]> = {
   sniper: [
     [0, 9, 22, 7, 30, 6, 62, 6, 62, 8, 100, 8, 100, 10, 62, 10, 60, 13, 34, 13, 28, 12, 22, 12, 0, 18],
     [28, 0, 54, 0, 54, 4, 28, 4],
@@ -57,6 +60,22 @@ const SHAPES: Record<Cause, number[][]> = {
     [58, 1, 66, 3, 72, 13, 69, 15, 62, 7, 58, 6],
     [41, 6, 59, 6, 66, 11, 66, 19, 58, 26, 42, 26, 34, 19, 34, 11],
   ],
+  flash: [
+    [44, 0, 56, 0, 56, 3, 44, 3],
+    [60, 1, 67, 3, 67, 20, 64, 20, 64, 6, 60, 5],
+    [38, 5, 62, 5, 62, 8, 38, 8],
+    [38, 10, 43, 10, 43, 20, 38, 20],
+    [47, 10, 53, 10, 53, 20, 47, 20],
+    [57, 10, 62, 10, 62, 20, 57, 20],
+    [38, 22, 62, 22, 62, 26, 38, 26],
+  ],
+  smoke: [
+    [44, 0, 56, 0, 56, 3, 44, 3],
+    [60, 1, 67, 3, 67, 20, 64, 20, 64, 6, 60, 5],
+    [38, 5, 62, 5, 62, 11, 38, 11],
+    [38, 13, 62, 13, 62, 18, 38, 18],
+    [38, 20, 62, 20, 62, 26, 38, 26],
+  ],
   blast: [
     [
       50, 0, 54, 8, 64, 3, 59, 11, 70, 13, 59, 16, 63, 24, 54, 19, 50, 26, 46, 19, 37, 24, 41, 16, 30, 13, 41, 11, 36,
@@ -65,7 +84,7 @@ const SHAPES: Record<Cause, number[][]> = {
   ],
 }
 
-export function icon(g: Pen, kind: Cause, x: number, y: number, w: number): void {
+export function icon(g: Pen, kind: Shape, x: number, y: number, w: number): void {
   const s = w / 100
   g.beginPath()
   for (const poly of SHAPES[kind]) {

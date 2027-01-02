@@ -2,15 +2,17 @@ import type { ArmId } from '../sim/kinds.ts'
 import type { Arrival } from '../view/contract.ts'
 import { inTurn } from '../view/exchange.ts'
 
+export type Asked = ArmId | 'lob'
+
 export interface Holster {
-  has(id: ArmId): boolean
-  want(id: ArmId): void
+  has(id: Asked): boolean
+  want(id: Asked): void
 }
 
 export interface Piece {
   name: string
   folder: string
-  arms: readonly ArmId[]
+  arms: readonly Asked[]
   spare?: boolean
   fetch(): Promise<unknown>
   build(): Promise<Arrival>
@@ -86,7 +88,7 @@ export function createLate(pieces: readonly Piece[], changed: (piece: Piece) => 
   const start = (piece: Piece): void => {
     if (!here.has(piece) && !coming.has(piece)) coming.set(piece, bring(piece))
   }
-  const pieceOf = (id: ArmId): Piece | undefined => pieces.find((p) => p.arms.includes(id))
+  const pieceOf = (id: Asked): Piece | undefined => pieces.find((p) => p.arms.includes(id))
 
   return {
     get done() {

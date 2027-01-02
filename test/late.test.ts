@@ -2,8 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createOrders } from '../src/game/carry.ts'
 import { createLate } from '../src/game/late.ts'
-import type { Late, Piece } from '../src/game/late.ts'
-import type { ArmId } from '../src/sim/kinds.ts'
+import type { Asked, Late, Piece } from '../src/game/late.ts'
 import { idle } from '../src/sim/player.ts'
 import type { Actor, Controls } from '../src/sim/types.ts'
 import { KNIFE, WEAPONS } from '../src/sim/weapons.ts'
@@ -20,7 +19,7 @@ interface Delivery {
 
 const breath = (): Promise<void> => new Promise((go) => setImmediate(go))
 
-function delivery(name: string, arms: ArmId[], spare = false): Delivery {
+function delivery(name: string, arms: Asked[], spare = false): Delivery {
   const d: Delivery = {
     asked: 0,
     built: 0,
@@ -59,7 +58,7 @@ function timer(again: readonly number[] = []): Timer {
 
 interface Hands {
   player: Actor
-  asked: ArmId[]
+  asked: Asked[]
   press: (c?: Partial<Controls>) => Controls
 }
 
@@ -72,8 +71,8 @@ function hands(late: Late): Hands {
   deploy(world)
   const { player } = world
   player.slot = 0
-  const asked: ArmId[] = []
-  const want = (id: ArmId): void => {
+  const asked: Asked[] = []
+  const want = (id: Asked): void => {
     asked.push(id)
     late.want(id)
   }
@@ -164,6 +163,20 @@ test('a quick strike waits for its knife and nothing else does', async () => {
   await breath()
   assert.equal(press({ melee: true }).melee, true)
   assert.equal(press({ slot: KNIFE }).slot, KNIFE)
+})
+
+test('a grenade stays in its pouch until it is there, and one line says so', async () => {
+  const tools = delivery('tools', ['saw', 'tools', 'knife', 'lob'])
+  const late = createLate([tools.piece], () => undefined, timer())
+  const { player, asked, press } = hands(late)
+  late.begin()
+  await breath()
+  assert.ok(player.pouch)
+  assert.deepEqual([press({ lob: 'frag' }).lob, press({ lob: 'frag' }).lob, press({}).lob ?? null], [null, null, null])
+  assert.deepEqual(asked, ['lob'])
+  tools.arrive()
+  await breath()
+  assert.equal(press({ lob: 'frag' }).lob, 'frag')
 })
 
 test('a weapon that never arrives leaves the one in hand, and a later press asks again', () =>

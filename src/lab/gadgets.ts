@@ -1,8 +1,8 @@
 import { Vector3 } from 'three'
 import { isBlade } from '../sim/kinds.ts'
-import type { GadgetId } from '../sim/kinds.ts'
+import type { GadgetId, LobId } from '../sim/kinds.ts'
 import type { Surface, Vec3 } from '../sim/level.ts'
-import type { Flyer, GadgetState } from '../view/contract.ts'
+import type { Carried, Flyer, GadgetState } from '../view/contract.ts'
 import { loadGadgets } from '../view/gadgets/index.ts'
 import type { GadgetRig } from '../view/gadgets/rig.ts'
 import { runBench } from './bench.ts'
@@ -10,7 +10,7 @@ import { stubStage } from './stub.ts'
 import { touches } from './touches.ts'
 
 interface Shot {
-  weapon: GadgetId | null
+  weapon: Carried | null
   set?: Partial<GadgetState>
   fire?: number
   view?: readonly [number, number, number, number]
@@ -46,6 +46,17 @@ add('tool0-reload', { weapon: 'tools', set: { reload: 0.75 } })
 add('tool0-side', { weapon: 'tools', view: [-1, 0.2, 0.3, 0.6] })
 add('tool2-side', { weapon: 'tools', set: { variant: 2 }, view: [1, 0.2, 0.3, 0.6] })
 add('tool4-side', { weapon: 'tools', set: { variant: 4 }, view: [-1, 0.2, 0.3, 0.7] })
+const lob = (kind: LobId, pull: number, swing = -1): Partial<GadgetState> => ({ toss: { kind, pull, swing } })
+for (const p of [0.12, 0.27, 0.4, 0.5, 0.6, 0.7, 0.85, 1])
+  add(`lob-pull-${Math.round(p * 100)}`, { weapon: 'lob', set: lob('frag', p) })
+for (const s of [0.03, 0.06, 0.1, 0.128, 0.15, 0.2, 0.26, 0.32])
+  add(`lob-swing-${Math.round(s * 1000)}`, { weapon: 'lob', set: lob('frag', 1, s) })
+for (const k of ['frag', 'flash', 'smoke'] as const) {
+  add(`lob-hold-${k}`, { weapon: 'lob', set: lob(k, 1) })
+  add(`lob-near-${k}`, { weapon: 'lob', set: lob(k, 0.42), view: [0.1, 0.25, 1, 0.3] })
+  add(`lob-far-${k}`, { weapon: 'lob', set: lob(k, 0.42), view: [-1, 0.25, 0.3, 0.3] })
+  add(`lob-palm-${k}`, { weapon: 'lob', set: lob(k, 0.42), view: [1, 0.1, -0.5, 0.3] })
+}
 add('air-saw', { weapon: null, fly: 0.05 })
 add('air-saw-side', { weapon: null, fly: 0.12, side: true })
 add('air-saw-slow', { weapon: null, fly: 0.1, side: true, slow: 1 })
@@ -112,11 +123,11 @@ runBench(async (canvas) => {
     const cam = g.camera
     if (shot.view) {
       const saw = shot.weapon === 'saw'
-      const model = saw ? rig.ripper.model.root : rig.box.model.root
+      const model = saw ? rig.ripper.model.root : shot.weapon === 'lob' ? rig.lobs.model.root : rig.box.model.root
       const hand = shot.dial ? model.getObjectByName('hand') : undefined
       const focus = hand
         ? hand.getWorldPosition(new Vector3())
-        : model.localToWorld(new Vector3(0, saw ? 0.03 : 0.1, saw ? -0.15 : 0))
+        : model.localToWorld(new Vector3(0, saw ? 0.03 : shot.weapon === 'lob' ? 0.02 : 0.1, saw ? -0.15 : 0))
       const [x, y, z, d] = shot.view
       cam.position
         .set(x, y, z)
@@ -146,7 +157,7 @@ runBench(async (canvas) => {
       cam.rotation.set(0, 0.5, 0)
       cam.updateMatrixWorld()
       run(0.8)
-      if (shot.fire !== undefined && state.weapon && !isBlade(state.weapon)) {
+      if (shot.fire !== undefined && state.weapon && state.weapon !== 'lob' && !isBlade(state.weapon)) {
         g.fire(state.weapon, state.variant, g.muzzle(new Vector3()).toArray(), [0, 0, -1])
         state.ammo--
         state.variant++

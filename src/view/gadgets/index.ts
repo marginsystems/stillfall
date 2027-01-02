@@ -6,6 +6,7 @@ import { clamp, ease } from '../arms/spring.ts'
 import { ARMS_LAYER, loadJson, setLayer } from '../assets.ts'
 import type { Arrival, Gadgets, LoadGadgets } from '../contract.ts'
 import { loadModel, loadOwnModel } from '../models.ts'
+import { createBalls } from './balls.ts'
 import { createFlyers } from './flyers.ts'
 import { impact, launch, slice } from './impacts.ts'
 import { FILES } from './kit.ts'
@@ -24,6 +25,7 @@ const NOTHING: Omit<Hands, 'camera'> = {
   muzzle: (out) => out,
   clank() {},
   fly() {},
+  lobs() {},
   clear() {},
 }
 
@@ -54,6 +56,8 @@ export const loadGadgets: LoadGadgets = async (scene, coming, whole = false) => 
     scene.add(flyers.group)
     const rig = createGadgetRig(skin.scene, scenes, baked, root)
     const { camera, motion, blade } = rig
+    const balls = createBalls(world, rig.lobs.shapes)
+    scene.add(balls.group)
 
     const shadows = handShadows()
     shadows.bind(rig.reach)
@@ -64,7 +68,7 @@ export const loadGadgets: LoadGadgets = async (scene, coming, whole = false) => 
     setLayer(root, ARMS_LAYER)
     root.userData.rig = rig
     root.traverse((o) => Object.assign(o, { castShadow: false, receiveShadow: true }))
-    for (const held of [rig.ripper, rig.box, rig.knife])
+    for (const held of [rig.ripper, rig.box, rig.knife, rig.lobs])
       look.dress(held.model.root, { scale: 8, detail: 1, gloss: held === rig.knife ? STEEL : 1, contact: true })
     look.dress(rig.reach.root, { contact: false, detail: 0, gloss: 0.7, scale: 1 })
 
@@ -107,12 +111,14 @@ export const loadGadgets: LoadGadgets = async (scene, coming, whole = false) => 
       clank: (kind, variant, at, normal, dir, surface, power) =>
         impact(flyers.fx, kind, variant, at, normal, dir, surface, power),
       fly: (list, frame) => flyers.update(list, frame),
+      lobs: (list, frame) => balls.update(list, frame),
       clear() {
         flyers.clear()
+        balls.clear()
         rig.reset()
       },
     }
-    return { roots: [root, flyers.group] }
+    return { roots: [root, flyers.group, balls.group] }
   }
   let arrived: Promise<Arrival> | null = null
   const bring = (): Promise<Arrival> => {
@@ -137,6 +143,7 @@ export const loadGadgets: LoadGadgets = async (scene, coming, whole = false) => 
     clank: (kind, variant, at, normal, dir, surface, power) =>
       hands.clank(kind, variant, at, normal, dir, surface, power),
     fly: (list, frame) => hands.fly(list, frame),
+    lobs: (list, frame) => hands.lobs(list, frame),
     clear: () => hands.clear(),
   }
 }

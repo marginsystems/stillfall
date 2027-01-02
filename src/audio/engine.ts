@@ -2,6 +2,7 @@ import type { GadgetId, WeaponId } from '../sim/kinds.ts'
 import type { Surface, Vec3 } from '../sim/level.ts'
 import type { Bank } from './bank.ts'
 import type { Cue, Ear } from './contract.ts'
+import { lobbed } from './lobs.ts'
 import { carve, fireName, isKnown, reloadRate, strikes } from './gadgets.ts'
 import { BOLT, GUNS, partName, SPECS } from './mix.ts'
 import type { Stage } from './mix.ts'
@@ -154,7 +155,7 @@ export class Engine {
     const low = 1 - smooth(0.1, 0.45, health)
     const shock = this.shockNow()
     m.setShelter(shelter, snap)
-    m.setSlow(slow, Math.max(low * 0.45, shock < 0.03 ? 0 : shock), snap)
+    m.setSlow(slow, Math.max(low * 0.45, shock < 0.03 ? 0 : shock, (this.ear.deaf ?? 0) * 0.95), snap)
     const tau = snap ? 0.08 : 0.25
     const b = this.beds
     const outside = 1 - shelter
@@ -205,6 +206,17 @@ export class Engine {
     if (cue.own) this.dropHands()
     const heavy = cue.blow === 'stab' || cue.blow === 'hack'
     m.play('knife.swing', { at: cue.own ? undefined : cue.at, rate: heavy ? 0.84 : 1, more: heavy ? 1 : 0 })
+  }
+
+  private lob(cue: Extract<Cue, { type: 'lob' }>): void {
+    const m = this.mixer
+    for (const s of lobbed(cue)) {
+      const at = cue.what === 'ready' || (cue.what === 'throw' && cue.own) ? undefined : cue.at
+      const far = at ? travel(place(this.ear, at).distance) : 0
+      const v = m.play(s.name, { at, more: s.more, rate: s.rate, delay: s.wait + (cue.what === 'burst' ? far : 0) })
+      if (v && cue.what === 'ready') this.hands.push(v)
+    }
+    if (cue.what === 'burst' && cue.kind === 'flash') m.duck(5, 0.8)
   }
 
   private sequence(w: WeaponId, stages: readonly Stage[], seconds: number, more = 0): void {
@@ -431,6 +443,10 @@ export class Engine {
         break
       case 'knife':
         this.blade(cue)
+        break
+      case 'lob':
+        if (cue.what === 'ready') this.dropHands()
+        this.lob(cue)
         break
       case 'cut':
         for (const s of carve(cue.surface, cue.blow === 'stab' || cue.blow === 'hack'))

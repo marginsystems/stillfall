@@ -30,7 +30,7 @@ export function piecesOf(parts: Promise<Parts>, rifle: HeldId): Piece[] {
     {
       name: 'tools',
       folder: 'gadgets/',
-      arms: ['saw', 'tools', 'knife'],
+      arms: ['saw', 'tools', 'knife', 'lob'],
       fetch: () => Promise.all(FILES.map((name) => loadModel(toolFile(name)))),
       build: async () => (await parts).gadgets.bring(),
     },
