@@ -2,10 +2,18 @@ import { aimMode, defaultBinds, readBinds } from '../binds.ts'
 import type { AimMode, Binds } from '../binds.ts'
 import { FIRST_LOOK, lookOf } from '../sim/cast.ts'
 import type { LookId } from '../sim/cast.ts'
+import { clamp } from '../sim/vec.ts'
+import { defaultGraphics, readGraphics } from './graphics.ts'
+import type { Graphics } from './graphics.ts'
+
+export const SENS = { min: 0.05, max: 3, step: 0.01 } as const
+export const AIM_SENS = { min: 0.2, max: 2, step: 0.05 } as const
 
 export interface Settings {
   sens: number
+  aimSens: number
   scale: number
+  graphics: Graphics
   cine: boolean
   sound: boolean
   binds: Binds
@@ -21,7 +29,9 @@ const KEY = 'stillfall.settings'
 export function readSettings(text: string | null): Settings {
   const s: Settings = {
     sens: 1,
+    aimSens: 1,
     scale: 1,
+    graphics: defaultGraphics(),
     cine: true,
     sound: true,
     binds: defaultBinds(),
@@ -35,8 +45,10 @@ export function readSettings(text: string | null): Settings {
   try {
     const v: unknown = JSON.parse(text)
     if (typeof v !== 'object' || v === null) return s
-    if ('sens' in v && typeof v.sens === 'number') s.sens = Math.min(3, Math.max(0.2, v.sens))
+    if ('sens' in v && typeof v.sens === 'number') s.sens = clamp(v.sens, SENS.min, SENS.max)
+    if ('aimSens' in v && typeof v.aimSens === 'number') s.aimSens = clamp(v.aimSens, AIM_SENS.min, AIM_SENS.max)
     if ('scale' in v && typeof v.scale === 'number') s.scale = Math.min(1, Math.max(0.5, v.scale))
+    if ('graphics' in v) s.graphics = readGraphics(v.graphics)
     if ('cine' in v && typeof v.cine === 'boolean') s.cine = v.cine
     if ('sound' in v && typeof v.sound === 'boolean') s.sound = v.sound
     if ('binds' in v) s.binds = readBinds(v.binds)

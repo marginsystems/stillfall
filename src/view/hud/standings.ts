@@ -16,7 +16,7 @@ interface Entry {
   deaths: Board
   place: Board
   lit: number
-  bot: number
+  ping: Board
 }
 
 interface Inks {
@@ -98,11 +98,12 @@ export class Standings {
       kills: new Board(2),
       deaths: new Board(2),
       place: new Board(2),
+      ping: new Board(3),
       lit: 1,
-      bot: 0,
     })
     this.entries = Array.from({ length: form.columns }, () => Array.from({ length: form.rows }, entry))
-    this.wide = (form.places ? PITCH * 2 + 14 : 0) + form.cells * PITCH + 18 + PITCH * 4 + 12 + (form.places ? 34 : 0)
+    this.wide =
+      (form.places ? PITCH * 2 + 14 : 0) + form.cells * PITCH + 18 + PITCH * 4 + 12 + (form.places ? 16 + PITCH * 3 : 0)
     const deck = (colour: string): Deck => letters(CELL.w, CELL.h, CELL.size, colour)
     this.decks = { friend: deck(ink.friend), foe: deck(ink.foe), mine: deck(ink.mine), plain: deck(ink.plain) }
   }
@@ -138,7 +139,8 @@ export class Standings {
         const ease = 1 - Math.exp(-dt * 10)
         const out = a && a.human && personOf(w, a).away
         row.lit += ((a && !a.alive ? (out ? 0.3 : 0.55) : 1) - row.lit) * ease
-        row.bot += ((a && !a.human ? 1 : 0) - row.bot) * ease
+        const ping = (a?.human && personOf(w, a).ping) || 0
+        row.ping.set(ping ? String(Math.min(999, ping)).padStart(3) : '', this.now, 3, wait + 0.18)
       })
     })
   }
@@ -161,12 +163,14 @@ export class Standings {
       const column = columns[t]
       const x0 = cx - (wide - 48) / 2 + t * (this.wide + GAP)
       const x = x0 + (form.places ? PITCH * 2 + 14 : 0)
-      const kills = x + form.cells * PITCH + 18 + (form.places ? 34 : 0)
+      const kills = x + form.cells * PITCH + 18
       const deaths = kills + PITCH * 2 + 12
+      const ping = deaths + PITCH * 2 + 16
       const head = top + top0 + 56
       write(column.title, x0, head, form.places ? 12 : 15, this.ink[column.ink], 'left', form.places ? 2 : 3)
       write('K', kills + PITCH - 1, head, 12, this.ink.plain, 'center', 0)
       write('D', deaths + PITCH - 1, head, 12, this.ink.plain, 'center', 0)
+      if (form.places) write('PING', ping + PITCH * 1.5 - 1, head, 12, this.ink.plain, 'center', 0)
       entries.slice(0, Math.ceil(this.high - 0.02)).forEach((row, i) => {
         const y = head + 10 + i * LINE
         const a = column.list.at(i)
@@ -179,8 +183,7 @@ export class Standings {
         row.deaths.draw(g, ink, deaths, y, this.now, PITCH)
         if (!form.places) return
         row.place.draw(g, ink, x0, y, this.now, PITCH)
-        g.globalAlpha *= row.bot * 0.75
-        write('BOT', x + form.cells * PITCH + 12, y + 17, 11, this.ink.plain, 'left', 1)
+        row.ping.draw(g, ink, ping, y, this.now, PITCH)
       })
     })
     g.globalAlpha = 1

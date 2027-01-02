@@ -59,7 +59,7 @@ const BROWSER = [
 ]
 
 export default tseslint.config(
-  { ignores: ['dist', 'public', 'node_modules', 'coverage'] },
+  { ignores: ['dist', 'work', 'public', 'node_modules', 'coverage'] },
   js.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],

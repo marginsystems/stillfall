@@ -38,7 +38,7 @@
 
 ## The border of held time
 
-In the live match time stops within 9 m of whoever holds it. `bubbles([{ at, floor, open, reach }])` draws that border once a frame for everybody who holds time: a dome that is only bright where the eye looks along it, and a ring on the ground with 60 ticks like a watch dial, every fifth one longer. From inside the dome is almost invisible and the ring shows how far the calm reaches. It opens and closes with `open`, so nothing appears in one frame. One draw call for all of them, none while nobody holds time.
+In the live match time stops within 9 m of whoever holds it. `bubbles([{ id, at, floor, open, reach, holds }], dt)` draws that border once a frame for everybody who holds time: a dome, and a ring on the ground with 60 ticks like a watch dial, every fifth one longer. From outside the dome is a clear shell with a bright rim and one clock hand that goes round in 5 s, and the ticks grow with the distance, so people across the street see at once who holds time. From inside it is almost invisible and the ring shows how far the calm reaches. It opens with `open`. When its owner lets go or a hit breaks it, it grows by half its size a second, flashes and fades with `open`. So nothing comes or goes in one frame. One draw call for all of them, none while nobody holds time.
 
 ## The wave of the Full Stop
 
