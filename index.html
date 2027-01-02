@@ -13,6 +13,7 @@
   <body data-screen="load">
     <canvas id="game" aria-label="Stillfall"></canvas>
     <canvas id="hud"></canvas>
+    <output id="rate" aria-hidden="true"></output>
     <div id="fresh" role="status" hidden inert>
       <span id="freshsays">A new version is live</span>
       <button id="freshgo" class="primary">Update <kbd id="freshkey" aria-hidden="true">U</kbd></button>
@@ -121,12 +122,7 @@
         </div>
         <div class="pages">
           <div id="graphics" class="page" role="group" aria-label="Graphics">
-            <div id="grades" class="fields">
-              <div class="field">
-                <span id="scale-name">Render scale</span>
-                <div id="scale" class="slider" aria-labelledby="scale-name"></div>
-              </div>
-            </div>
+            <div id="grades" class="fields"></div>
           </div>
           <div id="controls" class="page" role="group" aria-label="Controls">
             <div class="fields">

@@ -89,7 +89,7 @@ test('the style sheet hides nothing that a spring fades in', () => {
   const hiding = [...css.matchAll(/([^{}]+)\{[^{}]*?\n\s*opacity: 0;/g)].flatMap(([, rule]) =>
     rule.split(',').map((one) => one.trim()),
   )
-  const meant = /::(after|before)|\[inert\]|\[aria-disabled|^#hud$|^from$|^\.bust \.grade$/
+  const meant = /::(after|before)|\[inert\]|\[aria-disabled|^#(hud|rate)$|^from$|^\.bust \.grade$/
   assert.deepEqual(
     hiding.filter((one) => !meant.test(one)),
     [],
