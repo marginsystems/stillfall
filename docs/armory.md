@@ -24,7 +24,7 @@ A menu of its own where players turn their weapons in 3D and choose the parts th
 
 The rifles and their levels stand in `RIFLES` in `src/sim/fittings.ts`. They share slot 2: all of them stand in the row, and a button says which one is carried. The models that are not loaded with the game come with `arms.bring(id)` when the armory is opened first.
 
-Iron sights fold by `foldSights`. The bench compares the pose of every node before and after `hang` and lets the difference glide, so a hanger may simply set the new pose.
+The rack of muzzle, grip and magazine (`createFittings`) also folds the iron sights under a scope. The bench compares the pose of every node before and after `hang` and lets the difference glide, so a hanger may simply set the new pose.
 
 ## The choice
 

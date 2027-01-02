@@ -185,6 +185,25 @@ for (const [weapon, optic] of [
   add('back', { view: [0.15, 0.35, 1, 0.42], bare: true })
 }
 
+for (const weapon of ['carbine', 'repeater'] as const)
+  for (const [name, fit] of [
+    ['loud', { muzzle: 'brake', grip: 'crowngrip', magazine: 'mainspring' }],
+    ['quiet', { muzzle: 'hush', grip: 'crowngrip', magazine: 'mainspring', optic: 'meridian' }],
+  ] as const) {
+    const add = (shot: string, s: Omit<Shot, 'weapon'>): void => {
+      SHOTS.set(`fit-${weapon}-${name}-${shot}`, { weapon, ...s, set: { fit, ...s.set } })
+    }
+    add('hip', {})
+    add('ads', { set: { aim: 1 } })
+    add('fire', { fire: 0.03 })
+    add('sprint', { set: { sprint: 1, speed: 6.5 } })
+    for (const r of [0.1, 0.24, 0.56, 0.9]) add(`reload-${Math.round(r * 100)}`, { set: { reload: r } })
+    add('left', { view: [-1, 0.25, 0.35, 0.75] })
+    add('right', { view: [1, 0.25, 0.35, 0.75] })
+    add('low', { view: [-0.7, -0.5, -0.4, 0.5] })
+    add('bare', { view: [-1, 0.25, 0.35, 0.95], bare: true })
+  }
+
 runBench(async (canvas) => {
   const stage = stubStage(canvas)
   const { renderer, scene, world, frame } = stage

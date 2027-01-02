@@ -1,8 +1,8 @@
-import type { HeldId } from '../../sim/kinds.ts'
+import type { HeldId, RifleId } from '../../sim/kinds.ts'
 import type { P } from './track.ts'
 
 export type MarkName = 'sight' | 'front' | 'muzzle' | 'eject' | 'knob' | 'pull' | 'fore' | 'hold' | 'foot'
-export type PartName = 'body' | 'bolt' | 'shroud' | 'mag' | 'trigger'
+export type PartName = 'body' | 'bolt' | 'shroud' | 'mag' | 'trigger' | 'crowngrip'
 
 export interface Take {
   pose: string
@@ -55,6 +55,18 @@ const magazine = (y: number, lean: number): Take => ({
   solid: ['mag'],
 })
 
+export const FRONT_GRIP: Record<RifleId, P> = {
+  carbine: [0, 0.0045, -0.3],
+  repeater: [0, 0.0034, -0.3],
+}
+
+const upright = ([x, y, z]: P): Take => ({
+  pose: 'mag_hold',
+  at: [x, y - 0.032, z - 0.003],
+  turn: [-4, -22, 0],
+  solid: ['crowngrip'],
+})
+
 export const GRIPS: Record<HeldId, Takes> = {
   sniper: {
     right: {
@@ -81,7 +93,11 @@ export const GRIPS: Record<HeldId, Takes> = {
       },
       bolt: knob(0.002, 1),
     },
-    left: { gun: fore(0.01, 0.008, [6, 19, -3.5], [-0.03, 0.056, -0.338]), mag: magazine(0, 18) },
+    left: {
+      gun: fore(0.01, 0.008, [6, 19, -3.5], [-0.03, 0.056, -0.338]),
+      mag: magazine(0, 18),
+      grip: upright(FRONT_GRIP.carbine),
+    },
   },
   repeater: {
     right: {
@@ -96,6 +112,7 @@ export const GRIPS: Record<HeldId, Takes> = {
     left: {
       gun: { ...fore(0.005, 0.008, [10, 8, -5], [-0.03, 0.056, -0.338]), at: [0.005, -0.024, 0.008] },
       mag: magazine(0, 6),
+      grip: upright(FRONT_GRIP.repeater),
     },
   },
   pistol: {

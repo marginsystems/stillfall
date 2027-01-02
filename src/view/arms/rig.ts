@@ -13,6 +13,7 @@ import { assemble } from './model.ts'
 import type { Model } from './model.ts'
 import { createMotion } from './motion.ts'
 import type { Motion } from './motion.ts'
+import { beyond } from './fittings.ts'
 import type { Hanger } from './optics.ts'
 import { reproject } from './project.ts'
 import { createReach } from './reach.ts'
@@ -86,6 +87,7 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
     if (worn.get(model.id) === fit) return
     worn.set(model.id, fit)
     motion.sights[model.id] = model.line
+    reach.support(model.id, fit?.grip ? 'grip' : 'gun')
     for (const hanger of hangers) {
       const line = hanger.hang(model.id, model.root, fit ?? {})
       if (line) motion.sights[model.id] = line
@@ -124,7 +126,9 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
       heading.reset()
     },
     spot(name, out) {
-      out.copy(shown.mark(name)).applyMatrix4(shown.root.matrix)
+      out.copy(shown.mark(name))
+      if (name === 'muzzle') out.z -= beyond(worn.get(shown.id))
+      out.applyMatrix4(shown.root.matrix)
       return reproject(out, camera, eye)
     },
     update(state, seconds, view) {

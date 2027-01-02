@@ -5,7 +5,7 @@ import type { Armory } from '../ui/armory/index.ts'
 import type { Progress } from '../ui/armory/rank.ts'
 import type { Hanger, Model } from '../view/armory/index.ts'
 import { FEEL, HELD } from '../view/arms/feel.ts'
-import { foldSights } from '../view/arms/fittings.ts'
+import { createFittings } from '../view/arms/fittings.ts'
 import { createOptics } from '../view/arms/optics.ts'
 import { rooted } from '../view/arms/outfit.ts'
 import type { Rig } from '../view/arms/rig.ts'
@@ -25,7 +25,6 @@ interface Plan {
   arms: { readonly root: Object3D; bring(id: HeldId): Promise<void> }
   gadgets: Object3D
   buttons: Iterable<HTMLButtonElement>
-  racks?: readonly Rack[]
   wear?: (outfit: Outfit, level: number, rifle: RifleId) => void
   progress?: () => Progress
   wake(): void
@@ -48,11 +47,14 @@ const SAW_GRAIN = 8
 const FIRST: Progress = { level: 1, points: 0, from: 0, to: 0 }
 const RACKS: readonly Rack[] = [
   { mounts: ['optic'], load: async () => createOptics((await loadModel(rooted('arms/optics.glb'))).scene) },
-  { mounts: [], load: () => Promise.resolve(foldSights) },
+  {
+    mounts: ['muzzle', 'grip', 'magazine'],
+    load: async () => createFittings((await loadModel(rooted('arms/fittings.glb'))).scene),
+  },
 ]
 
-async function hangerOf(racks: readonly Rack[]): Promise<Hanger> {
-  const all = await Promise.all(racks.map((r) => r.load()))
+async function hangerOf(): Promise<Hanger> {
+  const all = await Promise.all(RACKS.map((r) => r.load()))
   return { hang: (arm, root, fit) => all.forEach((h) => h.hang(arm, root, fit)) }
 }
 
@@ -75,7 +77,6 @@ function modelsOf(arms: Object3D, gadgets: Object3D): Map<CarryId, Model> {
 }
 
 export function createDoor(plan: Plan): Door {
-  const racks = [...RACKS, ...(plan.racks ?? [])]
   const progress = plan.progress ?? (() => FIRST)
   let armory: Promise<Armory> | null = null
   let inside: Armory | null = null
@@ -99,7 +100,7 @@ export function createDoor(plan: Plan): Door {
     const [{ openWorkshop }, { createArmory }, hanger] = await Promise.all([
       import('../view/armory/index.ts'),
       import('../ui/armory/index.ts'),
-      hangerOf(racks),
+      hangerOf(),
       ...SHELF.map((id) => plan.arms.bring(id)),
     ])
     const shop = await openWorkshop({
@@ -110,7 +111,7 @@ export function createDoor(plan: Plan): Door {
     })
     return createArmory({
       shop,
-      mounts: racks.flatMap((r) => r.mounts),
+      mounts: RACKS.flatMap((r) => r.mounts),
       progress,
       click: plan.click,
       close: leave,

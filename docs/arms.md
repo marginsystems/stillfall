@@ -63,6 +63,15 @@ Metres, muzzle along -z, y up. The origin sits in the grip, with the trigger nea
 - Occlusion below 0.12 in a painted map also keeps direct light out. Nothing on the arms casts a shadow on itself, so the low sun used to light the inside of the tubes.
 - A copy of every sight hangs hidden in the arms from the start, so its materials are built with the rest and the first change does not stutter.
 
+## Muzzle, front grip and magazine
+
+`public/arms/fittings.glb` (1.1 MB) holds the other parts of both rifles, modelled and painted from code in `tools/arms/fittings.py`: `brake`, `hush`, `crowngrip`, and one `mainspring` per rifle, because each magazine ends in its own shape and angle.
+
+- `createFittings` in `fittings.ts` hangs them. The muzzle part sits on the mark `muzzle`, the front grip at `FRONT_GRIP` in `grips.ts`, and the longer magazine on the mark `foot` of the moving magazine, so it comes out with the magazine in a reload.
+- The flash leaves the end of the brake or the silencer: `beyond` says how far that end lies ahead of the bare barrel.
+- With the front grip on, the left hand takes the hold `grip` in place of `gun`. Both are baked into `grips.json`. `UPRIGHT` in `tools/arms/wrist.ts` holds the limits for a hand on an upright grip, which turns like the trigger hand.
+- Bench: `lab/arms.html?shot=fit-<carbine|repeater>-<loud|quiet>-<hip|ads|fire|sprint|reload-56|left|right|low|bare>`. `loud` is brake, grip and long magazine, `quiet` is silencer, grip, long magazine and the Meridian.
+
 ## Wrist chronometer
 
 `tools/arms/chrono.py` adds it to `arms.glb`, bound to the left forearm, 67 mm behind the wrist and turned to the side the camera sees. The case is 52 mm across and the dial 38 mm: cream enamel, black numerals with IIII, blued hands, a balance wheel between ruby bearings in an open window. The strap follows the real section of the sleeve, and the cloth is pressed in under it.
@@ -157,6 +166,7 @@ bash tools/bpy-setup.sh
 bash tools/arms/build.sh            # or name parts: sniper carbine pistol suit
 python3 tools/arms/repeater.py      # the second rifle, then bake.ts and halves.py
 python3 tools/arms/optics.py        # the sights
+python3 tools/arms/fittings.py      # muzzle, front grip and magazine parts, then bake.ts and halves.py
 node tools/arms/bake.ts             # only refit the grips
 python3 tools/arms/cast.py          # only the characters, or name them: cast.py diver surgeon
 ```

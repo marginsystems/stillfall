@@ -7,7 +7,7 @@ import { FEEL } from './feel.ts'
 import type { MarkName, PartName } from './grips.ts'
 import type { Motion, SightLine } from './motion.ts'
 
-const PARTS: readonly PartName[] = ['body', 'bolt', 'shroud', 'mag', 'trigger']
+const PARTS: readonly PartName[] = ['body', 'bolt', 'shroud', 'mag', 'trigger', 'crowngrip']
 const MARKS: readonly MarkName[] = ['sight', 'front', 'muzzle', 'eject', 'knob', 'pull', 'fore', 'hold', 'foot']
 
 export interface Part {
@@ -33,8 +33,14 @@ export function assemble(id: HeldId, scene: Object3D): Model {
   const parts = new Map<PartName, Part>()
   for (const name of PARTS) {
     const node = root.getObjectByName(name)
-    if (node) parts.set(name, { node, home: node.position.clone() })
+    if (!node) continue
+    const home = node.position.clone()
+    node.userData.home = home
+    parts.set(name, { node, home })
   }
+  const grip = parts.get('crowngrip')?.node
+  grip?.updateMatrixWorld()
+  grip?.removeFromParent()
   const marks = new Map<string, Vector3>()
   for (const name of MARKS) {
     const node = root.getObjectByName(name)

@@ -1,3 +1,4 @@
+import type { Fit } from '../../src/sim/fittings.ts'
 import { harness } from '../harness.ts'
 
 interface Held {
@@ -7,11 +8,15 @@ interface Held {
   aim?: boolean
   fire?: number
   rifle?: 'repeater'
+  fit?: Fit
 }
 
 const SUN: readonly [number, number, number] = [1, 0, -44]
 const DUSK: readonly [number, number, number] = [-1, 0, 36]
 const ROOM: readonly [number, number, number] = [-12.6, 0, 23.4]
+
+const LOUD: Fit = { muzzle: 'brake', grip: 'crowngrip', magazine: 'mainspring' }
+const QUIET: Fit = { ...LOUD, muzzle: 'hush', optic: 'meridian' }
 
 const HELD: Record<string, Held> = {
   'pistol-sun': { slot: 2, at: SUN, yaw: 3.0 },
@@ -26,6 +31,9 @@ const HELD: Record<string, Held> = {
   'repeater-aim': { slot: 1, at: DUSK, yaw: 0.05, aim: true, rifle: 'repeater' },
   'repeater-fire': { slot: 1, at: DUSK, yaw: 0.05, fire: 0.3, rifle: 'repeater' },
   'repeater-room': { slot: 1, at: ROOM, yaw: 0.68, rifle: 'repeater' },
+  'carbine-loud': { slot: 1, at: SUN, yaw: 3.0, fit: LOUD },
+  'repeater-quiet': { slot: 1, at: SUN, yaw: 3.0, rifle: 'repeater', fit: QUIET },
+  'repeater-quiet-aim': { slot: 1, at: DUSK, yaw: 0.05, aim: true, rifle: 'repeater', fit: QUIET },
   'sniper-sun': { slot: 0, at: SUN, yaw: 3.0 },
   'sniper-cycle': { slot: 0, at: SUN, yaw: 3.0, fire: 0.5 },
 }
@@ -41,7 +49,7 @@ try {
     if (v.rifle) await kit.run(`return g.parts.arms.bring('${v.rifle}')`)
     await kit.run(`
       const w = g.world, p = w.player
-      g.wear({}, 50, '${v.rifle ?? 'carbine'}')
+      g.wear(${JSON.stringify({ [v.rifle ?? 'carbine']: v.fit ?? {} })}, 50, '${v.rifle ?? 'carbine'}')
       s.put(w, p, ${JSON.stringify(v.at)}, ${v.yaw})
       s.equip(w, ${v.slot})
       p.aim = 0

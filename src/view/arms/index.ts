@@ -1,5 +1,5 @@
 import { Color, Vector3 } from 'three'
-import type { IUniform, Texture } from 'three'
+import type { IUniform, Object3D, Texture } from 'three'
 import type { HeldId } from '../../sim/kinds.ts'
 import { ARMS_LAYER, loadJson, setLayer } from '../assets.ts'
 import type { LoadArms } from '../contract.ts'
@@ -7,7 +7,7 @@ import { loadModel, sharpenAtOnce } from '../models.ts'
 import { MOVEMENT } from './chrono.ts'
 import { handShadows } from './contact.ts'
 import { FEEL, HELD } from './feel.ts'
-import { foldSights } from './fittings.ts'
+import { createFittings, seatFrontGrip } from './fittings.ts'
 import { createLook } from './look.ts'
 import type { Model } from './model.ts'
 import { OUTFIT, rooted } from './outfit.ts'
@@ -25,11 +25,12 @@ export const loadArms: LoadArms = async (scene, coming) => {
     () => ({}),
   )
   const room = loadRoom(rooted('arms/room.webp'))
-  const [skin, scopes, ...guns] = await Promise.all(
-    ['arms', 'optics', ...AT_ONCE].map((n) => loadModel(rooted(`arms/${n}.glb`))),
+  const [skin, scopes, fittings, ...guns] = await Promise.all(
+    ['arms', 'optics', 'fittings', ...AT_ONCE].map((n) => loadModel(rooted(`arms/${n}.glb`))),
   )
   await room
   const world = await coming
+  AT_ONCE.forEach((id, i) => seatFrontGrip(fittings.scene, id, guns[i].scene))
   const rig = createRig(
     skin.scene,
     guns.map((g) => g.scene),
@@ -52,21 +53,24 @@ export const loadArms: LoadArms = async (scene, coming) => {
     look.dress(model.root, { scale: grain, detail: 1, gloss: model.id === 'pistol' ? 0.85 : 1, contact: true, open })
   }
   for (const model of rig.models.values()) finish(model)
-  const spare = scopes.scene.clone()
+  const spare = (kit: Object3D): Object3D => {
+    look.dress(kit, { scale: FEEL.carbine.grain, detail: 1, gloss: 1, contact: true })
+    world.light(kit)
+    setLayer(kit, ARMS_LAYER)
+    kit.traverse((o) => {
+      o.castShadow = false
+      o.receiveShadow = true
+      o.frustumCulled = false
+    })
+    kit.visible = false
+    root.add(kit)
+    return kit
+  }
   const town: IUniform<Texture | null> = { value: null }
-  glaze(spare, look.ambient, town)
-  look.dress(spare, { scale: FEEL.carbine.grain, detail: 1, gloss: 1, contact: true })
-  world.light(spare)
-  setLayer(spare, ARMS_LAYER)
-  spare.traverse((o) => {
-    o.castShadow = false
-    o.receiveShadow = true
-    o.frustumCulled = false
-  })
-  spare.visible = false
-  root.add(spare)
-  rig.dress(createOptics(spare))
-  rig.dress(foldSights)
+  const glass = scopes.scene.clone()
+  glaze(glass, look.ambient, town)
+  rig.dress(createOptics(spare(glass)))
+  rig.dress(createFittings(spare(fittings.scene.clone())))
   look.dress(rig.reach.root, { scale: 1, detail: 0, gloss: 0.7, contact: false })
   root.traverse((o) => {
     o.castShadow = false
@@ -80,6 +84,7 @@ export const loadArms: LoadArms = async (scene, coming) => {
   const fetchGun = async (id: HeldId): Promise<void> => {
     const path = rooted(`arms/${id}.glb`)
     const { scene: gun } = await loadModel(path)
+    seatFrontGrip(fittings.scene, id, gun)
     await sharpenAtOnce(path)
     const model = rig.add(id, gun)
     world.light(model.root)

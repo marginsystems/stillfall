@@ -5,7 +5,6 @@ import type { Object3D } from 'three'
 import { FITTINGS, fittingsFor } from '../src/sim/fittings.ts'
 import type { Fit, OpticId } from '../src/sim/fittings.ts'
 import type { HeldId } from '../src/sim/kinds.ts'
-import { foldSights } from '../src/view/arms/fittings.ts'
 import { createOptics, OPTICS } from '../src/view/arms/optics.ts'
 import { bare } from '../tools/arms/glb.ts'
 import { hold, holding, loadRig } from '../tools/arms/rig.ts'
@@ -13,7 +12,6 @@ import { hold, holding, loadRig } from '../tools/arms/rig.ts'
 const scopes = await bare('public/arms/optics.glb')
 const rig = await loadRig()
 rig.dress(createOptics(scopes))
-rig.dress(foldSights)
 
 const WORN = (['carbine', 'repeater', 'pistol'] as const).flatMap((arm) =>
   (fittingsFor(arm, 'optic') as OpticId[]).map((id): [HeldId, OpticId] => [arm, id]),

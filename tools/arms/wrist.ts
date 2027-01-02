@@ -27,6 +27,13 @@ export const TRIGGER: Limits = {
   slope: [115, 150],
 }
 
+export const UPRIGHT: Limits = {
+  back: TRIGGER.back,
+  thumbward: TRIGGER.thumbward,
+  turned: TRIGGER.turned,
+  slope: SUPPORTING.slope,
+}
+
 export const THROWING: Limits = {
   back: [-25, 10],
   thumbward: [-12, 12],

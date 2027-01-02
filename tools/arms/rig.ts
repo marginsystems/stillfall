@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { PerspectiveCamera } from 'three'
 import type { HeldId } from '../../src/sim/kinds.ts'
 import { HELD } from '../../src/view/arms/feel.ts'
+import { createFittings, seatFrontGrip } from '../../src/view/arms/fittings.ts'
 import type { Baked } from '../../src/view/arms/reach.ts'
 import { createRig } from '../../src/view/arms/rig.ts'
 import type { Rig } from '../../src/view/arms/rig.ts'
@@ -12,8 +13,12 @@ export const BAKED = 'public/arms/grips.json'
 
 export async function loadRig(fresh = false): Promise<Rig> {
   const [skin, ...guns] = await Promise.all(['arms', ...HELD].map((n) => bare(`public/arms/${n}.glb`)))
+  const fittings = await bare('public/arms/fittings.glb')
+  HELD.forEach((id, i) => seatFrontGrip(fittings, id, guns[i]))
   const baked = !fresh && existsSync(BAKED) ? (JSON.parse(readFileSync(BAKED, 'utf8')) as Baked) : undefined
-  return createRig(skin, guns, baked)
+  const rig = createRig(skin, guns, baked)
+  rig.dress(createFittings(fittings))
+  return rig
 }
 
 export const holding = (weapon: HeldId, more: Partial<ArmsState> = {}): ArmsState => ({

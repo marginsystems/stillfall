@@ -46,6 +46,7 @@ interface Hand {
   pose: string
 }
 interface Known {
+  front: 'gun' | 'grip'
   model: Model
   takes: Record<Side, Map<string, Hand>>
   told: Record<string, Fitted>
@@ -80,6 +81,7 @@ export interface Reach {
   left: Arm
   right: Arm
   watch: Watch
+  support(id: HeldId, take: 'gun' | 'grip'): void
   add(model: Model, table?: Takes, baked?: Baked): Record<string, Fitted>
   bake(): Baked
   frame(dt: number, id: HeldId, stance: Stance): void
@@ -141,7 +143,8 @@ export function createReach(scene: Object3D): Reach {
   function put(k: Known, side: Side, keys: readonly Key[] | null, t: number, pull: number): void {
     const arm = arms[side],
       takes = k.takes[side],
-      base = takes.get('gun')!
+      base = takes.get(side === 'left' ? k.front : 'gun')!,
+      held = (name: string): Hand => (name === 'gun' ? base : (takes.get(name) ?? base))
     if (!keys?.length) {
       where(k, base)
       arm.take(base.pose, at, turn, 1, pull)
@@ -154,8 +157,8 @@ export function createReach(scene: Object3D): Reach {
       u = b === a ? 1 : clamp((t - a.t) / Math.max(b.t - a.t, 1e-6), 0, 1)
     const s =
       b.way === 'blow' ? u * u * (1.6 * u - 0.6 + (1 - u) * 1.2) : b.way === 'off' ? 1 - (1 - u) ** 2 : smooth(u)
-    const A = takes.get(a.take) ?? base,
-      B = takes.get(b.take) ?? base
+    const A = held(a.take),
+      B = held(b.take)
     const ca = 1 - (a.open ?? 0),
       cb = 1 - (b.open ?? 0),
       mid = 0.35,
@@ -261,8 +264,12 @@ export function createReach(scene: Object3D): Reach {
     right,
     watch,
     bake: () => store,
+    support(id, take) {
+      const k = known.get(id)
+      if (k) k.front = k.takes.left.has(take) ? take : 'gun'
+    },
     add(model, table = GRIPS[model.id], baked) {
-      const k: Known = { model, takes: { left: new Map(), right: new Map() }, told: {} }
+      const k: Known = { front: 'gun', model, takes: { left: new Map(), right: new Map() }, told: {} }
       known.set(model.id, k)
       gun.identity()
       gunTurn.identity()
