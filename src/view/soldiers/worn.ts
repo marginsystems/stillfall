@@ -1,4 +1,13 @@
-import { BufferAttribute, BufferGeometry, DataTexture, DoubleSide, MeshStandardMaterial, SkinnedMesh } from 'three'
+import {
+  Bone,
+  BufferAttribute,
+  BufferGeometry,
+  DataTexture,
+  DoubleSide,
+  MeshStandardMaterial,
+  Skeleton,
+  SkinnedMesh,
+} from 'three'
 import { GRAZE, hook, NOISE } from './surface.ts'
 
 const HEAD = 'varying vec3 sP,sN;'
@@ -84,6 +93,9 @@ export function patternOf(): SkinnedMesh {
   const material = new MeshStandardMaterial({ side: DoubleSide, ...maps })
   wear(material)
   const mesh = new SkinnedMesh(geometry, material)
+  const bone = new Bone()
+  mesh.add(bone)
+  mesh.bind(new Skeleton([bone]))
   mesh.name = 'pattern'
   mesh.visible = false
   return mesh

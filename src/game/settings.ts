@@ -2,10 +2,13 @@ import { aimMode, defaultBinds, readBinds } from '../binds.ts'
 import type { AimMode, Binds } from '../binds.ts'
 import { FIRST_LOOK, lookOf } from '../sim/cast.ts'
 import type { LookId } from '../sim/cast.ts'
+import { defaultGraphics, readGraphics } from './graphics.ts'
+import type { Graphics } from './graphics.ts'
 
 export interface Settings {
   sens: number
   scale: number
+  graphics: Graphics
   cine: boolean
   sound: boolean
   binds: Binds
@@ -22,6 +25,7 @@ export function readSettings(text: string | null): Settings {
   const s: Settings = {
     sens: 1,
     scale: 1,
+    graphics: defaultGraphics(),
     cine: true,
     sound: true,
     binds: defaultBinds(),
@@ -37,6 +41,7 @@ export function readSettings(text: string | null): Settings {
     if (typeof v !== 'object' || v === null) return s
     if ('sens' in v && typeof v.sens === 'number') s.sens = Math.min(3, Math.max(0.2, v.sens))
     if ('scale' in v && typeof v.scale === 'number') s.scale = Math.min(1, Math.max(0.5, v.scale))
+    if ('graphics' in v) s.graphics = readGraphics(v.graphics)
     if ('cine' in v && typeof v.cine === 'boolean') s.cine = v.cine
     if ('sound' in v && typeof v.sound === 'boolean') s.sound = v.sound
     if ('binds' in v) s.binds = readBinds(v.binds)

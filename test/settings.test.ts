@@ -9,6 +9,12 @@ test('settings fall back and stay in range', () => {
   assert.deepEqual([s.sens, s.scale, s.cine], [3, 0.5, false])
 })
 
+test('graphics settings are kept, and broken ones fall back one by one', () => {
+  const s = readSettings('{"graphics":{"edges":"off","fov":300,"quality":"best","rate":true}}')
+  assert.deepEqual([s.graphics.edges, s.graphics.fov, s.graphics.quality, s.graphics.rate], ['off', 100, 'auto', true])
+  assert.deepEqual(readSettings('{"graphics":7}').graphics, readSettings(null).graphics)
+})
+
 test('bindings and aim mode are kept', () => {
   const s = readSettings('{"binds":{"aim":["KeyV",""]},"aim":"hold","wheel":false}')
   assert.deepEqual([s.binds.aim[0], s.aim, s.wheel], ['KeyV', 'hold', false])

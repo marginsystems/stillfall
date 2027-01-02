@@ -13,6 +13,7 @@ import { createOnline, dialSocket } from './game/online.ts'
 import { createPace } from './game/pace.ts'
 import { levelNow, progress as career } from './game/progress.ts'
 import { createVisit, sendVisit } from './game/report.ts'
+import { applyGraphics, createRate } from './game/graphics.ts'
 import { beenHere, loadSettings, saveSettings } from './game/settings.ts'
 import { createTrim, reined } from './game/trim.ts'
 import { createClock } from './loop.ts'
@@ -220,6 +221,8 @@ async function boot(): Promise<void> {
 
   const offer = createOffer({ account: account(), now: () => performance.now() / 1000 })
   const trim = createTrim()
+  const rate = find('rate', HTMLOutputElement)
+  const counted = createRate()
   let leastShare = 1
   const resizeStage = (w: number, h: number): void => {
     const most = Math.min(devicePixelRatio, Math.sqrt(MOST_PIXELS / (w * h)))
@@ -233,7 +236,14 @@ async function boot(): Promise<void> {
     resizeStage(w, h)
     hud.resize(w, h, Math.min(devicePixelRatio, 2))
     for (const board of [name, held, result, roster]) board.fit()
+    still()
+  }
+  const still = (): void => {
     if (state === 'pause') game.frame(BLINK)
+  }
+  const adorn = (): void => {
+    rate.classList.toggle('on', settings.graphics.rate)
+    applyGraphics(settings.graphics, trim.ease, stage, game.show.rig).then(still, console.error)
   }
 
   const rawSeed = params.get('seed')
@@ -249,6 +259,7 @@ async function boot(): Promise<void> {
   let began = 0
   let chain = 0
   resize()
+  adorn()
   addEventListener('resize', resize)
   let soundAsked = false
   let visiting = false
@@ -600,10 +611,11 @@ async function boot(): Promise<void> {
     update.key(!isBound(settings.binds, UPDATE_KEY))
   }
   applyKeys()
-  const options = createOptions(settings, {
+  const options = createOptions(settings, stage.counts(), {
     play: applySettings,
     picture() {
       applySettings()
+      adorn()
       resize()
     },
     keys() {
@@ -784,9 +796,14 @@ async function boot(): Promise<void> {
     visit.grow(levelNow(), career.points)
     if (door.open) return door.step(dt)
     if (frozen || state === 'pause') return
-    if (!debug && !reined(window, navigator) && trim.step(passed, leastShare))
+    if (!debug && !reined(window, navigator) && trim.step(passed, leastShare)) {
       resizeStage(Math.max(1, innerWidth), Math.max(1, innerHeight))
+      options.eased(trim.ease)
+      adorn()
+    }
     game.frame(dt)
+    const pictures = counted(passed)
+    if (pictures !== null) rate.textContent = `${pictures} FPS`
     hud.climb.points = career.points
     if (state === 'play') {
       teach(game)

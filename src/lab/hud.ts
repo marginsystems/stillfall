@@ -72,7 +72,7 @@ const turn = (i: number): void => document.querySelectorAll<HTMLButtonElement>('
 
 function fields(): void {
   const change = (): void => undefined
-  createOptions(readSettings(null), { play: change, picture: change, keys: change })
+  createOptions(readSettings(null), [2, 4], { play: change, picture: change, keys: change })
 }
 
 runBench(async (canvas): Promise<Bench> => {
