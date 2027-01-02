@@ -1,21 +1,15 @@
-import type { Cause } from '../sim/types.ts'
 import type { Deed } from './judge.ts'
 import { RATE } from './reel.ts'
 import { NOTED, WORDS } from './script.ts'
 
 const AT_ONCE = 2
 
-const thing = (cause: Cause): string => {
-  const { one } = WORDS
-  return cause === 'blast' || cause === 'saw' || cause === 'tools' || cause === 'knife' ? one[cause] : one.round
-}
-
 export function wordsFor(deeds: readonly Deed[]): string {
   const [first] = deeds
   const last = deeds[deeds.length - 1]
   const span = last.tick - first.tick
   const alike = deeds.every((d) => d.kill.cause === first.kill.cause)
-  if (span <= AT_ONCE && alike) return WORDS.atOnce(deeds.length, thing(first.kill.cause))
+  if (span <= AT_ONCE && alike) return WORDS.atOnce(deeds.length, WORDS.one(first.kill.cause))
   return WORDS.within(deeds.length, Math.max(1, Math.round(span / RATE)))
 }
 

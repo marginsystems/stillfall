@@ -175,6 +175,7 @@ test('the caption says how many in how long and the one thing that stands out', 
   assert.equal(wordsFor([deed(0), deed(0.4)]), 'TWO IN ONE SECOND')
   assert.equal(wordsFor([deed(0, { cause: 'sniper' }), deed(0, { cause: 'sniper' })]), 'TWO WITH ONE ROUND')
   assert.equal(wordsFor([deed(0, { cause: 'blast' }), deed(0, { cause: 'blast' })]), 'TWO WITH ONE BLAST')
+  assert.equal(wordsFor([0, 0, 0].map((t) => deed(t, { cause: 'frag' }))), 'THREE WITH ONE GRENADE')
   assert.equal(detailFor([deed(0), deed(1)]), '')
   assert.equal(detailFor([deed(0, { head: true }), deed(1, { head: true })]), 'ALL HEADSHOTS')
   assert.equal(detailFor([deed(0, { head: true }), deed(1, { head: true }), deed(2)]), 'TWO HEADSHOTS')

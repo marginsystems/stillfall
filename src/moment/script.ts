@@ -1,4 +1,5 @@
 import { BOARD } from '../sim/arena.ts'
+import type { Cause } from '../sim/types.ts'
 
 export const TIMES = {
   alone: 1.5,
@@ -105,13 +106,21 @@ const NUMBERS = [
 ]
 const inWords = (n: number): string => NUMBERS[n] ?? String(n)
 
+const THINGS: Partial<Record<Cause, string>> = {
+  blast: 'BLAST',
+  frag: 'GRENADE',
+  saw: 'SAW BLADE',
+  tools: 'TOOL',
+  knife: 'CUT',
+}
+
 export const WORDS = {
   title: { round: 'MOMENT OF THE ROUND', match: 'MOMENT OF THE MATCH' },
   skip: 'ANY KEY TO SKIP',
   atOnce: (n: number, what: string): string => `${inWords(n)} WITH ONE ${what}`,
   within: (n: number, seconds: number): string =>
     `${inWords(n)} IN ${inWords(seconds)} SECOND${seconds === 1 ? '' : 'S'}`,
-  one: { round: 'ROUND', blast: 'BLAST', saw: 'SAW BLADE', tools: 'TOOL', knife: 'CUT' },
+  one: (cause: Cause): string => THINGS[cause] ?? 'ROUND',
   heads: (n: number, of: number): string => (n === of ? 'ALL HEADSHOTS' : `${inWords(n)} HEADSHOTS`),
   knife: (n: number, of: number): string => (n === of ? 'ALL WITH THE KNIFE' : `${inWords(n)} WITH THE KNIFE`),
   stop: 'DURING A FULL STOP',
