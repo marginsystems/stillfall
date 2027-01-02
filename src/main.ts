@@ -346,7 +346,7 @@ async function boot(): Promise<void> {
     back: () => game.frame(BLINK),
   })
   let hints = 0
-  let taught = false
+  const taught = new Set<boolean>()
   let reminded = 0
   let shown = false
   const leave = (work: () => void): void => {
@@ -527,7 +527,7 @@ async function boot(): Promise<void> {
     if (e.type === 'kill' && e.kill.by === game.world.player.id) score(game.world.points, false)
     if (!live && !debug) career.gain(worth(e, game.world.player.id))
     if (e.type === 'death' && e.id === game.world.player.id) {
-      if (live && !taught && reminded < 3 && isCharged(game.world, game.world.player)) {
+      if (live && !taught.has(live) && reminded < 3 && isCharged(game.world, game.world.player)) {
         reminded++
         hud.hint(`Your time bubble was ready. Press ${hud.keys.slow} when shots come in: near you they crawl.`)
       }
@@ -538,7 +538,7 @@ async function boot(): Promise<void> {
         : null
     }
     if (e.type === 'chain') chain = Math.max(chain, e.count)
-    if (e.type === 'slow' && e.on) taught = true
+    if (e.type === 'slow' && e.on) taught.add(live)
     if (e.type === 'throw') shown = true
     if (e.type === 'cinema' && e.on) game.input.lower()
   }
@@ -708,7 +708,7 @@ async function boot(): Promise<void> {
       const b = settings.binds
       hud.hint(`New: press ${firstKey(b, 'slot4')} for the saw launcher, ${firstKey(b, 'slot5')} to throw tools.`)
     }
-    if (g.auto || taught) return
+    if (g.auto || taught.has(live)) return
     if (hints === 0 && t > 4) {
       hints = 1
       hud.hint(

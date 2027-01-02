@@ -30,9 +30,9 @@ const heldBy = (name: string): Word => ({
   color: FOE,
 })
 
-const brokeOf = (name: string): Word => ({
+const brokeOf = (name: string, killed: boolean): Word => ({
   head: 'BUBBLE BROKEN',
-  more: `${name} moves at your pace again`,
+  more: killed ? `${name} went down with it` : `${name} moves at your pace again`,
   color: GOLD,
 })
 
@@ -60,9 +60,9 @@ export class TimeBubble {
     }
     if (e.type !== 'hit') return
     if (e.id === me && e.by !== me) this.shot = 0
-    if (e.by !== me || e.id === me || e.killed) return
+    if (e.by !== me || e.id === me) return
     const struck = w.actors.find((a) => a.id === e.id)
-    if (struck?.person && struck.person.slow > 0.5) this.tell(brokeOf(struck.name))
+    if (struck?.person && struck.person.slow > 0.5) this.tell(brokeOf(struck.name, e.killed))
   }
 
   step(w: World, dt: number): void {
