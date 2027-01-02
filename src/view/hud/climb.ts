@@ -7,6 +7,7 @@ const EASE = 5
 const BACK = 'rgba(10,12,14,0.45)'
 const GRAVE = 300
 const APART = 28
+const HOLD = 0.5
 
 interface Offer {
   key: string
@@ -24,6 +25,8 @@ export function wayOf(points: number, online: boolean): string {
 export class Climb {
   points = 0
   offer: Offer | null = null
+  private down = -1
+  private held = 0
   private seen = 0
   private began = 0
   private last: Offer | null = null
@@ -33,12 +36,32 @@ export class Climb {
   start(points: number): void {
     this.points = this.seen = this.began = points
     this.offer = this.last = null
-    this.shown = 0
+    this.shown = this.held = 0
+    this.release()
     this.way.reset()
   }
 
   live(): void {
     this.began = this.points
+  }
+
+  press(): void {
+    this.down = 0
+  }
+
+  release(): void {
+    this.down = -1
+  }
+
+  hold(passed: number): boolean {
+    if (!this.offer) this.release()
+    if (this.down >= 0) this.down += passed
+    const part = Math.min(1, Math.max(0, this.down / HOLD))
+    this.held = Math.max(part, this.held - passed * 6)
+    if (part < 1) return false
+    this.offer = null
+    this.release()
+    return true
   }
 
   step(dt: number): void {
@@ -100,6 +123,11 @@ export class Climb {
     g.fill()
     g.save()
     g.shadowColor = 'transparent'
+    g.save()
+    g.clip()
+    g.fillStyle = INK
+    g.fillRect(left, row - size * 1.05, key * this.held, size * 1.45)
+    g.restore()
     g.textAlign = 'center'
     g.fillStyle = '#17130d'
     g.fillText(o.key, left + key / 2, row - size * 0.06)

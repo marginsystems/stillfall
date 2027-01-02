@@ -1,7 +1,7 @@
 import { PerspectiveCamera } from 'three'
 import page from '../../index.html?raw'
 import '../style.css'
-import { wordsOf } from '../game/offer.ts'
+import { CALL, wordsOf } from '../game/offer.ts'
 import { readSettings } from '../game/settings.ts'
 import { createHost } from '../net/host.ts'
 import type { Seat } from '../net/host.ts'
@@ -32,7 +32,6 @@ import { runBench } from './bench.ts'
 import type { Bench } from './bench.ts'
 
 const SETTLED = 1900
-const OFFER = { key: 'ENTER', call: 'Make a free account and keep them' }
 const NAMES = ['Guest-7C1A', 'mari', 'Odd Lantern', 'Kestrel_09', 'Guest-02FE', 'tove', 'Blue Hour', 'nine lives']
 
 const rest = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
@@ -106,6 +105,8 @@ runBench(async (canvas): Promise<Bench> => {
       (bytes) => void host.obey(seat, bytes),
     )
     const seat = host.enter('Guest-7C1A', 5, (bytes) => mirror.take(bytes), { points })
+    seat.ping = 48
+    host.enter('Guest-19F0', 6, () => undefined).ping = 126
     const mind = createPilot(3)
     hud.reset()
     hud.climb.start(points)
@@ -139,6 +140,15 @@ runBench(async (canvas): Promise<Bench> => {
         for (let t = 0; t < most && !done(); t += STEP) tick(false)
       },
     }
+  }
+
+  const fall = (m: Match): void => {
+    const { actor } = m.seat
+    m.until(() => m.mirror.world.player.alive)
+    m.until(() => {
+      actor.health = Math.min(actor.health, 8)
+      return !m.mirror.world.player.alive
+    })
   }
 
   const play = async (points: number): Promise<Match> => {
@@ -242,15 +252,15 @@ runBench(async (canvas): Promise<Bench> => {
     },
     death: async () => {
       const m = await play(40)
-      m.until(() => m.mirror.world.player.alive)
-      m.until(() => !m.mirror.world.player.alive)
+      fall(m)
       m.run(1.2)
     },
     'death-offer': async () => {
       const m = await play(190)
-      m.until(() => m.mirror.world.player.alive)
-      m.until(() => !m.mirror.world.player.alive)
-      hud.climb.offer = { ...OFFER, words: wordsOf(levelOf(m.seat.points), m.seat.points) }
+      fall(m)
+      hud.climb.offer = { ...CALL, words: wordsOf(levelOf(m.seat.points), m.seat.points) }
+      hud.climb.press()
+      hud.climb.hold(0.3)
       m.run(1.8)
     },
     board: async () => {

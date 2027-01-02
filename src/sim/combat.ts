@@ -222,7 +222,7 @@ export function hurt(
   cause: Cause,
   b?: Means,
 ): void {
-  if (!v.alive || v.shield > 0 || w.rules.mirror) return
+  if (!v.alive || v.shield > 0 || w.rules.mirror || (w.over && w.rules.free)) return
   if (v.human && (w.rules.god || w.cinema)) dmg = w.rules.god ? Math.min(dmg, Math.max(0, v.health - 35)) : 0
   if (v.human && w.cinema) return
   v.health -= dmg

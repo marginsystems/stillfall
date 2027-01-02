@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createOffer } from '../src/game/offer.ts'
+import { CALL, createOffer } from '../src/game/offer.ts'
 import { createProgress, readPoints } from '../src/game/progress.ts'
 import { createHost } from '../src/net/host.ts'
 import type { Seat } from '../src/net/host.ts'
@@ -11,7 +11,7 @@ import { createPilot, pilot } from '../src/sim/pilot.ts'
 import type { SimEvent } from '../src/sim/types.ts'
 import { createWorld, deploy, prepare, step, STEP } from '../src/sim/world.ts'
 import { yard } from '../src/sim/yard.ts'
-import { wayOf } from '../src/view/hud/climb.ts'
+import { Climb, wayOf } from '../src/view/hud/climb.ts'
 
 const ground = prepare(yard())
 
@@ -226,4 +226,31 @@ test('a first match against bots gives level two within the first minute', () =>
     if (w.player.alive) p.gain(STEP)
   }
   assert.ok(p.level >= 2, `level ${p.level} after ${w.clock.toFixed(0)} s`)
+})
+
+test('the offer opens after a full hold, not after a tap, and only while it is there', () => {
+  const climb = new Climb()
+  const offer = { ...CALL, words: '' }
+  const hold = (seconds: number, frames = Math.round(seconds * 60)): number => {
+    let opened = 0
+    for (let i = 0; i < frames; i++) if (climb.hold(seconds / frames)) opened++
+    return opened
+  }
+  climb.start(900)
+  climb.press()
+  assert.equal(hold(1), 0, 'nothing was offered')
+  climb.offer = offer
+  assert.equal(hold(1), 0, 'a key still down from before does not count')
+  for (let tap = 0; tap < 8; tap++) {
+    climb.press()
+    assert.equal(hold(0.45), 0, 'every press starts from nothing')
+    climb.release()
+    assert.equal(hold(0.05), 0)
+  }
+  climb.press()
+  assert.equal(hold(1), 1, 'once')
+  assert.equal(climb.offer, null)
+  climb.offer = offer
+  climb.press()
+  assert.equal(hold(0.6, 3), 1, 'on a slow computer it takes no longer')
 })
