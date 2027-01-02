@@ -6,6 +6,7 @@ The loading screen, the title, the characters, pause, match over, settings, lead
 | --- | --- |
 | `index.html` | All screens as markup. The clock is complete without any script, so it stands before the game's code has loaded |
 | `src/style.css` | Layout, type, colours and the clock's pictures, which are built into the style sheet |
+| `src/ui/community.css` | The Discord mark and the links on small screens |
 | `src/ui/spring.ts` | The springs: place and speed at any time, in closed form |
 | `src/ui/mover.ts` | Moves one element with a spring. Writes only `transform` and `opacity` |
 | `src/ui/dial.ts` | Turns the hands with the progress, stops them, opens the ring onto the scene |
@@ -84,6 +85,8 @@ Slider: `role="slider"`, arrows, Page Up and Down, Home and End; the mouse drags
 Play online joins the live match, Single player starts one against bots with the bullet camera. The line beside them says who is in the live match. That line and the buttons marked `data-when="live"` are always in the page and fade with a spring; while they are out they are `inert`, so the keyboard skips them, and they stand last in their row so that they leave no gap.
 
 Settings, patch notes and leaderboard are sheets: one heading, one way back (button or Escape), one page that scrolls as a whole. `screens.ts` moves them like any screen. The pages of the settings lie on top of each other, so the sheet keeps its place when the page changes, and the pages that are out are `inert`.
+
+The title, pause and match over screens offer "Send feedback" and "Join our Discord" when the arcade provides `OWA.feedback.open()` and `OWA.discord.open()` respectively. Each press calls its method straight away so the browser still counts it as a click. The arcade owns the form and the invite. On the light title for phones only the Discord button can appear.
 
 The render scale is applied when the slider is let go, because every step builds new render targets.
 

@@ -28,9 +28,13 @@ export function createSheets(changed: (sheet: Sheet | null) => void): Sheets {
   return sheets
 }
 
-export function offerFeedback(open: (() => unknown) | undefined): void {
-  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-feedback]')) {
-    button.hidden = !open
-    button.onclick = () => open?.()
+export function offerCommunity(arcade: Window['OWA']): void {
+  for (const name of ['feedback', 'discord'] as const) {
+    const action = arcade?.[name]
+    const click = typeof action?.open === 'function' ? () => action.open() : null
+    for (const button of document.querySelectorAll<HTMLButtonElement>(`[data-${name}]`)) {
+      button.hidden = !click
+      button.onclick = click
+    }
   }
 }

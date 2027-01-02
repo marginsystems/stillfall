@@ -19,6 +19,7 @@ interface Arcade {
   update?: Updates
   realtime?: { session?(): Promise<Session | null> }
   feedback?: { open(): unknown }
+  discord?: { open(): unknown }
   account?: Account
 }
 
@@ -48,11 +49,6 @@ export function report(points: number, final: boolean): void {
 }
 
 export const account = (): Account | null => window.OWA?.account ?? null
-
-export function feedback(): (() => unknown) | undefined {
-  const form = window.OWA?.feedback
-  return form && (() => form.open())
-}
 
 export function trialSession(search: string, host: string): Session | null {
   const params = new URLSearchParams(search)
