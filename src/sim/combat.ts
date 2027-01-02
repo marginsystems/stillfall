@@ -218,7 +218,7 @@ export function hurt(
   v.hurtAgo = 0
   if (v.human && dmg > 0) {
     const l = Math.hypot(dir[0], dir[2]) || 1
-    const shove = cause === 'blast' ? 6 : clamp(1.6 + dmg / 10, 1.6, 4.5)
+    const shove = cause === 'blast' || cause === 'frag' ? 6 : clamp(1.6 + dmg / 10, 1.6, 4.5)
     v.vel[0] += (dir[0] / l) * shove
     v.vel[2] += (dir[2] / l) * shove
   }
@@ -249,7 +249,7 @@ export function hurt(
   v.streak = 0
   v.reload = v.cycle = v.strike = -1
   v.queued = null
-  const force = cause === 'blast' ? 5 : WEAPONS[cause].force
+  const force = cause === 'blast' || cause === 'frag' ? 5 : WEAPONS[cause].force
   const c = w.cinema?.target === v.id ? w.cinema : null
   const next = c?.ahead?.[0]
   const beyond = next && actorById(w, next.id)
@@ -330,7 +330,7 @@ function reward(w: World, p: Actor, k: Kill, v: Actor, how: Manner): void {
   if (k.distance >= FAR) award(w, p, 25 + Math.round(k.distance / 2), 'long', ` ${k.distance} m`)
   if (k.glass) award(w, p, 50, 'glass')
   if (k.slowed) award(w, p, 50, 'slowed')
-  if (k.cause === 'blast') award(w, p, 75, 'blast')
+  if (k.cause === 'blast' || k.cause === 'frag') award(w, p, 75, 'blast')
   if (k.cause === 'knife') award(w, p, k.behind ? 125 : 75, k.behind ? 'behind' : 'knife')
   me.chain = w.real - me.chainAt < CHAIN ? me.chain + 1 : 1
   me.chainAt = w.real

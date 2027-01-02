@@ -26,6 +26,20 @@ export interface Ranked {
   deaths: number
 }
 
+export const FILLS = ['bots', 'anyone', 'nobody'] as const
+export type Fill = (typeof FILLS)[number]
+
+export interface Friends {
+  code: string
+  gone: boolean
+  of: string
+  own: boolean
+  here: string[]
+  coming: string[]
+  full: boolean
+  fill: Fill
+}
+
 export interface Ranking {
   list: Ranked[]
   mine: Ranked | null
@@ -33,7 +47,7 @@ export interface Ranking {
 }
 
 export type Told =
-  | { t: 'welcome'; people: number }
+  | { t: 'welcome'; people: number; friends: boolean }
   | { t: 'refused'; code: string }
   | { t: 'people'; people: number }
   | { t: 'who'; list: Entry[] }
@@ -42,6 +56,7 @@ export type Told =
   | { t: 'me'; points: number; guest: boolean }
   | { t: 'progress'; points: number }
   | ({ t: 'wear' } & Kit)
+  | ({ t: 'friends' } & Friends)
   | ({ t: 'ranking' } & Ranking)
 
 type Row = [
@@ -61,8 +76,20 @@ const isFields = (v: unknown): v is Fields => typeof v === 'object' && v !== nul
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 const pointsOf = (v: unknown): number => Math.max(0, count(v))
 const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+const textOf = (v: unknown): string => (typeof v === 'string' ? v.slice(0, 32) : '')
 const there = <T>(v: T | null): v is T => v !== null
 const FITTED = [...new Set(Object.values(FITTINGS).flatMap(({ fits }) => fits))]
+
+const LETTERS = '23456789abcdefghijkmnpqrstuvwxyz'
+const CODE_LENGTH = 8
+const CODE = new RegExp(`^[${LETTERS}]{${CODE_LENGTH}}$`)
+
+export const isCode = (v: unknown): v is string => typeof v === 'string' && CODE.test(v)
+const fillOf = (v: unknown): Fill => FILLS.find((fill) => fill === v) ?? 'bots'
+
+export function createCode(random: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer>): string {
+  return Array.from(random(new Uint8Array(CODE_LENGTH)), (byte) => LETTERS[byte % LETTERS.length]).join('')
+}
 
 export const hello = (ticket: string): string =>
   JSON.stringify({ t: 'hello', v: 1, ticket, world: WORLD, profile: { protocol: PROTOCOL } })
@@ -137,8 +164,9 @@ export function readText(text: string): Told | null {
   if (!isFields(raw)) return null
   switch (raw.t) {
     case 'welcome':
+      return { t: 'welcome', people: count(raw.people), friends: raw.friends === true }
     case 'people':
-      return { t: raw.t, people: count(raw.people) }
+      return { t: 'people', people: count(raw.people) }
     case 'refused':
       return { t: 'refused', code: typeof raw.code === 'string' ? raw.code : '' }
     case 'pong':
@@ -153,6 +181,18 @@ export function readText(text: string): Told | null {
       return { t: 'wear', ...readKit(raw) }
     case 'who':
       return { t: 'who', list: listOf(raw.list).map(entryOf).filter(there) }
+    case 'friends':
+      return {
+        t: 'friends',
+        code: textOf(raw.code),
+        gone: raw.gone === true,
+        of: textOf(raw.of),
+        own: raw.own === true,
+        here: listOf(raw.here).map(textOf).filter(Boolean),
+        coming: listOf(raw.coming).map(textOf).filter(Boolean),
+        full: raw.full === true,
+        fill: fillOf(raw.fill),
+      }
     case 'ranking':
       return {
         t: 'ranking',

@@ -2,6 +2,7 @@ import { gunOf, walk } from './body.ts'
 import { BRIEF, crossing } from './collateral.ts'
 import { aimDir, endCinema, launch } from './combat.ts'
 import { toss } from './gadgets.ts'
+import { handling, stepHand, stow } from './grenades.ts'
 import { personOf } from './person.ts'
 import { isBlade, isGadget } from './kinds.ts'
 import type { CarryId } from './kinds.ts'
@@ -168,6 +169,7 @@ export function stepPlayer(w: World, p: Actor, c: Controls, dt: number): void {
     p.reload = -1
     p.cycle = -1
     drop(p)
+    stow(p)
     p.draw = 0
     p.cool = 0.2
     w.events.push({ type: 'draw', id: p.id, weapon: gunOf(p).id as CarryId })
@@ -175,8 +177,9 @@ export function stepPlayer(w: World, p: Actor, c: Controls, dt: number): void {
   const g = gunOf(p)
   const spec = specOf(p, g.id)
   const blade = isBlade(g.id)
-  stepMelee(w, p, c, dt)
-  const busy = striking(p)
+  stepHand(w, p, c, dt)
+  if (!handling(p)) stepMelee(w, p, c, dt)
+  const busy = striking(p) || handling(p)
 
   const moving = Math.hypot(c.forward, c.right)
   const wantsSprint = c.sprint && c.forward > 0.3 && !c.aim && !c.fire && !busy && p.grounded

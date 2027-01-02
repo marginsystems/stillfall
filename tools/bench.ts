@@ -66,26 +66,48 @@ export async function sheet(browser: Browser, shots: [string, Buffer][], file: s
   await page.close()
 }
 
-async function main(): Promise<void> {
-  const [name, filter = '', size = '1280x720', query = ''] = process.argv.slice(2)
+interface Lab {
+  page: Page
+  browser: Browser
+  problems: string[]
+  close: () => Promise<void>
+}
+
+export async function openLab(name: string, size: string, query = ''): Promise<Lab> {
   const [width, height] = size.split('x').map(Number)
-  const out = `shots/${name}`
-  mkdirSync(out, { recursive: true })
   process.env.LABS = '1'
   const outDir = `work/dist-${name}`
   await build({ logLevel: 'error', build: { outDir, rollupOptions: { input: [`lab/${name}.html`] } } })
   const server = await preview({ logLevel: 'error', build: { outDir }, preview: { port: 4400, host: '127.0.0.1' } })
   const address = server.resolvedUrls?.local[0] ?? 'http://127.0.0.1:4400/'
-  const browser = await launch()
-  let problems: string[]
+  const opened: Browser[] = []
+  const close = async (): Promise<void> => {
+    await Promise.all(opened.map((browser) => browser.close()))
+    await server.close()
+  }
   try {
+    const browser = await launch()
+    opened.push(browser)
     const page = await browser.newPage({ viewport: { width, height } })
     page.setDefaultTimeout(300000)
-    problems = watch(page)
+    const problems = watch(page)
     await page.goto(`${address}lab/${name}.html?hold&mute${query}`)
     await page.waitForFunction(() => window.bench !== undefined || window.benchError !== undefined)
     const failed = await page.evaluate(() => window.benchError)
     if (failed) throw Error(failed)
+    return { page, browser, problems, close }
+  } catch (error) {
+    await close()
+    throw error
+  }
+}
+
+async function main(): Promise<void> {
+  const [name, filter = '', size = '1280x720', query = ''] = process.argv.slice(2)
+  const out = `shots/${name}`
+  mkdirSync(out, { recursive: true })
+  const { page, browser, problems, close } = await openLab(name, size, query)
+  try {
     const all = await page.evaluate(() => window.bench?.shots ?? [])
     const wanted = filter ? all.filter((s) => filter.split(',').some((f) => s.includes(f))) : all
     const taken: [string, Buffer][] = []
@@ -100,8 +122,7 @@ async function main(): Promise<void> {
     console.log(JSON.stringify(await page.evaluate(() => window.bench?.info())))
     await sheet(browser, taken, `${out}/sheet.jpg`)
   } finally {
-    await browser.close()
-    await server.close()
+    await close()
   }
   if (problems.length) process.exitCode = 1
 }

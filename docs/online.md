@@ -6,7 +6,7 @@ Everybody against everybody, all the time. A server runs the same rules as the o
 
 | File | What it does |
 | --- | --- |
-| `src/sim/arena.ts` | the shared match: twelve places, bots fill it up to ten fighters, a round ends at 25 kills or after 240 s, the board stays for 8 s, then the next round begins with everybody in it |
+| `src/sim/arena.ts` | the shared match: twelve places, bots fill it up to ten fighters or stay away, a round ends at 25 kills or after 240 s, the board stays for 8 s, then the next round begins with everybody in it |
 | `src/sim/person.ts` | what belongs to one person: held time, charge, breath, points, chains. Offline the world itself is that person, so `w.charge` still reads the same |
 | `src/sim/bubble.ts` | time held by one person slows a bubble around them instead of the whole world |
 | `src/sim/fullstop.ts` | the Full Stop: counting the streak, calling it, when it begins and ends, and how slow it makes whom |
@@ -70,6 +70,8 @@ To try it: run a match server on your computer that accepts test tickets, and op
 - Whoever arrives looks towards the nearest opponent if the view there is open for 8 m, otherwise along the open way closest to it (`openView` in `src/sim/arena.ts`). Four of the 77 places have no open way at all. People are not put there, bots are.
 - A person who rests (menu open, tab hidden) leaves the town after 3 s without being hurt, and comes back at a quiet place.
 - At the end of a round everything eases to a standstill behind the board.
+- `rules.crowd` is the number of fighters that bots fill a match up to: ten, or none for friends who want to be among themselves. It can change while a match runs. Bots then go when they are down or when nobody sees them, and come back at once.
+- With fewer than two fighters the clock of the round stands still and being alive earns nothing (`waits` in `src/sim/arena.ts`). With bots that never happens.
 
 ## Points, levels and the ranking
 
@@ -117,6 +119,26 @@ People see each other as the characters they chose (`docs/cast.md`). Bots stay c
 - A character changes nothing in the rules, and nothing in the picture of the match but the roster.
 - The body is fetched when the first person wears it, about 2 MB. Until it is there they wear the Surveyor's suit. The pictures stay at half size in a match. The shader is built while the game loads (`patternOf` in `worn.ts`), because building it in the middle of a fight would stop the picture.
 - Nobody but the custodians carries a clock on the chest, but when the player takes a person down, clockwork still bursts out of the coat (`regulator` in `soldiers/index.ts`).
+
+## Friends
+
+People who hold the same code play in the same match. The code is in the link somebody sent them. The server knows which codes there are, who made them and who is with them.
+
+| Text | Direction | Meaning |
+| --- | --- | --- |
+| `{"t":"friends","code":"k7m3p9qx","make":true,"fill":"bots"}` | up | make this code. The page picks it (`createCode` in `messages.ts`), so that it can copy the link in the same press |
+| `{"t":"friends","code":"k7m3p9qx"}` | up | whose match is it, and who is there? From then on the server says when that changes |
+| `{"t":"friends","code":"k7m3p9qx","fill":"nobody"}` | up | who fills the free places from now on. Only whoever made the code is obeyed |
+| `{"t":"friends"}` | up | no longer with them. This gives up the place in their match |
+| `{"t":"join","code":"k7m3p9qx"}` | up | a place in the match of these friends. Without a code it is a place in the open match |
+| `{"t":"friends","code":"k7m3p9qx","of":"Ana","own":false,"here":["Ana"],"coming":["Ben"],"full":false,"fill":"bots"}` | down | who made the code, who has a place, who has the link open without one, whether the match is full, and who fills it |
+| `{"t":"friends","code":"k7m3p9qx","gone":true}` | down | nobody has made this code, or it has ended |
+
+- `welcome` says `"friends":true` when the server knows codes. Without that a page offers nothing of this, so an older server does no harm. An older page sends no code and always gets into the open match.
+- `fill` is `bots`, `anyone` (bots, and strangers take their places) or `nobody` (only friends, no bots).
+- `here` and `coming` leave out the person who is told, bots and strangers.
+- A full match does not end the connection. The page hears `full` and can ask for the open match.
+- A code is eight of 32 letters and digits, 40 bits, without 0, 1, l and o, which are easy to mix up. Whoever has it can come in, so it is random and never in a log.
 
 ## The Full Stop
 

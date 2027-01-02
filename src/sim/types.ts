@@ -2,7 +2,7 @@ import type { AwardId } from './awards.ts'
 import type { LookId } from './cast.ts'
 import type { Field } from './collide.ts'
 import type { Outfit } from './fittings.ts'
-import type { ArmId, Blow, CarryId, GadgetId, Part, RifleId, SoldierKind, WeaponId } from './kinds.ts'
+import type { ArmId, Blow, CarryId, GadgetId, LobId, Part, RifleId, SoldierKind, WeaponId } from './kinds.ts'
 import type { Level, Surface, Team, Vec3 } from './level.ts'
 import type { Nav } from './nav.ts'
 import type { Seeded } from './random.ts'
@@ -25,6 +25,17 @@ export interface Controls {
   stop: boolean
   slot: number
   swap: number
+  lob?: LobId | null
+}
+
+export interface Pouch {
+  frag: number
+  second: number
+  held: LobId | null
+  next: LobId | null
+  down: LobId | null
+  pull: number
+  swing: number
 }
 
 export interface Gun {
@@ -118,6 +129,8 @@ export interface Actor extends Stance {
   streak: number
   full?: number
   life: number
+  pouch?: Pouch | undefined
+  blind?: number
   brain: Brain
 }
 
@@ -203,7 +216,35 @@ export interface Thrown {
   born?: number
 }
 
-export type Cause = ArmId | 'blast'
+export interface Lob {
+  id: number
+  kind: LobId
+  owner: number
+  side: number
+  pos: Vec3
+  prev: Vec3
+  vel: Vec3
+  from: Vec3
+  age: number
+  still: boolean
+  free: boolean
+  hung: number
+}
+
+export interface Puff {
+  way: Vec3
+  reach: number
+  size: number
+}
+
+export interface Cloud {
+  id: number
+  at: Vec3
+  age: number
+  puffs: Puff[]
+}
+
+export type Cause = ArmId | 'blast' | 'frag'
 
 export interface Kill {
   by: number
@@ -291,6 +332,20 @@ export type SimEvent =
       bank: boolean
       felled: number
     }
+  | { type: 'lob'; what: 'ready'; id: number; kind: LobId }
+  | { type: 'lob'; what: 'throw'; id: number; kind: LobId; lob: number; at: Vec3; vel: Vec3; free: boolean }
+  | {
+      type: 'lob'
+      what: 'bounce'
+      kind: LobId
+      lob: number
+      at: Vec3
+      vel: Vec3
+      normal: Vec3
+      surface: Surface
+      power: number
+    }
+  | { type: 'lob'; what: 'burst'; kind: LobId; lob: number; at: Vec3; shot: boolean }
   | { type: 'empty'; id: number }
   | { type: 'slow'; id: number; on: boolean }
   | { type: 'cinema'; on: boolean }
@@ -313,6 +368,7 @@ export interface Rules {
   noClash?: boolean
   steady?: boolean
   free?: boolean
+  crowd?: number
   mirror?: boolean
 }
 
@@ -365,6 +421,8 @@ export interface World extends Person {
   player: Actor
   bullets: Bullet[]
   thrown: Thrown[]
+  lobs: Lob[]
+  clouds: Cloud[]
   events: SimEvent[]
   nextId: number
   panes: number[]

@@ -1,6 +1,8 @@
 import '../style.css'
 import { createDoor } from '../game/armory.ts'
-import { outfitNow, restore } from '../game/outfit.ts'
+import { finishesNow, outfitNow, restore } from '../game/outfit.ts'
+import { FINISHES, TAKERS } from '../sim/finishes.ts'
+import type { FinishId } from '../sim/finishes.ts'
 import { FITTINGS, fittingsFor, MOUNTS } from '../sim/fittings.ts'
 import type { FittingId, Mount } from '../sim/fittings.ts'
 import type { CarryId } from '../sim/kinds.ts'
@@ -14,6 +16,7 @@ interface Shot {
   arm: CarryId
   mount?: Mount
   id?: FittingId
+  finish?: FinishId | null
   level: number
 }
 
@@ -30,6 +33,12 @@ for (const arm of ARMS) {
       SHOTS.set(`${arm}-${mount}-${id}-locked`, { arm, mount, id, level: 1 })
     }
   }
+}
+
+for (const arm of TAKERS) {
+  SHOTS.set(`${arm}-finish`, { arm, finish: null, level: 4 })
+  for (const { id } of FINISHES) SHOTS.set(`${arm}-finish-${id}`, { arm, finish: id, level: 30 })
+  SHOTS.set(`${arm}-finish-locked`, { arm, finish: 'meteorite', level: 5 })
 }
 
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
@@ -74,11 +83,13 @@ runBench(async (canvas) => {
       press(WEAPONS[shot.arm].name)
       if (shot.mount) press(LABELS[shot.mount])
       if (shot.id) press(FITTINGS[shot.id].name)
+      if (shot.finish !== undefined) press('Finish')
+      if (shot.finish) press(FINISHES.find((f) => f.id === shot.finish)?.name ?? '')
       for (let i = 0; i < 28; i++) door.step(0.09, false)
       await wait(900)
       door.step(1 / 60)
     },
     advance: (dt) => door.step(dt),
-    info: () => ({ outfit: outfitNow(), clicks: document.body.dataset.clicks ?? '0' }),
+    info: () => ({ outfit: outfitNow(), finishes: finishesNow(), clicks: document.body.dataset.clicks ?? '0' }),
   }
 })

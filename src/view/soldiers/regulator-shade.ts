@@ -1,6 +1,9 @@
 import { MeshStandardMaterial } from 'three'
 import type { IUniform, Texture, WebGLProgramParametersWithUniforms } from 'three'
+import { CRUMBLE } from './crumble.ts'
 import { DIAL, PART, PORT, PORT_WAY } from './regulator.ts'
+
+export const CRUMBLES = 64
 
 const f = (v: number): string => (Number.isInteger(v) ? `${v}.` : `${v}`)
 
@@ -9,7 +12,7 @@ attribute vec4 aTag,aTail,aWay,aLive;
 uniform vec3 uPort,uPortWay;
 varying vec3 rP,rN,rE;
 varying vec4 rTag,rLive;
-varying vec2 rMore;
+varying vec3 rMore;
 varying mat3 rM;
 vec3 rPos,rNor;
 void rBend(vec3 p,vec3 n){
@@ -36,7 +39,7 @@ vec3 objectTangent=vec3(tangent.xyz);
 
 const VERT_PLACE = `
 vec3 transformed=rPos;
-rP=rPos;rN=rNor;rTag=aTag;rLive=aLive;rMore=vec2(aTail.w,aWay.w);
+rP=rPos;rN=rNor;rTag=aTag;rLive=aLive;rMore=vec3(fract(aTail.w),aWay.w,floor(aTail.w)/${f(CRUMBLES)});
 mat4 rWorld=modelMatrix;
 mat3 rTurn=normalMatrix;
 #ifdef USE_INSTANCING
@@ -49,8 +52,9 @@ rM=rTurn;`
 const FRAG_HEAD = `
 varying vec3 rP,rN,rE;
 varying vec4 rTag,rLive;
-varying vec2 rMore;
+varying vec3 rMore;
 varying mat3 rM;
+${CRUMBLE}
 uniform sampler2D uDial;
 const float R=${f(DIAL.radius)},FLOOR=${f(DIAL.floor)},HAND=${f(DIAL.hand)},LIP=${f(DIAL.lip)},RIM=${f(DIAL.rim)};
 float rHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -212,6 +216,7 @@ Clock rShade(){
 }`
 
 const FRAG_TINT = `
+if(rMore.z>0.&&ashAt(rP*4.)<rMore.z)discard;
 Clock rK=rShade();
 diffuseColor.rgb=rK.tint;`
 const FRAG_NORMAL = `normal=normalize(rM*rK.n);`

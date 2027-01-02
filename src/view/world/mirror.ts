@@ -28,6 +28,7 @@ interface Mirror {
   uniforms: MirrorUniforms
   target: WebGLRenderTarget
   enabled: boolean
+  share: number
   render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera): boolean
 }
 
@@ -103,10 +104,11 @@ export function createMirror(
     uniforms,
     target,
     enabled: true,
+    share: 1,
     render(renderer, scene, camera) {
       uniforms.wMirrorOn.value = 0
       uniforms.wMirror.value = blank
-      if (!mirror.enabled) return false
+      if (!mirror.enabled || mirror.share <= 0) return false
       camera.updateMatrixWorld()
       at.setFromMatrixPosition(camera.matrixWorld)
       if (at.y < 0.05) return false
@@ -118,6 +120,7 @@ export function createMirror(
       const level = renderer.getActiveMipmapLevel()
       if (before) size.set(before.width, before.height)
       else renderer.getDrawingBufferSize(size)
+      size.multiplyScalar(mirror.share).ceil()
       if (target.width !== size.x || target.height !== size.y) {
         target.setSize(size.x, size.y)
         clean.setSize(size.x, size.y)
@@ -158,7 +161,7 @@ export function createMirror(
         renderer.setRenderTarget(before, face, level)
       }
       uniforms.wMirror.value = clean.texture
-      uniforms.wMirrorOn.value = 1
+      uniforms.wMirrorOn.value = 1 - Math.log2(mirror.share)
       return true
     },
   }

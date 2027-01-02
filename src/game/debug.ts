@@ -4,6 +4,7 @@ import { createHost } from '../net/host.ts'
 import type { Host } from '../net/host.ts'
 import { createMirror } from '../net/mirror.ts'
 import { STEP } from '../sim/world.ts'
+import type { Drawing } from '../view/contract.ts'
 import { inspect } from '../view/render/index.ts'
 import { autopilot } from './game.ts'
 import type { Game } from './game.ts'
@@ -25,6 +26,7 @@ interface Hook {
   take(name: string, seed?: number): number
   live(seed: number, auto?: boolean): Host
   advance(seconds: number): void
+  adjust(drawing: Drawing): Promise<void>
   settle(frames?: number): void
   cost(frames?: number): Record<string, number>
   frame(fps?: number, quality?: number): string
@@ -148,6 +150,7 @@ export function expose(game: Game, canvas: HTMLCanvasElement, shell: Shell): voi
         p95: +all[Math.floor(frames * 0.95)].toFixed(2),
       }
     },
+    adjust: (drawing) => game.parts.stage.adjust(drawing),
     settle(frames = 6) {
       inspect(game.parts.stage)?.snap()
       for (let i = 0; i < frames; i++) game.parts.stage.draw({ ...game.show.frame, dt: 0, real: 0 })

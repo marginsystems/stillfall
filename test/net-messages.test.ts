@@ -8,7 +8,8 @@ import type { Controls, SimEvent } from '../src/sim/types.ts'
 import { dist } from '../src/sim/vec.ts'
 import { prepare } from '../src/sim/world.ts'
 import { yard } from '../src/sim/yard.ts'
-import { hello, PROTOCOL, readText, rowOf } from '../src/net/messages.ts'
+import { createCode, FILLS, hello, isCode, PROTOCOL, readText, rowOf } from '../src/net/messages.ts'
+import type { Friends } from '../src/net/messages.ts'
 import { createMirror } from '../src/net/mirror.ts'
 import { isNews } from '../src/net/news.ts'
 import type { Fresh } from '../src/net/news.ts'
@@ -298,10 +299,49 @@ test('texts of the server are read with care', () => {
     t: 'who',
     list: [entry],
   })
-  assert.deepEqual(readText('{"t":"welcome","people":3}'), { t: 'welcome', people: 3 })
+  assert.deepEqual(readText('{"t":"welcome","people":3}'), { t: 'welcome', people: 3, friends: false })
+  assert.deepEqual(readText('{"t":"welcome","friends":true}'), { t: 'welcome', people: 0, friends: true })
+  assert.deepEqual(readText('{"t":"people","people":4}'), { t: 'people', people: 4 })
   for (const bad of ['', '[]', '{"t":"other"}', 'null', '{']) assert.equal(readText(bad), null)
   const said = JSON.parse(hello('dev:Ana')) as { profile: { protocol: number } }
   assert.equal(said.profile.protocol, PROTOCOL)
+})
+
+test('what the server says about friends is read with care', () => {
+  const friends: Friends = {
+    code: 'k7m3p9qx',
+    gone: false,
+    of: 'Ana',
+    own: true,
+    here: ['Ben'],
+    coming: ['Cleo', 'Dora'],
+    full: false,
+    fill: 'nobody',
+  }
+  assert.deepEqual(readText(JSON.stringify({ t: 'friends', ...friends })), { t: 'friends', ...friends })
+  const empty = { t: 'friends', code: '', gone: false, of: '', own: false, here: [], coming: [], full: false }
+  for (const odd of [{}, { code: 7, of: null, here: 'Ben', coming: [3, '', null], fill: 'dogs', own: 1, gone: 'yes' }])
+    assert.deepEqual(readText(JSON.stringify({ t: 'friends', ...odd })), { ...empty, fill: 'bots' })
+  const long = readText(JSON.stringify({ t: 'friends', of: 'x'.repeat(900), here: ['y'.repeat(900)] }))
+  assert.ok(long?.t === 'friends' && long.of.length === 32 && long.here[0].length === 32)
+  for (const fill of FILLS) {
+    const told = readText(JSON.stringify({ t: 'friends', fill }))
+    assert.equal(told?.t === 'friends' && told.fill, fill)
+  }
+})
+
+test('a code is short, hard to guess and has no letters that look alike', () => {
+  let next = 0
+  const counted = createCode((bytes) => bytes.map(() => next++))
+  assert.equal(counted, '23456789')
+  const codes = new Set(Array.from({ length: 2_000 }, () => createCode((bytes) => crypto.getRandomValues(bytes))))
+  assert.equal(codes.size, 2_000)
+  const letters = new Set([...codes].join(''))
+  assert.equal(letters.size, 32)
+  for (const alike of '01lo') assert.equal(letters.has(alike), false)
+  for (const code of codes) assert.ok(isCode(code) && /^[A-Za-z0-9-]{1,32}$/.test(code))
+  for (const bad of ['', 'k7m3p9q', 'k7m3p9qxx', 'K7M3P9QX', 'k7m3p9q0', 'k7m3p9q\n', 7, null, ['k7m3p9qx']])
+    assert.equal(isCode(bad), false)
 })
 
 test('the roster says who somebody came as, and an older or newer server does no harm', () => {

@@ -100,6 +100,8 @@ interface Later {
 
 const SHUT = 0.3
 const ALONE = 3.2
+const LIES = 10
+const MOST_BODIES = 8
 const SHARP = { blur: 0.2, sway: 0.5, exposure: 1.14 } as const
 const held = (id: WeaponId): HeldId => (id === 'heavy' ? 'carbine' : id)
 const KEEPS: ReadonlySet<SimEvent['type']> = new Set(['impact', 'cut', 'death', 'kill', 'score', 'chain'])
@@ -331,7 +333,7 @@ export function createPresenter(parts: Parts): Presenter {
           soldiers.die(e.id, e.part, e.dir, e.force, brisk || w.cinema?.target === e.id)
           if (a) {
             fallen.push({ pose: { ...poseOf(a, 1), alive: false }, age: 0 })
-            if (fallen.length > 8) fallen.shift()
+            if (fallen.length > MOST_BODIES) fallen.shift()
           }
         }
         if (a) cue({ type: 'death', at: a.pos, own: e.id === p.id })
@@ -513,12 +515,12 @@ export function createPresenter(parts: Parts): Presenter {
       }
 
       for (const f of fallen) f.age += wdt
-      if (fallen.length && fallen[0].age > 30) fallen = fallen.filter((f) => f.age <= 30)
+      if (fallen.length && fallen[0].age > LIES) fallen = fallen.filter((f) => f.age <= LIES)
       const poses: SoldierPose[] = []
       for (const a of w.actors) {
         if (a === p || a.life === 0 || !a.alive) continue
         const pose = poseOf(a, alpha)
-        if (inTheWay(pose.pos, view)) continue
+        pose.hidden = inTheWay(pose.pos, view)
         if (w.rules.free) pose.pace = bodyRate(w, a) / Math.max(0.02, w.scale)
         poses.push(pose)
       }
@@ -537,7 +539,8 @@ export function createPresenter(parts: Parts): Presenter {
           const waits = film.phase === 'fly' || film.t < lingerOf(film) * 0.8
           f.pose.pace = waits ? 0.15 : 1
         } else f.pose.pace = 1
-        if (!inTheWay(f.pose.pos, view)) poses.push(f.pose)
+        f.pose.hidden = inTheWay(f.pose.pos, view)
+        poses.push(f.pose)
       }
       if (rehearsal) poses.push(...standIns(arr(stage.camera.position), arr(stage.camera.getWorldDirection(v))))
       soldiers.update(poses, frame)

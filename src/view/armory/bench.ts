@@ -20,24 +20,17 @@ import { createLook } from '../arms/look.ts'
 import { asset } from '../assets.ts'
 import { makePass, makeScreen, mapSlot, slot } from '../render/pass.ts'
 import { samplesOf } from '../render/samples.ts'
+import { FOV, HALF } from './frame.ts'
+import type { Frame, Room } from './frame.ts'
 import type { Turn } from './turn.ts'
-
-export interface Margins {
-  left: number
-  right: number
-  top: number
-  bottom: number
-}
 
 interface Bench {
   readonly scene: Scene
   dress(material: MeshStandardMaterial, grain: number, gloss: number): void
   ready(): Promise<void>
-  aim(turn: Turn, room: Margins): number
+  aim(turn: Turn, frame: Frame, room: Room): number
   draw(): void
 }
-
-const FOV = 24
 
 const FINISH = `
 uniform sampler2D gunMap, backMap;
@@ -142,31 +135,30 @@ export async function createBench(renderer: WebGLRenderer, picture: string): Pro
       renderer.setRenderTarget(last)
       await waits
     },
-    aim(turn, room) {
+    aim(turn, frame, room) {
       renderer.getDrawingBufferSize(size)
       if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y)
       const aspect = size.x / size.y
-      const share = Math.max(0.2, 1 - room.left - room.right)
-      const tall = Math.max(0.3, 1 - room.top - room.bottom)
-      const half = Math.tan((FOV * Math.PI) / 360)
-      const near = (turn.wide * turn.close) / share / (2 * half * aspect)
-      const reach = Math.max(near, (turn.wide * turn.close * 0.46) / tall / (2 * half))
       camera.aspect = aspect
-      camera.position.set(0, 0, reach + 0.12)
+      camera.position.set(0, 0, (room.height / frame.scale) * turn.close)
       camera.setViewOffset(
         size.x,
         size.y,
-        (size.x * (room.right - room.left)) / 2,
-        (size.y * (room.bottom - room.top)) / 2,
+        size.x * (0.5 - frame.x / room.width),
+        size.y * (0.5 - frame.y / room.height),
         size.x,
         size.y,
       )
       const nearby = Math.min(1, Math.max(0, 1.15 - turn.wide * turn.close))
       const cover = aspect > wide ? [1, wide / aspect] : [aspect / wide, 1]
       uniforms.cover.value.set(cover[0], cover[1], Math.sin(turn.yaw) * 0.006, turn.pitch * 0.012)
-      uniforms.sides.value.set(Math.max(0.001, room.left), Math.max(0.001, room.right), Math.min(0.15, room.bottom))
+      uniforms.sides.value.set(
+        Math.max(0.001, room.left / room.width),
+        Math.max(0.001, room.right / room.width),
+        Math.min(0.15, room.bottom / room.height),
+      )
       uniforms.back.value.set(0.97 - nearby * 0.07, nearby * 2.2)
-      return camera.position.z * half * aspect * 2.3
+      return camera.position.z * HALF * aspect * 2.3
     },
     draw() {
       borrowed(() => {

@@ -9,6 +9,7 @@ import { createNotes } from '../moment/rerun.ts'
 import type { Mirror } from '../net/mirror.ts'
 import { REDEPLOY } from '../sim/arena.ts'
 import type { Vec3 } from '../sim/level.ts'
+import type { Finishes } from '../sim/finishes.ts'
 import { granted, PLAIN } from '../sim/fittings.ts'
 import type { Kit, Outfit } from '../sim/fittings.ts'
 import type { RifleId } from '../sim/kinds.ts'
@@ -53,6 +54,8 @@ export interface Game {
   lobby(seed: number): void
   join(mirror: Mirror, source?: Source | null): void
   wear(outfit: Outfit, level: number, rifle?: RifleId): void
+  polish(finishes: Finishes): void
+  rank(level: number): void
   tick(): void
   frame(dt: number): void
   advance(seconds: number, render?: boolean): void
@@ -188,6 +191,8 @@ export function createGame(ground: Ground, parts: Parts): Game {
       parts.arms.bring(worn.rifle).catch((e: unknown) => console.warn('The rifle did not arrive', e))
       if (!game.attract && !game.live) dress(game.world.player, worn.outfit, worn.rifle)
     },
+    polish: (finishes) => parts.arms.polish?.(finishes, () => parts.stage.rehearse()),
+    rank: (level) => parts.arms.rank?.(level),
     tick() {
       const w = game.world
       let c: Controls
