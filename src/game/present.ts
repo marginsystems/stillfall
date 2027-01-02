@@ -3,6 +3,7 @@ import type { Cue, Ear, Sound } from '../audio/contract.ts'
 import { eyeOf, gunOf, partAt } from '../sim/body.ts'
 import { BOARD, outcome, PATIENCE } from '../sim/arena.ts'
 import { awardsFor } from '../sim/awards.ts'
+import type { LookId } from '../sim/cast.ts'
 import { bodyRate, BUBBLE } from '../sim/bubble.ts'
 import { crossing } from '../sim/collateral.ts'
 import { cast } from '../sim/collide.ts'
@@ -60,6 +61,8 @@ export interface View {
   board: boolean
   asked: boolean
   free: FreeCam | null
+  look: LookId
+  stand: Vec3 | null
 }
 
 export interface FreeCam {
@@ -94,6 +97,8 @@ interface Later {
 }
 
 const SHUT = 0.3
+const ALONE = 3.2
+const SHARP = { blur: 0.2, sway: 0.5, exposure: 1.14 } as const
 const held = (id: WeaponId): HeldId => (id === 'heavy' ? 'carbine' : id)
 const KEEPS: ReadonlySet<SimEvent['type']> = new Set(['impact', 'cut', 'death', 'kill', 'score', 'chain'])
 const arr = (v: Vector3): Vec3 => [v.x, v.y, v.z]
@@ -115,6 +120,18 @@ const poseOf = (a: Actor, alpha: number): SoldierPose => ({
   swing: swingOf(a),
   blade: isBlade(gunOf(a).id),
 })
+
+function inTheWay(at: Vec3, view: View): boolean {
+  if (!view.stand || !view.free) return false
+  const way = sub(view.stand, view.free.pos)
+  const t = clamp(
+    ((at[0] - view.free.pos[0]) * way[0] + (at[2] - view.free.pos[2]) * way[2]) / (way[0] ** 2 + way[2] ** 2),
+    0,
+    1,
+  )
+  const near = add(view.free.pos, way, t)
+  return Math.hypot(at[0] - near[0], at[2] - near[2]) < ALONE
+}
 
 const closing = (w: World, asked: boolean): boolean =>
   !!w.rules.free &&
@@ -498,12 +515,14 @@ export function createPresenter(parts: Parts): Presenter {
       for (const a of w.actors) {
         if (a === p || a.life === 0 || !a.alive) continue
         const pose = poseOf(a, alpha)
+        if (inTheWay(pose.pos, view)) continue
         if (w.rules.free) pose.pace = bodyRate(w, a) / Math.max(0.02, w.scale)
         poses.push(pose)
       }
       if (p.alive && p.life > 0 && p.guns.length) {
         const body = poseOf(p, alpha)
         body.ghost = true
+        body.look = view.look
         body.yaw = view.yaw
         body.pitch = clamp(view.pitch, -0.35, 0.5)
         body.aim = Math.max(0.6, p.aim) * (1 - p.sprint)
@@ -515,10 +534,11 @@ export function createPresenter(parts: Parts): Presenter {
           const waits = film.phase === 'fly' || film.t < lingerOf(film) * 0.8
           f.pose.pace = waits ? 0.15 : 1
         } else f.pose.pace = 1
-        poses.push(f.pose)
+        if (!inTheWay(f.pose.pos, view)) poses.push(f.pose)
       }
       if (rehearsal) poses.push(...standIns(arr(stage.camera.position), arr(stage.camera.getWorldDirection(v))))
       soldiers.update(poses, frame)
+      if (view.stand) soldiers.parade?.update(frame)
 
       arms.kick(kick)
       if (gadgets) kick.add(gadgets.kick(v))
@@ -624,7 +644,7 @@ export function createPresenter(parts: Parts): Presenter {
       flash = damp(flash, 0, 6, dt)
       fade = closing(w, view.asked) ? damp(fade, 1, 15, dt) : damp(fade, 0, 5, dt)
       cine = w.cinema ? damp(cine, 1, 14, dt) : damp(cine, 0, 10, dt)
-      slowLook = damp(slowLook, w.cinema ? 0.35 : Math.max(w.slow, drag * 0.7, hush), 8, dt)
+      slowLook = damp(slowLook, w.cinema || view.stand ? 0.35 : Math.max(w.slow, drag * 0.7, hush), 8, dt)
       const L = stage.look
       const low = p.alive ? clamp(1 - p.health / 60, 0, 1) * 0.7 : p.life > 0 ? 1 : 0
       L.slow = slowLook
@@ -634,10 +654,17 @@ export function createPresenter(parts: Parts): Presenter {
       L.starry = p.outfit?.sniper?.optic === 'observatory' ? 1 : 0
       L.cinema = cine
       L.focus = rig.focus
-      L.blur = w.cinema ? (w.cinema.phase === 'fly' ? mix(0.3, 0.2, rig.close) : mix(0.12, 0.16, rig.close)) : 0
+      if (view.stand && view.free) L.focus = dist(view.free.pos, up(view.stand, SHARP.sway))
+      L.blur = view.stand
+        ? SHARP.blur
+        : w.cinema
+          ? w.cinema.phase === 'fly'
+            ? mix(0.3, 0.2, rig.close)
+            : mix(0.12, 0.16, rig.close)
+          : 0
       L.shake = rig.trauma * rig.trauma
       L.fade = fade < 0.01 ? 0 : fade
-      L.exposure = 1
+      L.exposure = view.stand ? SHARP.exposure : 1
 
       const ear: Ear = {
         pos: arr(cam.position),

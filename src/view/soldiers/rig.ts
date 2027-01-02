@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three'
 import type { Pose } from './motion.ts'
-import { COUNT, PARENT } from './skeleton.ts'
+import { B, COUNT, PARENT } from './skeleton.ts'
 import type { Limb } from './skeleton.ts'
 
 export interface Rig {
@@ -21,6 +21,16 @@ export function makeRig(rest: Vector3[], reference: readonly Vector3[]): Rig {
     wp: rest.map(() => new Vector3()),
     scale: legLength(rest) / legLength(reference),
   }
+}
+
+export function fitHips(pose: Pose, rig: Rig, reference: readonly Vector3[]): void {
+  const s = rig.scale
+  const sole = rig.rest[B.lFoot].y
+  const ref = reference[B.lFoot].y
+  if (Math.abs(s - 1) < 1e-3 && Math.abs(sole - ref) < 1e-3) return
+  pose.hips.x *= s
+  pose.hips.z *= s
+  pose.hips.y = sole + (pose.hips.y - ref) * s
 }
 
 export function solve(rig: Rig, pose: Pose, from = 0, to = COUNT): void {

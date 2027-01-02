@@ -1,5 +1,7 @@
 import { aimMode, defaultBinds, readBinds } from '../binds.ts'
 import type { AimMode, Binds } from '../binds.ts'
+import { FIRST_LOOK, lookOf } from '../sim/cast.ts'
+import type { LookId } from '../sim/cast.ts'
 
 interface Settings {
   sens: number
@@ -9,12 +11,24 @@ interface Settings {
   binds: Binds
   aim: AimMode
   wheel: boolean
+  look: LookId
+  seen: LookId[]
 }
 
 const KEY = 'stillfall.settings'
 
 export function readSettings(text: string | null): Settings {
-  const s: Settings = { sens: 1, scale: 1, cine: true, sound: true, binds: defaultBinds(), aim: 'keys', wheel: true }
+  const s: Settings = {
+    sens: 1,
+    scale: 1,
+    cine: true,
+    sound: true,
+    binds: defaultBinds(),
+    aim: 'keys',
+    wheel: true,
+    look: FIRST_LOOK,
+    seen: [],
+  }
   if (!text) return s
   try {
     const v: unknown = JSON.parse(text)
@@ -26,6 +40,8 @@ export function readSettings(text: string | null): Settings {
     if ('binds' in v) s.binds = readBinds(v.binds)
     if ('aim' in v) s.aim = aimMode(v.aim)
     if ('wheel' in v && typeof v.wheel === 'boolean') s.wheel = v.wheel
+    if ('look' in v) s.look = lookOf(v.look) ?? FIRST_LOOK
+    if ('seen' in v && Array.isArray(v.seen)) s.seen = v.seen.map(lookOf).filter((id) => id !== null)
   } catch {
     return s
   }

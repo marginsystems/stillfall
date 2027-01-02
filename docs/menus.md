@@ -1,6 +1,6 @@
 # Menus
 
-The loading screen, the title, pause, match over and controls. The theme is the clock of Meridian, which stopped at 7:42. The overlay during play (`src/view/hud`) is not part of this.
+The loading screen, the title, the characters, pause, match over and controls. The theme is the clock of Meridian, which stopped at 7:42. The overlay during play (`src/view/hud`) is not part of this.
 
 | File | What it holds |
 | --- | --- |
@@ -17,11 +17,12 @@ The loading screen, the title, pause, match over and controls. The theme is the 
 | `src/ui/label.ts` | Changes a text without a jump |
 | `src/ui/caps.ts` | The key caps and their table |
 | `src/ui/tips.ts` | The lines below the clock that say how to play |
+| `src/ui/muster.ts` | The character screen: the boards, the strip, the lock, the keys |
 | `src/ui/result.ts` | The numbers of the match |
 | `src/ui/live.ts` | The two lines beside Deploy about the live match, and the buttons that need it. See `docs/online.md` |
 | `src/ui/update.ts` | The "New version. Update" buttons on the title, pause and match over, and the line in the corner during a fight |
 
-`document.body.dataset.screen` stays the one source of truth (`load`, `title`, `play`, `pause`, `over`) and changes at once. The pictures follow it. Tools and the playtest wait on it, so never delay it until an animation is over.
+`document.body.dataset.screen` stays the one source of truth (`load`, `title`, `muster`, `play`, `pause`, `over`) and changes at once. The pictures follow it. Tools and the playtest wait on it, so never delay it until an animation is over.
 
 ## The clock
 
@@ -50,6 +51,21 @@ The board draws on a canvas and only while something moves. A frame costs 0.12 m
 The boards of the match over screen rattle as they turn: one `ui.flap` for each board, at the moment it starts. With `prefers-reduced-motion` they do not turn and stay silent. The title's board turns before the first click, so the browser does not let it sound.
 
 Each board has the plain word beside it for screen readers.
+
+A cell that ends blank falls blank at once. It used to flip through 7, 8 and 9 after the word was already complete.
+
+## Characters
+
+The people of `src/sim/cast.ts` come from different years, so each has a name on the large board and a year on a smaller one with brass digits.
+
+- The year is the last thing to land. Every digit turns a fixed number of leaves, two more for each place (`stride`), so the year settles from left to right and the last digit counts up to its value: 1915, 1916, 1917. The further the journey, the longer the roll (`leap`): 0.8 s from 1993 to 1989, 1.2 s from 1989 to 1665. The name is readable after half a second. When the last digit lands the board gives way by 2.5 px, glows and clicks.
+- The title and this screen share one board. `data-twin` marks it in both, `screens.ts` starts the new one where the old one stands and hands over the shade at the same moment, and `Board.take` copies the leaves that are still in the air. STILLFALL turns into the name and back, also in the middle of a roll. Both boards need the same width for this, so a rule that changes `#name` must change `#who` too.
+- Looking and choosing are two things. The cream plate is under the one you look at, the brass tick is on the one you play. Looking at a locked one is free. The button of a locked one says at which level it opens and fills by the levels climbed so far. It stays focusable (`aria-disabled`), and pressing it rattles the padlock.
+- `createRoster` asks `level()` every time and keeps nothing of it. A saved choice above the level is not worn, but it stays saved, so it comes back with the level.
+- A character that has opened and has not been looked at has a brass mark, on the title's button and on the portrait. Looking at it while it was locked does not count. The ones already looked at are in the settings as `seen`.
+- Left and right or A and D switch, Enter chooses, Escape goes back. A held key switches every 220 ms, because every switch loads a figure. The strip is a radio group, so Tab enters it once and the arrows take the focus along.
+- The button on the title is not there on a phone, because the screen needs the loaded game.
+- The letters are painted 3.5 s after the title, three at a time, so that the first opening does not stall.
 
 ## Motion
 
@@ -91,6 +107,7 @@ The shade under the text keeps clear of the sky, so the sunset stays warm. Every
 
 ## Traps
 
+- The portraits stand above the cream plate and their dark cards below it. That only works while the portrait buttons have no transform of their own, so the picture inside grows and never the button.
 - Two movers on one element overwrite each other. A button that grows on hover sits in an `.act` or `.row` wrapper, and the wrapper slides in with the screen.
 - `.cap` is not free as a class name inside the clock: generic names from the menus once drew a box around its hub.
 - An SVG noise filter as the wall's grain cost 217 to 250 ms in two of five openings, because Chrome paints the growing layer again at its largest size. The grain is a small picture for that reason.

@@ -18,7 +18,7 @@
     <section id="title" class="screen" aria-label="Stillfall" hidden>
       <div class="shade"></div>
       <div class="panel" tabindex="-1">
-        <h1 id="name" class="board wide"><span class="sr">Stillfall</span></h1>
+        <h1 id="name" class="board wide" data-twin><span class="sr">Stillfall</span></h1>
         <p class="lede">The storm over Meridian stopped at 7:42. <b>Stop time. Walk between the bullets.</b></p>
         <div class="act">
           <button id="go" class="primary">Deploy <kbd aria-hidden="true">Enter</kbd></button>
@@ -36,6 +36,10 @@
         </p>
         <dl class="keys" id="keys"></dl>
         <div class="row">
+          <button id="cast" class="plain">
+            <span id="casting">Character</span>
+            <i id="castnews" class="mark" hidden><span class="sr">New character unlocked</span></i>
+          </button>
           <button class="plain" data-controls>Change controls</button>
           <button class="plain" data-ranking>Ranking</button>
           <button id="solo" class="plain" data-when="live" inert>Play against bots</button>
@@ -122,6 +126,34 @@
         <div class="row">
           <button id="binddone" class="primary small">Done</button>
           <button id="bindreset" class="plain">Reset to defaults</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="muster" class="screen" aria-label="Character" hidden>
+      <div class="shade"></div>
+      <div class="panel" tabindex="-1">
+        <h2 id="who" class="board wide" data-twin><span class="sr">Surveyor</span></h2>
+        <div class="origin">
+          <p id="year" class="board"><span class="sr">1974</span></p>
+          <p id="motto" class="lede"></p>
+        </div>
+        <div id="strip" class="strip" aria-label="Character"></div>
+        <p id="lock" class="lock" role="status">
+          <span id="padlock">
+            <svg viewBox="0 0 16 18" aria-hidden="true">
+              <path d="M4.5 8V5.5a3.5 3.5 0 0 1 7 0V8" />
+              <rect x="2" y="8" width="12" height="8.4" rx="1.6" />
+            </svg>
+          </span>
+          <span id="locksays"></span>
+        </p>
+        <div class="act">
+          <button id="wear" class="primary">
+            <i id="dusk" class="dusk"><i id="pour" class="pour"></i></i>
+            <span id="wearsays"></span> <kbd aria-hidden="true">Enter</kbd>
+          </button>
+          <button id="unmuster" class="plain">Back</button>
         </div>
       </div>
     </section>

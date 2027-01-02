@@ -21,6 +21,8 @@ import type { SoldierKind } from '../../sim/kinds.ts'
 import type { Team } from '../../sim/level.ts'
 import type { Build } from './animator.ts'
 import { plateMaterial, tankMaterial, visorMaterial } from './armour-shade.ts'
+import { hang } from './cloth.ts'
+import type { Chain, Cloth } from './cloth.ts'
 import { lensGeometry, lensMaterial } from './lenses.ts'
 import { refine } from './refine.ts'
 import { B, BONES, COUNT, FINGERS, PARENT } from './skeleton.ts'
@@ -30,7 +32,7 @@ import type { Box } from './solids.ts'
 import { dressBody } from './surface.ts'
 import { armourGeometry, tankGeometry, visorGeometry } from './warden.ts'
 
-interface Piece {
+export interface Piece {
   name: string
   geometry: BufferGeometry
   levels: BufferGeometry[]
@@ -47,6 +49,8 @@ export interface BodyAsset {
   skins: [Texture | null, Texture | null]
   cape: Color[]
   looks: Map<string, MeshStandardMaterial>
+  chains?: readonly Chain[]
+  finish?: (piece: Piece) => MeshStandardMaterial
 }
 
 interface Swap {
@@ -62,7 +66,10 @@ export interface Figure {
   skeleton: Skeleton
   glow: MeshStandardMaterial[]
   swaps: Swap[]
+  cloth: Cloth | null
 }
+
+type Frame = Pick<BodyAsset, 'build' | 'inverses' | 'fingerAt' | 'palm'>
 
 const CORE = new Set<number>([
   B.hips,
@@ -115,7 +122,7 @@ function fingerParent(i: number): number {
   return i < 15 ? B.lHand : B.rHand
 }
 
-export function readBody(kind: SoldierKind, scene: Object3D, other: Texture | null): BodyAsset {
+export function readPieces(scene: Object3D): [Piece[], Skeleton] {
   const pieces: Piece[] = []
   const found: Skeleton[] = []
   scene.updateMatrixWorld(true)
@@ -125,8 +132,39 @@ export function readBody(kind: SoldierKind, scene: Object3D, other: Texture | nu
       found.push(o.skeleton)
     }
   })
-  const skel = found[0]
-  if (!skel) throw Error(`${kind} has no skinned mesh`)
+  if (!found.length) throw Error('The body has no skinned mesh')
+  return [pieces, found[0]]
+}
+
+export function readFrame(scene: Object3D, skel: Skeleton, warden = false): Frame {
+  const at = (n: string): Vector3 => {
+    const b = skel.bones.find((x) => x.name === n)
+    if (!b) throw Error(`The body lacks bone ${n}`)
+    return b.getWorldPosition(new Vector3())
+  }
+  const all = [...BONES, ...FINGERS].map(at)
+  const rest = all.slice(0, COUNT)
+  const fingerAt = FINGERS.map((_, i) => all[COUNT + i].clone().sub(all[fingerParent(i)]))
+  const palm = (hand: number, knuckle: number, side: number): Vector3 =>
+    new Vector3(side * Math.abs(all[COUNT + knuckle].x - all[hand].x) * 0.72, -0.032 * (warden ? 1.2 : 1), 0.004)
+  const e = scene.userData as Record<string, unknown>
+  const probes = (Array.isArray(e.probes) ? (e.probes as number[][]) : [])
+    .filter((p) => CORE.has(p[0]))
+    .map((p) => {
+      const o = new Vector3(p[1], p[2], p[3])
+      if (p[0] <= B.chest) o.z = Math.max(o.z, warden ? -0.2 : -0.15)
+      return { bone: p[0], at: o }
+    })
+  return {
+    build: { rest, probes, head: vec(e.head), pack: vec(e.pack), pace: warden ? 0.6 : 1, heft: warden ? 0.35 : 1 },
+    inverses: skel.boneInverses,
+    fingerAt,
+    palm: [palm(B.lHand, 6, 1), palm(B.rHand, 21, -1)],
+  }
+}
+
+export function readBody(kind: SoldierKind, scene: Object3D, other: Texture | null): BodyAsset {
+  const [pieces, skel] = readPieces(scene)
   for (const p of pieces) {
     if (p.name === 'body') p.geometry = without(p.geometry, SPARE[kind])
     if (p.name === 'lens') p.geometry = kind === 'warden' ? visorGeometry() : lensGeometry(p.geometry)
@@ -140,31 +178,8 @@ export function readBody(kind: SoldierKind, scene: Object3D, other: Texture | nu
     const small = p.name === 'coolant' || p.name === 'lens' ? p.geometry : thin(p.geometry, FAR_CELL)
     p.levels = [full, p.geometry, small]
   }
-  const at = (n: string): Vector3 => {
-    const b = skel.bones.find((x) => x.name === n)
-    if (!b) throw Error(`${kind} lacks bone ${n}`)
-    return b.getWorldPosition(new Vector3())
-  }
-  const all = [...BONES, ...FINGERS].map(at)
-  const rest = all.slice(0, COUNT)
-  const fingerAt = FINGERS.map((_, i) => all[COUNT + i].clone().sub(all[fingerParent(i)]))
-  const palm = (hand: number, knuckle: number, side: number): Vector3 =>
-    new Vector3(
-      side * Math.abs(all[COUNT + knuckle].x - all[hand].x) * 0.72,
-      -0.032 * (kind === 'warden' ? 1.2 : 1),
-      0.004,
-    )
   const e = scene.userData as Record<string, unknown>
-  const warden = kind === 'warden'
-  const probes = (Array.isArray(e.probes) ? (e.probes as number[][]) : [])
-    .filter((p) => CORE.has(p[0]))
-    .map((p) => {
-      const o = new Vector3(p[1], p[2], p[3])
-      if (p[0] <= B.chest) o.z = Math.max(o.z, warden ? -0.2 : -0.15)
-      return { bone: p[0], at: o }
-    })
-  const body = pieces.find((p) => p.name === 'body')
-  const own = body?.material.map ?? null
+  const own = trunk?.material.map ?? null
   if (other) {
     other.flipY = false
     other.colorSpace = SRGBColorSpace
@@ -172,11 +187,8 @@ export function readBody(kind: SoldierKind, scene: Object3D, other: Texture | nu
   }
   return {
     kind,
-    build: { rest, probes, head: vec(e.head), pack: vec(e.pack), pace: warden ? 0.6 : 1, heft: warden ? 0.35 : 1 },
+    ...readFrame(scene, skel, kind === 'warden'),
     pieces,
-    inverses: skel.boneInverses,
-    fingerAt,
-    palm: [palm(B.lHand, 6, 1), palm(B.rHand, 21, -1)],
     skins: [own, other ?? own],
     cape: Array.isArray(e.cape)
       ? (e.cape as number[][]).map((c) => new Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, SRGBColorSpace))
@@ -214,6 +226,7 @@ function dress(asset: BodyAsset, piece: Piece, team: Team): MeshStandardMaterial
 }
 
 function own(asset: BodyAsset, piece: Piece, team: Team): MeshStandardMaterial {
+  if (asset.finish) return asset.finish(piece)
   const warden = asset.kind === 'warden'
   if (piece.name === 'lens') return warden ? visorMaterial() : lensMaterial(team === 1)
   if (piece.name === 'coolant') return tankMaterial()
@@ -271,6 +284,8 @@ export function makeFigure(asset: BodyAsset, team: Team): Figure {
     all.push(b)
     return b
   })
+  const hung = asset.chains?.length ? hang(asset.chains, bones, asset.build.rest) : null
+  if (hung) all.push(...hung[1])
   const skeleton = new Skeleton(all, asset.inverses)
   onceMoved(skeleton, bones[0])
   bones[0].visible = false
@@ -290,7 +305,7 @@ export function makeFigure(asset: BodyAsset, team: Team): Figure {
     root.add(mesh)
     return mesh
   })
-  return { root, bones, fingers, meshes, skeleton, glow, swaps }
+  return { root, bones, fingers, meshes, skeleton, glow, swaps, cloth: hung ? hung[0] : null }
 }
 
 let blob: Mesh<PlaneGeometry, MeshBasicMaterial> | null = null

@@ -8,7 +8,7 @@ interface Progress {
   readonly points: number
   readonly level: number
   readonly solo: number
-  rose: (level: number) => void
+  rose: (level: number, before: number) => void
   greet(points: number): void
   take(points: number): void
   gain(points: number): void
@@ -49,7 +49,7 @@ export function createProgress(store: () => Store): Progress {
   const rise = (next: number): void => {
     const before = levelOf(points)
     set(next)
-    if (levelOf(points) > before) progress.rose(levelOf(points))
+    if (levelOf(points) > before) progress.rose(levelOf(points), before)
   }
 
   const progress: Progress = {

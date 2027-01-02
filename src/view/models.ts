@@ -12,6 +12,10 @@ export interface Small {
   full: string
 }
 
+export interface Kept extends Small {
+  source: Source
+}
+
 const PLAIN = 0x46546c67
 
 const loader = new GLTFLoader(new LoadingManager()).setMeshoptDecoder(MeshoptDecoder)
@@ -122,4 +126,31 @@ export async function sharpenAtOnce(folder = ''): Promise<void> {
     }
   }
   await Promise.all(taken(folder).map(change))
+}
+
+export function keepSmall(model: string): Kept[] {
+  const mine = waiting.filter((one) => one.model === model)
+  for (const one of mine) waiting.splice(waiting.indexOf(one), 1)
+  return mine.map((one) => ({ ...one, source: one.texture.source }))
+}
+
+export async function grow(small: readonly Kept[], load = pictureLater): Promise<() => void> {
+  const put = (texture: Texture, source: Source): void => {
+    texture.dispose()
+    texture.source = source
+    texture.needsUpdate = true
+  }
+  const change = async ({ texture, full }: Kept): Promise<void> => {
+    try {
+      const image = await load(full)
+      texture.onUpdate = () => image.close()
+      put(texture, new Source(image))
+    } catch (e) {
+      console.warn('A full-size picture is missing, its small copy stays', e)
+    }
+  }
+  await Promise.all(small.map(change))
+  return () => {
+    for (const { texture, source } of small) if (texture.source !== source) put(texture, source)
+  }
 }

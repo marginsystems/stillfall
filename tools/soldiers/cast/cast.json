@@ -1,0 +1,530 @@
+{
+  "diver": {
+    "source": "space47.glb",
+    "height": 1.93,
+    "title": "The Diver",
+    "author": "amt16",
+    "url": "https://sketchfab.com/3d-models/the-diver-cf096d52e26a4ed397e13c7ccbd52f6b",
+    "joints": {
+      "Hips": [0, 0.98, -0.04],
+      "Spine": [0, 1.08, -0.045],
+      "Spine1": [0, 1.2, -0.05],
+      "Spine2": [0, 1.32, -0.05],
+      "Neck": [0, 1.56, -0.05],
+      "Head": [0, 1.645, -0.05],
+      "Shoulder": [0.05, 1.5, -0.06],
+      "Arm": [0.19, 1.47, -0.085],
+      "ForeArm": [0.345, 1.305, -0.075],
+      "Hand": [0.505, 1.14, -0.075],
+      "UpLeg": [0.105, 0.95, -0.04],
+      "Leg": [0.15, 0.54, -0.045],
+      "Foot": [0.165, 0.12, -0.08],
+      "ToeBase": [0.17, 0.05, 0.07]
+    },
+    "arms": 1.18,
+    "rigid": [
+      {
+        "materials": ["helmetbase_mat", "helmetglass_mat1", "helmetparts_mat"],
+        "above": 1.615,
+        "bone": "Head"
+      },
+      {
+        "materials": ["helmetbase_mat", "helmetparts_mat"],
+        "above": 1.3,
+        "bone": "Spine2"
+      }
+    ],
+    "hands": {
+      "materials": ["glovesandboots_mat"],
+      "above": 0.5,
+      "scale": 1.04,
+      "tint": [0.62, 0.46, 0.36],
+      "ring": 0.012,
+      "cuff": 0.69
+    },
+    "size": [3072, 2048],
+    "cells": {
+      "helmetbase_mat": [0, 0, 1024, 1024],
+      "helmetparts_mat": [1024, 0, 1024, 1024],
+      "straps_mat": [2048, 0, 1024, 1024],
+      "bodycloth_mat": [0, 1024, 1024, 1024],
+      "glovesandboots_mat": [1024, 1024, 1024, 1024],
+      "hands": [2048, 1024, 640, 1024]
+    },
+    "lens": ["helmetglass_mat1"],
+    "weld": 0.0002,
+    "stiff": [
+      {
+        "materials": ["straps_mat"],
+        "low": [1.0, 1.5],
+        "high": [1.1, 1.65]
+      }
+    ]
+  },
+  "aviator": {
+    "source": "soldier106.glb",
+    "height": 1.82,
+    "title": "Pilot 3",
+    "author": "Claus the Modeler",
+    "url": "https://sketchfab.com/3d-models/pilot-3-576c71d46ea6419894fe591fac406897",
+    "joints": {
+      "Hips": [0, 0.97, -0.02],
+      "Spine": [0, 1.07, -0.02],
+      "Spine1": [0, 1.19, -0.02],
+      "Spine2": [0, 1.3, -0.02],
+      "Neck": [0, 1.53, -0.03],
+      "Head": [0, 1.61, -0.01],
+      "Shoulder": [0.05, 1.46, -0.03],
+      "Arm": [0.2, 1.41, -0.03],
+      "ForeArm": [0.295, 1.17, -0.03],
+      "Hand": [0.36, 0.95, 0.0],
+      "UpLeg": [0.11, 0.93, -0.02],
+      "Leg": [0.135, 0.5, -0.02],
+      "Foot": [0.145, 0.11, -0.05],
+      "ToeBase": [0.15, 0.04, 0.08]
+    },
+    "loose": ["UpLeg"],
+    "arms": 1.04,
+    "hands": {
+      "materials": ["mat_Shirt-Guantes.001"],
+      "below": 1.1,
+      "above": 0.6,
+      "scale": 1.0,
+      "tint": [0.56, 0.42, 0.32]
+    },
+    "rough": {
+      "mat_jaket.001": 0.5,
+      "mat_helmet.001": 0.5,
+      "mat_Legs.001": 0.82,
+      "mat_Shirt-Guantes.001": 0.9,
+      "Piloto": 0.6
+    },
+    "size": [3072, 2048],
+    "cells": {
+      "mat_jaket.001": [0, 0, 1024, 1024],
+      "mat_helmet.001": [1024, 0, 1024, 1024],
+      "mat_Legs.001": [2048, 0, 1024, 1024],
+      "mat_Shirt-Guantes.001": [0, 1024, 1024, 1024],
+      "Piloto": [1024, 1024, 1024, 1024],
+      "material": [2688, 1664, 128, 128],
+      "hands": [2048, 1024, 640, 1024],
+      "made": [2688, 1024, 384, 576]
+    },
+    "weld": 0.0002,
+    "goggles": {
+      "y": 1.69,
+      "z": 0.122,
+      "wide": 0.036,
+      "r": 0.0285,
+      "around": ["mat_helmet.001"]
+    },
+    "scarf": {
+      "tone": [208, 200, 182],
+      "upper": {
+        "y": 1.612,
+        "z": 0.0,
+        "front": 0.128,
+        "side": 0.092,
+        "back": 0.098,
+        "tilt": 0.004,
+        "thick": 0.021,
+        "high": 0.033
+      },
+      "lower": {
+        "y": 1.562,
+        "z": -0.008,
+        "front": 0.116,
+        "side": 0.112,
+        "back": 0.112,
+        "tilt": -0.012,
+        "thick": 0.026,
+        "high": 0.034
+      },
+      "ends": [
+        {
+          "from": [0.05, 1.545, 0.12],
+          "to": [0.085, 1.2, 0.16],
+          "wide": 0.1
+        },
+        {
+          "from": [-0.01, 1.54, 0.125],
+          "to": [0.0, 1.3, 0.16],
+          "wide": 0.085
+        }
+      ]
+    },
+    "skirts": [
+      {
+        "pick": [
+          {
+            "materials": ["mat_jaket.001"],
+            "low": [0.65, 0.85],
+            "high": [1.45, 1.7]
+          }
+        ],
+        "top": 1.02,
+        "bottom": 0.72,
+        "around": 12,
+        "rows": 2,
+        "hold": 0.07
+      }
+    ],
+    "near": 46000,
+    "tones": {
+      "mat_Legs.001": [0.66, 0.62, 0.56],
+      "Piloto": [0.78, 0.66, 0.56],
+      "mat_jaket.001": [0.9, 0.86, 0.82]
+    }
+  },
+  "surgeon": {
+    "source": "work12.glb",
+    "height": 1.98,
+    "dropMaterials": ["Rocks"],
+    "title": "Plague Surgeon",
+    "author": "Graham",
+    "url": "https://sketchfab.com/3d-models/plague-surgeon-44be4f673a05452280b8f09d5e03923f",
+    "joints": {
+      "Hips": [0.02, 0.99, -0.03],
+      "Spine": [0.02, 1.09, -0.03],
+      "Spine1": [0.015, 1.21, -0.03],
+      "Spine2": [0.01, 1.33, -0.03],
+      "Neck": [0.0, 1.6, -0.03],
+      "Head": [-0.005, 1.69, -0.02],
+      "LeftShoulder": [0.06, 1.57, -0.04],
+      "LeftArm": [0.225, 1.53, -0.035],
+      "LeftForeArm": [0.36, 1.33, 0.03],
+      "LeftHand": [0.275, 1.09, 0.165],
+      "RightShoulder": [-0.05, 1.57, -0.05],
+      "RightArm": [-0.205, 1.53, -0.06],
+      "RightForeArm": [-0.265, 1.26, -0.11],
+      "RightHand": [-0.315, 1.01, -0.1],
+      "LeftUpLeg": [0.12, 0.96, -0.02],
+      "LeftLeg": [0.165, 0.54, 0.02],
+      "LeftFoot": [0.195, 0.12, 0.02],
+      "LeftToeBase": [0.24, 0.04, 0.16],
+      "RightUpLeg": [-0.08, 0.96, -0.04],
+      "RightLeg": [-0.065, 0.54, -0.11],
+      "RightFoot": [-0.03, 0.13, -0.17],
+      "RightToeBase": [-0.07, 0.04, -0.03]
+    },
+    "loose": ["Arm", "UpLeg", "Leg", "LeftForeArm"],
+    "face": 26,
+    "hands": {
+      "share": 0.5,
+      "scale": 1.0,
+      "tint": [0.42, 0.34, 0.3]
+    },
+    "size": [2048, 2560],
+    "cells": {
+      "Material": [0, 0, 2048, 2048],
+      "hands": [0, 2048, 320, 512]
+    },
+    "weld": 0.0002,
+    "skirts": [
+      {
+        "pick": [
+          {
+            "low": [0.36, 0.46],
+            "high": [1.2, 1.4]
+          }
+        ],
+        "top": 1.1,
+        "bottom": 0.42,
+        "around": 12,
+        "rows": 4,
+        "gap": 16,
+        "hold": 0.02,
+        "x": 0.02
+      }
+    ],
+    "mid": 21000,
+    "tones": {
+      "Material": [1.35, 1.3, 1.25]
+    },
+    "lift": [
+      {
+        "pick": [
+          {
+            "low": [1.36, 1.5],
+            "high": [1.6, 1.76]
+          }
+        ],
+        "by": 0.007
+      }
+    ],
+    "hidden": 0
+  },
+  "engineer": {
+    "source": "work0.glb",
+    "height": 1.95,
+    "title": "Engineer character sci-fi",
+    "author": "o0ozexo0o",
+    "url": "https://sketchfab.com/3d-models/engineer-character-sci-fi-fe39548e9eba43858280ef917cc816e3",
+    "joints": {
+      "Hips": [0, 0.98, -0.06],
+      "Spine": [0, 1.08, -0.06],
+      "Spine1": [0, 1.2, -0.06],
+      "Spine2": [0, 1.32, -0.06],
+      "Neck": [0, 1.62, -0.05],
+      "Head": [0, 1.71, -0.04],
+      "Shoulder": [0.06, 1.56, -0.07],
+      "Arm": [0.245, 1.525, -0.075],
+      "ForeArm": [0.475, 1.42, -0.06],
+      "Hand": [0.735, 1.345, -0.02],
+      "UpLeg": [0.12, 0.95, -0.06],
+      "Leg": [0.18, 0.53, -0.04],
+      "Foot": [0.235, 0.13, -0.1],
+      "ToeBase": [0.25, 0.05, 0.05]
+    },
+    "loose": ["UpLeg"],
+    "rigid": [
+      {
+        "box": [-0.16, 1.72, -0.2, 0.16, 2.0, 0.2],
+        "bone": "Head"
+      }
+    ],
+    "hands": {
+      "share": 0.5,
+      "scale": 1.08,
+      "tint": [0.42, 0.42, 0.44]
+    },
+    "size": [2048, 2560],
+    "cells": {
+      "material_0": [0, 0, 2048, 2048],
+      "hands": [0, 2048, 320, 512]
+    },
+    "weld": 0.0002,
+    "grade": [
+      {
+        "hue": 28,
+        "wide": 22,
+        "rich": 0.78,
+        "gain": 0.88
+      }
+    ],
+    "stiff": [
+      {
+        "low": [0.95, 1.05],
+        "high": [1.28, 1.36]
+      }
+    ]
+  },
+  "watchman": {
+    "source": "stalker33.glb",
+    "height": 1.88,
+    "title": "Stalker",
+    "author": "spytnik",
+    "url": "https://sketchfab.com/3d-models/stalker-5fa82920a45845e386c2a7d778c0972c",
+    "joints": {
+      "Hips": [0, 0.97, -0.04],
+      "Spine": [0, 1.07, -0.045],
+      "Spine1": [0, 1.19, -0.05],
+      "Spine2": [0, 1.31, -0.05],
+      "Neck": [0, 1.55, -0.04],
+      "Head": [0, 1.63, -0.02],
+      "Shoulder": [0.06, 1.5, -0.07],
+      "Arm": [0.215, 1.475, -0.085],
+      "ForeArm": [0.405, 1.35, -0.045],
+      "Hand": [0.575, 1.235, 0.075],
+      "UpLeg": [0.1, 0.94, -0.03],
+      "Leg": [0.155, 0.56, -0.03],
+      "Foot": [0.25, 0.11, -0.07],
+      "ToeBase": [0.27, 0.04, 0.06]
+    },
+    "loose": ["Arm", "UpLeg", "Leg"],
+    "arms": 1.12,
+    "hands": {
+      "share": 0.5,
+      "scale": 1.0,
+      "tint": [0.42, 0.4, 0.4],
+      "rough": 0.7
+    },
+    "size": [3072, 3072],
+    "cells": {
+      "Hood": [0, 0, 2048, 1024],
+      "hands": [2048, 0, 640, 1024],
+      "Material_1": [0, 1024, 2048, 2048],
+      "mask": [2048, 1024, 1024, 1024]
+    },
+    "weld": 0.0002,
+    "lose": [
+      {
+        "materials": ["Material_1"],
+        "low": [1.55, 1.9],
+        "high": [1.6, 1.9]
+      }
+    ],
+    "mask": {
+      "size": 0.96,
+      "shift": [0, 0.03, 0.012],
+      "gain": 0.5
+    },
+    "double": [
+      {
+        "materials": ["Hood"],
+        "low": [0.1, 0.4],
+        "high": [1.4, 1.9]
+      },
+      {
+        "materials": ["Hood"],
+        "low": [1.3, 1.6],
+        "high": [1.7, 1.95]
+      }
+    ],
+    "mid": 20000,
+    "skirts": [
+      {
+        "pick": [
+          {
+            "materials": ["Hood"],
+            "low": [0.1, 0.4],
+            "high": [1.4, 1.9]
+          }
+        ],
+        "top": 1.0,
+        "bottom": 0.27,
+        "around": 11,
+        "rows": 4,
+        "gap": 44,
+        "hold": 0.018
+      }
+    ],
+    "grade": [
+      {
+        "hue": 100,
+        "wide": 50,
+        "rich": 0.45,
+        "from": 0.12,
+        "gain": 0.8
+      },
+      {
+        "hue": 22,
+        "wide": 22,
+        "rich": 0.55,
+        "from": 0.35,
+        "gain": 0.6
+      }
+    ],
+    "hidden": 0
+  },
+  "astronaut": {
+    "source": "space13.glb",
+    "height": 1.86,
+    "turn": -90,
+    "cut": 0.45,
+    "weld": 2e-5,
+    "keep": true,
+    "title": "Astronaut",
+    "author": "VISBYTE",
+    "url": "https://sketchfab.com/3d-models/astronaut-c5ca2e57c91549d78cb884b4898eee8b",
+    "joints": {
+      "Hips": [0, 0.95, 0.03],
+      "Spine": [0, 1.04, 0.03],
+      "Spine1": [0, 1.15, 0.03],
+      "Spine2": [0, 1.26, 0.03],
+      "Neck": [0, 1.47, 0.01],
+      "Head": [0, 1.55, 0.03],
+      "Shoulder": [0.05, 1.42, 0],
+      "Arm": [0.215, 1.395, -0.02],
+      "ForeArm": [0.335, 1.21, -0.01],
+      "Hand": [0.435, 1.04, 0.0],
+      "UpLeg": [0.1, 0.92, 0.03],
+      "Leg": [0.155, 0.5, 0.01],
+      "Foot": [0.16, 0.11, -0.04],
+      "ToeBase": [0.16, 0.04, 0.08]
+    },
+    "arms": 1.24,
+    "rigid": [
+      {
+        "box": [-0.2, 1.55, -0.15, 0.2, 2.0, 0.3],
+        "bone": "Head"
+      }
+    ],
+    "hands": {
+      "share": 0.5,
+      "scale": 1.04,
+      "tint": [0.5, 0.5, 0.52]
+    },
+    "size": [2048, 2560],
+    "cells": {
+      "AStronoaut_Baked": [0, 0, 2048, 2048],
+      "hands": [0, 2048, 320, 512]
+    },
+    "grade": [
+      {
+        "hue": 20,
+        "wide": 22,
+        "rich": 0.72,
+        "tone": [0.9, 0.9, 0.95],
+        "gain": 0.93
+      }
+    ],
+    "stiff": [
+      {
+        "low": [0.75, 1.46],
+        "high": [1.36, 1.56]
+      }
+    ],
+    "folds": {
+      "colour": [230, 99, 30],
+      "near": 26,
+      "joints": [
+        [1.21, 0.075],
+        [0.5, 0.095],
+        [1.0, 0.075],
+        [0.2, 0.07],
+        [1.37, 0.05],
+        [0.86, 0.05]
+      ],
+      "grime": [
+        [0.5, 0.1, 0.5],
+        [0.24, 0.16, 0.55],
+        [0.9, 0.07, 0.22],
+        [1.05, 0.05, 0.3]
+      ],
+      "seams": [
+        {
+          "at": [0.275, 1.3, -0.015],
+          "across": [0.544, -0.839, 0],
+          "box": [0.2, 1.2, -0.2, 0.42, 1.42, 0.2],
+          "ring": [0.275, 1.3, -0.015]
+        },
+        {
+          "at": [0.37, 1.15, -0.005],
+          "across": [0.507, -0.862, 0],
+          "box": [0.28, 1.04, -0.2, 0.5, 1.26, 0.2],
+          "ring": [0.37, 1.15, -0.005]
+        },
+        {
+          "at": [0.13, 0.66, 0.02],
+          "across": [0, 1, 0],
+          "box": [0, 0.6, -0.2, 0.35, 0.72, 0.25],
+          "ring": [0.13, 0.66, 0.02]
+        },
+        {
+          "at": [0.155, 0.34, 0],
+          "across": [0, 1, 0],
+          "box": [0, 0.3, -0.2, 0.35, 0.38, 0.2],
+          "ring": [0.155, 0.34, 0]
+        },
+        {
+          "at": [0, 1.03, 0.03],
+          "across": [0, 1, 0],
+          "box": [0, 1.0, -0.25, 0.3, 1.06, 0.25],
+          "ring": [0, 1.03, 0.03]
+        },
+        {
+          "at": [0.2, 0.5, 0.015],
+          "across": [0, 0, 1],
+          "box": [0.15, 0.13, -0.3, 0.4, 0.97, 0.3],
+          "both": true
+        },
+        {
+          "at": [0.1, 1.45, 0],
+          "across": [0, 0, 1],
+          "box": [0.03, 1.38, -0.3, 0.3, 1.6, 0.3]
+        }
+      ]
+    }
+  }
+}

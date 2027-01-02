@@ -1,5 +1,7 @@
 import { Group, Mesh, MeshStandardMaterial, Quaternion, Texture, Vector3 } from 'three'
 import type { BufferGeometry, PerspectiveCamera, Scene } from 'three'
+import { FIRST_LOOK } from '../../sim/cast.ts'
+import type { LookId } from '../../sim/cast.ts'
 import { cast, createField, floorAt } from '../../sim/collide.ts'
 import type { Field } from '../../sim/collide.ts'
 import type { SoldierKind, WeaponId } from '../../sim/kinds.ts'
@@ -9,6 +11,7 @@ import { shapeOf } from '../gadgets/models.ts'
 import { loadModel } from '../models.ts'
 import { texturesOf } from '../render/pictures.ts'
 import { clockwork } from './armour-shade.ts'
+import { sway } from './cloth.ts'
 import { animate, jointOf, kill, makeAnimator, muzzleOf, shoot, strike } from './animator.ts'
 import type { Animator, Library, Room } from './animator.ts'
 import { age, drill, follow } from './bore.ts'
@@ -22,11 +25,14 @@ import type { GunSpec, Hands } from './hold.ts'
 import { disposeHolder, makeBlob, makeFigure, readBody } from './looks.ts'
 import type { BodyAsset, Figure } from './looks.ts'
 import { parseMotion } from './motion.ts'
+import type { Motion } from './motion.ts'
+import { createParade } from './parade.ts'
 import { createRegulators } from './regulators.ts'
 import { B, COUNT } from './skeleton.ts'
 import { createSteam } from './steam.ts'
 import { SEAT } from './stroke.ts'
 import { thin } from './thin.ts'
+import { createWardrobe } from './wardrobe.ts'
 
 interface GunAsset {
   geometry: BufferGeometry
@@ -42,6 +48,7 @@ interface Kit {
 
 interface Soldier {
   anim: Animator
+  body: BodyAsset
   figure: Figure
   holder: Group
   gun: Group
@@ -62,6 +69,7 @@ interface Soldier {
 interface SoldierView extends Soldiers {
   lib: Library
   find(id: number): Animator | undefined
+  has(look: LookId): boolean
 }
 
 const KINDS: SoldierKind[] = ['rifleman', 'marksman', 'warden']
@@ -69,11 +77,14 @@ const GUNS: WeaponId[] = ['carbine', 'repeater', 'sniper', 'pistol', 'heavy']
 const STEPS = [3.4, 14.4]
 const LEFT_HAND = 15
 const FLIP = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI)
+const STORM = new Vector3(3.4, 0.3, 2.2)
 const v = new Vector3()
 const w = new Vector3()
+const wind = new Vector3()
 
 const up = import.meta.env.BASE_URL === './' && location.pathname.includes('/lab/') ? '../' : ''
 const file = (name: string): string => `${up}soldiers/${name}`
+const dressed = (name: string): string => `${up}cast/${name}`
 
 async function loadMotion(local: boolean): Promise<ArrayBuffer> {
   if (local) {
@@ -124,6 +135,8 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     })
   }
   const kits = new Map<string, Kit>()
+  const wardrobe = createWardrobe(dressed)
+  const bodyFor = (p: SoldierPose): BodyAsset => wardrobe.get(p.look) ?? bodyOf.get(p.kind) ?? bodies[0]
   const knife = shapeOf(blade.scene)
   const blades = [knife.geometry, thin(knife.geometry, 0.004), thin(knife.geometry, 0.012)]
   const layer = new Group()
@@ -139,6 +152,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
   const steam = createSteam(layer, world)
   let tick = 0
   let field: Field | null = null
+  let shown: Promise<Motion> | null = null
   const room: Room = (at, dx, dz, max) => {
     field ??= createField(world.level)
     const hit = cast(field, [at.x, at.y + 0.5, at.z], [dx, 0, dz], max)
@@ -153,10 +167,10 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
   }
 
   function spawn(p: SoldierPose): Soldier {
-    const body = bodyOf.get(p.kind) ?? bodies[0]
+    const body = bodyFor(p)
     const gunAsset = gunOf.get(p.weapon)
     if (!gunAsset) throw Error(`unknown weapon ${p.weapon}`)
-    const kitKey = `${p.kind}/${p.weapon}`
+    const kitKey = `${body.finish ? p.look : p.kind}/${p.weapon}`
     let kit = kits.get(kitKey)
     if (!kit) {
       const size = p.kind === 'warden' ? 1.25 : 1
@@ -190,6 +204,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     const anim = makeAnimator(lib, body.build, kit.spec, kit.hands, p)
     return {
       anim,
+      body,
       figure,
       holder,
       gun,
@@ -200,7 +215,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
       loose: 0,
       free: 0,
       ghost: false,
-      clock: p.team === 1 ? makeTicker(p.id) : null,
+      clock: p.team === 1 && !body.finish ? makeTicker(p.id) : null,
       glow: figure.glow.map((m) => m.emissiveIntensity),
       level: 1,
       blade: edge,
@@ -239,7 +254,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     Group.prototype.updateMatrixWorld.call(layer, force)
   }
 
-  function show(s: Soldier, p: SoldierPose, time: number): void {
+  function show(s: Soldier, p: SoldierPose, time: number, dt: number): void {
     const { anim: a, figure, gun, blade, blob } = s
     const { rig, pose } = a
     figure.root.matrix.copy(a.world)
@@ -247,6 +262,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     figure.bones[0].position.copy(pose.hips)
     for (let i = 0; i < COUNT; i++) figure.bones[i].quaternion.fromArray(pose.q, i * 4)
     for (const m of figure.meshes) m.boundingSphere?.center.copy(pose.hips)
+    if (figure.cloth) sway(figure.cloth, rig, a.world, dt, gust(a.at, time), a.at.y)
     const free = Math.max(a.loose, a.guard)
     if (Math.abs(a.loose - s.loose) + Math.abs(free - s.free) > 0.01) {
       s.loose = a.loose
@@ -281,6 +297,27 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     })
   }
 
+  const gust = (at: Vector3, time: number): Vector3 => {
+    const blow = 1.1 + Math.sin(time * 1.7 + at.x) * 0.5 + Math.sin(time * 4.3 + at.z) * 0.35
+    return wind.copy(STORM).multiplyScalar(blow * (1 - 0.9 * world.shelter(at)))
+  }
+
+  const showing = (): Promise<Motion> => (shown ??= loadBytes(dressed('show.bin')).then(parseMotion))
+  const parade = createParade({
+    layer,
+    world,
+    wardrobe,
+    first: bodies[0],
+    fingers: motion.loose,
+    motion: showing,
+    gun(look) {
+      const asset = gunOf.get(look === 'watchman' ? 'sniper' : 'carbine')
+      if (!asset) throw Error('The parade has no gun')
+      const middle = new Vector3().fromArray(asset.marks.lo).add(w.fromArray(asset.marks.hi)).multiplyScalar(0.5)
+      return { geometry: asset.geometry, material: asset.material, middle }
+    },
+  })
+
   const looks = [
     ...bodies.flatMap((b) => b.pieces.map((p) => p.material)),
     ...[...gunOf.values()].map((g) => g.material),
@@ -288,14 +325,17 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
   return {
     lib,
     textures: [...bodies.flatMap((b) => b.skins.filter((t) => t !== null)), ...looks.flatMap((m) => texturesOf(m))],
+    parade,
     find: (id) => live.get(id)?.anim,
+    has: (look) => look === FIRST_LOOK || wardrobe.get(look) !== null,
     update(poses, frame) {
       tick++
       lens = frame.camera
       clockwork.value = frame.time
       for (const p of poses) {
         let s = live.get(p.id)
-        if (s && (s.kind !== p.kind || s.team !== p.team || s.anim.spec.id !== p.weapon)) {
+        const changed = s && !s.anim.death && s.body !== bodyFor(p)
+        if (s && (changed || s.kind !== p.kind || s.team !== p.team || s.anim.spec.id !== p.weapon)) {
           remove(s)
           s = undefined
         }
@@ -318,7 +358,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
         animate(s.anim, p, dt)
         if (s.clock) turnClock(s.clock, !s.anim.death, frame.slow > 0.5 && !s.anim.death ? 0 : dt)
         if (s.kind === 'warden') steam.add(s.anim, dt)
-        show(s, p, frame.time)
+        show(s, p, frame.time, dt)
         if (s.tunnel) age(s.tunnel, frame.real)
       }
       for (const [id, s] of live)

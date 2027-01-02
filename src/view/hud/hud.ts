@@ -67,7 +67,7 @@ export interface Hud {
   minute(w: World): void
   hint(text: string): void
   notice(text: string): void
-  rise(level: number, online: boolean): void
+  rise(level: number, online: boolean, news?: string | null): void
   climb: Climb
   spot(): Spot
   visible: boolean
@@ -781,8 +781,9 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     notice(s) {
       noted = s
     },
-    rise(level, online) {
-      const show = (): void => say(`LEVEL ${level}`, `${wayOf(climb.points, online)}.`, GOLD, 3.4)
+    rise(level, online, gift) {
+      const note = gift ?? `${wayOf(climb.points, online)}.`
+      const show = (): void => say(`LEVEL ${level}`, note, GOLD, gift ? 5 : 3.4)
       if (banner) risen = show
       else show()
     },

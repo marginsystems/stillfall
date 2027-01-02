@@ -45,7 +45,7 @@ import {
   variants,
 } from './react.ts'
 import type { DeathName, Reaction } from './react.ts'
-import { makeRig, solve, turnBone } from './rig.ts'
+import { fitHips, makeRig, solve, turnBone } from './rig.ts'
 import type { Rig } from './rig.ts'
 import { B, LEGS, SPINE, UPPER_END } from './skeleton.ts'
 import { guard, lower, stroke, strokeAt } from './stroke.ts'
@@ -194,15 +194,7 @@ function toLocal(a: Animator, d: Vec3, out: Vector3): Vector3 {
   return out.set(-x, d[1], -z)
 }
 
-function fit(a: Animator, pose: Pose): void {
-  const s = a.rig.scale
-  if (Math.abs(s - 1) < 1e-3) return
-  const ref = a.lib.motion.rest[B.lFoot].y
-  const own = a.rig.rest[B.lFoot].y
-  pose.hips.x *= s
-  pose.hips.z *= s
-  pose.hips.y = own + (pose.hips.y - ref) * s
-}
+const fit = (a: Animator, pose: Pose): void => fitHips(pose, a.rig, a.lib.motion.rest)
 
 function aimBody(a: Animator, twist: number, pitch: number): void {
   const { rig, pose } = a

@@ -123,6 +123,17 @@ test('a flap drum turns forward only and stops at the wanted letter', () => {
   for (const c of 'STILLFALL PAUSED VICTORY DEFEAT 0123456789') assert.equal(turnsTo(' ', c, 5).at(-1), c)
 })
 
+test('a full roll turns the same number of leaves for every digit', () => {
+  for (const now of ' 0123456789')
+    for (const want of '0123456789')
+      for (const leaves of [1, 6, 11, 16]) {
+        const turns = turnsTo(now, want, leaves, true)
+        assert.deepEqual([turns.length, turns[0], turns.at(-1)], [leaves + 1, now, want])
+      }
+  assert.deepEqual(turnsTo('7', '1', 4, true), ['7', '9', ' ', '0', '1'])
+  assert.deepEqual(turnsTo('8', '9', 3, true), ['8', '7', '8', '9'])
+})
+
 test('each leaf falls from the top to the bottom and only the last one bounces', () => {
   const leaves = leavesOf([' ', 'R', 'S'], 100)
   assert.deepEqual(

@@ -2,10 +2,14 @@ import { calm, el } from './dom.ts'
 import { inAir, land, tilt, turnCell, turnsTo } from './drum.ts'
 import type { Cell } from './drum.ts'
 
+type Ink = 'cream' | 'brass'
+
 interface Look {
   cells: number
   least: number
   ratio: number
+  stride?: number
+  ink?: Ink
 }
 
 interface Size {
@@ -15,8 +19,15 @@ interface Size {
   pad: number
 }
 
+interface Roll {
+  cells: readonly Cell[]
+  began: number
+}
+
 export interface Board {
-  show(text: string, delay?: number): void
+  readonly roll: Roll
+  show(text: string, delay?: number, more?: number): number
+  take(roll: Roll): void
   blank(): void
   fit(): void
   needs(text: string): (() => void)[]
@@ -25,6 +36,10 @@ export interface Board {
 const FACE = 'semi-condensed 30px Archivo'
 const GRAIN = 96
 const MOST_FACES = 220
+const INKS: Record<Ink, readonly string[]> = {
+  cream: ['#fbf3e0', '#efe5cd', '#e4d9c0', '#f4ead4'],
+  brass: ['#f0d295', '#dcb76f', '#c99f57', '#e2bd78'],
+}
 const stock = new Map<string, HTMLCanvasElement>()
 let dusty: HTMLCanvasElement | null = null
 
@@ -62,7 +77,7 @@ function grain(): HTMLCanvasElement {
 
 const dust = (): HTMLCanvasElement => (dusty ??= grain())
 
-function letter(w: number, h: number, char: string): HTMLCanvasElement {
+function letter(w: number, h: number, char: string, ink: Ink): HTMLCanvasElement {
   const [c, g] = sheet(w, h)
   if (char === ' ') return c
   const cap = h * 0.63
@@ -76,10 +91,7 @@ function letter(w: number, h: number, char: string): HTMLCanvasElement {
   const room = w * 0.8
   const squeeze = Math.min(1, room / wide)
   const paint = g.createLinearGradient(0, h * 0.18, 0, h * 0.82)
-  paint.addColorStop(0, '#fbf3e0')
-  paint.addColorStop(0.49, '#efe5cd')
-  paint.addColorStop(0.51, '#e4d9c0')
-  paint.addColorStop(1, '#f4ead4')
+  INKS[ink].forEach((color, i) => paint.addColorStop([0, 0.49, 0.51, 1][i], color))
   g.fillStyle = paint
   g.save()
   g.translate(w / 2, h / 2 + cap / 2)
@@ -108,7 +120,7 @@ function letter(w: number, h: number, char: string): HTMLCanvasElement {
   return c
 }
 
-function face(w: number, h: number, char: string): HTMLCanvasElement {
+function face(w: number, h: number, char: string, ink: Ink): HTMLCanvasElement {
   const [c, g] = sheet(w, h)
   const mid = h / 2
   const slit = Math.max(1, h * 0.011)
@@ -156,7 +168,7 @@ function face(w: number, h: number, char: string): HTMLCanvasElement {
     }
     g.restore()
   }
-  g.drawImage(letter(w, h, char), 0, 0)
+  g.drawImage(letter(w, h, char, ink), 0, 0)
   g.globalCompositeOperation = 'source-atop'
   const tile = g.createPattern(dust(), 'repeat')
   if (tile) {
@@ -182,16 +194,19 @@ export function createBoard(host: HTMLElement, look: Look): Board {
   let began = 0
   let running = false
 
-  const nameOf = (char: string): string => `${char}${size.w.toFixed(1)}x${size.h.toFixed(1)}`
+  const { stride, ink = 'cream' } = look
+  const nameOf = (char: string): string => `${char}${size.w.toFixed(1)}x${size.h.toFixed(1)}${ink}`
   const card = (char: string): HTMLCanvasElement => {
     const old = stock.get(nameOf(char))
     if (old) return old
     if (stock.size > MOST_FACES) stock.clear()
-    const made = face(size.w, size.h, char)
+    const made = face(size.w, size.h, char, ink)
     stock.set(nameOf(char), made)
     return made
   }
-  const least = (i: number): number => look.least + Math.round(i * 0.9) + ((i * 7) % 3)
+  const full = stride !== undefined
+  const least = (i: number): number =>
+    look.least + (stride === undefined ? Math.round(i * 0.9) + ((i * 7) % 3) : i * stride)
   const lineOf = (text: string): string => text.toUpperCase().padEnd(look.cells).slice(0, look.cells)
   const left = (i: number): number => size.pad + i * (size.w + size.gap)
 
@@ -317,6 +332,11 @@ export function createBoard(host: HTMLElement, look: Look): Board {
     running = busy
     if (busy) requestAnimationFrame(loop)
   }
+  const run = (): void => {
+    if (running || calm()) return
+    running = true
+    requestAnimationFrame(loop)
+  }
 
   const fit = (): void => {
     const box = canvas.getBoundingClientRect()
@@ -336,9 +356,23 @@ export function createBoard(host: HTMLElement, look: Look): Board {
 
   return {
     fit,
+    get roll() {
+      return { cells, began }
+    },
+    take(roll) {
+      fit()
+      began = roll.began
+      const t = performance.now() - began
+      cells.forEach((c, i) => {
+        c.shown = roll.cells[i]?.shown ?? ' '
+        c.leaves = [...(roll.cells[i]?.leaves ?? [])]
+        if (size.w) drawCell(i, t)
+      })
+      run()
+    },
     needs(text) {
       fit()
-      const chars = new Set([...lineOf(text)].flatMap((c, i) => turnsTo(' ', c, least(i))))
+      const chars = new Set([...lineOf(text)].flatMap((c, i) => turnsTo(' ', c, least(i), full)))
       return [...chars].filter((c) => size.w > 0 && !stock.has(nameOf(c))).map((c) => () => void card(c))
     },
     blank() {
@@ -349,7 +383,7 @@ export function createBoard(host: HTMLElement, look: Look): Board {
       fit()
       if (size.w) cells.forEach((_, i) => drawCell(i, 0))
     },
-    show(text, delay = 0) {
+    show(text, delay = 0, more = 0) {
       fit()
       const now = performance.now()
       if (!running) began = now
@@ -362,12 +396,12 @@ export function createBoard(host: HTMLElement, look: Look): Board {
           if (size.w) drawCell(i, 0)
           return
         }
-        const turns = turnCell(c, line[i], least(i), t, t + delay + i * 26)
+        const leaves = line[i] === ' ' ? 1 : least(i) + more
+        const turns = turnCell(c, line[i], leaves, t, t + delay + i * 26, full)
         for (const ch of turns) if (size.w) card(ch)
       })
-      if (running || calm()) return
-      running = true
-      requestAnimationFrame(loop)
+      run()
+      return Math.max(0, ...cells.flatMap((c) => c.leaves.map((l) => l.start + l.fall - t)))
     },
   }
 }

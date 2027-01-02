@@ -29,6 +29,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `src/net` | the online match: messages, prediction, the host a server wraps. No Three.js, no DOM. See `docs/online.md` |
 | `src/view` | what is drawn. It reads the simulation and never changes it. `contract.ts` and `docs/contract.md` define the seams |
 | `src/view/world`, `soldiers`, `arms`, `fx`, `render`, `hud` | the town and its baked light, the soldiers, the first-person weapons, effects, post-processing, the overlay |
+| `src/sim/cast.ts`, `src/game/muster.ts`, `src/ui/muster.ts` | the characters a player chooses from and the screen that shows them. See `docs/cast.md` |
 | `src/ui` | the menus: clock, split flaps, controls, springs. See `docs/menus.md` |
 | `src/view/armory`, `src/ui/armory`, `src/game/outfit.ts` | the armory: a weapon in 3D, its parts and the saved choice. See `docs/armory.md` |
 | `src/view/badge` | the kill badges: one medal, one emblem for each award |

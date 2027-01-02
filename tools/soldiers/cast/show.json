@@ -1,0 +1,29 @@
+{
+  "surveyor": {
+    "enter": { "take": "walk-in-s3" },
+    "greet": { "take": "watch-s2", "to": 4.6 },
+    "idle": { "take": "ease-s4" }
+  },
+  "aviator": {
+    "enter": { "take": "walk-in-s1" },
+    "greet": { "take": "wave-casual-s3" },
+    "idle": { "take": "ease-s2" }
+  },
+  "diver": {
+    "enter": { "take": "walk-in-heavy-s3" },
+    "greet": { "take": "glove-s2" },
+    "idle": { "take": "heavy-stance-s1" }
+  },
+  "watchman": { "enter": { "take": "walk-in-s2" }, "greet": { "take": "mask-s1" }, "idle": { "take": "ease-s3" } },
+  "astronaut": { "enter": { "take": "walk-in-s3" }, "greet": { "take": "salute-s3" }, "idle": { "take": "ease-s1" } },
+  "surgeon": {
+    "enter": { "take": "walk-in-s1" },
+    "greet": { "take": "bow-s1", "share": 0.5 },
+    "idle": { "take": "ease-s3" }
+  },
+  "engineer": {
+    "enter": { "take": "walk-in-heavy-s2" },
+    "greet": { "take": "neck-s3" },
+    "idle": { "take": "heavy-stance-s2" }
+  }
+}

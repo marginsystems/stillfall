@@ -42,6 +42,7 @@ import { createSlider, createSwitch } from './ui/fields.ts'
 import { createBoard } from './ui/flaps.ts'
 import { createLabel } from './ui/label.ts'
 import { createLiveSign } from './ui/live.ts'
+import { createRoster, welcome } from './ui/muster.ts'
 import { createRanks } from './ui/ranks.ts'
 import { createResult } from './ui/result.ts'
 import { createRise } from './ui/rise.ts'
@@ -56,6 +57,7 @@ const MOST_PIXELS = 2560 * 1440
 const LEAST_PIXELS = 960 * 540
 const BLINK = 1e-4
 const LOST_FOR = 12
+const PAINT_MS = 3500
 
 const params = new URLSearchParams(location.search)
 const debug = params.has('debug') || params.has('film')
@@ -196,6 +198,15 @@ async function boot(): Promise<void> {
   const name = createBoard(find('name', HTMLElement), { cells: 9, least: 5, ratio: 1.5 })
   const held = createBoard(find('held', HTMLElement), { cells: 6, least: 2, ratio: 1.48 })
   const result = createResult()
+  const roster = createRoster(settings, {
+    level: levelNow,
+    save: () => saveSettings(settings),
+    wear: (look) => game.become(look),
+    show: (look) => game.muster.show(look),
+    back: () => go('title'),
+    sound: (cue) => game.parts.sound.play({ type: 'ui', name: cue }),
+  })
+  game.become(roster.worn)
   for (const id of ['go', 'resume', 'again', 'binddone']) springy(find(id, HTMLButtonElement))
 
   const offer = createOffer({ account: account(), now: () => performance.now() / 1000 })
@@ -212,13 +223,13 @@ async function boot(): Promise<void> {
     const h = Math.max(1, innerHeight)
     resizeStage(w, h)
     hud.resize(w, h, Math.min(devicePixelRatio, 2))
-    for (const board of [name, held, result]) board.fit()
+    for (const board of [name, held, result, roster]) board.fit()
     if (state === 'pause') game.frame(BLINK)
   }
 
   const rawSeed = params.get('seed')
   let seed = rawSeed && Number.isFinite(Number(rawSeed)) ? Number(rawSeed) : Math.floor(Math.random() * 1e9)
-  let state: 'title' | 'play' | 'pause' | 'over' = 'title'
+  let state: 'title' | 'muster' | 'play' | 'pause' | 'over' = 'title'
   let named = false
   let leaving = false
   let joining = false
@@ -259,20 +270,32 @@ async function boot(): Promise<void> {
     heads: game.world.stats.heads,
   })
   const go = (next: typeof state, delay = 0): void => {
+    const was = state
     state = next
     showCareer()
     if (next !== 'play') online.rest()
     find('goeson', HTMLElement).hidden = !live
     screen(next)
-    visit.at(next)
+    visit.at(next === 'muster' ? 'title' : next)
     update.fight(next === 'play')
     tell({ type: 'screen', screen: next })
     game.input.clear()
     applySound()
+    if (was === 'muster') game.muster.leave()
+    if (next === 'title') roster.sign()
     screens.show(next === 'play' || visiting ? null : next, delay)
     if (next === 'title' && !named) {
       named = true
       name.show('STILLFALL', delay + 120)
+    }
+    if (next === 'title' && was === 'muster') {
+      name.take(roster.board.roll)
+      name.show('STILLFALL')
+    }
+    if (next === 'muster') {
+      roster.board.take(name.roll)
+      roster.play()
+      game.muster.enter(roster.worn)
     }
     if (next === 'pause') {
       held.blank()
@@ -406,10 +429,15 @@ async function boot(): Promise<void> {
     rise.show(career.points, online.open, offer.guest)
     fitOut()
   }
-  career.rose = (level) => {
+  const dress = (): void => {
+    game.become(roster.worn)
+    roster.sign()
+  }
+  career.rose = (level, before) => {
+    dress()
     offer.rose()
     hud.climb.points = career.points
-    hud.rise(level, live)
+    hud.rise(level, live, welcome(before, level))
     fitOut()
     game.parts.sound.play({ type: 'ui', name: 'streak' })
   }
@@ -419,6 +447,7 @@ async function boot(): Promise<void> {
     if (told.t === 'ranking') ranks.fill(told, offer.guest)
     if (told.t !== 'me') return
     career.greet(told.points)
+    dress()
     visit.grow(levelNow(), career.points, true)
     offer.learn(told.guest)
     if (state !== 'play') showCareer()
@@ -501,6 +530,12 @@ async function boot(): Promise<void> {
   each('data-live', () => choose(false))
   each('data-ranking', rankings)
   find('again', HTMLButtonElement).onclick = begin
+  find('cast', HTMLButtonElement).onclick = () => {
+    if (leaving || joining) return
+    wake()
+    roster.prepare()
+    go('muster')
+  }
   find('resume', HTMLButtonElement).onclick = () => {
     if (leaving || joining) return
     wake()
@@ -583,6 +618,10 @@ async function boot(): Promise<void> {
     if (e.metaKey || e.altKey || menu.open || visiting) return
     if (ranks.open) {
       if (e.code === 'Escape') ranks.close()
+      return
+    }
+    if (state === 'muster') {
+      roster.press(e)
       return
     }
     const other = e.target instanceof HTMLButtonElement && e.target.id !== 'go'
@@ -691,6 +730,7 @@ async function boot(): Promise<void> {
     screens.behind('title', () => name.needs('STILLFALL')),
     99,
   )
+  setTimeout(() => spread(screens.behind('muster', () => roster.needs())), PAINT_MS)
   dial.stop()
   tips?.close()
   handlers.lost = () => {

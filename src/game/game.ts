@@ -2,6 +2,8 @@ import type { Cue, Ear, Sound, Taped } from '../audio/contract.ts'
 import { createInput } from '../input.ts'
 import type { Input } from '../input.ts'
 import { createClock } from '../loop.ts'
+import { FIRST_LOOK } from '../sim/cast.ts'
+import type { LookId } from '../sim/cast.ts'
 import type { Mirror } from '../net/mirror.ts'
 import { REDEPLOY } from '../sim/arena.ts'
 import type { Vec3 } from '../sim/level.ts'
@@ -17,6 +19,8 @@ import { clamp, heading, wrap } from '../sim/vec.ts'
 import { createWorld, deploy, step, STEP, warm } from '../sim/world.ts'
 import type { Ground } from '../sim/world.ts'
 import { orders } from './carry.ts'
+import { createMuster } from './muster.ts'
+import type { Muster } from './muster.ts'
 import { createPresenter } from './present.ts'
 import type { Parts, Presenter, View } from './present.ts'
 import { LOBBY } from './standin.ts'
@@ -32,10 +36,12 @@ export interface Game {
   auto: Pilot | null
   driver: Driver | null
   attract: boolean
+  readonly muster: Muster
   live: Mirror | null
   tape: Taped[] | null
   tapeTime: number
   onEvent: (e: SimEvent) => void
+  become(look: LookId): void
   onWear: (outfit: Outfit) => void
   wish: Outfit
   start(seed: number, rules?: Partial<Rules>, warmup?: number): void
@@ -67,7 +73,19 @@ export function createGame(ground: Ground, parts: Parts): Game {
   const show = createPresenter({ ...parts, sound: bus })
   const input = createInput()
   const clock = createClock()
-  const view: View = { yaw: 0, pitch: 0, turnX: 0, turnY: 0, steady: false, board: false, asked: false, free: null }
+  const muster = createMuster(parts.soldiers.parade, ground.level)
+  const view: View = {
+    yaw: 0,
+    pitch: 0,
+    turnX: 0,
+    turnY: 0,
+    steady: false,
+    board: false,
+    asked: false,
+    free: null,
+    look: FIRST_LOOK,
+    stand: null,
+  }
   let drift = 0
   let lastYaw = 0
   let lastPitch = 0
@@ -113,6 +131,11 @@ export function createGame(ground: Ground, parts: Parts): Game {
     tape: null,
     tapeTime: 0,
     onEvent() {},
+    muster,
+    become(id) {
+      view.look = id
+      parts.arms.wear?.(id)
+    },
     onWear() {},
     wish: {},
     start(seed, rules = {}, warmup = 14) {
@@ -175,8 +198,9 @@ export function createGame(ground: Ground, parts: Parts): Game {
       show.handle(events, w)
     },
     frame(dt) {
-      const alpha = clock.advance(dt, () => game.tick())
-      present(alpha, dt, true)
+      const flow = muster.flow(dt)
+      const alpha = clock.advance(dt * flow, () => game.tick())
+      present(alpha, dt, true, flow)
     },
     advance(seconds, render = true) {
       const n = Math.max(1, Math.round(seconds / STEP))
@@ -188,9 +212,23 @@ export function createGame(ground: Ground, parts: Parts): Game {
     },
   }
 
-  function present(alpha: number, dt: number, render: boolean): void {
+  function still(w: World, flow: number, draw: () => void): void {
+    const { scale, slow } = w
+    w.scale = scale * flow
+    w.slow = Math.max(slow, 1 - flow)
+    try {
+      draw()
+    } finally {
+      w.scale = scale
+      w.slow = slow
+    }
+  }
+
+  function present(alpha: number, dt: number, render: boolean, flow = 1): void {
     const w = game.world
-    if (game.attract) {
+    view.stand = muster.stand
+    if (muster.open) view.free = muster.camera(parts.stage.camera.aspect)
+    else if (game.attract) {
       drift += dt
       const o = w.level.opening
       const { aspect } = parts.stage.camera
@@ -212,7 +250,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
     lastYaw = view.yaw
     lastPitch = view.pitch
     view.board = input.held('board')
-    show.draw(w, alpha, dt, view, render)
+    still(w, flow, () => show.draw(w, alpha, dt, view, render))
   }
   return game
 }

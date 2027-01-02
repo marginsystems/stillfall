@@ -6,7 +6,7 @@ The message names no target address: the page around the game is `openwebarcade.
 
 | Field | What it holds |
 | --- | --- |
-| `s`, `at` | Seconds the page was open and in sight, and the screen now. `light` is the title on a touch screen |
+| `s`, `at` | Seconds the page was open and in sight, and the screen now. `light` is the title on a touch screen. The character screen counts as `title` |
 | `steps` | Seconds until the early Deploy on the loading clock, the end of loading, a match, the first step, kill and death, a finished round and the live match |
 | `t` | Seconds on the title and menus, against bots, in the live match |
 | `w` | For each weapon: seconds in the hands of a living player, shots, hits, kills |

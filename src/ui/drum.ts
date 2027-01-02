@@ -23,18 +23,17 @@ export interface Cell {
   leaves: Leaf[]
 }
 
-export function turnsTo(now: string, want: string, least: number): string[] {
+export function turnsTo(now: string, want: string, least: number, full = false): string[] {
   const order = DIGITS.includes(now) && DIGITS.includes(want) ? DIGITS : LETTERS
+  const size = order.length
   const end = order.indexOf(want)
   if (now === want && least === 0) return [now]
   if (end < 0) return [now, want]
   const start = Math.max(0, order.indexOf(now))
-  let steps = (end - start + order.length) % order.length
-  if (steps === 0) steps = order.length
+  const steps = (end - start + size) % size || size
   const most = Math.max(least, 1)
-  if (steps <= most) return Array.from({ length: steps + 1 }, (_, i) => order[(start + i) % order.length])
-  const late = Array.from({ length: most }, (_, i) => order[(end - most + 1 + i + order.length) % order.length])
-  return [now, ...late]
+  if (steps <= most && !full) return Array.from({ length: steps + 1 }, (_, i) => order[(start + i) % size])
+  return [now, ...Array.from({ length: most }, (_, i) => order[(((end - most + 1 + i) % size) + size) % size])]
 }
 
 export function leavesOf(chars: readonly string[], start: number): Leaf[] {
@@ -55,7 +54,7 @@ export function land(cell: Cell, t: number): void {
 
 export const inAir = (cell: Cell, t: number): Leaf[] => cell.leaves.filter((l) => t >= l.start)
 
-export function turnCell(cell: Cell, want: string, least: number, t: number, start: number): string[] {
+export function turnCell(cell: Cell, want: string, least: number, t: number, start: number, full = false): string[] {
   const air = inAir(cell, t)
   const last = air.at(-1)
   const from = last ? last.to : cell.shown
@@ -63,7 +62,7 @@ export function turnCell(cell: Cell, want: string, least: number, t: number, sta
     cell.leaves = air
     return [from]
   }
-  const turns = turnsTo(from, want, least)
+  const turns = turnsTo(from, want, least, full)
   const landing = air.map((l) => (t < l.start + l.fall ? { ...l, last: false } : l))
   cell.leaves = [...landing, ...leavesOf(turns, Math.max(start, last ? last.start + last.fall : 0))]
   return turns

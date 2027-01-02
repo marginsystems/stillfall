@@ -6,7 +6,7 @@ import { setImmediate } from 'node:timers/promises'
 import { DataTexture, RepeatWrapping, SRGBColorSpace, Texture } from 'three'
 import type { WebGLRenderer } from 'three'
 import { createExchange } from '../src/view/exchange.ts'
-import { changesOf } from '../src/view/models.ts'
+import { changesOf, grow } from '../src/view/models.ts'
 import type { Small } from '../src/view/models.ts'
 import { openGlb } from '../tools/glb.ts'
 import { HALF, lighten, modelsIn, nameOf } from '../tools/models.ts'
@@ -128,4 +128,31 @@ test('a model keeps its small picture when the full one does not arrive', async 
   await Promise.all(ends)
   assert.ok(one.texture.source === source && one.texture.version === version)
   assert.equal(warn.mock.callCount(), 1)
+})
+
+test('a character gives its big pictures back and can have them again', async () => {
+  const one = small('full/a.webp')
+  const kept = { ...one, source: one.texture.source }
+  const big: ImageBitmap[] = []
+  const load = (): Promise<ImageBitmap> => Promise.resolve((big[big.length] = picture()))
+  let gone = 0
+  one.texture.addEventListener('dispose', () => gone++)
+  for (let i = 0; i < 2; i++) {
+    const back = await grow([kept], load)
+    assert.equal(one.texture.image, big[i])
+    back()
+    back()
+    assert.equal(one.texture.source, kept.source)
+  }
+  assert.equal(gone, 4)
+})
+
+test('a big picture is let go in the page once the graphics card has it', async () => {
+  const one = small('full/a.webp')
+  let closed = 0
+  const image = Object.assign(picture(), { close: () => closed++ })
+  await grow([{ ...one, source: one.texture.source }], () => Promise.resolve(image))
+  assert.equal(closed, 0)
+  one.texture.onUpdate?.(one.texture)
+  assert.equal(closed, 1)
 })

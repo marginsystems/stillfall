@@ -61,6 +61,15 @@ export const TRACED = `
 sP=position;sN=normal;lTag=aTag;
 lE=(inverse(modelMatrix*skinMatrix)*vec4(cameraPosition,1.)).xyz;`
 
+export interface Seat {
+  shift: Vector3
+  size: number
+}
+
+const n = (v: number): string => v.toFixed(6)
+const moved = ({ shift, size }: Seat): string =>
+  `vec3 lBy=vec3(${n(shift.x)},${n(shift.y)},${n(shift.z)});sP=(sP-lBy)/${n(size)};lE=(lE-lBy)/${n(size)};`
+
 export const AMBER = `vec3 lAmber(float l){return mix(vec3(.6,.04,.005),vec3(1.,.43,.1),smoothstep(0.,.8,l));}`
 
 const FRAG_HEAD = `
@@ -108,14 +117,14 @@ lRing=mix(vec3(.03),vec3(.22),lWorn*lWorn);
 diffuseColor.rgb=mix(lRing,vec3(lIn.a*4.),lGlass);
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.02),lSeal);`
 
-export function lensMaterial(lit: boolean): MeshStandardMaterial {
+export function lensMaterial(lit: boolean, seat?: Seat): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 1, emissive: 0xffffff })
   m.emissiveIntensity = lit ? 1 : 0
   m.name = 'lens'
   hook(m, {
-    key: `lens${lit ? 1 : 0}`,
+    key: `lens${lit ? 1 : 0}${seat ? moved(seat) : ''}`,
     vertHead: TRACED_HEAD,
-    vert: TRACED,
+    vert: seat ? `${TRACED}\n${moved(seat)}` : TRACED,
     fragHead: `${lit ? '#define CUSTODIAN' : ''}\n${FRAG_HEAD}`,
     swap: [
       ['#include <map_fragment>', TINT],

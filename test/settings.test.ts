@@ -14,3 +14,12 @@ test('bindings and aim mode are kept', () => {
   assert.deepEqual([s.binds.aim[0], s.aim, s.wheel], ['KeyV', 'hold', false])
   assert.equal(readSettings('{"aim":"nope"}').aim, 'keys')
 })
+
+test('the chosen character and the ones already looked at are kept', () => {
+  const s = readSettings('{"look":"diver","seen":["aviator","diver","king",7]}')
+  assert.deepEqual([s.look, s.seen], ['diver', ['aviator', 'diver']])
+  for (const text of [null, '{}', '{"look":"king","seen":"all"}']) {
+    const fresh = readSettings(text)
+    assert.deepEqual([fresh.look, fresh.seen], ['surveyor', []])
+  }
+})

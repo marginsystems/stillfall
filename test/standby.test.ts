@@ -28,9 +28,12 @@ test('the light start offers no way into the game, which takes three times the m
   assert.deepEqual(buttons, [
     '<button id="go" class="primary">',
     '<button class="second" data-armory>',
+    '<button id="cast" class="plain">',
     '<button class="plain" data-controls>',
     '<button class="plain" data-ranking>',
     '<button id="solo" class="plain" data-when="live" inert>',
     '<button class="plain" data-update inert>',
   ])
+  const style = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
+  assert.match(style, /body\[data-still\] #cast \{\s*display: none;/)
 })

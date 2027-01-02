@@ -101,7 +101,7 @@ export interface StubStage {
 }
 
 export function stubStage(canvas: HTMLCanvasElement): StubStage {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true })
   renderer.setSize(innerWidth, innerHeight, false)
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.shadowMap.enabled = true

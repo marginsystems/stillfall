@@ -8,6 +8,7 @@ import type {
   Vector3,
   WebGLRenderer,
 } from 'three'
+import type { LookId } from '../sim/cast.ts'
 import type { Fit } from '../sim/fittings.ts'
 import type { BladeId, Blow, GadgetId, HeldId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
 import type { Level, Surface, Team, Vec3 } from '../sim/level.ts'
@@ -66,6 +67,13 @@ export interface SoldierPose {
   blade?: boolean
   ghost?: boolean
   pace?: number
+  look?: LookId
+}
+
+export interface Parade {
+  show(look: LookId, at: Vec3, yaw: number): void
+  update(frame: Frame): void
+  clear(): void
 }
 
 export interface Bore {
@@ -76,6 +84,7 @@ export interface Bore {
 
 export interface Soldiers {
   readonly textures: readonly Texture[]
+  readonly parade?: Parade
   bore?(id: number, part: Part, dir: Vec3, toward?: Vec3): Bore | null
   bored?(id: number, at: Vector3, dir: Vector3): boolean
   update(poses: readonly SoldierPose[], frame: Frame): void
@@ -119,6 +128,7 @@ export interface Arms {
   kick(out: Vector3): Vector3
   muzzle(out: Vector3): Vector3
   eject(out: Vector3): Vector3
+  wear?(look: LookId): void
 }
 
 export type LoadArms = (scene: Scene, coming: WorldSoon) => Promise<Arms>
