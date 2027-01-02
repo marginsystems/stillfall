@@ -254,6 +254,24 @@ test('with two kills close together the camera goes to the last one', () => {
   follow(best)
 })
 
+test('the caption is heard: flaps, one strike for each kill, and time braking once', () => {
+  const { deeds } = played.best.chain
+  const heard = (seat: Seat, type: Cue['type']): Cue[] => seat.cues.filter((c) => c.type === type)
+  const whole = screenFor(fixed())
+  whole.on(BOARD)
+  assert.deepEqual(heard(whole.seat, 'ui'), [{ type: 'ui', name: 'flap' }])
+  assert.deepEqual(
+    heard(whole.seat, 'marker'),
+    deeds.map(({ kill }) => ({ type: 'marker', kill: true, head: kill.head })),
+  )
+  const brake = [true, false].map((on) => ({ type: 'slow', on }))
+  assert.deepEqual(heard(whole.seat, 'slow'), brake)
+  const { seat, on } = screenFor(fixed())
+  for (let t = TIMES.alone; !heard(seat, 'slow').length; t += STEP) on(t)
+  seat.game.replay.press()
+  assert.deepEqual(heard(seat, 'slow'), brake, 'a skip lets go of it')
+})
+
 test('nothing worth showing, an old tape or a late arrival: no replay', () => {
   for (const [what, recorder] of Object.entries({ nothing: fixed({ best: null }), old: fixed({ stale: true }) })) {
     const { seat, on } = screenFor(recorder)

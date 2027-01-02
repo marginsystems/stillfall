@@ -9,6 +9,7 @@ export interface Plan {
   from: number
   to: number
   seconds: number
+  brake: number
   rate(tick: number): number
   slow(tick: number): number
 }
@@ -39,6 +40,12 @@ function secondsOf(from: number, to: number, rate: (tick: number) => number): nu
   return sum
 }
 
+function before(tick: number, from: number, seconds: number, rate: (tick: number) => number): number {
+  let at = tick
+  for (let sum = 0; at > from && sum < seconds; at--) sum += 1 / RATE / rate(at - 0.5)
+  return at
+}
+
 function least(low: number, high: number, fits: (v: number) => boolean): number {
   if (fits(low)) return low
   let [no, yes] = [low, high]
@@ -60,5 +67,6 @@ export function planOf(kills: readonly number[], earliest: number, latest: numbe
   const from = least(begin, short, (v) => secondsOf(v, to, plain) <= budget)
   const fast = least(1, PACE.fastest, (v) => secondsOf(from, to, rates(kills, v)) <= budget)
   const rate = rates(kills, fast)
-  return { kills, from, to, seconds: secondsOf(from, to, rate), rate, slow: slowness(last) }
+  const seconds = secondsOf(from, to, rate)
+  return { kills, from, to, seconds, brake: before(last, from, PACE.brake, rate), rate, slow: slowness(last) }
 }

@@ -32,6 +32,7 @@ export const PACE = {
   blend: 0.3,
   share: 0.35,
   fastest: 3,
+  brake: 0.66,
 } as const
 
 export const CHAIN = { gap: 4, span: 6, fewest: 2 } as const

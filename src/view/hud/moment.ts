@@ -6,7 +6,7 @@ import type { Brush } from './brush.ts'
 import { Plate } from './plate.ts'
 import { nextRound, shortName, verdict } from './race.ts'
 
-const TICK = { apart: 13, wide: 4, low: 7, high: 12 } as const
+const TICK = { apart: 13, wide: 4, low: 5, high: 10 } as const
 
 export interface Billing {
   title: string
@@ -47,14 +47,14 @@ export class Credits {
     const { bill } = this
     if (!bill || this.shown < 0.01) return
     const x = middle()
-    const y = high - 92
+    const y = high - 95
     g.globalAlpha = this.shown
     font(least(13, 10), 600)
     if (now) text(`${verdict(w)}  ·  ${nextRound(w)}`, x, 96, GOLD, 'center', 3)
     text(bill.title, x, y, GOLD, 'center', 4)
     g.save()
     g.shadowColor = 'transparent'
-    this.name.draw(g, x, y + 11)
+    this.name.draw(g, x, y + 10)
     this.lit.forEach((v, i) => {
       const tall = mix(TICK.low, TICK.high, v)
       g.globalAlpha = this.shown * mix(0.35, 1, v)
@@ -64,7 +64,7 @@ export class Credits {
     g.restore()
     g.globalAlpha = this.shown
     font(least(16, 11.5), 600)
-    text([bill.words, bill.detail].filter(Boolean).join('  ·  '), x, y + 70, INK, 'center', 3)
+    text([bill.words, bill.detail].filter(Boolean).join('  ·  '), x, y + 66, INK, 'center', 3)
     font(least(12, 9.5), 500)
     text(WORDS.skip, middle() * 2 - 44, high - 22, DIM, 'right', 2)
     g.globalAlpha = 1

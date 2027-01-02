@@ -6,7 +6,7 @@ import type { Plan } from '../moment/pace.ts'
 import type { Projector } from '../moment/projector.ts'
 import type { Moment, Source } from '../moment/recorder.ts'
 import { RATE } from '../moment/reel.ts'
-import { LENS, TIMES } from '../moment/script.ts'
+import { LENS, PACE, TIMES } from '../moment/script.ts'
 import { detailFor, wordsFor } from '../moment/words.ts'
 import { FIRST_LOOK } from '../sim/cast.ts'
 import type { World } from '../sim/types.ts'
@@ -32,6 +32,7 @@ interface Running extends Showing {
   bill: Billing
   born: number
   t: number
+  held: boolean
 }
 
 export interface Replay {
@@ -130,11 +131,28 @@ export function createReplay(ground: Ground, parts: Parts, show: Presenter): Rep
     screen.reset(film.world)
     screen.reveal()
     parts.hud.moment = bill
-    return { ...s, film, chase: createChase(), bill, born, t: 0 }
+    parts.sound.play({ type: 'ui', name: 'flap' })
+    return { ...s, film, chase: createChase(), bill, born, t: 0, held: false }
+  }
+
+  function hold(r: Running | null, on: boolean): void {
+    if (!r || r.held === on) return
+    r.held = on
+    parts.sound.play({ type: 'slow', on })
+  }
+
+  function tell(r: Running): void {
+    const { film, plan, moment, bill } = r
+    const done = moment.chain.deeds.filter((d) => d.tick <= film.at)
+    const fresh = done.slice(bill.done)
+    if (fresh.length) parts.sound.play({ type: 'marker', kill: true, head: fresh.some((d) => d.kill.head) })
+    bill.done = done.length
+    hold(r, film.at >= plan.brake && film.at < plan.kills[plan.kills.length - 1] + PACE.hold * RATE)
   }
 
   function end(natural: boolean): void {
     const shown = run
+    hold(run, false)
     run = next = null
     shade = natural ? 1 : 0
     if (!natural) parts.hud.moment = null
@@ -153,14 +171,14 @@ export function createReplay(ground: Ground, parts: Parts, show: Presenter): Rep
   }
 
   function play(r: Running, dt: number, render: boolean): void {
-    const { film, plan, moment, bill } = r
+    const { film, plan, moment } = r
     const rate = plan.rate(film.at)
     const world = film.world
     r.t += dt
     const alpha = clock.advance(dt * rate, () => {
       if (!film.done) screen.handle(film.step(), world, true)
     })
-    bill.done = moment.chain.deeds.filter((d) => d.tick <= film.at).length
+    tell(r)
     const hero = film.find(moment.chain.by)
     const since = (film.at - 1 + alpha - plan.kills[plan.kills.length - 1]) / RATE
     const close = soft(since / LENS.eager + 1)
@@ -232,6 +250,7 @@ export function createReplay(ground: Ground, parts: Parts, show: Presenter): Rep
       return shown
     },
     clear() {
+      hold(run, false)
       run = next = null
       asked = false
       shade = 0
