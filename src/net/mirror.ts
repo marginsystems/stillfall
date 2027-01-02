@@ -57,6 +57,7 @@ export interface Mirror {
   readonly ready: boolean
   readonly delay: number
   readonly mended: number
+  readonly kept: Readonly<Record<string, number>>
   round: number
   take(bytes: Uint8Array): void
   restart(): void
@@ -597,6 +598,14 @@ export function createMirror(
     get mended() {
       return mended
     },
+    get kept() {
+      const lists = { scenes, later, given, outbox, wounds }
+      const maps = { shown, roster, behind, mine, broken }
+      return Object.fromEntries([
+        ...Object.entries(lists).map(([k, v]): [string, number] => [k, v.length]),
+        ...Object.entries(maps).map(([k, v]): [string, number] => [k, v.size]),
+      ])
+    },
     take,
     restart() {
       w.halt = undefined
@@ -608,6 +617,7 @@ export function createMirror(
       life = -1
       behind.clear()
       mine.clear()
+      broken.clear()
       dress(p, {})
       time.restart()
     },

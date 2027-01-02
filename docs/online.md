@@ -204,6 +204,20 @@ Three players who aim and shoot for two minutes among seven bots, each line twic
 
 Loss on a WebSocket never skips a message. It holds back everything behind it, so the rig adds one more round trip and 60 ms to a lost message and keeps the order.
 
+## An hour with people coming and going
+
+`node tools/net-hour.ts 60 1` plays an hour of the match with fifteen people: three with a whole page on a line of 80 ms with 30 ms of jitter and 1 percent loss, twelve who press keys at random. They join, rest, come back, leave and lose their line by chance. `tools/net-watch.ts` checks after every step:
+
+- every number in the match and on the pages is finite
+- nobody has a wall in the middle of the body, is below the ground or outside the town, or moves more than 0.6 m in one step
+- kills and deaths agree with the events told, and begin at nothing in every round
+- every person has one seat and one number, and at least ten fight
+- a round ends at 25 kills or 240 s, its board stays for 8 s, and everybody is there when the next one begins
+- a page is in the same round as the match and shows everybody who lives
+- no list on either side is longer in the last third of the hour than in the first (`kept` in `mirror.ts` counts what the page remembers)
+
+`test/net-crowd.test.ts` plays 40 s of it around the end of a round.
+
 ## Traps
 
 - The mirror has no `person` on its own player. The world is that person, as offline.
