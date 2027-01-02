@@ -27,6 +27,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | --- | --- |
 | `src/sim` | the rules in fixed steps, 60 a second: collision, navigation, ballistics, bots, time. No Three.js, no DOM, no clock, no `Math.random` |
 | `src/net` | the online match: messages, prediction, the host a server wraps. No Three.js, no DOM. See `docs/online.md` |
+| `src/moment` | the moment of the round: what was recorded, what it is worth, how it is shown again. See `docs/online.md` |
 | `src/view` | what is drawn. It reads the simulation and never changes it. `contract.ts` and `docs/contract.md` define the seams |
 | `src/view/world`, `soldiers`, `arms`, `fx`, `render`, `hud` | the town and its baked light, the soldiers, the first-person weapons, effects, post-processing, the overlay |
 | `src/sim/cast.ts`, `src/game/muster.ts`, `src/ui/muster.ts` | the characters a player chooses from and the screen that shows them. See `docs/cast.md` |
