@@ -15,7 +15,7 @@ import type { Vec3 } from '../sim/level.ts'
 import { personOf } from '../sim/person.ts'
 import { LINGER, lingerOf, SLOW_SELF } from '../sim/player.ts'
 import type { Actor, SimEvent, World } from '../sim/types.ts'
-import { add, clamp, damp, dist, heading, lerp3, mix, norm, rightOf, sub, up, wrap, yawOf } from '../sim/vec.ts'
+import { add, clamp, damp, dist, ease, heading, lerp3, mix, norm, rightOf, sub, up, wrap, yawOf } from '../sim/vec.ts'
 import { lastMinute } from '../sim/world.ts'
 import type { Badge } from '../view/badge/index.ts'
 import { createRig } from '../view/camera.ts'
@@ -150,10 +150,11 @@ function bubblesOf(w: World, alpha: number): Bubble[] {
   if (!w.rules.free) return []
   const out: Bubble[] = []
   for (const a of w.actors) {
-    const open = a.human && a.alive ? personOf(w, a).slow : 0
-    if (open < 0.02) continue
+    if (!a.human || !a.alive) continue
+    const { slow, slowing } = personOf(w, a)
+    if (slow < 0.02) continue
     const at = lerp3(a.prev, a.pos, alpha)
-    out.push({ at: up(at, 1), floor: at[1], open: open * open * (3 - 2 * open), reach: BUBBLE })
+    out.push({ id: a.id, at: up(at, 1), floor: at[1], open: ease(slow), reach: BUBBLE, holds: slowing })
   }
   return out
 }
@@ -655,7 +656,7 @@ export function createPresenter(parts: Parts): Presenter {
         })
         gadgets.fly(flyers, air)
       }
-      fx.bubbles?.(bubblesOf(w, alpha))
+      fx.bubbles?.(bubblesOf(w, alpha), dt)
       fx.rounds(rounds, air)
       fx.update(air)
 
