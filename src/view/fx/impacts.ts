@@ -39,7 +39,7 @@ const stuff = (
   sparks,
 })
 
-const MASONRY: Partial<Record<Surface, Stuff>> = {
+export const MASONRY: Partial<Record<Surface, Stuff>> = {
   concrete: stuff([0.72, 0.68, 0.62], [0.4, 0.38, 0.35], MARK.concrete, [1, 0.97, 0.93], 0.11, 1, 0.15),
   plaster: stuff([0.85, 0.82, 0.77], [0.72, 0.68, 0.62], MARK.plaster, [1, 0.97, 0.92], 0.12, 1.2, 0),
   brick: stuff([0.62, 0.4, 0.3], [0.42, 0.18, 0.11], MARK.brick, [1.1, 0.9, 0.8], 0.11, 1, 0.1),

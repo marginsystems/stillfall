@@ -213,6 +213,8 @@ A page can be older than the server, because people keep it open. So the server 
 
 The knife came this way, without a new `PROTOCOL`: two events at the end of the list, a cause of death, one byte behind every fighter and six at the end of the own state. A page from before it plays on against people with a knife. It sees them walk up with what looks like a carbine and does not see the swing. An event that names the knife costs such a page that one event, never the picture. Its own player cannot end up with a knife it does not know: it sends no slot 5, and the old wheel (`swap` in an order) goes round the first five slots only. A page with the knife turns its wheel into the slot it wants (`orders` in `src/game/carry.ts`). The other way round does not work: a server from before the knife refuses a batch with slot 5 or a strike. So the server goes first.
 
+The slide came the same way: `low` as the second byte behind every fighter and 13 bytes at the end of the own state. See `docs/slide.md` for what a page from before it feels.
+
 Everything else needs a new `PROTOCOL`, and then the title says "New version, reload the page" and Deploy starts a match against bots.
 
 A page can also be newer than the server. It may send texts with another `t` and more fields in a text, and the server leaves out what it does not know. Orders are read strictly: one bit or weapon number too many closes the line. So a server that knows a new order goes live before the page that sends it.

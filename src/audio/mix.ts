@@ -192,6 +192,8 @@ spec('wet', 'world', -40, { max: 4, gap: 0.05, bend: 0.1, vary: 2, near: 3, fall
 spec('whiz', 'world', -24, { max: 3, gap: 0.06, bend: 0.1, near: 2, send: 0.1, rank: 6 })
 spec('shatter', 'world', -23, { max: 3, gap: 0.05, near: 6, fall: 0.8, send: 0.4, rank: 4 })
 spec('explode', 'world', -13, { max: 3, gap: 0.08, near: 12, fall: 0.6, send: 0.5, rank: 12 })
+for (const s of ['dry', 'wet'])
+  spec(`skid.${s}`, 'world', -25, { max: 4, kin: 'skid', bend: 0.06, vary: 1, near: 6, fall: 1, send: 0.15, rank: 3 })
 spec('land', 'hands', -27, { max: 2, gap: 0.1, send: 0.2 })
 spec('fall', 'world', -27, { max: 3, near: 4, send: 0.3 })
 spec('clash', 'self', -22, { max: 3, gap: 0.05, near: 12, fall: 0.5, send: 0.4, rank: 8 })

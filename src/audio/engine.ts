@@ -169,6 +169,8 @@ export class Engine {
     m.fade(b['slow.drone'], this.filming ? slow * 0.5 : slow, snap ? 0.05 : slow > 0.5 ? 0.12 : 0.08)
   }
 
+  private readonly skids = new Map<number, Voice>()
+
   private dropHands(): void {
     for (const v of this.hands) if (v.start > this.mixer.now) this.mixer.stop(v)
     this.hands = []
@@ -395,6 +397,15 @@ export class Engine {
         m.play(`step.${cue.surface}`, o)
         if (this.ear.shelter < 0.5 && !DRY.includes(cue.surface))
           m.play('wet', { ...o, more: o.more + db(1 - this.ear.shelter) })
+        break
+      }
+      case 'skid': {
+        m.stop(this.skids.get(cue.id) ?? null, 0.12)
+        this.skids.delete(cue.id)
+        if (!cue.on) break
+        const o = { more: db(0.3 + 0.7 * clamp(finite(cue.loud, 1), 0, 1)), at: cue.own ? undefined : cue.at }
+        const voice = m.play(`skid.${cue.wet ? 'wet' : 'dry'}`, o)
+        if (voice) this.skids.set(cue.id, voice)
         break
       }
       case 'land':

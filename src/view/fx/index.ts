@@ -20,6 +20,7 @@ import { Regulators } from './regulator.ts'
 import { Rehearsal } from './rehearsal.ts'
 import { Rounds } from './rounds.ts'
 import { Sheets } from './sheets.ts'
+import { skid } from './skid.ts'
 import { Smoke } from './smoke.ts'
 import { loadBooks } from './textures.ts'
 import { Town } from './town.ts'
@@ -114,6 +115,7 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
       rain.gust(at[0], at[1], at[2], radius * 0.3, radius)
     },
     casing: (weapon, at, vel, floor) => kit.debris.casing(weapon, at[0], at[1], at[2], vel[0], vel[1], vel[2], floor),
+    skid: (at, way, surface, power, near) => skid(kit, at, way, surface, power, near),
     splash: (at, power) => footSplash(kit, at, power),
     clash: (at) => clash(kit, at),
     pierce: (entry, exit, dir, held, clear) => pierce(kit, entry, exit, dir, held, clear),

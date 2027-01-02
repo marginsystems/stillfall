@@ -240,6 +240,77 @@ for (const lib of libs) {
     assert.ok(worst < 0.25, `${where} moved ${worst.toFixed(3)} m in one frame`)
   })
 
+  for (const weapon of [1, 2] as const)
+    test(`${tag} a slide goes down and up again without a jump and stays above the ground with gun ${weapon}`, () => {
+      const p = stand(weapon)
+      const a = soldier(lib, p)
+      walk(p, 7, 0)
+      run(a, p, 0.8)
+      const last = a.rig.wp.map((v) => v.clone().applyMatrix4(a.world))
+      const now = new Vector3()
+      const from = new Vector3()
+      let worst = 0
+      let deep = 1
+      let where = ''
+      let lowest = 2
+      const carried = 7 / 60
+      const watch = (): void => {
+        for (let i = 0; i < COUNT; i++) {
+          now.copy(a.rig.wp[i]).applyMatrix4(a.world)
+          const d = Math.max(0, now.distanceTo(last[i]) - carried)
+          if (d > worst) {
+            worst = d
+            where = BONES[i]
+          }
+          deep = Math.min(deep, now.y)
+          last[i].copy(now)
+        }
+        from.copy(a.rig.wp[B.head]).applyMatrix4(a.world)
+        lowest = Math.min(lowest, from.y)
+      }
+      for (let i = 0; i < 8; i++) {
+        p.low = Math.min(1, (i + 1) / 7)
+        p.crouch = p.low
+        run(a, p, 1 / 60, watch)
+      }
+      run(a, p, 0.6, watch)
+      for (let i = 0; i < 10; i++) {
+        p.low = Math.max(0, 1 - (i + 1) / 9)
+        p.crouch = p.low
+        run(a, p, 1 / 60, watch)
+      }
+      run(a, p, 0.6, watch)
+      assert.ok(lowest < 1 && lowest > 0.6, `head down to ${lowest.toFixed(2)} m`)
+      assert.ok(deep > -0.01, `${deep.toFixed(3)} m`)
+      assert.ok(worst < 0.24, `${where} moved ${worst.toFixed(3)} m in one frame`)
+    })
+
+  test(`${tag} a slide bends no wrist further than a standing aim does`, () => {
+    const bent = (p: SoldierPose): number => {
+      const a = soldier(lib, p)
+      run(a, p, 0.7)
+      const arm = a.rig.wq[B.rFore].clone().invert().multiply(a.rig.wq[B.rHand])
+      const along = a.rig.offset[B.rHand].clone().normalize()
+      return along.angleTo(along.clone().applyQuaternion(arm))
+    }
+    const aiming = stand(1)
+    aiming.aim = 1
+    const sliding = stand(1)
+    walk(sliding, 7, 0)
+    sliding.low = sliding.crouch = 1
+    assert.ok(bent(sliding) < bent(aiming) + 0.1)
+  })
+
+  test(`${tag} a long coat does not lift a sliding body off the ground`, () => {
+    const p = stand(1)
+    const coat = { bone: B.hips, at: new Vector3(0, -0.7, 0) }
+    const a = soldier(lib, p, { ...body, probes: [...body.probes, coat] })
+    walk(p, 7, 0)
+    p.low = p.crouch = 1
+    run(a, p, 0.5)
+    assert.ok(a.rig.wp[B.hips].y < 0.22, `${a.rig.wp[B.hips].y.toFixed(2)} m`)
+  })
+
   test(`${tag} every death ends on the floor and drops the gun`, () => {
     for (const name of DEATHS) {
       const p = stand(5)

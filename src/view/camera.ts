@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import type { PerspectiveCamera } from 'three'
 import { drift } from '../sim/accuracy.ts'
-import { gunOf, partAt } from '../sim/body.ts'
+import { eyeHeight, gunOf, partAt } from '../sim/body.ts'
 import { crossing } from '../sim/collateral.ts'
 import { cast, rayPane } from '../sim/collide.ts'
 import type { ArmId, Part } from '../sim/kinds.ts'
@@ -11,11 +11,14 @@ import type { Cinema, World } from '../sim/types.ts'
 import { add, clamp, damp, dist, heading, lerp3, mix, norm, scale, sub } from '../sim/vec.ts'
 import { specOf } from '../sim/weapons.ts'
 import { crossShot, ease, groupShot, seat as seatAt } from './crossing.ts'
+import { Spring } from './arms/spring.ts'
 import { createJolt } from './jolt.ts'
 import type { Jolt } from './jolt.ts'
 import { createRaised, scopeZoom } from './scope.ts'
 
 const FOV = 60
+const LEAN = 0.075
+const WIDE = 8
 
 export interface Rig {
   jolt: Jolt
@@ -69,6 +72,8 @@ export function createRig(): Rig {
   let fresh = true
   let bob = 0
   let roll = 0
+  let tall = 1.64
+  const tilt = new Spring(2.1, 0.6)
   let t = 0
   let side = 1
   let lastCine: Cinema | null = null
@@ -319,13 +324,18 @@ export function createRig(): Rig {
         rig.shift = [0, 0, 0]
         rig.carry = null
         const pos = add(lerp3(p.prev, p.pos, alpha), w.slip ?? [0, 0, 0])
-        const h = pos[1] + mix(1.64, 1.08, ease(p.crouch))
+        const high = eyeHeight(ease(p.crouch), ease(p.low))
+        tall = fresh ? high : damp(tall, high, p.grounded ? 60 : 14, dt)
+        if (fresh) tilt.rest(p.low)
+        const h = pos[1] + tall
         if (fresh || Math.abs(h - eyeY) > 1.5) eyeY = h
         eyeY = p.grounded ? damp(eyeY, h, 18, dt) : h
         fresh = false
         const pace = Math.hypot(p.vel[0], p.vel[2])
         bob += pace * dt * 1.9
-        const amp = (p.grounded ? Math.min(1, pace / 6) : 0) * (1 - p.aim * 0.85)
+        const amp = (p.grounded ? Math.min(1, pace / 6) : 0) * (1 - p.aim * 0.85) * (1 - p.low)
+        const tip = tilt.step(dt, p.low)
+        const rub = p.grounded ? Math.min(1, pace / 8) * p.low * (1 - p.aim * 0.7) : 0
         const rx = Math.cos(yaw)
         const rz = -Math.sin(yaw)
         const lateral = p.vel[0] * rx + p.vel[2] * rz
@@ -354,13 +364,23 @@ export function createRig(): Rig {
           rig.swayX = swayX(t) * rig.sway
           rig.swayY = swayY(t) * rig.sway
           cam.rotation.set(
-            pitch + p.recoil + kick.x + n1 * shake * 0.03 + rig.swayY + j.pitch * give,
+            pitch +
+              p.recoil +
+              kick.x +
+              Math.sin(t * 61) * rub * 0.0022 +
+              n1 * shake * 0.03 +
+              rig.swayY +
+              j.pitch * give,
             yaw + drift(p) + kick.y + n2 * shake * 0.03 + rig.swayX + j.yaw * give,
-            roll + kick.z + n2 * shake * 0.04 + j.roll,
+            roll + tip * LEAN * (1 - p.aim * 0.6) + kick.z + n2 * shake * 0.04 + j.roll,
             'YXZ',
           )
           const base =
-            mix(rig.wide, FOV, p.aim) + p.sprint * 5 - Math.max(w.slow, w.hush ?? 0) * 4 * (1 - p.aim) + rig.punch
+            mix(rig.wide, FOV, p.aim) +
+            p.sprint * 5 +
+            tip * WIDE * (1 - p.aim) -
+            Math.max(w.slow, w.hush ?? 0) * 4 * (1 - p.aim) +
+            rig.punch
           fov = (2 * Math.atan(Math.tan((base * Math.PI) / 360) / rig.zoom) * 180) / Math.PI
         }
         rig.focus = 20

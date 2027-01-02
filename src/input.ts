@@ -19,6 +19,7 @@ export interface Input {
   held(a: Action): boolean
   means(code: string, a: Action): boolean
   lower(): void
+  rise(): void
   takeLook(): [number, number]
   face(yaw: number, pitch: number): void
   read(): Controls
@@ -97,6 +98,9 @@ export function createInput(): Input {
     means: (code, a) => map.get(code) === a,
     lower() {
       latched = false
+    },
+    rise() {
+      crouch = false
     },
     takeLook() {
       const out: [number, number] = [lx, ly]
