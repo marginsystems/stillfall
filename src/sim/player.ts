@@ -2,6 +2,7 @@ import { gunOf, walk } from './body.ts'
 import { BRIEF, crossing } from './collateral.ts'
 import { aimDir, endCinema, launch } from './combat.ts'
 import { toss } from './gadgets.ts'
+import { personOf } from './person.ts'
 import { isGadget } from './kinds.ts'
 import type { CarryId } from './kinds.ts'
 import type { Actor, Cinema, Controls, World } from './types.ts'
@@ -25,6 +26,8 @@ export const idle = (yaw = 0, pitch = 0): Controls => ({
   swap: 0,
 })
 
+const HOLD = 6
+const HOLD_SHARED = 4
 const SLOW_SCALE = 0.16
 export const SLOW_SELF = 0.62
 export const AFTERMATH = 2.1
@@ -78,30 +81,36 @@ export function afterShot(w: World, a: Actor): void {
   } else if (g.ammo === 0 && !a.human) startReload(w, a)
 }
 
-export function setSlow(w: World, on: boolean): void {
-  if (w.slowing === on) return
-  w.slowing = on
-  w.events.push({ type: 'slow', on })
+export function setSlow(w: World, on: boolean, a = w.player): void {
+  const me = personOf(w, a)
+  if (me.slowing === on) return
+  me.slowing = on
+  w.events.push({ type: 'slow', id: a.id, on })
 }
 
 function glide(u: number): number {
   return 0.3 * u + 0.7 * (u - Math.sin(u * Math.PI * 2) / (Math.PI * 2))
 }
 
+export function stepHold(w: World, p: Actor, c: Controls, real: number): void {
+  const me = personOf(w, p)
+  if (c.slow && p.alive && !w.cinema && !w.over) {
+    if (me.slowing) setSlow(w, false, p)
+    else if (me.charge > 0.15) setSlow(w, true, p)
+  }
+  if (me.slowing && !w.cinema) {
+    me.charge -= real / (w.rules.free ? HOLD_SHARED : HOLD)
+    if (me.charge <= 0) {
+      me.charge = 0
+      setSlow(w, false, p)
+    }
+  } else if (!me.slowing) me.charge = Math.min(1, me.charge + real / 28)
+  me.slow = approach(me.slow, me.slowing ? 1 : 0, real * (me.slowing ? 5 : 3))
+}
+
 export function stepTime(w: World, c: Controls, real: number): void {
   const p = w.player
-  if (c.slow && p.alive && !w.cinema && !w.over) {
-    if (w.slowing) setSlow(w, false)
-    else if (w.charge > 0.15) setSlow(w, true)
-  }
-  if (w.slowing && !w.cinema) {
-    w.charge -= real / 6
-    if (w.charge <= 0) {
-      w.charge = 0
-      setSlow(w, false)
-    }
-  } else if (!w.slowing) w.charge = Math.min(1, w.charge + real / 28)
-  w.slow = approach(w.slow, w.slowing ? 1 : 0, real * (w.slowing ? 5 : 3))
+  stepHold(w, p, c, real)
   const eased = w.slow * w.slow * (3 - 2 * w.slow)
   w.scale = mix(1, SLOW_SCALE, eased)
   const cin = w.cinema
@@ -136,9 +145,9 @@ export function stepTime(w: World, c: Controls, real: number): void {
   }
 }
 
-export function stepPlayer(w: World, c: Controls, dt: number): void {
-  const p = w.player
+export function stepPlayer(w: World, p: Actor, c: Controls, dt: number): void {
   if (!p.alive) return
+  const me = personOf(w, p)
   if (w.cinema) {
     p.trigger = c.fire
     walk(w, p, 0, 0, 10, dt)
@@ -180,8 +189,8 @@ export function stepPlayer(w: World, c: Controls, dt: number): void {
   }
   walk(w, p, (f[0] * c.forward + r[0] * c.right) * k, (f[2] * c.forward + r[2] * c.right) * k, 11, dt)
 
-  if (g.id === 'sniper' && p.aim > 0.9 && c.hold && w.breath > 0) w.breath = Math.max(0, w.breath - dt / 4)
-  else w.breath = Math.min(1, w.breath + dt / 5)
+  if (g.id === 'sniper' && p.aim > 0.9 && c.hold && me.breath > 0) me.breath = Math.max(0, me.breath - dt / 4)
+  else me.breath = Math.min(1, me.breath + dt / 5)
 
   stepGun(w, p, dt)
   if (c.reload) startReload(w, p)
@@ -192,7 +201,7 @@ export function stepPlayer(w: World, c: Controls, dt: number): void {
       const spread =
         mix(spec.hip, spec.aimed, p.aim) * (1 + pace * 0.12 * (1 - p.aim * 0.7)) * (p.grounded ? 1 : 2.5) +
         p.bloom * mix(1, 0.35, p.aim)
-      const loose = w.rules.steady ? spread * 0.15 : spread * mix(1, 0.35, w.slow)
+      const loose = w.rules.steady ? spread * 0.15 : spread * mix(1, 0.35, me.slow)
       if (isGadget(g.id)) toss(w, p, g.id, aimDir(p), loose)
       else launch(w, p, aimDir(p), loose)
       afterShot(w, p)
@@ -200,7 +209,7 @@ export function stepPlayer(w: World, c: Controls, dt: number): void {
       p.bloom = Math.min(0.03, p.bloom + (spec.auto ? 0.0025 : 0.006))
       if (g.ammo === 0 && spec.cycle === 0) startReload(w, p)
     } else if (pressed && g.ammo === 0 && p.reload < 0) {
-      w.events.push({ type: 'empty' })
+      w.events.push({ type: 'empty', id: p.id })
       startReload(w, p)
     }
   }

@@ -1,7 +1,9 @@
+import type { AwardId } from './awards.ts'
 import type { Field } from './collide.ts'
 import type { ArmId, CarryId, GadgetId, Part, SoldierKind, WeaponId } from './kinds.ts'
 import type { Level, Surface, Team, Vec3 } from './level.ts'
 import type { Nav } from './nav.ts'
+import type { Seeded } from './random.ts'
 
 export interface Controls {
   forward: number
@@ -61,16 +63,22 @@ export interface Brain {
   wantCrouch: boolean
 }
 
-export interface Actor {
+export interface Stance {
+  kind: SoldierKind
+  pos: Vec3
+  vel: Vec3
+  yaw: number
+  crouch: number
+}
+
+export interface Actor extends Stance {
   id: number
   name: string
   team: Team
-  kind: SoldierKind
+  side: number
   human: boolean
-  pos: Vec3
+  person?: Person
   prev: Vec3
-  vel: Vec3
-  yaw: number
   pitch: number
   prevYaw: number
   health: number
@@ -78,7 +86,6 @@ export interface Actor {
   alive: boolean
   deadFor: number
   grounded: boolean
-  crouch: number
   aim: number
   sprint: number
   guns: Gun[]
@@ -104,6 +111,7 @@ export interface Bullet {
   id: number
   owner: number
   team: Team
+  side: number
   weapon: WeaponId
   pos: Vec3
   prev: Vec3
@@ -121,6 +129,8 @@ export interface Bullet {
   dead: boolean
   seek?: Stop | null
   felled?: number[]
+  late?: number
+  born?: number
 }
 
 export interface Stop {
@@ -162,6 +172,7 @@ export interface Thrown {
   variant: number
   owner: number
   team: Team
+  side: number
   pos: Vec3
   prev: Vec3
   vel: Vec3
@@ -174,6 +185,8 @@ export interface Thrown {
   rest: number
   slowed: boolean
   glass: boolean
+  late?: number
+  born?: number
 }
 
 export type Cause = ArmId | 'blast'
@@ -218,9 +231,21 @@ export type SimEvent =
   | { type: 'reload'; id: number; weapon: ArmId; seconds: number }
   | { type: 'cycle'; id: number }
   | { type: 'draw'; id: number; weapon: CarryId }
-  | { type: 'throw'; id: number; kind: GadgetId; variant: number; at: Vec3; dir: Vec3; thrown: number }
+  | {
+      type: 'throw'
+      id: number
+      kind: GadgetId
+      variant: number
+      at: Vec3
+      dir: Vec3
+      thrown: number
+      vel?: Vec3
+    }
   | {
       type: 'clank'
+      thrown?: number
+      vel?: Vec3
+      live?: boolean
       kind: GadgetId
       variant: number
       at: Vec3
@@ -239,13 +264,14 @@ export type SimEvent =
       bank: boolean
       felled: number
     }
-  | { type: 'empty' }
-  | { type: 'slow'; on: boolean }
+  | { type: 'empty'; id: number }
+  | { type: 'slow'; id: number; on: boolean }
   | { type: 'cinema'; on: boolean }
   | { type: 'spawn'; id: number }
   | { type: 'boss'; id: number }
-  | { type: 'score'; points: number; label: string }
+  | { type: 'score'; id: number; points: number; label: string; award: AwardId }
   | { type: 'over'; won: boolean }
+  | { type: 'round'; number: number }
 
 export interface Rules {
   allies: number
@@ -258,6 +284,8 @@ export interface Rules {
   god: boolean
   noClash?: boolean
   steady?: boolean
+  free?: boolean
+  mirror?: boolean
 }
 
 export interface Stats {
@@ -269,9 +297,27 @@ export interface Stats {
   best: number
 }
 
-export interface World {
+export interface Person extends Seeded {
+  slow: number
+  slowing: boolean
+  charge: number
+  breath: number
+  tosses: number
+  points: number
+  stats: Stats
+  multi: number
+  multiAt: number
+  chain: number
+  chainAt: number
+  late?: number
+  away?: boolean
+  idle?: number
+}
+
+export type Past = Map<number, (Stance | undefined)[]>
+
+export interface World extends Person {
   tick: number
-  seed: number
   time: number
   real: number
   level: Level
@@ -282,29 +328,21 @@ export interface World {
   player: Actor
   bullets: Bullet[]
   thrown: Thrown[]
-  tosses: number
   events: SimEvent[]
   nextId: number
   panes: number[]
   hazards: HazardState[]
   scale: number
-  slow: number
-  slowing: boolean
-  charge: number
-  breath: number
   cinema: Cinema | null
   cinemaAt: number
   forceCinema: boolean
   score: [number, number]
-  points: number
   clock: number
   boss: 'waiting' | 'here' | 'down'
   over: boolean
   overFor: number
-  stats: Stats
-  multi: number
-  multiAt: number
-  chain: number
-  chainAt: number
   feed: Kill[]
+  past?: Past
+  slip?: Vec3
+  caught?: number
 }

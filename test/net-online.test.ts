@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createVisitor, createWeather, loadGround, playOnline } from '../tools/net-rig.ts'
+import { createHost } from '../src/net/host.ts'
+import { createTimeline } from '../src/net/timeline.ts'
+import { personOf } from '../src/sim/person.ts'
+import { idle } from '../src/sim/player.ts'
+import { dist } from '../src/sim/vec.ts'
+
+const share = (list: readonly number[], q: number): number =>
+  [...list].sort((a, b) => a - b)[Math.floor(list.length * q)] ?? 0
+
+for (const [name, shape] of [
+  ['close by', { rtt: 0.03, jitter: 0.004, loss: 0 }],
+  ['80 ms away with 2 percent loss', { rtt: 0.08, jitter: 0.012, loss: 0.02 }],
+  ['150 ms away with 2 percent loss', { rtt: 0.15, jitter: 0.02, loss: 0.02 }],
+] as const)
+  test(`the match plays smoothly ${name}`, () => {
+    const seconds = 40
+    const { visitors } = playOnline(shape, 3, seconds)
+    for (const v of visitors) {
+      const { stats } = personOf(v.mirror.world, v.seat.actor)
+      assert.ok(v.mirror.ready)
+      assert.ok(stats.shots > 4, `${stats.shots} shots`)
+      assert.ok((v.mirror.mended / seconds) * 60 < 20, `${v.mirror.mended} corrections`)
+      assert.ok(share(v.slips, 0.99) < 0.12, `${share(v.slips, 0.99)} m off`)
+      assert.ok(v.down / seconds < 20_000 && v.up / seconds < 1500, `${v.down} down, ${v.up} up`)
+    }
+    const marks = visitors.reduce((n, v) => n + v.marks, 0)
+    assert.ok(marks > 5, `${marks} hits seen`)
+  })
+
+test('what a player sees of the others is where the server had them a moment ago', () => {
+  const weather = createWeather({ rtt: 0.08, jitter: 0.01, loss: 0 })
+  const host = createHost(loadGround(), 4)
+  const v = createVisitor(host, weather, 3)
+  const past = new Map<number, Map<number, readonly [number, number, number]>>()
+  let worst = 0
+  for (let i = 0; i < 900; i++) {
+    weather.pass()
+    host.step()
+    past.set(
+      host.arena.tick,
+      new Map(host.arena.actors.filter((a) => a.alive).map((a) => [a.side, [...a.pos] as [number, number, number]])),
+    )
+    v.step()
+    if (i < 200) continue
+    for (const a of v.mirror.world.actors) {
+      if (a === v.mirror.world.player || !a.alive) continue
+      const gaps = [...past.values()].slice(-30).flatMap((at) => {
+        const p = at.get(a.side)
+        return p ? [dist([...p], a.pos)] : []
+      })
+      if (gaps.length > 25) worst = Math.max(worst, Math.min(...gaps))
+    }
+  }
+  assert.ok(worst < 0.15, `${worst} m`)
+})
+
+test('a match takes twelve people and then says that it is full', () => {
+  const host = createHost(loadGround(), 4)
+  for (let i = 0; i < 12; i++) {
+    assert.equal(host.full, false)
+    host.enter(`Guest ${i}`, i, () => undefined)
+  }
+  assert.equal(host.full, true)
+  for (let i = 0; i < 120; i++) host.step()
+  assert.equal(host.roster().filter((e) => e.human).length, 12)
+})
+
+test('a lost connection picks the same person up again', () => {
+  const weather = createWeather({ rtt: 0.06, jitter: 0.005, loss: 0 })
+  const host = createHost(loadGround(), 4)
+  const before = createVisitor(host, weather, 3)
+  const play = (steps: number, each: () => void): void => {
+    for (let i = 0; i < steps; i++) {
+      weather.pass()
+      host.step()
+      each()
+    }
+  }
+  play(600, () => before.step())
+  before.seat.actor.kills = 7
+  before.cut = true
+  host.resume(before.seat, null)
+  host.rest(before.seat, true)
+  for (let i = 0; i < 20 && before.seat.actor.alive; i++) play(60, () => undefined)
+  assert.equal(before.seat.actor.alive, false)
+  host.rest(before.seat, false)
+  const again = createVisitor(host, weather, 3, before.seat)
+  play(40, () => void again.mirror.step(idle()))
+  assert.equal(again.mirror.world.player.kills, 7)
+  assert.equal(again.mirror.world.player.alive, true)
+  play(600, () => again.step())
+  assert.ok(personOf(host.arena, before.seat.actor).stats.shots > 0)
+  again.mirror.restart()
+  assert.equal(again.mirror.ready, false)
+  host.resume(before.seat, (bytes) => again.mirror.take(bytes))
+  again.cut = true
+  play(4, () => void again.mirror.step(idle()))
+  assert.equal(again.mirror.ready, true)
+})
+
+test('the picture of the others runs behind by as little as the line allows', () => {
+  let now = 0
+  const calm = createTimeline(() => now)
+  const rough = createTimeline(() => now)
+  let worst = 0
+  let last = NaN
+  for (let i = 0; i < 900; i++) {
+    now = i / 60
+    if (i % 2 === 0) {
+      calm.heard(1000 + i)
+      if (i % 14 !== 0) rough.heard(1000 + i - (i % 10 === 0 ? 6 : 0))
+    }
+    const at = calm.step()
+    if (i > 120) worst = Math.max(worst, Math.abs(at - last - 1))
+    last = at
+    rough.step()
+  }
+  assert.ok(calm.delay < 4.5, `${calm.delay} steps`)
+  assert.ok(rough.delay > calm.delay + 1, `${rough.delay} steps`)
+  assert.ok(worst < 0.1, `${worst}`)
+})

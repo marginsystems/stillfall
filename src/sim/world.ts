@@ -7,6 +7,7 @@ import type { ArmId, SoldierKind } from './kinds.ts'
 import type { Level, Spawn, Team, Vec3 } from './level.ts'
 import { createNav, locate, pointOf, reachable } from './nav.ts'
 import type { Nav } from './nav.ts'
+import { createPerson } from './person.ts'
 import { SLOW_SELF, stepPlayer, stepTime } from './player.ts'
 import { between, rand } from './random.ts'
 import type { Actor, Controls, Gun, Rules, SimEvent, World } from './types.ts'
@@ -63,12 +64,13 @@ const gun = (id: ArmId, endless = false): Gun => ({
   reserve: endless ? 9999 : WEAPONS[id].reserve,
 })
 
-function actor(w: { nextId: number }, name: string, team: Team, kind: SoldierKind, human: boolean): Actor {
+export function actor(w: { nextId: number }, name: string, team: Team, kind: SoldierKind, human: boolean): Actor {
   const health = kind === 'warden' ? 1600 : 100
   return {
     id: w.nextId++,
     name,
     team,
+    side: team,
     kind,
     human,
     pos: [0, 0, 0],
@@ -115,7 +117,7 @@ function spawnFor(w: World, a: Actor): Spawn {
     for (const o of w.actors) {
       if (!o.alive || o === a) continue
       const d = dist(o.pos, s.at)
-      if (o.team === a.team) v -= d < 1.5 ? 50 : 0
+      if (o.side === a.side) v -= d < 1.5 ? 50 : 0
       else {
         v -= Math.max(0, 45 - d) * 2
         if (d < 90 && clear(w.field, up(s.at, 1.6), up(o.pos, 1.6))) v -= 40
@@ -162,8 +164,8 @@ export function createWorld(ground: Ground, seed: number, rules: Partial<Rules> 
   const ids = { nextId: 1 }
   const player = actor(ids, 'You', 0, 'rifleman', true)
   const w: World = {
+    ...createPerson(seed),
     tick: 0,
-    seed,
     time: 0,
     real: 0,
     ...ground,
@@ -172,30 +174,19 @@ export function createWorld(ground: Ground, seed: number, rules: Partial<Rules> 
     player,
     bullets: [],
     thrown: [],
-    tosses: 0,
     events: [],
     nextId: 100,
     panes: ground.level.panes.map(() => 0),
     hazards: ground.level.hazards.map(() => ({ health: 40, fuse: -1, by: -1, back: 0 })),
     scale: 1,
-    slow: 0,
-    slowing: false,
-    charge: 0.7,
-    breath: 1,
     cinema: null,
     cinemaAt: -1,
     forceCinema: false,
     score: [0, 0],
-    points: 0,
     clock: 0,
     boss: 'waiting',
     over: false,
     overFor: 0,
-    stats: { shots: 0, hits: 0, heads: 0, longest: 0, clashes: 0, best: 0 },
-    multi: 0,
-    multiAt: -100,
-    chain: 0,
-    chainAt: -100,
     feed: [],
   }
   ids.nextId = 2
@@ -221,7 +212,7 @@ export function warm(w: World, seconds: number): void {
 
 function forward(w: World): Spawn {
   const p = w.player
-  const foes = w.actors.filter((o) => o.alive && o.team !== p.team)
+  const foes = w.actors.filter((o) => o.alive && o.side !== p.side)
   if (!foes.length) return spawnFor(w, p)
   const options: Vec3[] = [w.level.opening.at, ...w.level.spots.filter((s) => s.kind === 'roam').map((s) => s.at)]
   let best: Spawn | null = null
@@ -295,7 +286,7 @@ export function step(w: World, c: Controls): SimEvent[] {
   const dt = STEP * w.scale
   const self = w.cinema ? dt : STEP * mix(1, SLOW_SELF, w.slow)
   const p = w.player
-  if (!w.over) stepPlayer(w, c, self)
+  if (!w.over) stepPlayer(w, p, c, self)
   advance(w, dt)
   if (p.life > 0 && !w.over) {
     w.clock += STEP

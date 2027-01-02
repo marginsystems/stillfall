@@ -31,11 +31,11 @@ function open(w: World, from: Vec3, to: Vec3): boolean {
   return !w.level.hazards.some((h, i) => w.hazards[i].health > 0 && rayCylinder(h.at, h.r, h.h, from, d, l) >= 0)
 }
 
-export function behind(w: World, team: number, from: Vec3, d: Vec3, skip: readonly number[]): Stop | null {
+export function behind(w: World, side: number, from: Vec3, d: Vec3, skip: readonly number[]): Stop | null {
   let best: Stop | null = null
   let top = Infinity
   for (const a of w.actors) {
-    if (!a.alive || a.human || a.team === team || a.kind === 'warden' || a.shield > 0 || skip.includes(a.id)) continue
+    if (!a.alive || a.human || a.side === side || a.kind === 'warden' || a.shield > 0 || skip.includes(a.id)) continue
     for (const part of ['head', 'chest'] as const) {
       const c = partAt(a, part)
       const rel = sub(c, from)
@@ -53,11 +53,11 @@ export function behind(w: World, team: number, from: Vec3, d: Vec3, skip: readon
   return best
 }
 
-export function screened(w: World, team: number, from: Vec3, to: Vec3): boolean {
+export function screened(w: World, side: number, from: Vec3, to: Vec3): boolean {
   const l = dist(from, to)
   const d = norm(sub(to, from))
   return w.actors.some(
-    (a) => a.alive && a.team !== team && (a.shield > 0 || a.kind === 'warden') && rayBody(a, from, d, l, 1.15) !== null,
+    (a) => a.alive && a.side !== side && (a.shield > 0 || a.kind === 'warden') && rayBody(a, from, d, l, 1.15) !== null,
   )
 }
 
@@ -68,11 +68,11 @@ export function lineUp(w: World, first: Actor, part: Part, d: Vec3): Stop[] {
   let from = partAt(first, part)
   let way = d
   while (out.length < CARRY) {
-    const s = behind(w, w.player.team, from, way, seen)
+    const s = behind(w, w.player.side, from, way, seen)
     const a = s && w.actors.find((x) => x.id === s.id)
     if (!s || !a) break
     const to = partAt(a, s.part)
-    if (screened(w, w.player.team, from, to)) break
+    if (screened(w, w.player.side, from, to)) break
     way = norm(sub(to, from))
     from = to
     seen.push(a.id)

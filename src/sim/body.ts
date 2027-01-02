@@ -1,13 +1,13 @@
 import { ceilingAt, floorAt, floorSurface, push, RADIUS, STEP_UP } from './collide.ts'
 import type { Part } from './kinds.ts'
 import type { Vec3 } from './level.ts'
-import type { Actor, Gun, World } from './types.ts'
+import type { Actor, Gun, Stance, World } from './types.ts'
 import { damp, heading, mix, rightOf } from './vec.ts'
 
 export const GRAVITY = 9.81
-export const sizeOf = (a: Actor): number => (a.kind === 'warden' ? 1.22 : 1)
-const heightOf = (a: Actor): number => mix(1.8, 1.25, a.crouch) * sizeOf(a)
-export const eyeOf = (a: Actor): Vec3 => [a.pos[0], a.pos[1] + mix(1.64, 1.08, a.crouch) * sizeOf(a), a.pos[2]]
+export const sizeOf = (a: Stance): number => (a.kind === 'warden' ? 1.22 : 1)
+const heightOf = (a: Stance): number => mix(1.8, 1.25, a.crouch) * sizeOf(a)
+export const eyeOf = (a: Stance): Vec3 => [a.pos[0], a.pos[1] + mix(1.64, 1.08, a.crouch) * sizeOf(a), a.pos[2]]
 export const gunOf = (a: Actor): Gun => a.guns[a.slot]
 
 interface Zone {
@@ -31,7 +31,7 @@ const ZONES: Zone[] = [
 ]
 const PACK: Zone = { part: 'pack', y: 1.34, low: 0.86, side: -0.1, fwd: -0.26, r: 0.25, tall: 0.14 }
 
-function zoneAt(a: Actor, z: Zone): Vec3 {
+function zoneAt(a: Stance, z: Zone): Vec3 {
   const s = sizeOf(a)
   const f = heading(a.yaw)
   const r = rightOf(a.yaw)
@@ -45,7 +45,7 @@ function zoneAt(a: Actor, z: Zone): Vec3 {
   ]
 }
 
-export function partAt(a: Actor, part: Part): Vec3 {
+export function partAt(a: Stance, part: Part): Vec3 {
   return zoneAt(a, part === 'pack' ? PACK : (ZONES.find((z) => z.part === part) ?? ZONES[1]))
 }
 
@@ -70,7 +70,7 @@ function rayCapsule(c: Vec3, r: number, tall: number, o: Vec3, d: Vec3, max: num
   return Math.max(0, t)
 }
 
-export function rayBody(a: Actor, o: Vec3, d: Vec3, max: number, slack = 1): BodyHit | null {
+export function rayBody(a: Stance, o: Vec3, d: Vec3, max: number, slack = 1): BodyHit | null {
   const s = sizeOf(a)
   const cx = a.pos[0] - o[0]
   const cy = a.pos[1] + 0.9 * s - o[1]

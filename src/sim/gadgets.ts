@@ -1,10 +1,12 @@
 import { eyeOf, GRAVITY, gunOf, muzzleOf, partAt, rayBody } from './body.ts'
 import { cast, clear, rayCylinder, rayPane } from './collide.ts'
-import { AWARDS } from './awards.ts'
 import { actorById, award, breakPane, hear, hurt, scatter } from './combat.ts'
 import type { GadgetId, Part } from './kinds.ts'
+import { roundRate } from './bubble.ts'
 import type { Surface, Vec3 } from './level.ts'
-import type { Actor, Thrown, World } from './types.ts'
+import { asSeen, lateOf } from './past.ts'
+import { personOf } from './person.ts'
+import type { Actor, Person, Thrown, World } from './types.ts'
 import { add, copy, dist, dot, len, mix, norm, scale, sub } from './vec.ts'
 import { PART_SCALE, WEAPONS } from './weapons.ts'
 
@@ -14,11 +16,12 @@ const LOFT = 0.5
 const BOUNCES = 3
 const LINGER = 6
 
-export const nextTool = (w: World): number => w.tosses % TOOLS
+export const nextTool = (me: Person): number => me.tosses % TOOLS
 
 export function toss(w: World, a: Actor, kind: GadgetId, dir: Vec3, spread: number): Thrown {
   const spec = WEAPONS[kind]
-  const d = scatter(w, dir, spread)
+  const me = personOf(w, a)
+  const d = scatter(me, dir, spread)
   const eye = eyeOf(a)
   const vel = scale(d, spec.speed)
   if (kind === 'tools') {
@@ -26,7 +29,7 @@ export function toss(w: World, a: Actor, kind: GadgetId, dir: Vec3, spread: numb
     let reach = Math.min(30, Math.max(8, wall?.t ?? 20))
     let top = 0.97
     for (const o of w.actors) {
-      if (!o.alive || o.team === a.team) continue
+      if (!o.alive || o.side === a.side) continue
       const c = partAt(o, 'chest')
       const gap = dist(c, eye)
       const k = dot(norm(sub(c, eye)), d)
@@ -40,9 +43,10 @@ export function toss(w: World, a: Actor, kind: GadgetId, dir: Vec3, spread: numb
   const t: Thrown = {
     id: w.nextId++,
     kind,
-    variant: kind === 'tools' ? nextTool(w) : 0,
+    variant: kind === 'tools' ? nextTool(me) : 0,
     owner: a.id,
     team: a.team,
+    side: a.side,
     pos: copy(eye),
     prev: copy(eye),
     vel,
@@ -53,32 +57,37 @@ export function toss(w: World, a: Actor, kind: GadgetId, dir: Vec3, spread: numb
     struck: [],
     live: true,
     rest: 0,
-    slowed: a.human && w.slowing,
+    slowed: a.human && me.slowing,
     glass: false,
+    late: a.human ? me.late : undefined,
+    born: w.tick,
   }
-  if (kind === 'tools') w.tosses++
+  if (kind === 'tools') me.tosses++
   gunOf(a).ammo--
   w.thrown.push(t)
-  w.events.push({ type: 'throw', id: a.id, kind, variant: t.variant, at: t.from, dir: d, thrown: t.id })
+  w.events.push({ type: 'throw', id: a.id, kind, variant: t.variant, at: t.from, dir: d, thrown: t.id, vel: copy(vel) })
   if (a.human) {
-    w.stats.shots++
+    me.stats.shots++
     hear(w, a)
   }
   return t
 }
 
 const clank = (w: World, t: Thrown, normal: Vec3, dir: Vec3, surface: Surface, power: number): void => {
-  w.events.push({ type: 'clank', kind: t.kind, variant: t.variant, at: copy(t.pos), normal, dir, surface, power })
+  const { id: thrown, kind, variant, live } = t
+  const [at, vel] = [copy(t.pos), copy(t.vel)]
+  w.events.push({ type: 'clank', thrown, vel, live, kind, variant, at, normal, dir, surface, power })
 }
 
 function steer(w: World, t: Thrown, dt: number): void {
   const speed = len(t.vel)
   const d = scale(t.vel, 1 / speed)
+  const late = lateOf(w, t)
   let best: Vec3 | null = null
   let top = t.bounces > 0 ? 0.8 : t.kind === 'tools' ? 0.97 : 0.985
   for (const a of w.actors) {
-    if (!a.alive || a.team === t.team || t.struck.includes(a.id)) continue
-    const c = partAt(a, 'chest')
+    if (!a.alive || a.side === t.side || t.struck.includes(a.id)) continue
+    const c = partAt(asSeen(w, a, late), 'chest')
     const gap = dist(c, t.pos)
     if (gap > 45 || gap < 0.5) continue
     const to = norm(sub(c, t.pos))
@@ -139,10 +148,11 @@ function fly(w: World, t: Thrown, dt: number): void {
     })
   let victim: Actor | null = null
   let part: Part = 'chest'
+  const late = lateOf(w, t)
   if (t.live)
     for (const a of w.actors) {
-      if (!a.alive || a.team === t.team || t.struck.includes(a.id)) continue
-      const h = rayBody(a, t.pos, d, l, t.kind === 'saw' ? 1.7 : 1.6)
+      if (!a.alive || a.side === t.side || t.struck.includes(a.id)) continue
+      const h = rayBody(asSeen(w, a, late), t.pos, d, l, t.kind === 'saw' ? 1.7 : 1.6)
       if (h) {
         l = h.t
         victim = a
@@ -165,30 +175,32 @@ function fly(w: World, t: Thrown, dt: number): void {
     t.struck.push(v.id)
     hurt(w, v, by, damage(t, v, part), part, copy(t.pos), d, t.kind, t)
     if (!v.alive && by?.human) {
-      if (t.kind === 'tools') award(w, 50, AWARDS.tools.title)
-      else if (t.bounces > 0) award(w, 75, AWARDS.bank.title)
-      else if (t.struck.length > 1) award(w, 75, AWARDS.saw.title)
+      if (t.kind === 'tools') award(w, by, 50, 'tools')
+      else if (t.bounces > 0) award(w, by, 75, 'bank')
+      else if (t.struck.length > 1) award(w, by, 75, 'saw')
+    }
+    const felled = w.rules.mirror ? v.shield <= 0 : !v.alive
+    if (t.kind === 'saw' && t.pierce > 0 && felled) t.pierce--
+    else {
+      t.live = false
+      t.vel = [-t.vel[0] * 0.12, 3.5, -t.vel[2] * 0.12]
     }
     clank(w, t, scale(d, -1), d, v.kind === 'warden' ? 'armor' : 'flesh', 1)
-    if (t.kind === 'saw' && t.pierce > 0 && !v.alive) {
-      t.pierce--
-      return
-    }
-    t.live = false
-    t.vel = [-t.vel[0] * 0.12, 3.5, -t.vel[2] * 0.12]
     return
   }
   if (hazard >= 0) {
     const s = w.hazards[hazard]
-    s.health -= WEAPONS[t.kind].damage
-    s.by = t.owner
-    if (s.health <= 0 && s.fuse < 0) {
-      s.health = 1
-      s.fuse = 0.05
+    if (!w.rules.mirror) {
+      s.health -= WEAPONS[t.kind].damage
+      s.by = t.owner
+      if (s.health <= 0 && s.fuse < 0) {
+        s.health = 1
+        s.fuse = 0.05
+      }
     }
-    clank(w, t, scale(d, -1), d, 'metal', 1)
     t.live = false
     t.vel = [-t.vel[0] * 0.15, 3, -t.vel[2] * 0.15]
+    clank(w, t, scale(d, -1), d, 'metal', 1)
     return
   }
   if (!stop || !wall) return
@@ -197,17 +209,12 @@ function fly(w: World, t: Thrown, dt: number): void {
   const back = add(t.vel, n, -2 * into)
   if (t.kind === 'saw' && t.live) {
     t.bounces++
+    t.live = t.bounces <= BOUNCES
+    t.vel = scale(back, t.live ? 0.9 : 0.12)
+    if (t.live) t.struck = []
     clank(w, t, n, d, wall.surface, 1)
-    if (t.bounces <= BOUNCES) {
-      t.vel = scale(back, 0.9)
-      t.struck = []
-      return
-    }
-    t.live = false
-    t.vel = scale(back, 0.12)
     return
   }
-  if (speed > 2.5) clank(w, t, n, d, wall.surface, Math.min(1, speed / 25))
   t.live = false
   t.bounces++
   const keep = add(t.vel, n, -into)
@@ -216,12 +223,16 @@ function fly(w: World, t: Thrown, dt: number): void {
     t.vel = [0, 0, 0]
     t.rest = 1e-3
   }
+  if (speed > 2.5) clank(w, t, n, d, wall.surface, Math.min(1, speed / 25))
 }
 
 export function stepThrown(w: World, dt: number): void {
   if (!w.thrown.length || dt <= 0) return
-  const rate = w.cinema || w.slow <= 0 ? 1 : 1 + 1.6 * w.slow
-  for (const t of w.thrown) fly(w, t, t.live ? dt * rate : dt)
+  const rate = (t: Thrown): number => {
+    if (w.rules.free) return roundRate(w, t.pos, actorById(w, t.owner))
+    return !t.live || w.cinema || w.slow <= 0 ? 1 : 1 + 1.6 * w.slow
+  }
+  for (const t of w.thrown) fly(w, t, dt * rate(t))
   w.thrown = w.thrown.filter((t) => t.rest < LINGER && t.age < 14)
   if (w.thrown.length > 24) w.thrown.splice(0, w.thrown.length - 24)
 }

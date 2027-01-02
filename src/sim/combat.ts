@@ -1,20 +1,25 @@
 import { AWARDS, chainAward, FAR } from './awards.ts'
+import type { AwardId } from './awards.ts'
 import { eyeOf, GRAVITY, gunOf, muzzleOf, partAt, rayBody } from './body.ts'
+import { roundRate } from './bubble.ts'
 import { behind, CARRY, crossing, legShare, legTime, lineUp, screened } from './collateral.ts'
 import { cast, clear, rayCylinder, rayPane } from './collide.ts'
 import { isGadget } from './kinds.ts'
 import type { ArmId, Part } from './kinds.ts'
 import type { Vec3 } from './level.ts'
+import { asSeen, lateOf } from './past.ts'
+import { personOf } from './person.ts'
 import { between, rand } from './random.ts'
+import type { Seeded } from './random.ts'
 import type { Actor, Bullet, Cause, Cinema, Kill, Thrown, World } from './types.ts'
 import { add, clamp, copy, dist, dot, heading, len, lerp3, norm, scale, sub, up } from './vec.ts'
 import { PART_SCALE, WEAPONS } from './weapons.ts'
 
 export const actorById = (w: World, id: number): Actor | undefined => w.actors.find((a) => a.id === id)
 
-export function award(w: World, points: number, label: string): void {
-  w.points += points
-  w.events.push({ type: 'score', points, label })
+export function award(w: World, a: Actor, points: number, id: AwardId, more = ''): void {
+  personOf(w, a).points += points
+  w.events.push({ type: 'score', id: a.id, points, label: AWARDS[id].title + more, award: id })
 }
 
 export function damageOf(w: World, b: Bullet, by: Actor | undefined, victim: Actor, part: Part): number {
@@ -33,10 +38,10 @@ export function damageOf(w: World, b: Bullet, by: Actor | undefined, victim: Act
   return b.weapon === 'sniper' ? 80 : b.weapon === 'heavy' ? 14 : 22 * Math.min(1.5, PART_SCALE[part])
 }
 
-export function scatter(w: World, dir: Vec3, spread: number): Vec3 {
+export function scatter(s: Seeded, dir: Vec3, spread: number): Vec3 {
   if (spread <= 0) return dir
-  const a = rand(w) * Math.PI * 2
-  const r = Math.sqrt(rand(w)) * spread
+  const a = rand(s) * Math.PI * 2
+  const r = Math.sqrt(rand(s)) * spread
   const side = norm([dir[2], 0, -dir[0]])
   const lift: Vec3 = [
     side[1] * dir[2] - side[2] * dir[1],
@@ -50,7 +55,8 @@ export function launch(w: World, a: Actor, dir: Vec3, spread: number): Bullet {
   const gun = gunOf(a)
   if (isGadget(gun.id)) throw Error(`${gun.id} fires no rounds`)
   const spec = WEAPONS[gun.id]
-  const d = scatter(w, dir, spread)
+  const me = personOf(w, a)
+  const d = scatter(me, dir, spread)
   const eye = eyeOf(a)
   const muzzle = muzzleOf(a)
   const from = !a.human && clear(w.field, eye, muzzle) ? muzzle : eye
@@ -58,6 +64,7 @@ export function launch(w: World, a: Actor, dir: Vec3, spread: number): Bullet {
     id: w.nextId++,
     owner: a.id,
     team: a.team,
+    side: a.side,
     weapon: gun.id,
     pos: copy(from),
     prev: copy(from),
@@ -69,16 +76,18 @@ export function launch(w: World, a: Actor, dir: Vec3, spread: number): Bullet {
     passed: -1,
     glass: false,
     scoped: a.aim > 0.8,
-    slowed: a.human && w.slowing,
+    slowed: a.human && me.slowing,
     hero: false,
     whizzed: false,
     dead: false,
+    late: a.human ? me.late : undefined,
+    born: w.tick,
   }
   gun.ammo--
   w.bullets.push(b)
   w.events.push({ type: 'shot', id: a.id, weapon: gun.id, at: muzzle, dir: d, bullet: b.id })
   if (a.human) {
-    w.stats.shots++
+    me.stats.shots++
     consider(w, b)
     hear(w, a)
   }
@@ -86,8 +95,9 @@ export function launch(w: World, a: Actor, dir: Vec3, spread: number): Bullet {
 }
 
 export function hear(w: World, a: Actor): void {
+  if (w.rules.mirror) return
   for (const o of w.actors) {
-    if (o.human || !o.alive || o.team === a.team || o.brain.target >= 0) continue
+    if (o.human || !o.alive || o.side === a.side || o.brain.target >= 0) continue
     if (dist(o.pos, a.pos) < 35 && rand(w) < 0.5) alert(o, a)
   }
 }
@@ -112,13 +122,13 @@ interface Trace {
   glass: boolean
 }
 
-function trace(w: World, team: number, o: Vec3, d: Vec3, max: number, slack = 1): Trace {
+function trace(w: World, side: number, o: Vec3, d: Vec3, max: number, slack = 1): Trace {
   const wall = cast(w.field, o, d, max)
   let t = wall ? wall.t : max
   let victim: Actor | null = null
   let part: Part = 'chest'
   for (const a of w.actors) {
-    if (!a.alive || a.team === team) continue
+    if (!a.alive || a.side === side) continue
     const h = rayBody(a, o, d, t, slack)
     if (h) {
       t = h.t
@@ -139,7 +149,7 @@ const pierces = (b: Bullet, v: Actor, part: Part): boolean =>
 function consider(w: World, b: Bullet): void {
   if (!w.rules.cinema || w.cinema) return
   const d = norm(b.vel)
-  const hit = trace(w, b.team, b.pos, d, 250, 1.15)
+  const hit = trace(w, b.side, b.pos, d, 250, 1.15)
   const v = hit.victim
   if (!v) return
   const lethal = damageOf(w, b, w.player, v, hit.part) >= v.health
@@ -191,7 +201,7 @@ export function hurt(
   cause: Cause,
   b?: Bullet | Thrown,
 ): void {
-  if (!v.alive || v.shield > 0) return
+  if (!v.alive || v.shield > 0 || w.rules.mirror) return
   if (v.human && (w.rules.god || w.cinema)) dmg = w.rules.god ? Math.min(dmg, Math.max(0, v.health - 35)) : 0
   if (v.human && w.cinema) return
   v.health -= dmg
@@ -204,8 +214,9 @@ export function hurt(
   }
   const killed = v.health <= 0
   if (by?.human) {
-    w.stats.hits++
-    if (part === 'head') w.stats.heads++
+    const { stats } = personOf(w, by)
+    stats.hits++
+    if (part === 'head') stats.heads++
   }
   w.events.push({ type: 'hit', id: v.id, by: by?.id ?? -1, part, at, dir, damage: dmg, killed })
   if (!killed) {
@@ -231,7 +242,7 @@ export function hurt(
   const c = w.cinema?.target === v.id ? w.cinema : null
   const next = c?.ahead?.[0]
   const beyond = next && actorById(w, next.id)
-  if (c && next && beyond && screened(w, w.player.team, at, partAt(beyond, next.part))) c.ahead = []
+  if (c && next && beyond && screened(w, w.player.side, at, partAt(beyond, next.part))) c.ahead = []
   w.events.push({
     type: 'death',
     id: v.id,
@@ -243,10 +254,13 @@ export function hurt(
     through: !!c?.through,
     next: c?.ahead?.[0],
   })
-  if (v.human) w.chain = 0
-  if (v.human && w.slowing) {
-    w.slowing = false
-    w.events.push({ type: 'slow', on: false })
+  if (v.human) {
+    const me = personOf(w, v)
+    me.chain = 0
+    if (me.slowing) {
+      me.slowing = false
+      w.events.push({ type: 'slow', id: v.id, on: false })
+    }
   }
   const killer = by ?? v
   const kill: Kill = {
@@ -272,10 +286,10 @@ export function hurt(
   w.events.push({ type: 'kill', kill })
   if (v.kind === 'warden') {
     w.boss = 'down'
-    award(w, 1500, AWARDS.boss.title)
+    award(w, killer.human ? killer : w.player, 1500, 'boss')
   }
   if (killer.human && v !== killer)
-    reward(w, kill, v, {
+    reward(w, killer, kill, v, {
       bank: !!b && 'bounces' in b && b.bounces > 0,
       felled: 1 + (b && 'felled' in b ? (b.felled?.length ?? 0) : 0),
     })
@@ -288,26 +302,26 @@ interface Manner {
   felled: number
 }
 
-function reward(w: World, k: Kill, v: Actor, how: Manner): void {
-  const p = w.player
-  w.charge = Math.min(1, w.charge + (k.head ? 0.4 : 0.28))
+function reward(w: World, p: Actor, k: Kill, v: Actor, how: Manner): void {
+  const me = personOf(w, p)
+  me.charge = Math.min(1, me.charge + (k.head ? 0.4 : 0.28))
   for (const g of p.guns) g.reserve = Math.min(WEAPONS[g.id].reserve, g.reserve + Math.ceil(WEAPONS[g.id].mag * 0.4))
-  w.stats.longest = Math.max(w.stats.longest, k.distance)
-  w.stats.best = Math.max(w.stats.best, p.streak)
-  w.multi = w.real - w.multiAt < 5 ? w.multi + 1 : 1
-  w.multiAt = w.real
-  if (v.kind !== 'warden') award(w, 100, AWARDS.kill.title)
-  if (k.head) award(w, 50, AWARDS.head.title)
-  if (k.distance >= FAR) award(w, 25 + Math.round(k.distance / 2), `${AWARDS.long.title} ${k.distance} m`)
-  if (k.glass) award(w, 50, AWARDS.glass.title)
-  if (k.slowed) award(w, 50, AWARDS.slowed.title)
-  if (k.cause === 'blast') award(w, 75, AWARDS.blast.title)
-  w.chain = w.real - w.chainAt < CHAIN ? w.chain + 1 : 1
-  w.chainAt = w.real
-  if (w.chain >= 2) award(w, Math.min(300, 50 * w.chain), AWARDS[chainAward(w.chain)].title)
+  me.stats.longest = Math.max(me.stats.longest, k.distance)
+  me.stats.best = Math.max(me.stats.best, p.streak)
+  me.multi = w.real - me.multiAt < 5 ? me.multi + 1 : 1
+  me.multiAt = w.real
+  if (v.kind !== 'warden') award(w, p, 100, 'kill')
+  if (k.head) award(w, p, 50, 'head')
+  if (k.distance >= FAR) award(w, p, 25 + Math.round(k.distance / 2), 'long', ` ${k.distance} m`)
+  if (k.glass) award(w, p, 50, 'glass')
+  if (k.slowed) award(w, p, 50, 'slowed')
+  if (k.cause === 'blast') award(w, p, 75, 'blast')
+  me.chain = w.real - me.chainAt < CHAIN ? me.chain + 1 : 1
+  me.chainAt = w.real
+  if (me.chain >= 2) award(w, p, Math.min(300, 50 * me.chain), chainAward(me.chain))
   w.events.push({
     type: 'chain',
-    count: w.chain,
+    count: me.chain,
     streak: p.streak,
     kill: k,
     boss: v.kind === 'warden',
@@ -338,7 +352,7 @@ export function explode(w: World, i: number): void {
     const c = partAt(a, 'chest')
     const d = dist(at, c)
     if (d > BLAST || !clear(w.field, at, c)) continue
-    if (by && a.team === by.team && a !== by) continue
+    if (by && a.side === by.side && a !== by) continue
     let dmg = 220 * (1 - d / BLAST) + 20
     if (a.human) dmg *= 0.4
     if (a.kind === 'warden') dmg *= 1.5
@@ -356,6 +370,11 @@ export function explode(w: World, i: number): void {
   })
 }
 
+const watched = (w: World, at: Vec3, within: number): boolean =>
+  w.rules.free
+    ? w.actors.some((a) => a.human && a.alive && dist(a.pos, at) <= within)
+    : dist(w.player.pos, at) <= within
+
 export function stepHazards(w: World, dt: number): void {
   w.hazards.forEach((s, i) => {
     if (s.fuse >= 0) {
@@ -363,7 +382,7 @@ export function stepHazards(w: World, dt: number): void {
       if (s.fuse < 0) explode(w, i)
     } else if (s.health <= 0) {
       s.back -= dt
-      if (s.back <= 0 && dist(w.player.pos, w.level.hazards[i].at) > 25) {
+      if (s.back <= 0 && !watched(w, w.level.hazards[i].at, 25)) {
         s.health = 40
         w.events.push({ type: 'restore', what: 'hazard', index: i })
       }
@@ -373,7 +392,7 @@ export function stepHazards(w: World, dt: number): void {
     if (w.panes[i] <= 0) continue
     w.panes[i] -= dt
     if (w.panes[i] <= 0) {
-      if (dist(w.player.pos, w.level.panes[i].c) > 30) {
+      if (!watched(w, w.level.panes[i].c, 30)) {
         w.panes[i] = 0
         w.events.push({ type: 'restore', what: 'pane', index: i })
       } else w.panes[i] = 5
@@ -382,6 +401,7 @@ export function stepHazards(w: World, dt: number): void {
 }
 
 export function bulletRate(w: World, b: Bullet): number {
+  if (w.rules.free) return roundRate(w, b.pos, actorById(w, b.owner))
   if (w.cinema || w.slow <= 0) return 1
   const own = b.owner === w.player.id
   return 1 + ((own ? 2.2 : 0.3) - 1) * w.slow
@@ -397,17 +417,18 @@ function guide(w: World, b: Bullet): void {
   b.vel = scale(norm(sub(to, b.pos)), len(b.vel))
 }
 
-function clash(w: World, b: Bullet, d: Vec3, l: number): boolean {
+function clash(w: World, b: Bullet, by: Actor, d: Vec3, l: number): boolean {
   for (const o of w.bullets) {
-    if (o.dead || o.team === b.team) continue
+    if (o.dead || o.side === b.side) continue
     const rel = sub(o.pos, b.pos)
     const t = clamp(dot(rel, d), 0, l)
     if (dist(add(b.pos, d, t), o.pos) < 0.3) {
+      const me = personOf(w, by)
       o.dead = b.dead = true
-      w.stats.clashes++
+      me.stats.clashes++
       w.events.push({ type: 'clash', at: copy(o.pos) })
-      award(w, 250, AWARDS.clash.title)
-      w.charge = Math.min(1, w.charge + 0.3)
+      award(w, by, 250, 'clash')
+      me.charge = Math.min(1, me.charge + 0.3)
       return true
     }
   }
@@ -436,6 +457,7 @@ function onward(w: World, b: Bullet, c: Cinema, v: Actor, part: Part): boolean {
 }
 
 function strike(w: World, b: Bullet, v: Actor, part: Part, d: Vec3): void {
+  if (w.rules.mirror) return
   w.events.push({
     type: 'impact',
     at: copy(b.pos),
@@ -449,8 +471,9 @@ function strike(w: World, b: Bullet, v: Actor, part: Part, d: Vec3): void {
 function fell(w: World, b: Bullet, v: Actor): void {
   b.felled = [...(b.felled ?? []), v.id]
   const n = b.felled.length
-  if (n === 2) award(w, 150, AWARDS.split.title)
-  if (n === 3) award(w, 250, AWARDS.hands.title)
+  const by = actorById(w, b.owner) ?? w.player
+  if (n === 2) award(w, by, 150, 'split')
+  if (n === 3) award(w, by, 250, 'hands')
 }
 
 function cross(w: World, b: Bullet, c: Cinema): void {
@@ -466,9 +489,9 @@ function cross(w: World, b: Bullet, c: Cinema): void {
   const to = lerp3(c.from, c.at, legShare(c.t, c.total, c.length))
   const l = dist(b.pos, to)
   const body = w.actors.some(
-    (a) => a.alive && a.id !== v.id && a.team !== b.team && rayBody(a, b.pos, d, l, 1.15) !== null,
+    (a) => a.alive && a.id !== v.id && a.side !== b.side && rayBody(a, b.pos, d, l, 1.15) !== null,
   )
-  if (body || screened(w, b.team, b.pos, to) || !clear(w.field, b.pos, to)) {
+  if (body || screened(w, b.side, b.pos, to) || !clear(w.field, b.pos, to)) {
     b.dead = true
     land(w, b)
     return
@@ -536,17 +559,18 @@ function fly(w: World, b: Bullet, dt: number): void {
   })
   let victim: Actor | null = null
   let part: Part = 'chest'
+  const late = lateOf(w, b)
   for (const a of w.actors) {
-    if (!a.alive || a.team === b.team || a.id === b.passed) continue
+    if (!a.alive || a.side === b.side || a.id === b.passed) continue
     if (b.hero && (w.cinema?.ahead || b.felled?.length) && a.id !== w.cinema?.target) continue
-    const h = rayBody(a, b.pos, d, l, own ? 1.15 : 1)
+    const h = rayBody(asSeen(w, a, late), b.pos, d, l, own ? 1.15 : 1)
     if (h) {
       l = h.t
       victim = a
       part = h.part
     }
   }
-  if (own && w.slow > 0.3 && !w.rules.noClash && clash(w, b, d, l)) return
+  if (by && own && personOf(w, by).slow > 0.3 && !w.rules.noClash && clash(w, b, by, d, l)) return
   for (let i = 0; i < w.panes.length; i++) {
     if (w.panes[i] !== 0) continue
     const t = rayPane(w.level.panes[i], b.pos, d, l)
@@ -556,7 +580,7 @@ function fly(w: World, b: Bullet, dt: number): void {
     }
   }
   const p = w.player
-  if (!own && !b.whizzed && b.team !== p.team && p.alive) {
+  if (by !== p && !b.whizzed && b.side !== p.side && p.alive) {
     const e = eyeOf(p)
     const t = clamp(dot(sub(e, b.pos), d), 0, l)
     const near = add(b.pos, d, t)
@@ -585,9 +609,9 @@ function fly(w: World, b: Bullet, dt: number): void {
       b.passed = v.id
       b.vel = scale(b.vel, 0.7)
       if (carries) {
-        const s = behind(w, b.team, b.pos, d, b.felled ?? [])
+        const s = behind(w, b.side, b.pos, d, b.felled ?? [])
         const next = s && actorById(w, s.id)
-        if (s && next && !screened(w, b.team, b.pos, partAt(next, s.part))) b.seek = s
+        if (s && next && !screened(w, b.side, b.pos, partAt(next, s.part))) b.seek = s
       }
     } else b.dead = true
     return
@@ -603,7 +627,7 @@ function fly(w: World, b: Bullet, dt: number): void {
       power: spec.force,
     })
     b.dead = true
-    if (own) {
+    if (own && !w.rules.mirror) {
       s.health -= spec.damage
       s.by = b.owner
       if (s.health <= 0 && s.fuse < 0) {

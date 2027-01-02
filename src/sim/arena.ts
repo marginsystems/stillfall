@@ -1,0 +1,253 @@
+import { sees, stepBot } from './bots.ts'
+import { bodyRate } from './bubble.ts'
+import { clear } from './collide.ts'
+import { stepBullets, stepHazards } from './combat.ts'
+import { stepThrown } from './gadgets.ts'
+import type { Spawn, Vec3 } from './level.ts'
+import { FARTHEST, forget, remember } from './past.ts'
+import { createPerson, personOf } from './person.ts'
+import { setSlow, stepHold, stepPlayer } from './player.ts'
+import { rand } from './random.ts'
+import type { Actor, Controls, Rules, SimEvent, World } from './types.ts'
+import { clamp, copy, dist, sub, up, yawOf } from './vec.ts'
+import { actor, createWorld, place, STEP } from './world.ts'
+import type { Ground } from './world.ts'
+
+export const PLACES = 12
+export const CROWD = 10
+export const BOARD = 8
+const REDEPLOY = 1.5
+const PATIENCE = 5
+const BOT_BACK = 4
+const CALM = 3
+const STARVED = 15
+const MARKSMEN = 2
+const NEAREST = 18
+
+export const ARENA: Rules = {
+  allies: 0,
+  foes: 0,
+  goal: 25,
+  length: 240,
+  bossAt: 999,
+  cinema: false,
+  cinemaGap: 999,
+  god: false,
+  free: true,
+}
+
+const BOTS = [
+  'Kessler',
+  'Marsh',
+  'Dorn',
+  'Sable',
+  'Rook',
+  'Voss',
+  'Crane',
+  'Hale',
+  'Stroud',
+  'Ferro',
+  'Quill',
+  'Ashe',
+  'Varga',
+  'Osei',
+  'Moreau',
+  'Ilic',
+]
+
+export interface Order extends Controls {
+  view: number
+}
+
+export interface Arena extends World {
+  round: number
+  cursor: number
+}
+
+export function createArena(ground: Ground, seed: number, rules: Partial<Rules> = {}): Arena {
+  const w: Arena = { ...createWorld(ground, seed, { ...ARENA, ...rules }), round: 1, cursor: 0 }
+  w.actors = []
+  w.player.life = 1
+  crowd(w)
+  return w
+}
+
+function seat(w: Arena): number {
+  do w.cursor = (w.cursor % 250) + 1
+  while (w.actors.some((a) => a.id === w.cursor))
+  return w.cursor
+}
+
+const isAway = (w: World, a: Actor): boolean => a.human && !!personOf(w, a).away
+export const people = (w: World): Actor[] => w.actors.filter((a) => a.human)
+const fighting = (w: World): Actor[] => w.actors.filter((a) => !isAway(w, a))
+
+function quietSpawn(w: World, a: Actor): Spawn {
+  const foes = w.actors.filter((o) => o.alive && o !== a)
+  const { opening, spawns, spots } = w.level
+  const options: Vec3[] = [opening.at, ...spawns.map((s) => s.at)]
+  for (const s of spots) if (s.kind === 'roam') options.push(s.at)
+  let best: Spawn = { at: options[0], yaw: opening.yaw, team: a.team }
+  let top = -Infinity
+  for (const at of options) {
+    let near: Actor | null = null
+    let gap = Infinity
+    for (const o of foes) {
+      const d = dist(o.pos, at)
+      if (d < gap) {
+        gap = d
+        near = o
+      }
+    }
+    let v = near ? -Math.abs(gap - 34) : 0
+    v += rand(w) * 12 - (dist(at, a.pos) < 20 ? 12 : 0) - (gap < NEAREST ? 200 : 0)
+    if (v <= top) continue
+    for (const o of foes)
+      if (dist(o.pos, at) < 80 && clear(w.field, up(at, 1.6), up(o.pos, 1.6))) v -= o.human ? 40 : 25
+    if (v <= top) continue
+    top = v
+    best = { at, yaw: near ? yawOf(sub(near.pos, at)) : 0, team: a.team }
+  }
+  return best
+}
+
+function deploy(w: World, a: Actor): void {
+  forget(w, a.id)
+  place(w, a, quietSpawn(w, a))
+}
+
+export function enter(w: Arena, name: string, seed: number): Actor {
+  const a = actor({ nextId: seat(w) }, name, 1, 'rifleman', true)
+  a.side = a.id
+  a.person = createPerson(seed >>> 0)
+  w.actors.push(a)
+  if (!w.over) deploy(w, a)
+  return a
+}
+
+export function leave(w: Arena, a: Actor): void {
+  w.actors = w.actors.filter((o) => o !== a)
+  forget(w, a.id)
+}
+
+export function setAway(w: World, a: Actor, away: boolean): void {
+  const me = personOf(w, a)
+  me.away = away
+  if (away) a.hurtAgo = 0
+  else if (!a.alive) a.deadFor = Math.max(a.deadFor, PATIENCE)
+}
+
+const unseen = (w: World, a: Actor): boolean => !w.actors.some((o) => o.human && o.alive && sees(w, o, a))
+
+function crowd(w: Arena): void {
+  const bots = w.actors.filter((a) => !a.human)
+  const extra = fighting(w).length - CROWD
+  if (extra > 0 && bots.length) {
+    const out = bots.find((a) => !a.alive) ?? bots.find((a) => unseen(w, a))
+    if (out) leave(w, out)
+  }
+  for (let i = extra; i < 0; i++) {
+    const taken = new Set(w.actors.map((a) => a.name))
+    const sharp = w.actors.filter((a) => a.kind === 'marksman').length < MARKSMEN
+    const name = BOTS.find((n) => !taken.has(n)) ?? 'Custodian'
+    const a = actor({ nextId: seat(w) }, name, 1, sharp ? 'marksman' : 'rifleman', false)
+    a.side = a.id
+    w.actors.push(a)
+    deploy(w, a)
+  }
+}
+
+export function obey(w: World, a: Actor, c: Controls): void {
+  if (!w.over) stepHold(w, a, c, STEP)
+  if (!w.over && a.alive) stepPlayer(w, a, c, STEP * bodyRate(w, a))
+  else a.trigger = c.fire
+}
+
+function serve(w: World, a: Actor, orders: readonly Order[]): void {
+  const me = personOf(w, a)
+  me.idle = orders.length ? 0 : (me.idle ?? 0) + 1
+  if (me.idle > STARVED) setSlow(w, false, a)
+  for (const c of orders) {
+    me.late = clamp(w.tick - c.view, 0, FARTHEST)
+    const { shots } = me.stats
+    const waits = !w.over && !a.alive && !me.away && a.deadFor > REDEPLOY
+    const pressed = c.jump || (c.fire && !a.trigger)
+    obey(w, a, c)
+    if (me.stats.shots > shots) a.shield = 0
+    if (waits && pressed) deploy(w, a)
+  }
+}
+
+function fight(w: World, dt: number): void {
+  w.time += dt
+  for (const a of w.actors) {
+    a.hurtAgo += dt
+    a.shield -= dt
+    if (!a.alive) {
+      a.deadFor += STEP
+      if (!w.over && !isAway(w, a) && a.deadFor > (a.human ? PATIENCE : BOT_BACK)) deploy(w, a)
+      continue
+    }
+    if (!a.human) {
+      stepBot(w, a, dt * bodyRate(w, a))
+      continue
+    }
+    if (a.hurtAgo > 4.5) a.health = Math.min(a.maxHealth, a.health + 22 * dt)
+    if (isAway(w, a) && a.hurtAgo > CALM) {
+      setSlow(w, false, a)
+      a.alive = false
+      a.deadFor = 0
+    }
+  }
+  remember(w)
+  stepBullets(w, dt)
+  stepThrown(w, dt)
+  stepHazards(w, dt)
+}
+
+function nextRound(w: Arena): void {
+  w.round++
+  w.over = false
+  w.overFor = w.clock = 0
+  w.score = [0, 0]
+  w.feed = []
+  w.bullets = []
+  w.thrown = []
+  w.panes.fill(0)
+  for (const h of w.hazards) Object.assign(h, { health: 40, fuse: -1, by: -1, back: 0 })
+  for (const a of w.actors) {
+    a.kills = a.deaths = a.streak = 0
+    a.alive = false
+    if (a.person) Object.assign(a.person, { ...createPerson(a.person.seed), away: a.person.away })
+  }
+  for (const a of fighting(w)) deploy(w, a)
+}
+
+export function stepArena(w: Arena, orders: (a: Actor) => readonly Order[]): SimEvent[] {
+  w.tick++
+  w.real += STEP
+  for (const a of w.actors) {
+    a.prev = copy(a.pos)
+    a.prevYaw = a.yaw
+  }
+  for (const a of people(w)) serve(w, a, orders(a))
+  if (!w.over) crowd(w)
+  fight(w, STEP * (w.over ? stillness(w.overFor) : 1))
+  if (w.over) {
+    w.overFor += STEP
+    if (w.overFor >= BOARD) nextRound(w)
+  } else {
+    w.clock += STEP
+    if (w.clock >= w.rules.length || w.actors.some((a) => a.kills >= w.rules.goal)) {
+      w.over = true
+      w.overFor = 0
+      for (const a of people(w)) setSlow(w, false, a)
+      w.events.push({ type: 'over', won: false })
+    }
+  }
+  const out = w.events
+  w.events = []
+  return out
+}
+
+export const stillness = (since: number): number => Math.max(0.02, (1 - clamp(since / 0.7, 0, 1)) ** 2)

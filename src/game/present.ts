@@ -4,10 +4,12 @@ import { eyeOf, gunOf, partAt } from '../sim/body.ts'
 import { awardsFor } from '../sim/awards.ts'
 import { crossing } from '../sim/collateral.ts'
 import { cast } from '../sim/collide.ts'
+import { actorById } from '../sim/combat.ts'
 import { nextTool } from '../sim/gadgets.ts'
 import { isGadget } from '../sim/kinds.ts'
 import type { HeldId, Part, WeaponId } from '../sim/kinds.ts'
 import type { Vec3 } from '../sim/level.ts'
+import { personOf } from '../sim/person.ts'
 import { LINGER, lingerOf, SLOW_SELF } from '../sim/player.ts'
 import type { Actor, SimEvent, World } from '../sim/types.ts'
 import { add, clamp, damp, dist, heading, lerp3, mix, norm, rightOf, sub, wrap, yawOf } from '../sim/vec.ts'
@@ -335,10 +337,13 @@ export function createPresenter(parts: Parts): Presenter {
       case 'cycle':
         if (e.id === p.id) cue({ type: 'bolt' })
         break
-      case 'draw':
-        if (isGadget(e.weapon)) cue({ type: 'gadget', kind: e.weapon, what: 'draw', variant: nextTool(w), seconds: 0 })
+      case 'draw': {
+        const a = actorById(w, e.id)
+        if (isGadget(e.weapon))
+          cue({ type: 'gadget', kind: e.weapon, what: 'draw', variant: a ? nextTool(personOf(w, a)) : 0, seconds: 0 })
         else cue({ type: 'draw', weapon: e.weapon })
         break
+      }
       case 'empty':
         cue({ type: 'empty' })
         break
@@ -482,7 +487,7 @@ export function createPresenter(parts: Parts): Presenter {
       arms.root.visible = !state.hidden
       arms.update(state, self)
       if (gadgets) {
-        gadgets.hold({ ...state, ...hands.gadget, variant: nextTool(w) }, self)
+        gadgets.hold({ ...state, ...hands.gadget, variant: nextTool(personOf(w, p)) }, self)
         gadgets.root.visible = !hands.gadget.hidden
       }
 

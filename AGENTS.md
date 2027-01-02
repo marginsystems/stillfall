@@ -1,6 +1,6 @@
 # Stillfall, for agents
 
-A first-person shooter in a research town where time can be stopped. One player and computer-run squads fight a team match. Three.js, Vite, strict TypeScript, no framework. Read this file first, then the notes in `docs` on the part you change.
+A first-person shooter in a research town where time can be stopped. One player and computer-run squads fight a team match. Online, everybody fights everybody in a match that always runs. Three.js, Vite, strict TypeScript, no framework. Read this file first, then the notes in `docs` on the part you change.
 
 ## Commands
 
@@ -24,6 +24,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | Folder | What lives there |
 | --- | --- |
 | `src/sim` | the rules in fixed steps, 60 a second: collision, navigation, ballistics, bots, time. No Three.js, no DOM, no clock, no `Math.random` |
+| `src/net` | the online match: messages, prediction, the host a server wraps. No Three.js, no DOM. See `docs/online.md` |
 | `src/view` | what is drawn. It reads the simulation and never changes it. `contract.ts` and `docs/contract.md` define the seams |
 | `src/view/world`, `soldiers`, `arms`, `fx`, `render`, `hud` | the town and its baked light, the soldiers, the first-person weapons, effects, post-processing, the overlay |
 | `src/ui` | the menus: clock, split flaps, controls, springs. See `docs/menus.md` |

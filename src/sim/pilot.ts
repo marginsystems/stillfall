@@ -64,7 +64,7 @@ function seek(w: World, k: Pilot): Actor | undefined {
   let top = Infinity
   const f = heading(p.yaw)
   for (const o of w.actors) {
-    if (!o.alive || o.team === p.team) continue
+    if (!o.alive || o.side === p.side) continue
     const d = dist(o.pos, p.pos)
     if (d > 140) continue
     const s = d * (1.6 - dot(f, norm(sub(o.pos, p.pos))) * 0.6) - (o.id === k.target ? 15 : 0)
@@ -172,7 +172,7 @@ export function pilot(w: World, k: Pilot, dt: number): Controls {
       if (!goal) {
         let best = Infinity
         for (const o of w.actors) {
-          if (!o.alive || o.team === p.team) continue
+          if (!o.alive || o.side === p.side) continue
           const d = dist(o.pos, p.pos)
           if (d < best) {
             best = d

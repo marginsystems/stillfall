@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createArena, enter, stepArena } from '../src/sim/arena.ts'
+import { idle } from '../src/sim/player.ts'
+import type { Controls, SimEvent } from '../src/sim/types.ts'
+import { dist } from '../src/sim/vec.ts'
+import { prepare } from '../src/sim/world.ts'
+import { yard } from '../src/sim/yard.ts'
+import { hello, PROTOCOL, readText, rowOf } from '../src/net/messages.ts'
+import { createMirror } from '../src/net/mirror.ts'
+import { isNews } from '../src/net/news.ts'
+import type { Fresh } from '../src/net/news.ts'
+import { MOST_ORDERS, readOrders, trim, writeOrders } from '../src/net/orders.ts'
+import { createQueue } from '../src/net/queue.ts'
+import { readSnapshot, writeScene, writeSnapshot } from '../src/net/scene.ts'
+import { createReader, createWriter } from '../src/net/wire.ts'
+
+const ground = prepare(yard())
+const pressed: Controls = { ...idle(1.234, -0.4), forward: 1, right: -1, fire: true, slow: true, slot: 4, swap: -1 }
+
+test('numbers, places and directions survive the trip', () => {
+  const out = createWriter(1)
+  out.u32(4_000_000_000)
+  out.f32(0.5)
+  out.place([-28.125, 3.5, 40.25])
+  out.way([0.6, -0.8, 0])
+  const r = createReader(out.done())
+  assert.equal(r.u32(), 4_000_000_000)
+  assert.equal(r.f32(), 0.5)
+  assert.deepEqual(r.place(), [-28.125, 3.5, 40.25])
+  assert.ok(dist(r.way(), [0.6, -0.8, 0]) < 1e-3)
+  assert.equal(r.left, 0)
+  assert.throws(() => r.u8())
+})
+
+test('orders arrive exactly as the game predicted them', () => {
+  const sent = [trim(pressed), trim({ ...idle(-3.1, 1.2), crouch: true })]
+  const got = readOrders(writeOrders(7, 120.5, sent))
+  assert.ok(got)
+  assert.equal(got.first, 7)
+  got.orders.forEach((o, i) => {
+    const { view, ...rest } = o
+    assert.deepEqual(rest, sent[i])
+    assert.equal(view, 120.5 + i)
+  })
+})
+
+test('nonsense is refused, never obeyed and never a crash', () => {
+  const good = writeOrders(1, 5, [trim(pressed)])
+  assert.equal(readOrders(good.slice(0, -1)), null)
+  assert.equal(readOrders(new Uint8Array([...good, 0])), null)
+  const many = Array.from({ length: MOST_ORDERS + 1 }, () => trim(pressed))
+  assert.equal(readOrders(writeOrders(1, 5, many)), null)
+  let state = 3
+  const roll = (): number => (state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff) >> 16
+  for (let i = 0; i < 4000; i++) {
+    const bytes = Uint8Array.from({ length: roll() % 300 }, () => roll() & 255)
+    bytes[0] = 1 + (i % 2)
+    const batch = readOrders(bytes)
+    for (const o of batch?.orders ?? []) assert.ok(Math.abs(o.forward) <= 1 && o.slot <= 4 && Math.abs(o.pitch) < 1.6)
+    readSnapshot(bytes)
+    readText(String.fromCharCode(...bytes))
+  }
+})
+
+test('a flood of orders buys no extra time', () => {
+  const queue = createQueue()
+  let seq = 1
+  let taken = 0
+  for (let tick = 0; tick < 600; tick++) {
+    for (let i = 0; i < 4; i++) {
+      const batch = readOrders(
+        writeOrders(
+          seq,
+          tick,
+          Array.from({ length: 8 }, () => trim(pressed)),
+        ),
+      )
+      assert.ok(batch && queue.push(batch))
+      seq += 8
+    }
+    taken += queue.take().length
+  }
+  assert.ok(taken <= 600 + 15, `${taken} orders in 600 steps`)
+  assert.ok(queue.waiting <= 30)
+  assert.equal(queue.push({ first: seq + 5, orders: [{ ...idle(), view: 0 }] }), false)
+})
+
+test('a snapshot carries the match, its events and the own state', () => {
+  const w = createArena(ground, 2)
+  const a = enter(w, 'Ana', 9)
+  const news: Fresh[] = []
+  const kinds = new Set<SimEvent['type']>()
+  for (let i = 0; i < 1500; i++)
+    for (const event of stepArena(w, () => [{ ...idle(i / 50), forward: 1, fire: i % 15 === 0, slot: 3, view: i }]))
+      if (isNews(event)) {
+        if (news.length < 40) news.push({ tick: w.tick, event })
+        kinds.add(event.type)
+      }
+  for (const kind of ['shot', 'hit', 'throw', 'clank', 'kill', 'death'] as const) assert.ok(kinds.has(kind), kind)
+  w.panes[1] = 1
+  const got = readSnapshot(writeSnapshot(w, writeScene(w, news), a, 77, []))
+  assert.ok(got?.self)
+  assert.equal(got.self.ack, 77)
+  assert.equal(got.self.id, a.id)
+  assert.ok(dist(got.self.pos, a.pos) < 1e-4)
+  assert.deepEqual(got.self.guns, a.guns)
+  assert.equal(got.scene.fighters.length, w.actors.length)
+  assert.deepEqual(
+    got.scene.panes,
+    w.panes.map((p) => p === 0),
+  )
+  assert.deepEqual(
+    got.scene.news.map((n) => n.event.type),
+    news.map((n) => n.event.type),
+  )
+  for (const f of got.scene.fighters) {
+    const own = w.actors.find((o) => o.id === f.id)
+    assert.ok(own)
+    assert.equal(f.alive, own.alive)
+    if (f.alive) assert.ok(dist(f.pos, own.pos) < 0.01)
+  }
+})
+
+test('a snapshot whose own weapons make no sense is refused', () => {
+  const w = createArena(ground, 2)
+  const a = enter(w, 'Ana', 9)
+  const scene = writeScene(w, [])
+  const read = (): unknown => readSnapshot(writeSnapshot(w, scene, a, 1, []))
+  assert.ok(read())
+  a.slot = a.guns.length
+  assert.equal(read(), null)
+  a.slot = 0
+  a.guns = []
+  assert.equal(read(), null)
+  a.alive = false
+  assert.ok(read())
+})
+
+test('numbers that are none, tools that shoot and guns that fly are refused', () => {
+  const w = createArena(ground, 2)
+  const a = enter(w, 'Ana', 9)
+  const read = (news: Fresh[] = []): unknown => readSnapshot(writeSnapshot(w, writeScene(w, news), a, 1, []))
+  const shot: SimEvent = { type: 'shot', id: 1, weapon: 'heavy', bullet: 1, at: [0, 0, 0], dir: [0, 0, 1] }
+  assert.ok(read([{ tick: 0, event: shot }]))
+  const thrown = { id: 1, variant: 0, thrown: 3, at: shot.at, dir: shot.dir }
+  assert.ok(read([{ tick: 0, event: { type: 'throw', kind: 'saw', ...thrown } }]))
+  const tool = { ...shot, weapon: 'saw' } as unknown as SimEvent
+  assert.equal(read([{ tick: 0, event: tool }]), null)
+  const gun = { type: 'throw', kind: 'heavy', ...thrown } as unknown as SimEvent
+  assert.equal(read([{ tick: 0, event: gun }]), null)
+  a.pos[1] = NaN
+  assert.equal(read(), null)
+})
+
+test('the copy ignores pictures of another town', () => {
+  const w = createArena(ground, 2)
+  const a = enter(w, 'Ana', 9)
+  const mirror = createMirror(
+    ground,
+    () => 0,
+    () => undefined,
+  )
+  const show = (news: Fresh[] = []): boolean => {
+    w.tick += 2
+    mirror.take(writeSnapshot(w, writeScene(w, news), a, 0, []))
+    return mirror.ready
+  }
+  const where = { at: a.pos, dir: a.pos }
+  assert.equal(show([{ tick: w.tick, event: { type: 'shatter', pane: 250, ...where } }]), false)
+  assert.equal(show([{ tick: w.tick, event: { type: 'explode', hazard: 250, at: a.pos, radius: 5 } }]), false)
+  const [barrel] = w.hazards
+  w.hazards.push(barrel)
+  assert.equal(show(), false)
+  w.hazards.pop()
+  assert.equal(show(), true)
+})
+
+test('a hit from somebody who only just appeared names them', () => {
+  const w = createArena(ground, 2)
+  const a = enter(w, 'Ana', 9)
+  const mirror = createMirror(
+    ground,
+    () => 0,
+    () => undefined,
+  )
+  mirror.take(writeSnapshot(w, writeScene(w, []), a, 0, []))
+  const b = enter(w, 'Ben', 10)
+  const where = { at: a.pos, dir: a.pos }
+  const hit: SimEvent = { type: 'hit', id: a.id, by: b.id, part: 'chest', damage: 10, killed: false, ...where }
+  w.tick += 2
+  mirror.take(writeSnapshot(w, writeScene(w, [{ tick: w.tick, event: hit }]), a, 0, []))
+  const felt = mirror.step(idle()).find((e) => e.type === 'hit')
+  assert.equal(felt?.id, mirror.world.player.id)
+  assert.equal((felt?.by ?? -1) % 256, b.id)
+})
+
+test('names that come before the first picture are kept', () => {
+  const w = createArena(ground, 2)
+  const a = enter(w, 'Ana', 9)
+  const mirror = createMirror(
+    ground,
+    () => 0,
+    () => undefined,
+  )
+  mirror.who([{ id: a.id, name: 'Ana', human: true, away: false, kills: 0, deaths: 0, points: 0 }])
+  mirror.take(writeSnapshot(w, writeScene(w, []), a, 0, []))
+  assert.equal(mirror.world.player.name, 'Ana')
+})
+
+test('texts of the server are read with care', () => {
+  const entry = { id: 3, name: 'Guest-AB12', human: true, away: false, kills: 4, deaths: 1, points: 900 }
+  assert.deepEqual(readText(JSON.stringify({ t: 'who', list: [rowOf(entry), 5, ['x'], null] })), {
+    t: 'who',
+    list: [entry],
+  })
+  assert.deepEqual(readText('{"t":"welcome","people":3}'), { t: 'welcome', people: 3 })
+  for (const bad of ['', '[]', '{"t":"other"}', 'null', '{']) assert.equal(readText(bad), null)
+  const said = JSON.parse(hello('dev:Ana')) as { profile: { protocol: number } }
+  assert.equal(said.profile.protocol, PROTOCOL)
+})

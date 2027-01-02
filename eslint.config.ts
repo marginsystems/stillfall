@@ -112,4 +112,19 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ['src/net/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', ...everywhere, ...simulation],
+      'no-restricted-globals': ['error', ...BROWSER],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '^three(?:/|$)|^\\.\\./(?!sim/)', message: 'The network code knows only src/net and src/sim.' },
+          ],
+        },
+      ],
+    },
+  },
 )

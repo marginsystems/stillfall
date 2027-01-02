@@ -3,6 +3,7 @@ import { blocked, clear } from './collide.ts'
 import { actorById, launch, lead } from './combat.ts'
 import type { Spot, Vec3 } from './level.ts'
 import { findPath } from './nav.ts'
+import { personOf } from './person.ts'
 import { afterShot, canFire, startReload, stepGun } from './player.ts'
 import { between, pick, rand } from './random.ts'
 import type { Actor, Brain, World } from './types.ts'
@@ -81,9 +82,9 @@ function choose(w: World, a: Actor, kind: Spot['kind'], rate: (s: Spot) => numbe
 function front(w: World, a: Actor): Vec3 {
   let best: Actor | null = null
   let d = Infinity
-  if (a.team !== w.player.team && w.player.alive && rand(w) < 0.5) return w.player.pos
+  if (a.side !== w.player.side && w.player.alive && rand(w) < 0.5) return w.player.pos
   for (const o of w.actors) {
-    if (!o.alive || o.team === a.team) continue
+    if (!o.alive || o.side === a.side) continue
     const k = dist(o.pos, a.pos) * (o.human ? 0.6 : 1) + rand(w) * 20
     if (k < d) {
       d = k
@@ -140,7 +141,7 @@ function look(w: World, a: Actor): void {
   let best: Actor | null = null
   let score = Infinity
   for (const o of w.actors) {
-    if (!o.alive || o.team === a.team) continue
+    if (!o.alive || o.side === a.side) continue
     const d = dist(a.pos, o.pos)
     if (d > range) continue
     const facing = dot(f, norm(sub(o.pos, a.pos)))
@@ -232,7 +233,7 @@ function shoot(w: World, a: Actor, t: Actor, dt: number): void {
   let spread = (0.014 + br.error * 0.03) * (1.35 - br.skill * 0.6) + moving * 0.004
   if (g.id === 'sniper') spread = 0.006 + br.error * 0.012 + moving * 0.003
   if (g.id === 'heavy') spread = 0.035 + br.error * 0.02
-  if (t.human) spread *= w.slowing ? 1.9 : 1.5
+  if (t.human) spread *= personOf(w, t).slowing ? 1.9 : 1.5
   if (Math.hypot(a.vel[0], a.vel[2]) > 1) spread *= 1.3
   launch(w, a, dir, spread)
   afterShot(w, a)
