@@ -7,8 +7,9 @@ import { loadModel, sharpenAtOnce } from '../models.ts'
 import { MOVEMENT } from './chrono.ts'
 import { handShadows } from './contact.ts'
 import { FEEL, HELD } from './feel.ts'
+import { createFinish } from './finish.ts'
 import { createFittings, seatFrontGrip } from './fittings.ts'
-import { createLook } from './look.ts'
+import { createLook, standardIn } from './look.ts'
 import type { Model } from './model.ts'
 import { OUTFIT, rooted } from './outfit.ts'
 import type { Baked } from './reach.ts'
@@ -46,11 +47,14 @@ export const loadArms: LoadArms = async (scene, coming) => {
   setLayer(root, ARMS_LAYER)
   world.light(root)
   const towers = new Map<HeldId, Vector3>()
+  const coats = new Map(HELD.map((id) => [id, createFinish()]))
+  let warm = (): void => undefined
   const finish = (model: Model): void => {
     const { grain, tower } = FEEL[model.id]
     const open = new Vector3(tower?.[0], tower?.[1])
     if (tower) towers.set(model.id, open)
     look.dress(model.root, { scale: grain, detail: 1, gloss: model.id === 'pistol' ? 0.85 : 1, contact: true, open })
+    if (coats.get(model.id)?.hold(standardIn(model.root))) warm()
   }
   for (const model of rig.models.values()) finish(model)
   const spare = (kit: Object3D): Object3D => {
@@ -145,5 +149,10 @@ export const loadArms: LoadArms = async (scene, coming) => {
     muzzle: (out) => rig.spot('muzzle', out),
     eject: (out) => rig.spot('eject', out),
     wear: (look) => void OUTFIT.wear(look),
+    polish(finishes, ready) {
+      warm = ready
+      const first = [...coats].filter(([id, coat]) => coat.wear(finishes[id] ?? null, true))
+      if (first.length) warm()
+    },
   }
 }

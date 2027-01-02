@@ -1,7 +1,10 @@
 import type { MeshStandardMaterial, Object3D, Vector3, WebGLRenderer } from 'three'
+import type { FinishId } from '../../sim/finishes.ts'
 import { fittingsFor, MOUNTS } from '../../sim/fittings.ts'
 import type { Fit, Mount } from '../../sim/fittings.ts'
 import type { CarryId } from '../../sim/kinds.ts'
+import { createFinish } from '../arms/finish.ts'
+import type { Finish } from '../arms/finish.ts'
 import { rooted } from '../arms/outfit.ts'
 import { clamp, Spring } from '../arms/spring.ts'
 import { createBench } from './bench.ts'
@@ -30,8 +33,9 @@ interface Plan {
 
 export interface Workshop {
   readonly turn: Turn
-  take(arm: CarryId, fit: Fit, jump: boolean): void
+  take(arm: CarryId, fit: Fit, finish: FinishId | null, jump: boolean): void
   fit(fit: Fit, jump: boolean): void
+  polish(finish: FinishId | null): void
   look(mount: Mount | null, jump?: boolean): void
   room(room: Room): void
   step(dt: number): boolean
@@ -43,12 +47,18 @@ const PICTURE = 'armory/bench.webp'
 export async function openWorkshop({ renderer, models, hanger, still }: Plan): Promise<Workshop> {
   const bench = await createBench(renderer, rooted(PICTURE))
   const guns = new Map<CarryId, Gun>()
+  const coats = new Map<Gun, Finish>()
   for (const [arm, model] of models) {
     const homes = new Map([...model.parts].map(([name, part]) => [name, part.home]))
-    const dress = (material: MeshStandardMaterial): void => bench.dress(material, model.grain, model.gloss)
+    const coat = createFinish(true)
+    const dress = (material: MeshStandardMaterial): void => {
+      bench.dress(material, model.grain, model.gloss)
+      coat.hold([material])
+    }
     const gun = createGun({ arm, root: model.root, homes, dress }, hanger)
     bench.scene.add(gun.root)
     guns.set(arm, gun)
+    coats.set(gun, coat)
   }
   let gun = [...guns.values()][0]
   const places = new Map([...guns.values()].map((g) => [g, new Spring(1.9, 1)]))
@@ -77,10 +87,11 @@ export async function openWorkshop({ renderer, models, hanger, still }: Plan): P
 
   return {
     turn,
-    take(arm, fit, jump) {
+    take(arm, fit, finish, jump) {
       const next = guns.get(arm)
       if (!next) return
       next.fit(fit, true)
+      coats.get(next)?.wear(finish, true)
       mount = null
       if (next !== gun) {
         if (jump) for (const g of guns.values()) g.root.visible = false
@@ -95,6 +106,7 @@ export async function openWorkshop({ renderer, models, hanger, still }: Plan): P
       view = gun.view(null)
       turn.resize(view)
     },
+    polish: (finish) => void coats.get(gun)?.wear(finish, false),
     look(next, jump = false) {
       if (next === mount && !jump) return
       mount = next
@@ -105,6 +117,7 @@ export async function openWorkshop({ renderer, models, hanger, still }: Plan): P
       const step = clamp(dt, 0, 0.1)
       turn.step(step)
       framer.step(step, frameOf(view, room))
+      for (const coat of coats.values()) coat.step(step)
       for (const [g, place] of places) {
         if (!g.root.visible) continue
         place.step(step, g === gun ? 0 : -1)

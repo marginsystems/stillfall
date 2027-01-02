@@ -1,10 +1,13 @@
+import { finishOf, TAKERS } from '../sim/finishes.ts'
+import type { Finishes, FinishId } from '../sim/finishes.ts'
 import { FITTINGS, fittingsFor, permitted, RIFLES } from '../sim/fittings.ts'
 import type { Fit, FittingId, Mount, Outfit } from '../sim/fittings.ts'
-import type { CarryId, RifleId } from '../sim/kinds.ts'
+import type { CarryId, HeldId, RifleId } from '../sim/kinds.ts'
 import { keep, recall } from './settings.ts'
 
 interface Choice {
   outfit: Outfit
+  finishes: Finishes
   rifle: RifleId
   met: readonly CarryId[]
 }
@@ -21,8 +24,18 @@ function outfitIn(v: unknown): Outfit {
   return permitted(Object.fromEntries(fits), Infinity)
 }
 
+function finishesIn(v: unknown): Finishes {
+  const found: Finishes = {}
+  if (!isRecord(v)) return found
+  for (const arm of TAKERS) {
+    const id = finishOf(v[arm])
+    if (id) found[arm] = id
+  }
+  return found
+}
+
 export function readChoice(text: string | null): Choice {
-  const plain: Choice = { outfit: {}, rifle: 'carbine', met: [] }
+  const plain: Choice = { outfit: {}, finishes: {}, rifle: 'carbine', met: [] }
   if (!text) return plain
   try {
     const v: unknown = JSON.parse(text)
@@ -30,6 +43,7 @@ export function readChoice(text: string | null): Choice {
     const { met } = v
     return {
       outfit: outfitIn(v.outfit),
+      finishes: finishesIn(v.finishes),
       rifle: SHELF.find((id) => id === v.rifle) ?? plain.rifle,
       met: Array.isArray(met) ? greeted().filter((id) => met.includes(id)) : [],
     }
@@ -49,6 +63,7 @@ function settle(next: Choice): void {
 
 export const outfitNow = (): Outfit => choice.outfit
 export const rifleNow = (): RifleId => choice.rifle
+export const finishesNow = (): Finishes => choice.finishes
 
 export function choose(arm: CarryId, mount: Mount, id: FittingId | undefined): void {
   const fit: Fit = { ...choice.outfit[arm] }
@@ -57,6 +72,14 @@ export function choose(arm: CarryId, mount: Mount, id: FittingId | undefined): v
   else delete fit[mount]
   const met = mount === 'optic' && !choice.met.includes(arm) ? [...choice.met, arm] : choice.met
   settle({ ...choice, met, outfit: permitted({ ...choice.outfit, [arm]: fit }, Infinity) })
+}
+
+export function polish(arm: HeldId, id: FinishId | undefined): void {
+  if (choice.finishes[arm] === id) return
+  const finishes = { ...choice.finishes }
+  if (id) finishes[arm] = id
+  else delete finishes[arm]
+  settle({ ...choice, finishes })
 }
 
 export function welcome(level: number): string[] {

@@ -9,6 +9,7 @@ import type {
   WebGLRenderer,
 } from 'three'
 import type { LookId } from '../sim/cast.ts'
+import type { Finishes } from '../sim/finishes.ts'
 import type { Fit } from '../sim/fittings.ts'
 import type { BladeId, Blow, GadgetId, HeldId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
 import type { Level, Surface, Team, Vec3 } from '../sim/level.ts'
@@ -130,6 +131,7 @@ export interface Arms {
   muzzle(out: Vector3): Vector3
   eject(out: Vector3): Vector3
   wear?(look: LookId): void
+  polish?(finishes: Finishes, warm: () => void): void
 }
 
 export type LoadArms = (scene: Scene, coming: WorldSoon) => Promise<Arms>

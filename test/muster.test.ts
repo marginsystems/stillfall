@@ -29,10 +29,11 @@ test('a rise in level names the characters it opened', () => {
 })
 
 test('a new level says who came with it and where to find them', () => {
-  assert.equal(welcome(1, 2), 'The Aviator is yours. Change character on the title.')
-  assert.equal(welcome(1, 3), 'The Aviator and the Diver are yours. Change character on the title.')
-  assert.equal(welcome(1, 5), 'The Aviator, the Diver and the Watchman are yours. Change character on the title.')
-  assert.equal(welcome(3, 4), null)
+  assert.equal(welcome(1, 2), 'The Aviator is yours, on the title. In the armory: Meridian 1x.')
+  assert.equal(welcome(1, 3), 'The Aviator and the Diver are yours, on the title. In the armory: 3 new things.')
+  assert.equal(welcome(3, 4), 'New in the armory: C-16 Metronome and Stonewashed finish.')
+  assert.equal(welcome(14, 15), 'The Engineer is yours, on the title.')
+  assert.equal(welcome(15, 16), null)
 })
 
 test('a character above the level falls back to the first one', () => {

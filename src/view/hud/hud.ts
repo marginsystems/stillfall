@@ -22,7 +22,7 @@ import { FullStop } from './fullstop.ts'
 import { icon } from './icons.ts'
 import { Names } from './names.ts'
 import { Plate } from './plate.ts'
-import { leadOf, redeploy, sidesOf } from './race.ts'
+import { leadOf, redeploy, secondsLeft, sidesOf } from './race.ts'
 import { FREE, Standings, TEAMS } from './standings.ts'
 import type { Write } from './standings.ts'
 
@@ -227,7 +227,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   function score(w: World): void {
     const cx = W / 2
     const y = 24
-    const left = Math.max(0, Math.ceil(w.rules.length - w.clock))
+    const left = secondsLeft(w)
     clock[0].set(two(Math.floor(left / 60)), now, 1)
     clock[1].set(two(left % 60), now, 1)
     const race = sidesOf(w)

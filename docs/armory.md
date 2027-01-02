@@ -10,10 +10,11 @@ A menu of its own where players turn their weapons in 3D and choose the parts th
 | `src/view/armory/frame.ts`           | How close the camera stands, so that the weapon fills the free room. Springs for a new window size. Tested              |
 | `src/view/armory/gun.ts`, `slide.ts` | The weapon on show, and how parts slide on and off                                                                      |
 | `src/view/armory/bench.ts`           | The second scene: light, picture of the workshop, the last pass to the screen                                           |
-| `src/ui/armory/`                     | The menu: weapons, mounts, parts, numbers, level                                                                        |
+| `src/ui/armory/`                     | The menu: weapons, mounts, parts, finishes, numbers, level. `stock.ts` lists what opens at which level                  |
 | `src/lab/armory.ts`                  | The test bench. `?level=7` sets the level                                                                               |
 | `tools/armory/backdrop.py`           | The workshop picture                                                                                                    |
 | `tools/armory/film.ts`               | Films turning, choosing and swapping at an even rate                                                                    |
+| `tools/armory/swatches.ts`           | The little pictures on the tiles of the finishes                                                                        |
 | `tools/armory/visit.ts`              | Opens and closes the armory in the built game, by keyboard and by mouse. The third word gives the player points         |
 
 ## Plugging parts and levels in
@@ -33,7 +34,8 @@ The rack of muzzle, grip and magazine (`createFittings`) also folds the iron sig
 - `onOutfit(listener)` tells about every change and returns the way to stop listening.
 - `restore(text)` takes a saved choice from elsewhere. Anything unknown in it is dropped, never an error.
 - `welcome(level)` fits the first scope that opens for a rifle or the pistol, once for each, and only when the player has not chosen one. Taking it off again stays. `door.refresh()` calls it and returns the line to show, or an empty one.
-- A locked part is only looked at. It is held by the menu, never by `outfit.ts`, so it cannot be saved by mistake.
+- A locked part is only looked at. It is held by the menu, never by `outfit.ts`, so it cannot be saved by mistake. The same holds for a locked finish.
+- A finish is kept beside the parts, in `finishes`, and never goes to the match server. `finishedAt(finishesNow(), level)` gives the ones that count. See `finishes.md`.
 - The choice has a key of its own. `main.ts` writes the whole settings object at every change and would overwrite a field it does not know.
 
 ## The picture

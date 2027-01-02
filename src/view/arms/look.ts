@@ -29,6 +29,8 @@ uniform vec3 gunOpen;
 uniform float gunGloss, gunFlash, gunWet, gunShelter, gunScale, gunDetail, chronoGlow;
 uniform sampler2D gunGrain;
 varying vec3 vGunPos, vGunNor, vGunX, vGunY, vGunZ;
+vec3 gunGroove = vec3(0.0, 0.0, 1.0);
+float gunTurned = 0.0;
 float gunLum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float gunFan(vec3 n, vec3 groove, vec3 v, vec3 l) {
 	vec3 h = normalize(l + v);
@@ -38,6 +40,7 @@ float gunFan(vec3 n, vec3 groove, vec3 v, vec3 l) {
 }
 ${SEE}`
 
+export const BARE = 'float gunBead = 0.0;'
 const VERT_HEAD = 'varying vec3 vGunPos, vGunNor, vGunX, vGunY, vGunZ;\n'
 const VERT = `
 vGunPos = position;
@@ -54,11 +57,8 @@ if (gunOpen.z > 0.0 && vGunPos.z < gunOpen.x && vGunPos.y > gunOpen.y
 const WHOLE = new Vector3()
 
 const TURNED = `
-	vec3 groove = normalize(mat3(vGunX, vGunY, vGunZ) * vec3(vGunPos.z, 0.0, -vGunPos.x) + vec3(1e-5));
-	vec3 across = normalize(geometryViewDir - groove * dot(geometryViewDir, groove));
-	float face = smoothstep(0.7, 0.95, abs(vGunNor.y)) * smoothstep(0.01, 0.03, length(vGunPos.xz));
-	facing = normalize(mix(geometryNormal, across, 0.7 * face));
-	fan = face * (gunFan(geometryNormal, groove, geometryViewDir, normalize(vec3(-0.5, 0.75, 0.42))) + 0.8 * gunFan(geometryNormal, groove, geometryViewDir, normalize(vec3(0.8, 0.5, -0.35))));
+	gunGroove = normalize(mat3(vGunX, vGunY, vGunZ) * vec3(vGunPos.z, 0.0, -vGunPos.x) + vec3(1e-5));
+	gunTurned = smoothstep(0.7, 0.95, abs(vGunNor.y)) * smoothstep(0.01, 0.03, length(vGunPos.xz));
 `
 
 const light = (turned: boolean): string => `
@@ -70,6 +70,11 @@ const light = (turned: boolean): string => `
 	vec3 facing = geometryNormal;
 	float fan = 0.0;
 	${turned ? TURNED : ''}
+	if (gunTurned > 0.0) {
+		vec3 across = normalize(geometryViewDir - gunGroove * dot(geometryViewDir, gunGroove));
+		facing = normalize(mix(geometryNormal, across, 0.7 * gunTurned));
+		fan = gunTurned * (gunFan(geometryNormal, gunGroove, geometryViewDir, normalize(vec3(-0.5, 0.75, 0.42))) + 0.8 * gunFan(geometryNormal, gunGroove, geometryViewDir, normalize(vec3(0.8, 0.5, -0.35))));
+	}
 	vec3 sees = reflect(-geometryViewDir, facing);
 	vec3 seesW = inverseTransformDirection(sees, viewMatrix);
 	float rough = material.roughness;
@@ -112,6 +117,16 @@ const light = (turned: boolean): string => `
 }
 #endif
 `
+
+export function standardIn(root: Object3D): Set<MeshStandardMaterial> {
+  const found = new Set<MeshStandardMaterial>()
+  root.traverse((o) => {
+    if (!(o instanceof Mesh)) return
+    const list: unknown[] = Array.isArray(o.material) ? o.material : [o.material]
+    for (const m of list) if (m instanceof MeshStandardMaterial) found.add(m)
+  })
+  return found
+}
 
 export function createLook(contact: IUniform<Float32Array>): Look {
   const ambient = new Color(0.3, 0.3, 0.3)
@@ -162,7 +177,7 @@ export function createLook(contact: IUniform<Float32Array>): Look {
       )
       let code = (HEAD + shader.fragmentShader).replace(
         '#include <lights_physical_fragment>',
-        `float gunBead = 0.0;\n${f.detail > 0 ? SURFACE : ''}\n#include <lights_physical_fragment>`,
+        `${BARE}\n${f.detail > 0 ? SURFACE : ''}\n#include <lights_physical_fragment>`,
       )
       code = code.replace('#include <clipping_planes_fragment>', OPEN)
       code = code.replace('#include <lights_fragment_end>', light(!!f.turned) + '#include <lights_fragment_end>')
@@ -188,11 +203,7 @@ export function createLook(contact: IUniform<Float32Array>): Look {
       ground.copy(g)
     },
     dress(root, finish) {
-      root.traverse((o) => {
-        if (!(o instanceof Mesh)) return
-        const list: unknown[] = Array.isArray(o.material) ? o.material : [o.material]
-        for (const m of list) if (m instanceof MeshStandardMaterial) patch(m, finish)
-      })
+      for (const m of standardIn(root)) patch(m, finish)
     },
   }
 }

@@ -6,6 +6,8 @@ import { createTimeline } from '../src/net/timeline.ts'
 import { personOf } from '../src/sim/person.ts'
 import { idle } from '../src/sim/player.ts'
 import { dist } from '../src/sim/vec.ts'
+import { STEP } from '../src/sim/world.ts'
+import { secondsLeft } from '../src/view/hud/race.ts'
 
 const share = (list: readonly number[], q: number): number =>
   [...list].sort((a, b) => a - b)[Math.floor(list.length * q)] ?? 0
@@ -168,4 +170,20 @@ test('the picture of the others runs behind by as little as the line allows', ()
   assert.ok(calm.delay < 4.5, `${calm.delay} steps`)
   assert.ok(rough.delay > calm.delay + 1, `${rough.delay} steps`)
   assert.ok(worst < 0.1, `${worst}`)
+})
+
+test('a round that ran out of time leaves the clock of the page at zero', () => {
+  const weather = createWeather({ rtt: 0.1, jitter: 0.02, loss: 0 })
+  const host = createHost(loadGround(), 5)
+  const visitor = createVisitor(host, weather, 3)
+  host.arena.clock = host.arena.rules.length - 1.5
+  for (let i = 0; i < 3 / STEP; i++) {
+    weather.pass()
+    host.step()
+    visitor.step()
+  }
+  const w = visitor.mirror.world
+  assert.ok(w.over)
+  assert.ok(w.clock < w.rules.length, 'the last picture of the running round is a little older than its end')
+  assert.equal(secondsLeft(w), 0)
 })
