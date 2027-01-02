@@ -17,6 +17,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `node tools/duel.ts local ws://127.0.0.1:8834/v1/stillfall` | after `npm run build`, lets two browsers play in one live match on a match server of your own |
 | `node tools/bench.ts <lab>` | captures a test bench from `lab/` |
 | `node tools/start.ts dist 50 100` | times a start of the build over a slow line (Mbit/s, latency in ms) |
+| `node tools/weight.ts dist` | counts the megabytes a first visitor waits for before the Deploy button works, by folder, and what comes later |
 | `node tools/sharpen.ts world:street,arms:sniper-hip` | proves that the change from small to full pictures cannot be seen |
 | `node tools/arrival.ts` | after `npm run build`, prints frame times and uploads around the arrival of the Warden |
 | `node tools/film.ts open:0.3:5,close:0.4:4:card` and `node tools/cut.ts out.mp4 open:0:5,snipe:1:6` | record takes with sound and join them. Times given to `cut.ts` count from the start of each recorded clip. A fourth argument lays music under the sound |
@@ -59,7 +60,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 - Only assets that may be passed on go into `public/`. Each has a line in `docs/credits-*.md`. Restricted files live in the ignored `private/` folder.
 - `?mute` keeps the game silent and `?seed=N` fixes the match.
 - The look comes before the size. Never lower the quality of a picture, model or sound to save room: pack it without loss, and raise the budget in `tools/build-budget.json` when something good needs it. The budget is the size of the build when every file is packed. It is there to notice a file that slipped in. Open Web Arcade takes 200 MB, and a release adds one private file of 0.6 MB.
-- What the player waits for is what loads before the title, not the size of the build. So a new file is fetched when it is needed, or during play, and large pictures start with their small copy (`docs/world.md`, Small pictures first).
+- What the player waits for is what loads before the title, not the size of the build. `start` in `tools/build-budget.json` is the limit for it, in megabytes as they are sent. So a new file is fetched when it is needed, or during play, and large pictures start with their small copy (`docs/world.md`, Small pictures first).
 
 ## Playtests
 
