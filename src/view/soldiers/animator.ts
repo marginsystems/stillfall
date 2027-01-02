@@ -27,7 +27,7 @@ import { gait, makeGait } from './gait.ts'
 import type { Drive, Gait, Gaits } from './gait.ts'
 import { clampPitch, grip, keepInReach, level, kickCurve, place } from './hold.ts'
 import type { Carry, GunSpec, Hands, Held } from './hold.ts'
-import { armsOnFloor, heightAt, layAlong, slopeAt, softHeightAt } from './lie.ts'
+import { armFloor, armsOnFloor, heightAt, layAlong, slopeAt } from './lie.ts'
 import type { Ground, Slope } from './lie.ts'
 import { clipOf, copyPose, makePose, mixPose, mixUpper, sample } from './motion.ts'
 import type { Clip, Motion, Pose } from './motion.ts'
@@ -275,7 +275,7 @@ function live(a: Animator, p: SoldierPose, dt: number): void {
   plantFeet(rig, pose, a.feet, a.world, dt, skid < 0.02 && (still || easing) ? 1 : 0, easing)
   if (skid > 0) {
     skidPose(rig, pose, skid, raw / (8 * a.build.pace), a.skid.clock)
-    const sunk = Math.min(-lowest(a, true) - 0.01, LIFT)
+    const sunk = Math.min(-lowest(a, true, null) - 0.01, LIFT)
     if (sunk > 0) pose.hips.y += sunk
     if (sunk > 0) solve(rig, pose)
   }
@@ -367,7 +367,8 @@ function dying(a: Animator, d: Death, dt: number): void {
   solve(rig, pose)
   if (d.age > 0.1) {
     const { slope } = d
-    armsOnFloor(rig, pose, slope ? (at) => softHeightAt(slope, at.applyMatrix4(a.world)) - a.at.y : undefined)
+    const rest = smooth(d.clip.land, d.clip.land + 0.6, d.t)
+    armsOnFloor(rig, pose, slope ? (at) => armFloor(slope, at.applyMatrix4(a.world), rest) - a.at.y : undefined)
   }
   a.loose = smooth(0.1, 0.6, d.age)
   if (!a.dropped) {
@@ -523,7 +524,8 @@ export function kill(
         for (const way of [0, 0.6, -0.6, 1.1, -1.1]) {
           const by = clamp(way, -most, most)
           const k = Math.min(1, free(e, by) / extent(a, e))
-          if (k > best + 0.15) {
+          const against = Math.cos(by + e.fall - travel) < 0
+          if (k > best + (against ? 0.45 : 0.15)) {
             best = k
             chosen = o
             entry = e

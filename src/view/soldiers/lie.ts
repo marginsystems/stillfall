@@ -83,8 +83,13 @@ const SPOTS = [
   [0, -SPREAD],
 ] as const
 
-export const softHeightAt = (s: Slope, { x, z }: Vector3): number =>
+const softHeightAt = (s: Slope, { x, z }: Vector3): number =>
   SPOTS.reduce((sum, [dx, dz]) => sum + floorNear(s, x + dx, z + dz), 0) / SPOTS.length
+
+export function armFloor(s: Slope, at: Vector3, rest: number): number {
+  const soft = softHeightAt(s, at)
+  return soft + Math.max(0, heightAt(s, at) - soft) * rest
+}
 
 export function layAlong(rig: Rig, pose: Pose, s: Slope, world: Matrix4, share: number): void {
   if (share <= 0) return

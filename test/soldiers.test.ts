@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three'
+import { cast, floorAt } from '../src/sim/collide.ts'
+import { loadGround } from '../tools/net-rig.ts'
 import type { SoldierPose } from '../src/view/contract.ts'
 import { animate, jointOf, kill, makeAnimator, muzzleOf, shoot, strike } from '../src/view/soldiers/animator.ts'
-import type { Animator, Build, Library } from '../src/view/soldiers/animator.ts'
+import type { Animator, Build, Library, Room } from '../src/view/soldiers/animator.ts'
 import { jolt, makeTicker, tick } from '../src/view/soldiers/clock.ts'
 import { causeOf } from '../src/view/soldiers/fall.ts'
 import { DIRS, makeGaits, pickOctant, ringWeights } from '../src/view/soldiers/gait.ts'
@@ -192,7 +194,8 @@ test('no arm of a body on stairs stays in a step', () => {
         run(a, p, 5)
         for (const b of [B.lFore, B.rFore, B.lHand, B.rHand]) {
           const at = a.rig.wp[b].clone().applyMatrix4(a.world)
-          assert.ok(at.y - stairs(at.x, at.z) > -0.1, `${a.death?.name} ${BONES[b]} ${at.y - stairs(at.x, at.z)}`)
+          const gap = at.y - stairs(at.x, at.z)
+          assert.ok(gap > 0, `${a.death?.name} ${BONES[b]} ${gap}`)
         }
       }
 })
@@ -226,6 +229,65 @@ test('a blast throws the weapon also when a wall forces an ordinary fall', () =>
       assert.ok(a.dropped && a.dropped.vel.y > 2, `${a.death?.name} ${a.dropped?.vel.y}`)
     }
   assert.ok(ordinary > 0)
+})
+
+test('somebody killed in the middle of a slide goes down without a jump and ends on the floor', () => {
+  const was = new Vector3()
+  const now = new Vector3()
+  for (const lib of libs)
+    for (const part of ['chest', 'head', 'leg'] as const)
+      for (const push of [1, -1]) {
+        const p = stand(2)
+        const a = soldier(lib, p)
+        p.low = p.crouch = 1
+        walk(p, 7, 0)
+        run(a, p, 0.6)
+        kill(a, part, [0, 0, push], 1)
+        p.alive = false
+        was.copy(a.rig.wp[B.hips])
+        let jump = 0
+        let top = 0
+        for (let i = 0; i < 480; i++) {
+          animate(a, p, 1 / 120)
+          now.copy(a.rig.wp[B.hips])
+          jump = Math.max(jump, now.distanceTo(was))
+          top = Math.max(top, now.y)
+          was.copy(now)
+        }
+        const what = `${a.death?.name} ${part} ${push}: jump ${jump.toFixed(3)} top ${top.toFixed(2)} end ${now.y.toFixed(2)}`
+        assert.ok(jump < 0.06, what)
+        assert.ok(now.y > 0.03 && now.y < 0.45, what)
+      }
+})
+
+test('a shot from behind on the stairs hardly ever throws a body back against the shot', () => {
+  const { field } = loadGround()
+  const room: Room = (at, dx, dz, max) =>
+    roomAlong(
+      (x, z, y) => floorAt(field, x, z, y),
+      (o, n) => cast(field, [o.x, o.y + 0.5, o.z], [dx, 0, dz], n)?.t ?? n,
+      at,
+      [dx, dz],
+      max,
+    )
+  let all = 0
+  let against = 0
+  for (const lib of libs)
+    for (let step = 0; step < 17; step++)
+      for (const z of [4.2, 4.5, 4.8])
+        for (let id = 1; id <= 6; id++) {
+          const p = stand(id)
+          const x = 24.8 + step * 0.2
+          p.pos = [x, floorAt(field, x, z, 3), z]
+          p.yaw = -Math.PI / 2
+          const a = soldier(lib, p)
+          kill(a, 'chest', [1, 0, 0], 1, undefined, room)
+          p.alive = false
+          run(a, p, 2.5)
+          all++
+          if (a.rig.wp[B.head].clone().applyMatrix4(a.world).x < x - 0.3) against++
+        }
+  assert.ok(against / all < 0.03, `${against} of ${all}`)
 })
 
 test('the blend ring and the choice of lower body direction', () => {
