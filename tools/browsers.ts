@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import type { Browser, Page } from 'playwright-core'
 import { preview } from 'vite'
 import type {} from '../src/game/debug.ts'
+import { LONGEST_FRAME } from '../src/loop.ts'
 import { sheet } from './bench.ts'
 import { isMake, launch, MAKES } from './launch.ts'
 import type { Make } from './launch.ts'
@@ -43,6 +44,7 @@ const MOMENTS = [
 ] as const
 const PATIENCE = 90000
 const ITSELF = 20
+const ALONE_WITHIN = 360000
 const [
   wanted = MAKES.join(','),
   passes = 'hand,itself,pictures',
@@ -103,7 +105,7 @@ function takeAway(name: string): void {
   else {
     const get = Reflect.get(gl, 'getExtension') as (this: WebGL2RenderingContext, name: string) => unknown
     Reflect.set(gl, 'getExtension', function (this: WebGL2RenderingContext, asked: string) {
-      return asked === name ? null : get.call(this, asked)
+      return asked.endsWith(name) ? null : get.call(this, asked)
     })
   }
 }
@@ -237,24 +239,28 @@ async function byItself(browser: Browser, report: Report, step: Step): Promise<v
   const page = await open(browser, report, '&autoplay')
   await step(`${ITSELF} s alone`, async () => {
     await until(page, 'body[data-screen="play"][data-at]')
-    const { frames, places } = await page.evaluate(
-      (seconds) =>
-        new Promise<{ frames: number; places: number }>((done) => {
+    const { frames, places, played } = await page.evaluate(
+      ([wished, longest, patience]) =>
+        new Promise<{ frames: number; places: number; played: number }>((done) => {
           const places = new Set<string>()
-          const end = performance.now() + seconds * 1000
-          let frames = 0
+          const end = performance.now() + patience
+          let [frames, played, last] = [0, 0, performance.now()]
           const look = (): void => {
+            const now = performance.now()
             frames++
+            played += Math.min((now - last) / 1000, longest)
+            last = now
             places.add(document.body.dataset.at ?? '')
-            if (performance.now() < end) requestAnimationFrame(look)
-            else done({ frames, places: places.size })
+            if (played < wished && now < end) requestAnimationFrame(look)
+            else done({ frames, places: places.size, played })
           }
           requestAnimationFrame(look)
         }),
-      ITSELF,
+      [ITSELF, LONGEST_FRAME, ALONE_WITHIN] as const,
     )
-    if (places < 3) throw Error(`the player stood still, ${frames} frames`)
     await page.screenshot({ path: `${out}/${report.name}-alone.jpg`, type: 'jpeg', quality: 88 })
+    if (played < ITSELF) throw Error(`only ${played.toFixed(1)} s of the match in ${frames} frames`)
+    if (places < 3) throw Error(`the player stood still, ${frames} frames`)
     return `${frames} frames`
   })
   await leave(page, report)
