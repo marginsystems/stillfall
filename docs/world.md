@@ -126,7 +126,7 @@ The geometry of the town is the largest single file. Deflate finds little in row
 | --- | --- | --- |
 | all soldiers and weapons, 2 January 2027 | 40.4 | 143 |
 | late parts left out, see Late parts in `docs/render.md` | 34.9 | 129 |
-| geometry, light and motions packed anew | 31.9 | 129 |
+| geometry, light and motions packed anew | 31.8 | 129 |
 | data pictures as AVIF, small copies of decals, leaves and dial | 27.7 | 129 |
 
 `node tools/start.ts dist,other 50 100` measures a start over a line of 50 Mbit/s and 100 ms: when each part arrives, when shaders are asked for and ready, decoding, uploads and long pauses. `FRESH=1` gives every shader a new constant, so the driver starts without a cache like a first visitor's.
