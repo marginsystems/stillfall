@@ -165,6 +165,7 @@ export interface Flyer {
   age: number
   live: boolean
   rest: number
+  hostile?: boolean
 }
 
 export interface Gadgets {

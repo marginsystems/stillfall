@@ -9,6 +9,7 @@ import type { Stage } from './mix.ts'
 import { Mixer } from './mixer.ts'
 import type { Bed, Voice } from './mixer.ts'
 import { Spree } from './spree.ts'
+import { Whine } from './whine.ts'
 import { airCut, clamp, cleanEar, finite, mix, place, seeded, slowRate, smooth, travel } from './space.ts'
 
 export interface EngineOptions {
@@ -52,12 +53,14 @@ export class Engine {
   private teeth = 0
   private ambience: boolean
   private spree: Spree
+  private whine: Whine
   private loading: Voice | null = null
   private gadget: GadgetId | null = null
 
   constructor(ctx: BaseAudioContext, bank: Bank, options: EngineOptions = {}) {
     this.mixer = new Mixer(ctx, bank, seeded(options.seed ?? 1977))
     this.ambience = options.ambience ?? true
+    this.whine = new Whine(this.mixer)
     this.spree = new Spree(this.mixer, options.seed ?? 1977)
   }
 
@@ -81,6 +84,7 @@ export class Engine {
     const m = this.mixer
     this.advance(t)
     m.follow(cleanEar(ear, m.ear))
+    if (this.started) this.whine.follow(m.ear, ear.blades ?? [])
     this.apply(!this.heard)
     this.heard = true
   }
@@ -90,6 +94,7 @@ export class Engine {
     if (t > m.now) m.now = t
     if (!this.started) return
     m.tidy()
+    this.whine.tidy()
     const { slow, health, shelter } = this.ear
     const low = 1 - smooth(0.1, 0.5, health)
     if (m.now >= this.nextTick - AHEAD) {
@@ -121,6 +126,7 @@ export class Engine {
   rest(t: number): void {
     this.advance(t)
     this.dropHands()
+    this.whine.rest()
     this.hold(false)
     this.spree.rest()
     this.shock = 0

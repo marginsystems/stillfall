@@ -1,5 +1,6 @@
 import type { Blow, GadgetId, LobId, WeaponId } from '../sim/kinds.ts'
 import type { Surface, Vec3 } from '../sim/level.ts'
+import type { Blade } from './whine.ts'
 
 export type Callout =
   | 'head'
@@ -60,6 +61,7 @@ export interface Ear {
   shelter: number
   health: number
   deaf?: number
+  blades?: readonly Blade[]
 }
 
 export interface Sound {

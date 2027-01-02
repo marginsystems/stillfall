@@ -17,6 +17,12 @@ export const heatOf = (live: boolean, dead: number): number => (live ? 1 : Math.
 export const trailSpan = (slow: number, saw: boolean): number =>
   saw ? lerp(0.075, 0.05, slow) : lerp(0.07, 0.045, slow)
 
+export const WARN_TRAIL = 0.16
+
+export const looming = (away: number): number => 1 + 1.6 * clamp((away - 3) / 30, 0, 1)
+
+export const warning = (age: number, dead: number): number => smooth(age / 0.12) * Math.exp(-dead * 8)
+
 export const spinRate = (slow: number): number => lerp(34, 70, slow)
 
 export const seedOf = (id: number): number => {

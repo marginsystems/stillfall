@@ -175,6 +175,7 @@ From the first kill a 120 BPM movement runs under play: a low drum on the beat w
 
 ## Gadgets and the hand cannon
 
+- An enemy's blade in the live match whines on its way: `src/audio/whine.ts` computes the loop, no file holds it. It gets louder and higher as the blade comes and falls back once it is past. At most three are heard.
 - The saw fires with a pneumatic clunk and a falling buzzsaw whine, spins up when drawn and reloads in 2.2 s. On flesh it rips, on armor it grinds, on walls it ricochets.
 - Each of the five tools has its own throw, clank and bonk: wrench, hammer, blade, pliers and a heavy gong-like object. Reloading rummages through a toolbox for 1.4 s.
 - Reloads are single takes, sped up or slowed to fit `seconds`, and are cut by a draw, a shot or death.
