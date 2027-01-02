@@ -20,7 +20,8 @@ import {
 } from 'three'
 import type { Light, Object3D, ShaderMaterial } from 'three'
 import { ARMS_LAYER, UNMIRRORED_LAYER } from '../assets.ts'
-import type { Arms, CreateStage, Frame, Stage, WorldView } from '../contract.ts'
+import type { Arms, CreateStage, Drawing, Frame, Stage, WorldView } from '../contract.ts'
+import { makeAhead } from './ahead.ts'
 import { makeAir } from './air.ts'
 import type { AirSwitches, ViewSlots } from './air.ts'
 import { makeIntroduction } from './aside.ts'
@@ -43,7 +44,7 @@ import { makeTide } from './pulse.ts'
 import { makeSkyProbe } from './sky.ts'
 import { makeSplitter } from './split.ts'
 import { makeWarmth } from './warm.ts'
-import { samplesOf } from './samples.ts'
+import { countsOf, samplesOf } from './samples.ts'
 import { cleanLook, cleanStep, finite, letterbox, neutralLook, shakeOffset, targetExtent, unit } from './tune.ts'
 
 interface Switches extends AirSwitches {
@@ -106,9 +107,11 @@ export const createStage: CreateStage = (canvas) => {
   const gl = renderer.getContext() as WebGL2RenderingContext
   const name = rendererName(gl)
   takeFirstCorner(gl)
-  const samples = samplesOf(renderer)
+  const counts = countsOf(renderer)
+  let samples = samplesOf(renderer)
   const oversample = samples >= 4 ? 1 : samples >= 2 ? 1.25 : 1.5
-  const separate = samples > 0 && !renderer.extensions.has('WEBGL_multisampled_render_to_texture')
+  const apart = !renderer.extensions.has('WEBGL_multisampled_render_to_texture')
+  let separate = samples > 0 && apart
 
   const scene = new Scene()
   const camera = new PerspectiveCamera(62, 16 / 9, 0.05, 3000)
@@ -128,11 +131,11 @@ export const createStage: CreateStage = (canvas) => {
     stencilBuffer: false,
     depthTexture: depth,
   })
-  const depthCopy: WebGLRenderTarget | null = separate
-    ? null
-    : makeTarget({ type: FloatType, format: RedFormat, crisp: true })
+  const makeDepthCopy = (): WebGLRenderTarget => makeTarget({ type: FloatType, format: RedFormat, crisp: true })
+  const makeTownCopy = (): WebGLRenderTarget => makeTarget({ type: HalfFloatType })
+  let depthCopy = separate ? null : makeDepthCopy()
   const copyDepth = makePass(COPY_DEPTH, { source: mapSlot(depth) })
-  const townCopy: WebGLRenderTarget | null = separate ? null : makeTarget({ type: HalfFloatType })
+  let townCopy = separate ? null : makeTownCopy()
   const copyTown = makePass(COPY_TOWN, { source: mapSlot(target.texture) })
 
   const view: ViewSlots = {
@@ -169,6 +172,7 @@ export const createStage: CreateStage = (canvas) => {
     drift: slot(new Vector2()),
     pulse: slot(new Vector4(9, 0, 0, 0)),
     place: slot(new Vector2()),
+    light: slot(1),
   }
   const grade = makePass(GRADE, post)
   const tide = makeTide()
@@ -186,6 +190,7 @@ export const createStage: CreateStage = (canvas) => {
   let triangles = 0
   let shelter = 0
   let rehearsal = false
+  let drawing: Drawing | null = null
   const toSun = new Vector3(0, 1, 0)
   const eye = new Vector3()
   const lastEye = new Vector3()
@@ -254,6 +259,44 @@ export const createStage: CreateStage = (canvas) => {
     glow.resize(w, h)
     focus.resize(w, h)
     cut = true
+  }
+
+  const aside = makeAhead(renderer, scene, (small) => {
+    screen.draw(air.lay, small)
+    screen.draw(focus.lay, small)
+  })
+
+  const showTown = (): void => {
+    if (arms?.town) arms.town.value = townCopy ? townCopy.texture : target.texture
+  }
+
+  const resample = (next: number): void => {
+    if (next === samples) return
+    samples = target.samples = next
+    target.dispose()
+    separate = samples > 0 && apart
+    if (separate) {
+      depthCopy?.dispose()
+      townCopy?.dispose()
+      depthCopy = townCopy = null
+    } else {
+      depthCopy ??= makeDepthCopy()
+      townCopy ??= makeTownCopy()
+      depthCopy.setSize(target.width, target.height)
+      townCopy.setSize(target.width, target.height)
+    }
+    layView.depthMap.value = depthCopy ? depthCopy.texture : depth
+    showTown()
+  }
+
+  const adjust = async (next: Drawing): Promise<void> => {
+    drawing = next
+    world?.fit?.(next.shadow, next.mirror)
+    post.light.value = 1 / next.brightness
+    const wanted = counts.includes(next.samples) ? next.samples : 0
+    const still = (): boolean => drawing === next
+    if (world && frames > 0 && wanted !== samples) await aside.ready(wanted, still)
+    if (still()) resample(wanted)
   }
 
   const hold = (): (() => void) => {
@@ -362,7 +405,9 @@ export const createStage: CreateStage = (canvas) => {
         const inside = unit(world.shelter(eye))
         shelter = cut ? inside : shelter + (inside - shelter) * (1 - Math.exp(-real * 4))
         if (world.toSun.lengthSq() > 1e-6) toSun.copy(world.toSun).normalize()
-        air.gather({ eye: cam.matrixWorld, viewProj, world, toSun, clock: finite(frame.time), shelter, cut })
+        const seen = { eye: cam.matrixWorld, viewProj, world, toSun, clock: finite(frame.time), shelter, cut }
+        if (drawing?.air === false) air.rest(seen)
+        else air.gather(seen)
         mark('air')
         if (splitter.held > 0) {
           renderer.setRenderTarget(target)
@@ -370,7 +415,7 @@ export const createStage: CreateStage = (canvas) => {
         } else lay(air.lay)
         mark('late')
       }
-      if (now.blur > 0.01) {
+      if (now.blur > 0.01 && drawing?.focus !== false) {
         focus.gather(now.focus, now.blur, anchor * 400)
         lay(focus.lay)
         mark('focus')
@@ -448,7 +493,8 @@ export const createStage: CreateStage = (canvas) => {
     attach(w, a) {
       world = w
       arms = a
-      if (a?.town) a.town.value = townCopy ? townCopy.texture : target.texture
+      showTown()
+      if (drawing) w.fit?.(drawing.shadow, drawing.mirror)
       w.sun.layers.enable(ARMS_LAYER)
       shareLights()
       spots = outdoorSpots(w)
@@ -464,8 +510,10 @@ export const createStage: CreateStage = (canvas) => {
       rehearsal = true
     },
     settled: (share, later) => warmth.settled(share, later),
-    introduce: makeIntroduction(renderer, scene, samples, warmth),
+    introduce: makeIntroduction(renderer, scene, () => samples, warmth),
     draw,
+    counts: () => counts,
+    adjust,
     resize,
     report: () => ({
       calls,

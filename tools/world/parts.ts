@@ -228,7 +228,8 @@ export function awning(site: Site, x: number, y: number, w: number, depth: numbe
         g.beam(L.dark, [x + s * (w / 2 - 0.15), y + 0.9, 0], [x + s * (w / 2 - 0.15), y + 0.14, depth - 0.1], 0.025)
     }
   })
-  if (!cloth) site.solid([x - w / 2, y, 0], [x + w / 2, y + 0.14, depth], look.surface, 'shoot')
+  if (cloth) site.slope(x - w / 2, x + w / 2, [0, y - 0.03], [depth, y - fall - 0.03], 0.06, 'cloth')
+  else site.ledge([x - w / 2, y, 0], [x + w / 2, y + 0.14, depth], look.surface)
 }
 
 export function drainpipe(site: Site, x: number, top: number): void {
@@ -288,6 +289,7 @@ export function vent(site: Site, x: number, y: number, z: number, s = 1): void {
         [x + 0.51 * s, y + (0.41 + i * 0.12) * s, z + 0.35 * s],
       )
   })
+  site.ledge([x - 0.55 * s, y, z - 0.55 * s], [x + 0.55 * s, y + s, z + 0.55 * s], 'metal')
 }
 
 export function chimney(site: Site, x: number, y: number, z: number, h: number, r = 0.3): void {
@@ -307,6 +309,7 @@ export function chimney(site: Site, x: number, y: number, z: number, h: number, 
         false,
       )
   })
+  site.ledge([x - r * 0.85, y, z - r * 0.85], [x + r * 0.85, y + h, z + r * 0.85], 'metal')
 }
 
 export function lattice(

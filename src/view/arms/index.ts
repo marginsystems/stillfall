@@ -5,10 +5,12 @@ import { ARMS_LAYER, loadJson, setLayer } from '../assets.ts'
 import type { Arrival, LoadArms } from '../contract.ts'
 import { loadModel } from '../models.ts'
 import { MOVEMENT } from './chrono.ts'
+import { createDial } from './dial.ts'
 import { handShadows } from './contact.ts'
 import { FEEL, HELD } from './feel.ts'
+import { createFinish } from './finish.ts'
 import { createFittings, seatFrontGrip } from './fittings.ts'
-import { createLook } from './look.ts'
+import { createLook, standardIn } from './look.ts'
 import type { Model } from './model.ts'
 import { OUTFIT, rooted } from './outfit.ts'
 import type { Baked } from './reach.ts'
@@ -45,11 +47,14 @@ export const loadArms: LoadArms = async (scene, coming, whole = false) => {
   setLayer(root, ARMS_LAYER)
   world.light(root)
   const towers = new Map<HeldId, Vector3>()
+  const coats = new Map(HELD.map((id) => [id, createFinish()]))
+  let warm = (): void => undefined
   const finish = (model: Model): void => {
     const { grain, tower } = FEEL[model.id]
     const open = new Vector3(tower?.[0], tower?.[1])
     if (tower) towers.set(model.id, open)
     look.dress(model.root, { scale: grain, detail: 1, gloss: model.id === 'pistol' ? 0.85 : 1, contact: true, open })
+    if (coats.get(model.id)?.hold(standardIn(model.root))) warm()
   }
   for (const model of rig.models.values()) finish(model)
   const spare = (kit: Object3D): Object3D => {
@@ -68,6 +73,7 @@ export const loadArms: LoadArms = async (scene, coming, whole = false) => {
   const town: IUniform<Texture | null> = { value: null }
   rig.dress(createFittings(spare(fittings.scene.clone())))
   look.dress(rig.reach.root, { scale: 1, detail: 0, gloss: 0.7, contact: false })
+  const dial = createDial(rig.reach.root)
   root.traverse((o) => {
     o.castShadow = false
     o.receiveShadow = true
@@ -121,7 +127,9 @@ export const loadArms: LoadArms = async (scene, coming, whole = false) => {
       const weapon = here(asked.weapon)
       const state = weapon === asked.weapon ? asked : { ...asked, weapon }
       const dt = clamp(frame.dt || 0, 0, 0.1)
-      MOVEMENT.step(state.charge ?? 1, frame.slow, clamp(frame.real || 0, 0, 0.1))
+      const real = clamp(frame.real || 0, 0, 0.1)
+      MOVEMENT.step(state.charge ?? 1, frame.slow, real)
+      dial.step(real)
       look.flash.value = ease(look.flash.value, 0, 40, dt)
       if (!rig.update(state, dt, frame.camera)) {
         lit = false
@@ -151,5 +159,11 @@ export const loadArms: LoadArms = async (scene, coming, whole = false) => {
     muzzle: (out) => rig.spot('muzzle', out),
     eject: (out) => rig.spot('eject', out),
     wear: (look) => void OUTFIT.wear(look),
+    rank: (level) => dial.rank(level),
+    polish(finishes, ready) {
+      warm = ready
+      const first = [...coats].filter(([id, coat]) => coat.wear(finishes[id] ?? null, true))
+      if (first.length) warm()
+    },
   }
 }

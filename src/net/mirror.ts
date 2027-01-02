@@ -607,11 +607,12 @@ export function createMirror(
       if (w.over) w.overFor += STEP
       if (scenes.length) {
         const at = time.step()
-        const from = stand(at)
-        halts.step(w, at, nameOf)
         const due = later.filter((n) => n.tick <= at)
         later = later.filter((n) => n.tick > at)
-        for (const n of due) happen(n)
+        for (const n of due) if (n.event.type === 'death') happen(n)
+        const from = stand(at)
+        halts.step(w, at, nameOf)
+        for (const n of due) if (n.event.type !== 'death') happen(n)
         bleed()
         glass(from)
       }

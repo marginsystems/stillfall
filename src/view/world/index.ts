@@ -337,6 +337,10 @@ export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived,
         scene.matrixWorldAutoUpdate = auto
       }
     },
+    fit(shadow, share) {
+      sky.sharpen(shadow)
+      mirror.share = share
+    },
     toggle(layer, on) {
       if (layer === 'baked') switches.x = on ? 1 : 0
       else if (layer === 'probes') switches.y = on ? 1 : 0

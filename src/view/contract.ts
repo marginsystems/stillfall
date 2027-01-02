@@ -9,6 +9,7 @@ import type {
   WebGLRenderer,
 } from 'three'
 import type { LookId } from '../sim/cast.ts'
+import type { Finishes } from '../sim/finishes.ts'
 import type { Fit } from '../sim/fittings.ts'
 import type { BladeId, Blow, GadgetId, HeldId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
 import type { Level, Surface, Team, Vec3 } from '../sim/level.ts'
@@ -37,6 +38,7 @@ export interface WorldView {
   refine(): Promise<void>
   prepare(renderer: WebGLRenderer, frame: Frame): void
   toggle(layer: 'baked' | 'probes' | 'shadows' | 'mirror', on: boolean): void
+  fit?(shadow: number, mirror: number): void
 }
 
 export interface WorldLoad {
@@ -66,6 +68,7 @@ export interface SoldierPose {
   swing?: number
   blade?: boolean
   ghost?: boolean
+  hidden?: boolean
   pace?: number
   look?: LookId
 }
@@ -136,6 +139,8 @@ export interface Arms {
   muzzle(out: Vector3): Vector3
   eject(out: Vector3): Vector3
   wear?(look: LookId): void
+  polish?(finishes: Finishes, warm: () => void): void
+  rank?(level: number): void
 }
 
 export type LoadArms = (scene: Scene, coming: WorldSoon, whole?: boolean) => Promise<Arms>
@@ -226,6 +231,15 @@ export interface Look {
   exposure: number
 }
 
+export interface Drawing {
+  samples: number
+  shadow: number
+  mirror: number
+  air: boolean
+  focus: boolean
+  brightness: number
+}
+
 export interface Stage {
   renderer: WebGLRenderer
   scene: Scene
@@ -237,6 +251,8 @@ export interface Stage {
   settled(share: (done: number) => void, later: readonly Texture[]): Promise<void>
   introduce(root: Object3D): Promise<void>
   draw(frame: Frame): void
+  counts(): readonly number[]
+  adjust(drawing: Drawing): Promise<void>
   resize(width: number, height: number, ratio: number): void
   report(): Record<string, number | string>
 }

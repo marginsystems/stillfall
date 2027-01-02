@@ -207,6 +207,11 @@ class Front {
     this.g.with({ mode: 'map', density: k, grime: 0.5, room: -1 }, () => this.g.box(look, lo, hi, skip))
   }
 
+  mass(look: Look, lo: V, hi: V, skip: Side[] = ['nz'], k = 0.3): void {
+    this.solid(look, lo, hi, skip, k)
+    this.site.ledge(lo, hi, look.surface)
+  }
+
   thin(look: Look, lo: V, hi: V, skip: Side[] = ['nz']): void {
     this.g.with({ mode: 'probe', cast: true, grime: 0.4, room: -1 }, () => this.g.box(look, lo, hi, skip))
   }
@@ -269,6 +274,7 @@ class Front {
         this.g.face(look, [c, y - 0.24, d], [a - c, 0, 0], [0, 0.4, -d])
         this.g.box(look, [a, y - 0.36, d - 0.03], [c, y - 0.2, d + 0.01], [])
       })
+      this.site.slope(a, c, [0, y + 0.2], [d, y - 0.2], 0.08, look.surface)
       for (const x of [a + 0.05, c - 0.05]) this.beam(L.dark, [x, y - 0.5, 0], [x, y - 0.24, d - 0.05], 0.04)
     } else if (shade === 'louvre') {
       for (let z = 0.3; z < d; z += 0.22)
@@ -277,14 +283,15 @@ class Front {
         )
       for (const x of [a, c - 0.06]) this.thin(L.dark, [x, y, 0], [x + 0.06, y + 0.22, d])
       this.thin(L.dark, [a, y + 0.02, d - 0.06], [c, y + 0.2, d], [])
+      this.site.ledge([a, y + 0.04, 0], [c, y + 0.14, d], look.surface)
     } else if (shade === 'fins') {
-      this.solid(surround, [a, y, 0], [c, y + 0.14, d])
-      for (const x of [a - 0.1, c]) this.solid(look, [x, h.y0 - 0.1, 0], [x + 0.1, y + 0.14, d * 0.8])
+      this.mass(surround, [a, y, 0], [c, y + 0.14, d])
+      for (const x of [a - 0.1, c]) this.mass(look, [x, h.y0 - 0.1, 0], [x + 0.1, y + 0.14, d * 0.8])
     } else if (shade === 'box') {
       const e = this.g.s.base > 1 ? h.y0 - 0.12 : HEAD
-      this.solid(look, [a - 0.12, y - 0.1, 0], [c + 0.12, y + 0.1, d])
-      for (const x of [a - 0.12, c]) this.solid(look, [x, e, 0], [x + 0.12, y - 0.1, d], ['nz', 'py'])
-      if (this.g.s.base > 1) this.solid(look, [a, e, 0], [c, e + 0.12, d], ['nz', 'nx', 'px'])
+      this.mass(look, [a - 0.12, y - 0.1, 0], [c + 0.12, y + 0.1, d])
+      for (const x of [a - 0.12, c]) this.mass(look, [x, e, 0], [x + 0.12, y - 0.1, d], ['nz', 'py'])
+      if (this.g.s.base > 1) this.mass(look, [a, e, 0], [c, e + 0.12, d], ['nz', 'nx', 'px'])
     } else if (shade === 'shutters') {
       this.wedge(surround, a - 0.08, c + 0.08, [
         [0, y - 0.05],
@@ -292,6 +299,7 @@ class Front {
         [d, y + 0.06],
         [0, y + 0.22],
       ])
+      this.site.slope(a - 0.08, c + 0.08, [0, y + 0.22], [d, y + 0.06], 0.12, surround.surface)
       const sw = Math.min(0.6, h.w * 0.4)
       for (const [x, s] of [
         [a + 0.02, -1],
@@ -312,6 +320,7 @@ class Front {
         [d, y + 0.05],
         [0, y + 0.4],
       ])
+      this.site.slope(a - 0.15, c + 0.15, [0, y + 0.4], [d, y + 0.05], 0.15, look.surface)
     }
   }
 
@@ -329,7 +338,7 @@ class Front {
       if (h.fill !== 'bay') this.solid(this.f.surround, [x0, 0, 0], [x1, y, 0.22], ['nz', 'ny', 'py'], 0.4)
     this.solid(this.f.surround, [h.at - j, h.y1, 0], [h.at + j, y, 0.22], ['nz', 'py', 'nx', 'px'], 0.4)
     if (porch === 'slab') {
-      this.solid(look, [a, y, 0], [c, y + 0.22, d])
+      this.mass(look, [a, y, 0], [c, y + 0.22, d])
       this.thin(L.dark, [a - 0.02, y + 0.16, d - 0.02], [c + 0.02, y + 0.26, d + 0.03], [])
       for (const x of [a + 0.3, c - 0.45])
         this.wedge(look, x, x + 0.15, [
@@ -345,6 +354,10 @@ class Front {
         this.g.face(L.planks, [c + 0.15, y - 0.06, 0], [0, 0, d], [-(half + 0.15), rise, 0])
         this.g.face(L.planks, [a - 0.15, y - 0.06, d], [0, 0, -d], [half + 0.15, rise, 0])
       })
+      for (const yaw of [Math.PI / 2, -Math.PI / 2])
+        this.g.at([h.at, 0, d / 2], yaw, () =>
+          this.site.slope(-d / 2, d / 2, [-half - 0.15, y], [0, y + rise], 0.1, look.surface),
+        )
       for (const x of [a - 0.15, c + 0.15])
         this.beam(L.woodDark, [x, y - 0.04, d], [h.at, y + rise - 0.04, d], 0.08, 0.2)
       this.beam(L.woodDark, [a, y, d - 0.15], [c, y, d - 0.15], 0.12, 0.16)
@@ -359,6 +372,7 @@ class Front {
         this.g.face(look, [c, y - 0.05, d], [a - c, 0, 0], [0, 0.35, -d])
       })
       this.thin(L.dark, [a, y - 0.2, d - 0.08], [c, y + 0.02, d], [])
+      this.site.slope(a, c, [0, y + 0.35], [d, y], 0.08, look.surface)
       const n = Math.max(2, Math.round((c - a) / 1.5) + 1)
       for (let i = 0; i < n; i++) {
         const x = a + 0.1 + ((c - a - 0.2) * i) / (n - 1)
@@ -372,6 +386,7 @@ class Front {
         [d, y + 0.25],
         [0, y + 0.6],
       ])
+      this.site.slope(a, c, [0, y + 0.6], [d, y + 0.25], 0.25, look.surface)
     }
     this.g.with({ mode: 'probe', room: -1 }, () =>
       this.g.box(L.bulb, [h.at - 0.15, y - 0.08, 0.5], [h.at + 0.15, y - 0.01, 0.7], ['py']),
@@ -382,7 +397,7 @@ class Front {
     const a = h.at - h.w / 2 - 0.6
     const c = h.at + h.w / 2 + 0.6
     const d = 1.3
-    this.solid(this.f.surround, [a, -0.22, 0], [c, 0.05, d])
+    this.mass(this.f.surround, [a, -0.22, 0], [c, 0.05, d])
     for (const x of [a + 0.3, c - 0.45])
       this.wedge(this.f.pierLook, x, x + 0.15, [
         [0, -0.9],
@@ -390,11 +405,17 @@ class Front {
         [0, -0.22],
       ])
     if (solidRail) {
-      this.solid(this.f.pierLook, [a, 0.05, d - 0.12], [c, 1.0, d], ['ny'])
-      this.solid(this.f.pierLook, [a, 0.05, 0], [a + 0.12, 1.0, d - 0.12], ['ny', 'nz', 'pz'])
-      this.solid(this.f.pierLook, [c - 0.12, 0.05, 0], [c, 1.0, d - 0.12], ['ny', 'nz', 'pz'])
+      this.mass(this.f.pierLook, [a, 0.05, d - 0.12], [c, 1.0, d], ['ny'])
+      this.mass(this.f.pierLook, [a, 0.05, 0], [a + 0.12, 1.0, d - 0.12], ['ny', 'nz', 'pz'])
+      this.mass(this.f.pierLook, [c - 0.12, 0.05, 0], [c, 1.0, d - 0.12], ['ny', 'nz', 'pz'])
       this.thin(this.f.surround, [a - 0.04, 1.0, d - 0.16], [c + 0.04, 1.08, d + 0.04], [])
     } else {
+      for (const [lo, hi] of [
+        [a, a + 0.1],
+        [c - 0.1, c],
+      ])
+        this.site.ledge([lo, 0.05, 0], [hi, 1.05, d - 0.1], 'metal', 'move')
+      this.site.ledge([a, 0.05, d - 0.1], [c, 1.05, d], 'metal', 'move')
       this.g.with({ room: -1 }, () => {
         railing(this.site, [a + 0.05, 0.05, 0.05], [a + 0.05, 0.05, d - 0.05], 1.0, L.dark, false)
         railing(this.site, [a + 0.05, 0.05, d - 0.05], [c - 0.05, 0.05, d - 0.05], 1.0, L.dark, false)
@@ -440,6 +461,7 @@ class Front {
 
   band(face: Face, length: number, holes: Hole[], y: number, tall: number, d: number, look: Look): void {
     const ext = face === 'n' || face === 's' ? d : 0
+    const deep = d >= 0.3
     for (const [p, q] of this.runs(face, -ext, length + ext))
       for (const [a, c] of spans(length, holes, y - 0.1, y + tall + 0.1, p, q, 0.25)) {
         if (c - a < 0.4) continue
@@ -448,12 +470,15 @@ class Front {
           for (let i = 0; i < n; i++) {
             const u = a + ((c - a) * i) / n
             const v = a + ((c - a) * (i + 1)) / n
-            if (!this.taken([u, y, -0.05], [v, y + tall, 0.2], false))
+            if (!this.taken([u, y, -0.05], [v, y + tall, 0.2], false)) {
               this.thin(look, [u, y, 0], [v, y + tall, d], ['nz', 'nx', 'px'])
+              if (deep) this.site.ledge([u, y, 0], [v, y + tall, d], look.surface)
+            }
           }
           continue
         }
         this.solid(look, [a, y, 0], [c, y + tall, d], ['nz'], 0.3)
+        if (deep) this.site.ledge([a, y, 0], [c, y + tall, d], look.surface)
       }
   }
 
@@ -462,7 +487,7 @@ class Front {
     if (d <= 0) return
     const ext = face === 'n' || face === 's' ? d : 0
     for (const [a, c] of this.runs(face, -ext, length + ext)) {
-      this.solid(this.f.eaveLook, [a, y, 0], [c, y + t, d], ['nz'], 0.3)
+      this.mass(this.f.eaveLook, [a, y, 0], [c, y + t, d], ['nz'], 0.3)
       const e2 = ext ? 0.06 : 0
       this.thin(
         L.trimDark,
@@ -550,8 +575,8 @@ class Front {
 }
 
 function hut(fr: Front, look: Look, lo: V, hi: V, cap: Look, over = 0.4): void {
-  fr.solid(look, lo, hi, ['ny', 'py'], 0.25)
-  fr.solid(cap, [lo[0] - over, hi[1], lo[2] - over], [hi[0] + over, hi[1] + 0.2, hi[2] + over], [], 0.2)
+  fr.mass(look, lo, hi, ['ny', 'py'], 0.25)
+  fr.mass(cap, [lo[0] - over, hi[1], lo[2] - over], [hi[0] + over, hi[1] + 0.2, hi[2] + over], [], 0.2)
 }
 
 function louvres(fr: Front, x0: number, x1: number, y0: number, y1: number, z: number, look: Look): void {
@@ -561,7 +586,7 @@ function louvres(fr: Front, x0: number, x1: number, y0: number, y1: number, z: n
 
 function dormer(fr: Front, x: number, y: number, z: number, yaw: number, wall: Look, roof: Look): void {
   fr.g.at([x, y, z], yaw, () => {
-    fr.solid(wall, [-0.9, -0.6, -2.6], [0.9, 1.3, 0], ['ny', 'nz', 'py'], 0.25)
+    fr.mass(wall, [-0.9, -0.6, -2.6], [0.9, 1.3, 0], ['ny', 'nz', 'py'], 0.25)
     fr.thin(L.screen, [-0.6, 0.25, 0], [0.6, 1.1, 0.03])
     fr.thin(L.frame, [-0.03, 0.25, 0], [0.03, 1.1, 0.06])
     fr.thin(L.trimLight, [-0.7, 0.15, 0], [0.7, 0.25, 0.15])
@@ -578,11 +603,16 @@ function dormer(fr: Front, x: number, y: number, z: number, yaw: number, wall: L
         ),
       ),
     )
+    for (const yaw of [Math.PI / 2, -Math.PI / 2])
+      fr.g.at([0, 0, 0], yaw, () => {
+        const [from, to] = yaw > 0 ? [-0.3, 3.2] : [-3.2, 0.3]
+        fr.site.slope(from, to, [-1.15, 1.25], [0, 2.0], 0.1, roof.surface)
+      })
   })
 }
 
 function monitor(fr: Front, half: number, wide: number, y: number, tall: number, roof: Look): void {
-  fr.solid(L.iron, [-half, y - 1, -wide], [half, y + tall, wide], ['ny', 'py'], 0.2)
+  fr.mass(L.iron, [-half, y - 1, -wide], [half, y + tall, wide], ['ny', 'py'], 0.2)
   for (const s of [-1, 1]) louvres(fr, -half + 0.3, half - 0.3, y + 0.1, y + tall - 0.1, s * (wide + 0.03), L.grey)
   fr.g.with({ mode: 'map', density: 0.2, room: -1 }, () =>
     fr.g.at([-half - 0.4, y + tall, 0], Math.PI / 2, () =>
@@ -597,10 +627,12 @@ function monitor(fr: Front, half: number, wide: number, y: number, tall: number,
       ),
     ),
   )
+  for (const s of [-1, 1])
+    fr.site.slope(-half - 0.4, half + 0.4, [s * (wide + 0.5), y + tall], [0, y + tall + 0.7], 0.1, roof.surface)
 }
 
 function cooler(fr: Front, x: number, y: number, z: number): void {
-  fr.solid(L.grey, [x - 1.2, y + 0.2, z - 0.8], [x + 1.2, y + 1.5, z + 0.8], [], 0.2)
+  fr.mass(L.grey, [x - 1.2, y + 0.2, z - 0.8], [x + 1.2, y + 1.5, z + 0.8], [], 0.2)
   for (const o of [-0.6, 0.6])
     fr.g.with({ mode: 'probe', cast: true, room: -1 }, () => {
       fr.g.cyl(L.dark, [x + o, y + 1.5, z], [x + o, y + 1.7, z], 0.45, 0.45, 12)
@@ -622,40 +654,47 @@ function rooftop(fr: Front): void {
       g.cyl(L.dark, [-2, t, -1.5], [-2, t + 1.6, -1.5], 0.06, 0.06, 6)
       g.cyl(L.olive, [-2, t + 1.7, -1.2], [-2, t + 1.7, -1.8], 0.2, 0.28, 10)
     })
+    site.ledge([-2.06, t, -1.56], [-1.94, t + 1.6, -1.44], 'metal')
   } else if (name === 'dormitory') {
     for (const z of [-5.5, 0, 5.5]) dormer(fr, 4.2, t + 0.8, z, Math.PI / 2, L.ochre, L.ironRust)
     for (const z of [1, 6.5]) dormer(fr, -4.2, t + 0.8, z, -Math.PI / 2, L.ochre, L.ironRust)
-    fr.solid(L.brick, [1.8, t, 2.4], [2.8, t + 3.6, 3.4], ['ny'], 0.25)
+    fr.mass(L.brick, [1.8, t, 2.4], [2.8, t + 3.6, 3.4], ['ny'], 0.25)
     fr.thin(L.trimDark, [1.65, t + 3.6, 2.25], [2.95, t + 3.8, 3.55], [])
   } else if (name === 'administration') {
-    fr.solid(L.trimLight, [-5.8, t + 3.0, -3.8], [-0.2, t + 3.25, 3.8], [], 0.2)
+    fr.mass(L.trimLight, [-5.8, t + 3.0, -3.8], [-0.2, t + 3.25, 3.8], [], 0.2)
     louvres(fr, -4.5, -1.5, t + 1.2, t + 2.4, 3.03, L.grey)
     cooler(fr, 5, t, 3)
     cooler(fr, -4.5, t, -7)
     hut(fr, L.sand, [1, t, -1.5], [3.5, t + 1.6, 1.0], L.trimLight)
-    fr.solid(L.concreteWarm, [7.4, t + 0.9, -4.5], [8.0, t + 2.4, 4.9], ['ny'], 0.25)
-    fr.solid(L.trimLight, [7.2, t + 2.4, -4.8], [8.4, t + 2.7, 5.2], [], 0.2)
+    fr.mass(L.concreteWarm, [7.4, t + 0.9, -4.5], [8.0, t + 2.4, 4.9], ['ny'], 0.25)
+    fr.mass(L.trimLight, [7.2, t + 2.4, -4.8], [8.4, t + 2.7, 5.2], [], 0.2)
     for (let z = -4; z <= 4.5; z += 1.05) fr.thin(L.trimLight, [8.0, t + 0.9, z - 0.1], [8.3, t + 2.4, z + 0.1], ['nx'])
     for (const z of [-3.9, 4.3]) {
-      fr.solid(L.trimLight, [8, t - 0.45, z - 0.15], [10.6, t - 0.1, z + 0.15], ['nx'])
+      fr.mass(L.trimLight, [8, t - 0.45, z - 0.15], [10.6, t - 0.1, z + 0.15], ['nx'])
     }
-    fr.solid(L.trimLight, [10.4, t - 0.45, -4.05], [10.7, t - 0.1, 4.45], [])
-    for (let z = -3.5; z < 4.2; z += 0.6)
+    fr.mass(L.trimLight, [10.4, t - 0.45, -4.05], [10.7, t - 0.1, 4.45], [])
+    for (let z = -3.5; z < 4.2; z += 0.6) {
       fr.thin(L.concreteWarm, [9.3, t - 0.35, z], [10.4, t - 0.15, z + 0.12], ['nx', 'px'])
+      site.ledge([9.3, t - 0.35, z], [10.4, t - 0.15, z + 0.12], 'concrete', 'shoot')
+    }
+    site.ledge([9.3, t - 0.35, -3.75], [10.4, t - 0.15, 4.15], 'concrete', 'move')
   } else if (name === 'laboratory') {
-    fr.solid(L.concreteWarm, [1.5, t + 2.75, -7.5], [6.5, t + 2.95, -2.5], [], 0.2)
+    fr.mass(L.concreteWarm, [1.5, t + 2.75, -7.5], [6.5, t + 2.95, -2.5], [], 0.2)
     louvres(fr, 2.5, 5.5, t + 1.0, t + 2.2, -2.97, L.grey)
     probed(() => {
+      for (const x of [2.6, 3.4]) site.ledge([x - 0.16, t + 2.9, -6.56], [x + 0.16, t + 4.6, -6.24], 'metal')
       for (const x of [2.6, 3.4]) g.cyl(L.steel, [x, t + 2.9, -6.4], [x, t + 4.6, -6.4], 0.18, 0.18, 10)
       lattice(site, 5.4, t + 2.95, -3.6, 4, 0.6, 0.2, L.steel, 0.04)
     })
   } else if (name === 'canteen') {
     g.at([-1.5, 0, 0], Math.PI / 2, () => monitor(fr, 4.5, 1.1, t + 1.0, 1.0, L.iron))
-    fr.solid(L.steel, [3.6, t, -0.8], [6.2, t + 2.2, 1.2], ['ny'], 0.2)
+    fr.mass(L.steel, [3.6, t, -0.8], [6.2, t + 2.2, 1.2], ['ny'], 0.2)
     louvres(fr, 3.8, 6.0, t + 1.2, t + 2.0, 1.23, L.grey)
   } else if (name === 'workshop') {
     monitor(fr, 5.5, 1.6, t + 2.2, 1.2, L.iron)
     chimney(site, -5, t + 1, 3.5, 4.5, 0.4)
+    site.ledge([-6, t + 0.85, -4.85], [3, t + 1.55, -4.15], 'metal')
+    for (const x of [-6, -1.5]) site.ledge([x - 0.27, t + 0.8, -4.77], [x + 0.27, t + 2.6, -4.23], 'metal')
     probed(() => {
       g.cyl(L.steel, [-6, t + 1.2, -4.5], [3, t + 1.2, -4.5], 0.35, 0.35, 10)
       for (const x of [-6, -1.5]) g.cyl(L.steel, [x, t + 0.8, -4.5], [x, t + 2.6, -4.5], 0.3, 0.3, 10)
@@ -671,7 +710,7 @@ function rooftop(fr: Front): void {
       }
     })
   } else if (name === 'bunker') {
-    fr.solid(L.concreteDark, [2.2, t + 1.3, -3.8], [4.8, t + 1.55, -1.2], [], 0.2)
+    fr.mass(L.concreteDark, [2.2, t + 1.3, -3.8], [4.8, t + 1.55, -1.2], [], 0.2)
     vent(site, 3.5, t + 1.55, -3.0, 0.6)
   }
 }

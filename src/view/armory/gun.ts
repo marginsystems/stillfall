@@ -22,7 +22,7 @@ interface Source {
 export interface Gun {
   readonly arm: CarryId
   readonly root: Group
-  fit(fit: Fit, jump: boolean): void
+  fit(fit: Fit, jump: boolean): boolean
   step(dt: number): boolean
   view(mount: Mount | null): View
   hold(turn: Turn, across: number): void
@@ -131,15 +131,18 @@ export function createGun(source: Source, hanger: Hanger): Gun {
   let slides: Slide[] = []
   let folds: Fold[] = []
   let now = shapes()
-  const box = new Box3()
-  for (const s of now) {
-    s.mesh.geometry.computeBoundingBox()
-    if (s.mesh.geometry.boundingBox) box.union(s.mesh.geometry.boundingBox.clone().applyMatrix4(s.place))
+  const whole = (): Box3 => {
+    const all = new Box3()
+    for (const { mesh, place } of now) {
+      mesh.geometry.computeBoundingBox()
+      if (mesh.geometry.boundingBox) all.union(mesh.geometry.boundingBox.clone().applyMatrix4(place))
+    }
+    return all
   }
+  const box = whole()
   let scope: Vector3 | null = null
   let highest = box.max.y
   const middle = box.getCenter(new Vector3())
-  const length = box.max.z - box.min.z
   setLayer(root, 0)
 
   const changed = (fit: Fit): Mount | null => {
@@ -200,7 +203,7 @@ export function createGun(source: Source, hanger: Hanger): Gun {
     },
     fit(fit, jump) {
       const mount = changed(fit)
-      if (!mount) return
+      if (!mount) return false
       const before = now
       const moving = slides
       for (const s of moving) if (s.coming) s.mesh.position.copy(s.home)
@@ -223,7 +226,7 @@ export function createGun(source: Source, hanger: Hanger): Gun {
         slides = []
         folds = []
         moving.forEach(finish)
-        return
+        return true
       }
       fold(stood)
       const way = new Vector3(...WAYS[mount])
@@ -246,6 +249,7 @@ export function createGun(source: Source, hanger: Hanger): Gun {
         while (up && !inner.has(up)) up = up.parent
         if (!up) begin({ key, mesh, skins, home: mesh.position.clone(), way, coming: true }, 1)
       }
+      return true
     },
     step(dt) {
       let click = false
@@ -265,14 +269,19 @@ export function createGun(source: Source, hanger: Hanger): Gun {
       return click
     },
     view(mount) {
-      if (!mount)
+      if (!mount) {
+        const all = whole()
+        const at = all.getCenter(new Vector3())
+        const half = all.getSize(new Vector3()).multiplyScalar(0.5)
         return {
           yaw: 1.84,
           pitch: 0.16,
-          wide: Math.max(length * 1.08, 0.4),
-          at: [0, middle.y, middle.z],
+          wide: half.z * 2,
+          at: [at.x, at.y, at.z],
+          half: [half.x, half.y, half.z],
           roams: true,
         }
+      }
       const spot = body.getObjectByName(SPOTS[mount])?.position ?? middle
       const at = mount === 'optic' && scope ? scope : spot
       const y = mount === 'optic' ? (highest + box.min.y) / 2 : mount === 'muzzle' ? at.y : middle.y

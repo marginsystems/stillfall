@@ -1,4 +1,4 @@
-import { createArena, enter, leave, people, PLACES, setAway, stepArena } from '../sim/arena.ts'
+import { createArena, enter, leave, people, PLACES, setAway, stepArena, waits } from '../sim/arena.ts'
 import type { Arena } from '../sim/arena.ts'
 import { FIRST_LOOK, wornAt } from '../sim/cast.ts'
 import type { LookId } from '../sim/cast.ts'
@@ -6,7 +6,7 @@ import { granted, PLAIN } from '../sim/fittings.ts'
 import type { Kit } from '../sim/fittings.ts'
 import { lasting, levelOf, worth } from '../sim/ladder.ts'
 import { dress, personOf } from '../sim/person.ts'
-import type { Actor, SimEvent } from '../sim/types.ts'
+import type { Actor, Rules, SimEvent } from '../sim/types.ts'
 import { STEP } from '../sim/world.ts'
 import type { Ground } from '../sim/world.ts'
 import type { Entry } from './messages.ts'
@@ -50,8 +50,13 @@ export interface Host {
 
 const busy = (a: Actor): boolean => a.trigger || a.reload >= 0 || a.cycle >= 0 || a.cool > 0 || a.aim > 0.01
 
-export function createHost(ground: Ground, seed: number, dressed?: (seat: Seat) => void): Host {
-  const w = createArena(ground, seed)
+export function createHost(
+  ground: Ground,
+  seed: number,
+  dressed?: (seat: Seat) => void,
+  rules: Partial<Rules> = {},
+): Host {
+  const w = createArena(ground, seed, rules)
   const seats = new Set<Seat>()
   const byActor = new Map<Actor, Seat>()
   let news: Fresh[] = []
@@ -129,8 +134,9 @@ export function createHost(ground: Ground, seed: number, dressed?: (seat: Seat) 
       for (const s of seats) if (!s.actor.alive || w.over || !busy(s.actor)) clothe(s)
       const events = stepArena(w, (a) => byActor.get(a)?.queue.take() ?? [])
       for (const e of events) file(e)
+      const runs = !w.over && !waits(w)
       for (const s of seats) {
-        if (s.actor.alive && !w.over) s.points += lasting(s.points, STEP)
+        if (s.actor.alive && runs) s.points += lasting(s.points, STEP)
         for (const e of events) s.points += worth(e, s.actor.id)
       }
       if (w.tick % EVERY === 0) tell()

@@ -1,11 +1,9 @@
-import { FITTINGS, RIFLES } from '../../sim/fittings.ts'
-import type { FittingId, Mount } from '../../sim/fittings.ts'
-import type { RifleId } from '../../sim/kinds.ts'
-import { WEAPONS } from '../../sim/weapons.ts'
+import type { Mount } from '../../sim/fittings.ts'
 import { el } from '../dom.ts'
 import { createLabel } from '../label.ts'
 import { createMover } from '../mover.ts'
 import { SOFT } from '../spring.ts'
+import { nextToOpen } from './stock.ts'
 
 export interface Progress {
   level: number
@@ -17,20 +15,6 @@ export interface Progress {
 interface Rank {
   readonly root: HTMLElement
   show(progress: Progress): void
-}
-
-function nextToOpen(level: number, offered: readonly Mount[]): { level: number; name: string } | null {
-  const ids = Object.keys(FITTINGS) as FittingId[]
-  const parts = ids
-    .map((id) => FITTINGS[id])
-    .filter((f) => offered.includes(f.mount))
-    .map((f) => ({
-      level: f.level,
-      name: `${f.name} for ${f.fits.length > 1 ? 'the rifles' : `the ${WEAPONS[f.fits[0]].name}`}`,
-    }))
-  const rifles = (Object.keys(RIFLES) as RifleId[]).map((id) => ({ level: RIFLES[id], name: WEAPONS[id].name }))
-  const coming = [...rifles, ...parts].filter((c) => c.level > level).sort((a, b) => a.level - b.level)
-  return coming.at(0) ?? null
 }
 
 export function createRank(offered: readonly Mount[]): Rank {
@@ -51,7 +35,6 @@ export function createRank(offered: readonly Mount[]): Rank {
     root,
     show(p) {
       const share = p.to === null ? 1 : Math.min(1, Math.max(0, (p.points - p.from) / Math.max(1, p.to - p.from)))
-      const opens = nextToOpen(p.level, offered)
       write[0](`Level ${p.level}`)
       write[1](
         p.to === null
@@ -60,7 +43,7 @@ export function createRank(offered: readonly Mount[]): Rank {
             ? ''
             : `${Math.ceil(Math.max(0, p.to - p.points)).toLocaleString('en-US')} points to level ${p.level + 1}`,
       )
-      write[2](opens ? `Level ${opens.level} opens the ${opens.name}` : 'Every part is open')
+      write[2](nextToOpen(p.level, offered))
       const x = (share - 1) * track.clientWidth
       if (first) bar.set({ x })
       else bar.to({ x }, { spring: SOFT })

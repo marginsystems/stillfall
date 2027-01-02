@@ -1,12 +1,23 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
-import { carry, choose, onOutfit, outfitNow, readChoice, restore, rifleNow, welcome } from '../src/game/outfit.ts'
+import {
+  carry,
+  choose,
+  finishesNow,
+  onOutfit,
+  outfitNow,
+  polish,
+  readChoice,
+  restore,
+  rifleNow,
+  welcome,
+} from '../src/game/outfit.ts'
 
 beforeEach(() => restore(''))
 
 test('a broken or strange store gives a plain outfit', () => {
   for (const text of [null, '', '{', '[]', '7', 'null', '{"outfit":[]}', '{"outfit":{"carbine":"hush"},"rifle":9}'])
-    assert.deepEqual(readChoice(text), { outfit: {}, rifle: 'carbine', met: [] }, String(text))
+    assert.deepEqual(readChoice(text), { outfit: {}, finishes: {}, rifle: 'carbine', met: [] }, String(text))
 })
 
 test('parts that do not exist or do not fit are left out, and the rest stays', () => {
@@ -69,4 +80,33 @@ test('the first scope goes on by itself, once, and never over a choice', () => {
   assert.deepEqual(welcome(2), [])
   assert.deepEqual(welcome(20), ['Small Second 1x'])
   assert.deepEqual(outfitNow(), { pistol: { optic: 'second' } })
+})
+
+test('a finish is kept for each weapon, heard of once, and read back', () => {
+  let heard = 0
+  const leave = onOutfit(() => heard++)
+  polish('carbine', 'sand')
+  polish('carbine', 'sand')
+  polish('pistol', 'rosegold')
+  assert.equal(heard, 2)
+  assert.deepEqual(finishesNow(), { carbine: 'sand', pistol: 'rosegold' })
+  const text = JSON.stringify(readChoice(JSON.stringify({ finishes: finishesNow() })))
+  polish('carbine', undefined)
+  polish('pistol', undefined)
+  leave()
+  assert.deepEqual(finishesNow(), {})
+  restore(text)
+  assert.deepEqual(finishesNow(), { carbine: 'sand', pistol: 'rosegold' })
+})
+
+test('a finish that does not exist, or on a weapon that takes none, is left out', () => {
+  const text = JSON.stringify({ finishes: { carbine: 'neon', saw: 'sand', bazooka: 'sand', sniper: 'geneva' } })
+  assert.deepEqual(readChoice(text).finishes, { sniper: 'geneva' })
+  assert.deepEqual(readChoice('{"finishes":["sand"]}').finishes, {})
+})
+
+test('a part that changes leaves the finish alone', () => {
+  polish('carbine', 'perlage')
+  choose('carbine', 'optic', 'meridian')
+  assert.deepEqual(finishesNow(), { carbine: 'perlage' })
 })

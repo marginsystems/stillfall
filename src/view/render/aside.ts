@@ -45,14 +45,13 @@ function shownAlone(root: Object3D, meshes: readonly Object3D[], draw: () => voi
 export function makeIntroduction(
   renderer: WebGLRenderer,
   scene: Scene,
-  samples: number,
+  samplesNow: () => number,
   builder: Builder,
 ): (root: Object3D) => Promise<void> {
   const camera = new PerspectiveCamera()
   camera.layers.set(ASIDE_LAYER)
   const target = new WebGLRenderTarget(SIDE, SIDE, {
     type: HalfFloatType,
-    samples,
     generateMipmaps: false,
     depthBuffer: true,
     depthTexture: new DepthTexture(SIDE, SIDE, UnsignedIntType),
@@ -67,6 +66,8 @@ export function makeIntroduction(
     shadowMap.autoUpdate = shadowMap.needsUpdate = false
     scene.background = null
     scene.matrixWorldAutoUpdate = false
+    if (target.samples !== samplesNow()) target.dispose()
+    target.samples = samplesNow()
     try {
       renderer.setRenderTarget(target)
       renderer.render(scene, camera)

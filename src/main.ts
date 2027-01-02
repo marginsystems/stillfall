@@ -164,7 +164,7 @@ async function boot(): Promise<void> {
   }
   let letOthers = (): void => undefined
   const arrived = new Promise<void>((done) => (letOthers = done))
-  const exchange = debug ? undefined : createExchange(stage.renderer)
+  const exchange = debug && whole ? undefined : createExchange(stage.renderer)
   const town = loadWorld(stage.renderer, stage.scene, {
     exchange,
     arrived: () => {
@@ -366,6 +366,8 @@ async function boot(): Promise<void> {
     wake,
     free: () => state !== 'play' && !leaving && !joining,
     wear: (outfit, level, rifle) => game.wear(outfit, level, rifle),
+    polish: (finishes) => game.polish(finishes),
+    rank: (level) => game.rank(level),
     progress: () => {
       const { level, points } = career
       return { level, points, from: needOf(level), to: needOf(level + 1) }

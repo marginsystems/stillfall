@@ -101,14 +101,15 @@ test('a short slow spell is undone', () => {
   assert.equal(trim.share, 1)
 })
 
-test('a small window is left alone and only reported', () => {
+test('a small window keeps its resolution and only tries the lower quality', () => {
   const trim = createTrim()
   assert.equal(
     play(trim, 10, () => 0.05, 1),
-    0,
+    2,
   )
+  assert.equal(trim.ease, 0)
   assert.ok(trim.spent)
-  play(trim, 3, () => 0.01, 1)
+  play(trim, 24, () => 0.01, 1)
   assert.ok(!trim.spent)
 })
 
@@ -118,4 +119,25 @@ test('Safari holds the rate down until the first click, so nothing is judged bef
   assert.equal(reined(safari, { userActivation: { hasBeenActive: true } }), false)
   assert.equal(reined(safari, {}), false)
   assert.equal(reined({}, { userActivation: { hasBeenActive: false } }), false)
+})
+
+test('the quality goes down with the resolution and comes back with it', () => {
+  let load = 1
+  const trim = createTrim()
+  const cost = (share: number): number => load * (0.004 + 0.03 * share * share * (1 - trim.ease * 0.2))
+  play(trim, 8, cost)
+  assert.ok(trim.ease > 0 && trim.ease < 2, `ease ${trim.ease}`)
+  load = 0.3
+  play(trim, 90, cost)
+  assert.equal(trim.share, 1)
+  assert.equal(trim.ease, 0)
+})
+
+test('the lowest quality comes only after the lowest resolution', () => {
+  const trim = createTrim()
+  for (let t = 0; t < 20; t += 0.1) {
+    trim.step(0.1, 0.5)
+    if (trim.ease === 2) assert.ok(trim.share <= 0.5)
+  }
+  assert.equal(trim.ease, 0)
 })

@@ -27,6 +27,7 @@ node tools/world/tour.ts shots/tour 'inside=0.4,dorm,admin'   # after npm run bu
 | `walls.ts`, `building.ts` | Walls with openings, reveals, sills, lintels, frames, doors, plinths, skirting; storeys, slabs, roofs, parapets |
 | `parts.ts` | Stairs, railings, lamps, awnings, drainpipes, cables, pipes, vents, lattice masts |
 | `facade.ts` | Eaves, cornices, pilasters, bands, deep window surrounds, sunshades, entrance canopies, balconies and rooftop structures, one style per building |
+| `lookout.ts` | The few props of the way up the administration building and on top of its stair tower |
 | `lighting.ts` | Per-room lamp balance and colour, extra lamps over tables, wall lamps, daylight openings |
 | `furniture.ts`, `dress.ts` | Code-built furniture and the per-room dressing recipes |
 | `cover.ts`, `nature.ts` | Sandbags, barriers, walls, crates, truck, rubble, poles, fences, dead trees, shrubs, rocks |
@@ -38,11 +39,23 @@ Each placed object is recorded in `public/world/manifest.json` with its family, 
 
 ## Facades
 
-`facade.ts` and `lighting.ts` run after the town and the grounds are composed and never draw from `site.dice`, so furniture, colliders, panes and staged takes stay exactly as they were. Facade pieces add no colliders. Deep projections sit above head height or on the upper storey, and faces with outside stairs or the walkable balcony are left clear. Large pieces are lightmapped and cast sun shadows from both sides.
+`facade.ts` and `lighting.ts` run after the town and the grounds are composed and never draw from `site.dice`, so furniture, colliders, panes and staged takes stay exactly as they were. Piers, sills and thin bands add no colliders. Everything a person could stand on does, see Ledges. Deep projections sit above head height or on the upper storey, and faces with outside stairs or the walkable balcony are left clear. Large pieces are lightmapped and cast sun shadows from both sides.
 
 The sun stands 18 degrees up, so a horizontal eave of depth d throws a vertical wall shadow of about d × tan 18°, roughly a third of its depth (0.32 d). Vertical fins, window boxes and pilasters carry most of the cast shadow on the sunlit north and west faces; eaves and canopies read mainly through baked sky occlusion.
 
 The canteen's main sign hangs on the tall wall under the high side of its shed roof, above the entrance awning.
+
+## Ledges
+
+Canopies, awnings, window hoods, eaves, deep bands, upper balconies, pitched roofs and rooftop structures hold a person and stop rounds.
+
+- `Site.ledge` takes one box, `Site.slope` a row of steps at most 0.08 m high, which is how a yaw-only box follows a pitched surface. Both only queue. `Site.settle` writes them after the facades and the lighting, so no pier, band or lamp moves because of them. `site.ledges` is the index of the first one, and `build.ts` keeps them out of the bake.
+- Upper balcony rails and the pergola over the street balcony stop people but not rounds (`only: 'move'`). Each pergola slat stops rounds by itself.
+- A standing jump rises 1.0 m, and the feet may land on anything up to `STEP_UP` above them, so a ledge can be reached from 1.42 m below. At a walk a level jump carries about 3 m, at a sprint about 5 m.
+- A jump under a low canopy ends with the head at its underside (`walk` in `body.ts`). Without that the head went into the box for one step, and `push` threw the player out sideways.
+- Bots do not use these places. `locate` finds no node within 1.2 m of height, so a hunt for somebody up there ends at once and the bot goes on with its round. It still sees and shoots them.
+
+`test/climb.test.ts` tries all of it, including the way up to the stair tower with ordinary keys.
 
 ## Files (`public/world`)
 
@@ -277,7 +290,7 @@ The street used one 2048 px asphalt scan and one soil scan, 3 m per tile. At eye
 - Trucks, dead trees, shrubs, lamps and part of the furniture are built in code.
 - Bounce light and window daylight are baked at half the atlas resolution to keep the bake near ten minutes.
 - Furniture and props are lit by probes only, so they have no baked self-shadowing finer than the 0.75 m grid.
-- Facade overhangs, balconies on the upper storey and canopies have no colliders.
+- Piers, window sills and bands less than 0.3 m deep have no colliders.
 - Interiors are sparser than a lived-in building, and the code-built furniture is boxy.
 - Small props use 512 px textures.
 - Textures reach the GPU uncompressed, about 1 GB with mipmaps.

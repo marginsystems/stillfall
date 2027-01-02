@@ -120,6 +120,16 @@ Optional clips: `<name>@2`, `<name>@3` and so on are alternatives to a death or 
 - After the lock `die` blends from the current pose over 0.2 s and lets the gun fall. An impact impulse throws the trunk, head and arms along the shot in the first third of a second. Corpses are kept on the floor using surface probes stored in each body. The floor is assumed flat at the height of `pos`. When a wall or a drop lies in the way, another death or a turn of up to 63 degrees is tried, and failing that the travel is shortened. For the bullet camera (`brisk`) slow deaths skip up to 0.7 s of their lead-in and play up to 1.5 times faster. A brisk headshot first holds the body still for 0.12 s of world time, with only a small snap of the head.
 - Everything advances on `frame.dt`.
 
+### Bodies that stay
+
+- A body lies as long as `present.ts` sends its pose: 10 seconds from the hit (`LIES`), which is about 8 after the fall, and at most 8 at once (`MOST_BODIES`, the oldest goes first).
+- Anyone whose pose no longer comes turns to dust where they are: a body whose time is over, a person who left, a bot that made room. The exceptions are your own shadow body, stand-ins with negative ids and bodies marked `hidden` (in the way of the menu's camera). They go at once.
+- `crumble.ts` cuts the surface away along a pattern in rest space within 1.7 s (`TAKES`) and bleaches its edge. The cut is part of every soldier's shader from the start, so nothing is compiled when the first body goes. A body that goes gets its own copy of the materials with its own `uGone`, and the copies use the same programs.
+- `dust.ts` draws the grains of all bodies in one call: 620 for each, taken from the vertices, each let go when the cut reaches it. The three waves in `crumbleAt` and in the GLSL of `CRUMBLE` must stay the same. The shader alone adds a speckle of up to 0.07 to roughen the cut. The grains leave it out on purpose: it moves their release by about 0.1 s at most and would need the shader's rounded position for every vertex.
+- Both run on `frame.dt`, so held time holds the dust in the air.
+- Once the fall, the rifle and the lamp are over (`restsNow`), a body is frozen: no pose, no matrices, no bones sent. What is left each frame are its draw calls, the choice of its level of detail and the entry for the regulator on its chest.
+- Online, the death of a fighter has to be told before the snapshot that shows them dead is applied (`step` in `src/net/mirror.ts`). The other way round the fall was lost for 13 of 70 deaths, always between other fighters.
+
 ## Measurements
 
 Stride speed in m/s and cycle length in seconds, measured on the 1.82 m body. Set A's directions share one speed and length except `run_f`. Set B's diagonals share those of the cycle they were turned from.

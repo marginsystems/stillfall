@@ -22,7 +22,7 @@ export interface Box {
   seen: number
 }
 
-interface Hit {
+export interface Hit {
   t: number
   normal: Vec3
   surface: Surface
