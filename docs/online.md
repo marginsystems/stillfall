@@ -245,7 +245,7 @@ Loss on a WebSocket never skips a message. It holds back everything behind it, s
 
 `node tools/net-odd.ts 100000 1` takes real orders, pictures and texts, cuts them, makes them longer and spoils bytes in them, and adds pure noise. `test/net-junk.test.ts` does the same with 2,000 of each.
 
-- `readOrders`, `readSnapshot`, `readText`, `readKit` and `readOutfit` never throw. They answer with nothing, or with the parts they know. Every list in a message is counted in one byte, so no message asks for much memory.
+- `readOrders`, `readSnapshot`, `readText`, `readKit` and `readOutfit` threw on none of it. They answered with nothing, or with the parts they know. Every list in an order or a picture is counted in one byte, and a text gives no more than it holds, so no message asks for much memory.
 - `readNews` and `readTail` read from the middle of a picture. When the picture ends too early they throw a `RangeError`, and `readSnapshot` turns it into "no picture". One that is cut is refused whole. Nothing else may come out of them.
 - An order with a bit, a weapon or a number of steps that does not exist is refused, and so is one that looks beyond straight up or down. No page sends any of these.
 - A spoiled picture that can still be read must not stop the page either, so the tool gives each one to a mirror.
