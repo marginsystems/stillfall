@@ -1,6 +1,6 @@
 import './armory.css'
-import { carry, choose, onOutfit, outfitNow, RIFLES, rifleNow } from '../../game/outfit.ts'
-import { FITTINGS, fittingsFor, MOUNTS, permitted } from '../../sim/fittings.ts'
+import { carry, choose, onOutfit, outfitNow, rifleNow, SHELF } from '../../game/outfit.ts'
+import { FITTINGS, fittingsFor, MOUNTS, permitted, rifleAt, RIFLES } from '../../sim/fittings.ts'
 import type { Fit, FittingId, Mount } from '../../sim/fittings.ts'
 import type { CarryId } from '../../sim/kinds.ts'
 import { WEAPONS } from '../../sim/weapons.ts'
@@ -36,7 +36,7 @@ export interface Armory {
 type Option = FittingId | 'none'
 
 const NAMES: Readonly<Record<Mount, string>> = { optic: 'Scope', muzzle: 'Muzzle', grip: 'Grip', magazine: 'Magazine' }
-const SLOTS: readonly CarryId[][] = [['sniper'], [...RIFLES], ['pistol'], ['saw']]
+const SLOTS: readonly CarryId[][] = [['sniper'], SHELF, ['pistol'], ['saw']]
 const BARE: Readonly<Record<Mount, string>> = {
   optic: 'Own sights',
   muzzle: 'Own muzzle',
@@ -53,7 +53,7 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
   const takes = (id: CarryId): Mount[] => MOUNTS.filter((m) => fittingsFor(id, m).length > 0)
   const mountsOf = (id: CarryId): Mount[] => takes(id).filter((m) => offered.includes(m))
   const arms = SLOTS.flat()
-  let arm: CarryId = 'carbine'
+  let arm: CarryId = rifleAt(rifleNow(), progress().level)
   let mount: Mount | null = null
   let looked: { mount: Mount; id: FittingId } | null = null
   let margins: Margins = { left: 0, right: 0, top: 0, bottom: 0 }
@@ -101,6 +101,7 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
   let mounts: Picker<Mount> | null = null
   let options: Picker<Option> | null = null
   let optionPane: ReturnType<typeof createPane> | null = null
+  let tellCarry: (() => void) | null = null
 
   const partName = (m: Mount): string => {
     const id = kept()[m]
@@ -163,24 +164,32 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
     if (mount) host?.show(buildOptions(mount))
     else host?.show(el('div'))
   }
+  const opensAt = (id: CarryId): number => {
+    const rifle = SHELF.find((r) => r === id)
+    return rifle ? RIFLES[rifle] : 1
+  }
   const buildFit = (): HTMLElement => {
     const sheet = el('div')
     const list = mountsOf(arm)
-    if (RIFLES.length > 1 && RIFLES.includes(arm)) {
+    const mine = SHELF.find((id) => id === arm)
+    tellCarry = null
+    if (mine) {
       const button = el('button', 'carry')
       button.type = 'button'
       const write = createLabel(button, '')
       const tell = (): void => {
-        const on = rifleNow() === arm
-        write(on ? 'You carry this rifle' : 'Carry this rifle')
+        const shut = opensAt(mine) > level()
+        const on = rifleAt(rifleNow(), level()) === mine
+        write(shut ? `Opens at level ${opensAt(mine)}` : on ? 'You carry this rifle' : 'Carry this rifle')
+        button.disabled = shut
         button.setAttribute('aria-pressed', String(on))
       }
-      const mine = arm
       button.onclick = () => {
         carry(mine)
         tell()
       }
       tell()
+      tellCarry = tell
       sheet.append(button)
     }
     mounts = null
@@ -217,18 +226,29 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
     fitPane.show(buildFit())
     update(jump)
   }
-  const rack = createPicker<CarryId>({
-    name: 'Weapons',
-    cls: 'guns',
-    items: arms.map((id) => ({
-      id,
-      label: WEAPONS[id].name,
-      aside: String(SLOTS.findIndex((s) => s.includes(id)) + 1),
-    })),
-    value: arm,
-    pick: (id) => take(id),
-  })
+  const buildRack = (): Picker<CarryId> =>
+    createPicker<CarryId>({
+      name: 'Weapons',
+      cls: 'guns',
+      items: arms.map((id) => {
+        const locked = opensAt(id) > level()
+        const slot = SLOTS.findIndex((s) => s.includes(id)) + 1
+        return { id, label: WEAPONS[id].name, aside: locked ? `Level ${opensAt(id)}` : String(slot), locked }
+      }),
+      value: arm,
+      pick: (id) => take(id),
+    })
+  let rack = buildRack()
+  let racked = level()
   foot.append(rack.root)
+  const restock = (): void => {
+    racked = level()
+    const old = rack
+    const typing = old.root.contains(document.activeElement)
+    rack = buildRack()
+    old.root.replaceWith(rack.root)
+    if (typing) rack.root.querySelector<HTMLElement>('[aria-checked=true]')?.focus({ preventScroll: true })
+  }
 
   const measure = (): void => {
     const w = Math.max(1, innerWidth)
@@ -321,6 +341,7 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
       rank.show(progress())
       take(arm, true)
       shop.look(null, true)
+      restock()
       shade.to({ fade: 1 }, { spring: SOFT })
       parts.forEach((p, i) => p.to({ fade: 1, y: 0 }, { spring: SOFT, delay: 120 + i * 45 }))
       back.focus({ preventScroll: true })
@@ -357,6 +378,20 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
     refresh() {
       if (!on) return
       rank.show(progress())
+      tellCarry?.()
+      if (racked !== level()) {
+        racked = level()
+        parts[3].to(
+          { fade: 0 },
+          {
+            spring: CRISP,
+            done: () => {
+              restock()
+              parts[3].to({ fade: 1 }, { spring: SOFT })
+            },
+          },
+        )
+      }
       if (looked && FITTINGS[looked.id].level <= level()) looked = null
       if (mount && listed !== level()) {
         const typing = options?.root.contains(document.activeElement)

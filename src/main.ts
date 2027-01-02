@@ -308,12 +308,12 @@ async function boot(): Promise<void> {
   }
   const door = createDoor({
     renderer: stage.renderer,
-    arms: arms.root,
+    arms,
     gadgets: gadgets.root,
     buttons: document.querySelectorAll<HTMLButtonElement>('[data-armory]'),
     wake,
     free: () => state !== 'play' && !leaving && !joining,
-    wear: (outfit, level) => game.wear(outfit, level),
+    wear: (outfit, level, rifle) => game.wear(outfit, level, rifle),
     progress: () => {
       const { level, points } = career
       return { level, points, from: needOf(level), to: needOf(level + 1) }

@@ -187,13 +187,15 @@ function cuffsIn(scene: Object3D, path: string): Cuffs {
 
 async function loadKit(look: LookId): Promise<Kit> {
   const path = rooted(`arms/cast/${look}`)
-  const [color, normal, surface, { scene }] = await Promise.all([
-    picture(`${path}.webp`, true),
-    picture(`${path}-normal.webp`),
-    picture(`${path}-orm.webp`),
-    loadOwnModel(`${path}.glb`),
-  ])
-  return { color, normal, surface, cuffs: cuffsIn(scene, `${path}.glb`) }
+  const pictures = [picture(`${path}.webp`, true), picture(`${path}-normal.webp`), picture(`${path}-orm.webp`)] as const
+  try {
+    const [color, normal, surface, { scene }] = await Promise.all([...pictures, loadOwnModel(`${path}.glb`)])
+    return { color, normal, surface, cuffs: cuffsIn(scene, `${path}.glb`) }
+  } catch (e) {
+    for (const arrived of await Promise.allSettled(pictures))
+      if (arrived.status === 'fulfilled') arrived.value.dispose()
+    throw e
+  }
 }
 
 export const OUTFIT = createOutfit(loadKit)
