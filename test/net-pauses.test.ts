@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { loadGround } from '../tools/net-rig.ts'
+import { createHost } from '../src/net/host.ts'
+import type { Host } from '../src/net/host.ts'
+import { createMirror } from '../src/net/mirror.ts'
+import type { Mirror } from '../src/net/mirror.ts'
+import { hurt } from '../src/sim/combat.ts'
+import { PLAIN } from '../src/sim/fittings.ts'
+import { idle } from '../src/sim/player.ts'
+import type { Actor, Controls, SimEvent } from '../src/sim/types.ts'
+import { copy } from '../src/sim/vec.ts'
+import { STEP } from '../src/sim/world.ts'
+
+interface Line {
+  host: Host
+  mirror: Mirror
+  me: Actor
+  now: number
+  silent: boolean
+  awake: boolean
+  run(steps: number, c?: Partial<Controls>): SimEvent[]
+}
+
+function connect(seed = 4): Line {
+  const host = createHost(loadGround(), seed)
+  const held: Uint8Array[] = []
+  const line: Line = {
+    host,
+    mirror: createMirror(
+      loadGround(),
+      () => line.now,
+      (bytes) => void (line.silent || host.obey(seat, bytes)),
+    ),
+    get me() {
+      return seat.actor
+    },
+    now: 0,
+    silent: false,
+    awake: true,
+    run(steps, c = {}) {
+      const out: SimEvent[] = []
+      for (let i = 0; i < steps; i++) {
+        line.now += STEP
+        host.step()
+        if (!line.silent) for (const bytes of held.splice(0)) line.mirror.take(bytes)
+        const { yaw, pitch } = line.mirror.world.player
+        if (line.awake) out.push(...line.mirror.step({ ...idle(yaw, pitch), ...c }))
+      }
+      return out
+    },
+  }
+  const seat = host.enter('Ana', 1, (bytes) => held.push(bytes), { kit: PLAIN })
+  line.run(60)
+  return line
+}
+
+const drawn = ({ mirror }: Line, side: number): Actor | undefined => mirror.world.actors.find((a) => a.side === side)
+
+const safe = (line: Line): void => {
+  for (const a of line.host.arena.actors) a.shield = 1e4
+}
+
+test('somebody who fell and came back while the page slept is drawn again', () => {
+  const line = connect()
+  const { arena } = line.host
+  const bot = arena.actors.find((a) => !a.human && a.alive && drawn(line, a.side)?.alive)
+  assert.ok(bot)
+  safe(line)
+  line.awake = false
+  bot.shield = 0
+  hurt(arena, bot, undefined, 999, 'chest', copy(bot.pos), [0, 0, -1], 'blast')
+  line.run(270)
+  assert.equal(bot.alive, true)
+  safe(line)
+  line.awake = true
+  line.run(30)
+  assert.equal(drawn(line, bot.side)?.alive, true)
+})

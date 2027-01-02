@@ -43,6 +43,7 @@ interface Given {
 interface Shown {
   actor: Actor
   life: number
+  since: number
   fell: number
 }
 
@@ -108,7 +109,7 @@ export function createMirror(
     }
   }
 
-  function fall(id: number, e: Extract<SimEvent, { type: 'death' }>): void {
+  function fall(id: number, e: Extract<SimEvent, { type: 'death' }>, tick: number): void {
     if (id === me) {
       if (!p.alive) return
       p.alive = false
@@ -119,7 +120,7 @@ export function createMirror(
       return
     }
     const s = shown.get(id)
-    if (!s?.actor.alive) return
+    if (!s?.actor.alive || tick < s.since) return
     s.actor.alive = false
     s.fell = s.life
     w.events.push({ ...e, id: s.actor.id })
@@ -183,7 +184,7 @@ export function createMirror(
     w.events.push({ ...e, id: by.actor.id })
   }
 
-  function happen({ event: e }: Fresh): void {
+  function happen({ event: e, tick }: Fresh): void {
     switch (e.type) {
       case 'shot':
         fly(e)
@@ -212,7 +213,7 @@ export function createMirror(
         break
       }
       case 'death':
-        fall(e.id, e)
+        fall(e.id, e, tick)
         break
       case 'kill': {
         const kill = told(e.kill)
@@ -418,18 +419,19 @@ export function createMirror(
     a.brain = createBrain(0)
     if (f.human) a.person = createPerson(1)
     a.look = roster.get(f.id)?.look ?? null
-    const s: Shown = { actor: a, life: -1, fell: -1 }
+    const s: Shown = { actor: a, life: -1, since: 0, fell: -1 }
     shown.set(f.id, s)
     w.actors.push(a)
     return s
   }
 
-  function pose(f: Fighter, g: Fighter, u: number): void {
+  function pose(f: Fighter, g: Fighter, u: number, tick: number): void {
     const s = shown.get(f.id) ?? appear(f)
     const a = s.actor
     const fresh = s.life !== f.life
     if (fresh) {
       s.life = f.life
+      s.since = tick
       s.fell = -1
       a.id = idOf(f)
       a.life++
@@ -487,7 +489,7 @@ export function createMirror(
     for (const f of from.fighters) {
       if (f.id === me) continue
       here.add(f.id)
-      pose(f, next.get(f.id) ?? f, u)
+      pose(f, next.get(f.id) ?? f, u, from.tick)
     }
     for (const [id, s] of shown)
       if (!here.has(id)) {
