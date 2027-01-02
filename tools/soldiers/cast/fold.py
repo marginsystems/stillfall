@@ -91,8 +91,8 @@ def main():
     p = at[suit]
     warp = np.stack([noise(p * 4.3 + o) for o in (11, 37, 71)], 1) - .5
     q = p + warp * .09
-    big = ridge(q * [6, 12.5, 6]) ** 2
-    mid = ridge(q * [13, 25, 13] + 5) ** 2
+    big = 1 - ridge(q * [4.6, 10.5, 4.6]) ** 3.2
+    mid = 1 - ridge(q * [10, 22, 10] + 5) ** 3
     low = ridge(q * [34, 58, 34] + 9)
     joints = sum(bell(p[:, 1], *j) for j in HOW['joints'])
     soft = np.clip(.42 + joints, 0, 1.35)
@@ -115,12 +115,12 @@ def main():
 
     fade = .86 + .26 * noise(p * 3.1 + 3)
     streak = .93 + .12 * noise(p * [38, 5, 38] + 21)
-    crease = 1 - .34 * (1 - big) * np.clip(soft, 0, 1) * (.5 + .5 * mid)
+    crease = (1 - .5 * (1 - big) * np.clip(soft, 0, 1)) * (1 - .26 * (1 - mid) * np.clip(soft, 0, 1))
     spots = noise(p * 17 + 2) * .6 + noise(p * 46 + 8) * .4
     grime = sum(k * bell(p[:, 1], y, wide) for y, wide, k in HOW['grime'])
     dirt = np.clip(grime * np.clip((spots - .32) * 2.6, 0, 1) + groove * .45 + (1 - big) * .08, 0, .8)[:, None]
     c = col[suit] * (fade * streak * crease)[:, None]
-    worn = np.clip((spots - .6) * 3, 0, 1) * np.clip(big - .6, 0, 1)
+    worn = np.clip((spots - .62) * 3, 0, 1) * np.clip(big - .7, 0, 1)
     c = c + (c.mean(1, keepdims=True) * 1.25 + .05 - c) * (worn * .5)[:, None]
     c = c * (1 - dirt) + DIRT * dirt
     c *= (1 + .16 * stitch)[:, None]
