@@ -118,6 +118,8 @@ The puddle channel of the ground mask is blurred at load. Shores follow that fie
 
 The broken rings above the core are cut from the `far` and `glow` index buffers at load (`core.ts`). The broken reference clock stands there instead (`regulator-core.ts`).
 
+What a surface does not need is not worked out. `lights.ts` changes the lamp code of three.js for every material of the town, the soldiers and the weapons: the four lamps of the effects are left out while none of them burns, which one sum over their colours tells for the whole picture, and the sun's shadow map is read only where a surface faces the sun. The ground and the walls skip noise whose weight is zero: puddle shores away from puddles, ripples on dry ground, lane marks beside the lane, rain streaks indoors. On an M2 that took 1.5 ms of 22.8 from a picture of the street at 1280 x 720 and 2.4 ms of 28.3 in a fight, with the same picture.
+
 `prepare` must run before the main pass. If a render target is bound, the reflection takes its size.
 
 Measured in the lab at 1280 x 720. "View" is the main pass alone; "frame" adds the shadow pass, the reflection pass and the lab's composite.
