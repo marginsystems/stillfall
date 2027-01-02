@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { build, preview } from 'vite'
 import type {} from '../../../src/lab/bench.ts'
-import { launch, watch } from '../../bench.ts'
+import { watch } from '../../bench.ts'
+import { launch } from '../../launch.ts'
 
 const SIDE = 384
 const OUT = 'public/ui/cast'

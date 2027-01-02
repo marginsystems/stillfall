@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdirSync } from 'node:fs'
 import { build, preview } from 'vite'
-import { launch, watch } from '../bench.ts'
+import { watch } from '../bench.ts'
+import { launch } from '../launch.ts'
 import { ffmpeg } from '../ffmpeg.ts'
 
 const [size = '793x446', rate = '30', out = 'shots/armory-film', where = 'lab'] = process.argv.slice(2)

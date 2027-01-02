@@ -1,36 +1,8 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
-import { chromium } from 'playwright-core'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import type { Browser, Page } from 'playwright-core'
 import { build, preview } from 'vite'
 import type {} from '../src/lab/bench.ts'
-
-export function launch(extra: string[] = []): Promise<Browser> {
-  const os = process.platform
-  const cache = join(homedir(), 'Library/Caches/ms-playwright')
-  const shell =
-    os === 'darwin' && existsSync(cache)
-      ? readdirSync(cache)
-          .filter((n) => n.startsWith('chromium_headless_shell'))
-          .sort()
-          .reverse()
-          .map((d) => join(cache, d, 'chrome-headless-shell-mac-arm64/chrome-headless-shell'))
-          .find((f) => existsSync(f))
-      : undefined
-  return chromium.launch({
-    headless: os !== 'win32',
-    channel: os === 'win32' ? 'chrome' : os === 'linux' ? 'chromium' : undefined,
-    executablePath: shell,
-    args: [
-      '--mute-audio',
-      ...extra,
-      '--disable-dev-shm-usage',
-      ...(os === 'linux' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] : []),
-      ...(os === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : []),
-    ],
-  })
-}
+import { launch } from './launch.ts'
 
 export function watch(page: Page): string[] {
   const problems: string[] = []

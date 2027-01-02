@@ -2,7 +2,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import type { Browser, Page } from 'playwright-core'
 import { preview } from 'vite'
 import type {} from '../src/game/debug.ts'
-import { launch, sheet, watch } from './bench.ts'
+import { sheet, watch } from './bench.ts'
+import { launch } from './launch.ts'
 
 export interface Harness {
   browser: Browser

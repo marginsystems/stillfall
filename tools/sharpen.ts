@@ -2,7 +2,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { build, preview } from 'vite'
 import type { Page } from 'playwright-core'
 import type {} from '../src/lab/bench.ts'
-import { launch, watch } from './bench.ts'
+import { watch } from './bench.ts'
+import { launch } from './launch.ts'
 
 interface Apart {
   most: number

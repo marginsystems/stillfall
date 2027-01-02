@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { build, preview } from 'vite'
-import { launch, sheet } from '../bench.ts'
+import { sheet } from '../bench.ts'
+import { launch } from '../launch.ts'
 import type {} from '../../src/lab/audio.ts'
 
 const out = 'shots/audio'
