@@ -17,6 +17,7 @@ import { prepare } from './sim/world.ts'
 import type { Ground } from './sim/world.ts'
 import { loadArms } from './view/arms/index.ts'
 import { mintBadge } from './view/badge/index.ts'
+import { drawn } from './view/render/ready.ts'
 import type { WorldView } from './view/contract.ts'
 import { createExchange } from './view/exchange.ts'
 import { loadGadgets } from './view/gadgets/index.ts'
@@ -92,6 +93,7 @@ async function boot(): Promise<void> {
   const stage = createStage(canvas)
   stage.renderer.debug.checkShaderErrors = debug
   const minted = mintBadge(stage.renderer)
+  canvas.style.visibility = 'hidden'
   const font = new FontFace('Saira', `url(${import.meta.env.BASE_URL}ui/saira.woff2)`, {
     weight: '400 900',
     stretch: '75% 100%',
@@ -531,6 +533,8 @@ async function boot(): Promise<void> {
   game.frame(1 / 20)
   game.show.rehearse(false)
   game.frame(1 / 60)
+  await drawn(stage.renderer)
+  canvas.style.visibility = ''
   spread(
     screens.behind('title', () => name.needs('STILLFALL')),
     99,

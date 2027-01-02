@@ -21,6 +21,7 @@ import type { Texture, WebGLRenderer } from 'three'
 import { asset } from '../assets.ts'
 import type { Cover } from './cover.ts'
 import { clamp, Dice } from './util.ts'
+import { builtSoFar } from '../render/ready.ts'
 
 function layered(n: number, dice: Dice, from: number, to: number, gain = 0.55): Float32Array {
   const f = new Float32Array(n * n)
@@ -209,6 +210,10 @@ export async function loadBooks(renderer: WebGLRenderer): Promise<Books> {
   scene.add(card)
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const was = renderer.getRenderTarget()
+  renderer.setRenderTarget(books[0])
+  renderer.compile(scene, camera)
+  renderer.setRenderTarget(was)
+  await builtSoFar(renderer)
   const auto = renderer.autoClear
   renderer.autoClear = true
   books.forEach((b, i) => {
