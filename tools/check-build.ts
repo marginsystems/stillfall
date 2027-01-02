@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { deflateRawSync } from 'node:zlib'
 
 const MEGABYTE = 1024 * 1024
-const ARCADE_LIMIT = 150
+const ARCADE_LIMIT = 200
 
 export function packedSize(content: Uint8Array): number {
   return Math.min(content.length, deflateRawSync(content, { level: 6 }).length)

@@ -64,7 +64,7 @@ python tools/halves.py
 
 `show.py` makes `public/cast/show.bin` from Kimodo takes: the last steps of a walk, two gestures (`greet`, `more`), and the part of a calm stand whose end is most like its start, melted into a loop. `show.json` names the take for each. `portraits.ts` draws the small pictures of the menu from the test bench.
 
-The pictures are WebP at quality 84 for colour, 82 for relief and 80 for shade, roughness and metal. At 88, 92 and 85 the six bodies were 3.9 MB larger, most of it in the relief, and nobody could tell the two apart close up, because `worn.ts` lays its own grain over it. The arcade takes 150 MB for the whole game.
+The pictures are WebP at quality 88 for colour, 92 for relief and 85 for shade, roughness and metal, and they stay at that. At 84, 82 and 80 the six bodies are 3.9 MB smaller and hard to tell apart, but the look comes before the size. None of them is loaded before the title: a body is fetched, with its small pictures, the first time somebody who wears it has to be drawn, and the character screen adds the full pictures to the one it shows.
 
 ## Cloth
 

@@ -504,7 +504,7 @@ def save(name, c, R, groups, lens, pictures, chains, notes):
     ibm = np.tile(np.eye(4, dtype=np.float32), (len(places), 1, 1))
     ibm[:, 3, :3] = -np.array(places)
     w.doc['skins'] = [{'joints': ids, 'inverseBindMatrices': w.acc(ibm.reshape(-1, 16), 'MAT4', None), 'skeleton': ids[0]}]
-    body = w.material('body', *pictures, quality=(84, 82, 80), doubleSided=True)
+    body = w.material('body', *pictures, doubleSided=True)
     glass = {'name': 'lens', 'pbrMetallicRoughness': {'baseColorFactor': [.02, .025, .03, 1], 'roughnessFactor': .06, 'metallicFactor': .2}}
     todo = [('body', groups[0], body), ('body.mid', groups[1], body), ('body.far', groups[2], body)]
     if lens:
