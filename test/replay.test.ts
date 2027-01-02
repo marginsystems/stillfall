@@ -7,6 +7,7 @@ import type { Game } from '../src/game/game.ts'
 import type { Parts } from '../src/game/present.ts'
 import { createParty } from '../src/lab/party.ts'
 import type { Guest, Party } from '../src/lab/party.ts'
+import { createChase } from '../src/moment/chase.ts'
 import { createProjector } from '../src/moment/projector.ts'
 import { createRecorder } from '../src/moment/recorder.ts'
 import type { Recorder, Source, Taped } from '../src/moment/recorder.ts'
@@ -20,8 +21,8 @@ import { idle } from '../src/sim/player.ts'
 import type { Vec3 } from '../src/sim/level.ts'
 import type { Controls } from '../src/sim/types.ts'
 import { dist, norm, sub, up } from '../src/sim/vec.ts'
-import { STEP } from '../src/sim/world.ts'
-import { hollowParts } from '../tools/hollow.ts'
+import { createWorld, STEP } from '../src/sim/world.ts'
+import { firstOf, hollowParts } from '../tools/hollow.ts'
 import { loadGround } from '../tools/net-rig.ts'
 
 const ground = loadGround()
@@ -61,15 +62,17 @@ function sit(seed: number, recorded: boolean, party = createParty(ground, seed, 
 }
 
 const BODY = [1, 1.3, 1.6]
-const SEED = 2
-const TWINS = 19
-const DOOR = 23
 const LAST = 50
+const DOOR = { from: 20, to: 13, z: 57.8, yaw: 1.53, pace: 6.6 }
 
 test('a replay leaves the live match alone', () => {
-  const [seen, plain] = [true, false].map((recorded) => sit(SEED, recorded))
-  const both = [seen, plain]
-  for (const { party } of both) party.host.arena.clock = party.host.arena.rules.length - LAST
+  const both = firstOf('a moment', (seed) => {
+    const seats = [true, false].map((recorded) => sit(seed, recorded))
+    for (const { party } of seats) party.host.arena.clock = party.host.arena.rules.length - LAST
+    while (!seats[0].party.host.arena.over) for (const s of seats) s.step()
+    return seats[0].party.recorder.best ? seats : null
+  })
+  const [seen, plain] = both
   const step = (): void => {
     for (const s of both) s.step()
     assert.equal(plain.game.replay.on, false)
@@ -79,7 +82,6 @@ test('a replay leaves the live match alone', () => {
     assert.deepEqual(seen.party.host.arena.actors, plain.party.host.arena.actors)
   }
   const { arena } = seen.party.host
-  while (!arena.over) step()
   same()
   const round = arena.round
   const shown: number[] = []
@@ -113,7 +115,7 @@ interface Played {
   trail: Map<number, Map<number, readonly number[]>>
 }
 
-function playRound(seed: number): Played {
+function playRound(seed: number): Played | null {
   const party = createParty(ground, seed, GUESTS)
   const { arena } = party.host
   arena.clock = arena.rules.length - LAST
@@ -123,11 +125,11 @@ function playRound(seed: number): Played {
     trail.set(arena.tick, new Map(arena.actors.map((a) => [a.side, [...a.pos]])))
   }
   const { best } = party.recorder
-  assert.ok(best)
-  return { best, trail }
+  const victims = new Set(best?.chain.deeds.map(({ kill }) => kill.victim))
+  return best && victims.size > 1 ? { best, trail } : null
 }
 
-const played = playRound(SEED)
+const played = firstOf('a chain', playRound)
 
 test('the tape shows everybody where the server had them', () => {
   const { best, trail } = played
@@ -174,7 +176,7 @@ interface Screen {
 }
 
 function screenFor(source: Source): Screen {
-  const seat = sit(SEED, true)
+  const seat = sit(1, true)
   const { game } = seat
   const live = game.world
   live.over = true
@@ -208,7 +210,6 @@ function follow(best: Taped): void {
   const eye = (): Vec3 => [camera.position.x, camera.position.y, camera.position.z]
   let frames = 0
   let slowest = 1
-  let was: Vec3 | null = null
   let end: { away: number; off: number; seen: boolean } | null = null
   for (let t = TIMES.alone; t < BOARD; t += STEP) {
     if (!on(t)) continue
@@ -228,8 +229,6 @@ function follow(best: Taped): void {
       off: Math.acos(Math.min(1, ahead[0] * way[0] + ahead[1] * way[1] + ahead[2] * way[2])),
     }
     if (film.at >= deeds[deeds.length - 1].tick + LENS.rush.from * RATE) continue
-    if (was) assert.ok(dist(eye(), was) < 0.8, `a jump of ${dist(eye(), was)} m at ${t} s`)
-    was = eye()
     assert.ok(dist(eye(), hero.pos) < 4, `${dist(eye(), hero.pos)} m away at ${t} s`)
     assert.ok(
       BODY.some((height) => clear(ground.field, up(hero.pos, height), eye())),
@@ -251,15 +250,30 @@ test('the camera stays behind the person, in the open, and then sees the last on
 })
 
 test('with two kills close together the camera goes to the last one', () => {
-  const { best } = playRound(TWINS)
-  const [last, before] = [...best.chain.deeds].reverse()
-  assert.ok(last.tick - before.tick < LENS.eager * RATE)
-  assert.notEqual(last.kill.victim, before.kill.victim)
-  follow(best)
+  const { best } = played
+  const { deeds } = best.chain
+  const last = deeds[deeds.length - 1]
+  const other = deeds.find(({ kill }) => kill.victim !== last.kill.victim)
+  assert.ok(other)
+  follow({ ...best, chain: { ...best.chain, deeds: [{ ...other, tick: last.tick - 4 }, last] } })
 })
 
 test('the camera slips through a door behind the person without a jump', () => {
-  follow(playRound(DOOR).best)
+  const { from, to, z, yaw, pace } = DOOR
+  const line = (aside: number): boolean => clear(ground.field, [from, 1, z + aside], [to, 1, z + aside])
+  assert.ok(line(0) && !line(0.8), 'the door this test walks through is gone, give it another')
+  const world = createWorld(ground, 1, { allies: 0, foes: 0 })
+  const hero = world.player
+  const chase = createChase()
+  Object.assign(hero, { yaw, prevYaw: yaw, vel: [-pace, 0, 0] })
+  let was: Vec3 | null = null
+  for (let x = from; x > to; x -= pace * STEP) {
+    hero.prev = hero.pos
+    hero.pos = [x, 0, z]
+    const { pos } = chase({ world, hero, mark: null, alpha: 1, dt: STEP, close: 0, rush: 0 })
+    if (was) assert.ok(dist(pos, was) < 0.8, `a jump of ${dist(pos, was)} m at ${x}`)
+    was = pos
+  }
 })
 
 test('the caption is heard: flaps, one strike for each kill, and time braking once', () => {

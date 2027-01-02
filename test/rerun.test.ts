@@ -10,7 +10,7 @@ import { TAPE, TIMES } from '../src/moment/script.ts'
 import { createPilot, pilot } from '../src/sim/pilot.ts'
 import type { Kill, Rules, World } from '../src/sim/types.ts'
 import { createWorld, deploy, step, STEP } from '../src/sim/world.ts'
-import { hollowParts } from '../tools/hollow.ts'
+import { firstOf, hollowParts } from '../tools/hollow.ts'
 import { loadGround } from '../tools/net-rig.ts'
 
 const ground = loadGround()
@@ -58,7 +58,10 @@ function play(seed: number, each?: (w: World, t: number) => void): Match {
 }
 
 test('the match against bots runs again from a copy and the keys', () => {
-  const { w, notes, kills } = play(SEED)
+  const { w, notes, kills } = firstOf('a moment of the player', (seed) => {
+    const match = play(seed)
+    return match.notes.best?.chain.by === match.w.player.id ? match : null
+  })
   const { best } = notes
   assert.ok(best)
   const { by, deeds, human } = best.chain
@@ -92,11 +95,12 @@ test('the match against bots runs again from a copy and the keys', () => {
 
 test('a change from outside makes the notes begin anew', () => {
   const cut = steps(20)
-  const { notes } = play(SEED, (w, t) => {
-    if (t === cut) w.rules.cinema = false
+  const best = firstOf('a moment', (seed) => {
+    const { notes } = play(seed, (w, t) => {
+      if (t === cut) w.rules.cinema = false
+    })
+    return notes.best
   })
-  const { best } = notes
-  assert.ok(best)
   const film = best.film(ground, best.from)
   const again: number[] = []
   while (!film.done)
@@ -112,16 +116,21 @@ interface Table {
   parts: Parts
 }
 
-function table(): Table {
+function table(seed: number, rules = SHORT): Table {
   const parts = hollowParts(ground.level, () => undefined)
   const game = createGame(ground, parts)
-  game.start(SEED, SHORT)
-  game.auto = createPilot(SEED)
+  game.start(seed, rules)
+  game.auto = createPilot(seed)
   return { game, parts }
 }
 
 test('after the match against bots the replay runs by itself and changes nothing', () => {
-  const [seen, plain] = [table(), table()]
+  const seed = firstOf('a moment', (n) => {
+    const { game } = table(n)
+    while (!game.world.over || game.world.overFor < TIMES.alone) game.tick()
+    return game.replay.source?.best ? n : null
+  })
+  const [seen, plain] = [table(seed), table(seed)]
   plain.game.replay.source = null
   let on = 0
   let first = 0
@@ -142,8 +151,7 @@ test('after the match against bots the replay runs by itself and changes nothing
 })
 
 test('without a chain the result after the match against bots comes as early as ever', () => {
-  const { game } = table()
-  game.start(SEED, { ...SHORT, length: 1 })
+  const { game } = table(SEED, { ...SHORT, length: 1 })
   while (!game.world.over || game.world.overFor < TIMES.alone + 0.1) game.advance(STEP)
   assert.equal(game.replay.busy, false)
   assert.equal(game.replay.on, false)

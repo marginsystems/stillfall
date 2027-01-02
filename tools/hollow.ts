@@ -12,6 +12,16 @@ function hollow<T extends object>(own: Partial<T>): T {
   return new Proxy(own, { get: (o, key) => (key in o ? (Reflect.get(o, key) as unknown) : () => undefined) }) as T
 }
 
+const SEEDS = [2, 3, 4, 5, 6, 7, 8, 9]
+
+export function firstOf<T>(what: string, play: (seed: number) => T | null): T {
+  for (const seed of SEEDS) {
+    const found = play(seed)
+    if (found !== null) return found
+  }
+  throw Error(`${what} in none of ${SEEDS.length} matches`)
+}
+
 export function hollowParts(level: Level, hear: (cue: Cue) => void): Parts {
   const look: Look = {
     slow: 0,
