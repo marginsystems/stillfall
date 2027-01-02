@@ -409,7 +409,8 @@ export class Rain {
   private was = 0
   private back = 0
   private readonly rain: FxMesh
-  private readonly motes: FxMesh | null = null
+  private readonly drips: FxMesh
+  private readonly motes: FxMesh
   private readonly air: Air
 
   constructor(air: Air, group: Group) {
@@ -452,29 +453,25 @@ export class Rain {
     crowns.geometry.instanceCount = CROWNS
     this.meshes.push(crowns)
 
-    const drips = air.ground.drips(300)
-    if (drips.length) {
-      const m = instanced(base, overlay(uniforms, DRIP_V, FRAG), { name: 'drips', order: 41 })
-      m.geometry.setAttribute(
-        'iSeed',
-        seeds(drips.length, (i, o, k) => {
-          const d = drips[i]
-          o.set([d.x, d.y, d.z, d.floor], k)
-        }),
-      )
-      m.geometry.instanceCount = drips.length
-      this.meshes.push(m)
-    }
-
-    const spots = this.placeMotes(dice)
-    if (spots.length) {
-      const n = spots.length / 4
-      this.motes = instanced(base, overlay(uniforms, MOTE_V, MOTE_F), { name: 'motes', order: 42 })
-      this.motes.geometry.setAttribute('iSeed', new InstancedBufferAttribute(new Float32Array(spots), 4))
-      this.motes.geometry.instanceCount = n
-      this.meshes.push(this.motes)
-    }
+    this.drips = instanced(base, overlay(uniforms, DRIP_V, FRAG), { name: 'drips', order: 41 })
+    this.motes = instanced(base, overlay(uniforms, MOTE_V, MOTE_F), { name: 'motes', order: 42 })
+    this.meshes.push(this.drips, this.motes)
+    this.move(dice)
     for (const m of this.meshes) group.add(m)
+  }
+
+  move(dice = new Dice(77)): void {
+    const plant = ({ geometry }: FxMesh, points: number[]): void => {
+      if (geometry.hasAttribute('iSeed')) geometry.dispose()
+      geometry.setAttribute('iSeed', new InstancedBufferAttribute(new Float32Array(points), 4))
+      geometry.instanceCount = points.length / 4
+    }
+    const drips = this.air.ground.drips(300)
+    plant(
+      this.drips,
+      drips.flatMap((d) => [d.x, d.y, d.z, d.floor]),
+    )
+    plant(this.motes, this.placeMotes(dice))
   }
 
   private placeMotes(dice: Dice): number[] {

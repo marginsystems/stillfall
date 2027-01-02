@@ -17,6 +17,8 @@ import { APPLY, patch } from './shade.ts'
 import { fileOf, sheet, stack } from './slabs.ts'
 import type { Slabs } from './slabs.ts'
 import { BLOCKS } from './surfaces.ts'
+import { FOREST_COLOR, FOREST_HEAD } from './woodland-floor.ts'
+import type { WoodlandFloor } from './woodland-floor.ts'
 
 export async function nearGround(slabs: Slabs, aniso: number): Promise<Record<string, IUniform>> {
   const names = ['trail', 'grit', 'broken']
@@ -89,12 +91,14 @@ vec4 gTap(sampler2D t,vec2 uv,float k,float soft){
   return mix(a,b,k);
 }`
 
-const COLOR = `
+const COORDS = `
 vec2 gp=wPos.xz;
 vec2 gm=(gp+gHalf)/(2.*gHalf);
 vec4 mask=texture2D(gMask,gm);
 float dist=length(wPos-cameraPosition);
-float n1=wFbm(gp*.09),n2=wFbm(gp*.7+11.);
+float n1=wFbm(gp*.09),n2=wFbm(gp*.7+11.);`
+
+const STREET = `
 float sw=smoothstep(.4,.6,wNoise(gp*.23+5.));
 vec2 ua=gp/gScale.x,ud=gp/gScale.y,up=gp/gScale.z;
 vec3 ca=gTap(g_asphalt_c,ua,sw,0.).rgb,da=gTap(g_asphalt_d,ua,sw,1.1).rgb;
@@ -167,14 +171,16 @@ alb=mix(alb,cg,gk);
 dat=mix(dat,dg,gk);
 gh=mix(gh,hg,gk);
 alb*=1.-lined*.42*gBell(max(abs(off)-.1,0.),.045)*close;
+float drift=abs(gp.x+(n1-.5)*.9);
+float track=road*(1.-pave)*max(gBell(drift-1.75,.36),gBell(drift-3.5,.36))*(.35+.9*n2);`
+
+const WET = `
 float low=.5-gh;
 float fade=1.-smoothstep(5.,24.,dist);
 float level=mask.b;if(mask.b>.05)level+=(gLobe(gp*.55+11.)-.5)*.42*smoothstep(.05,.4,mask.b);if(mask.b>.15)level+=(wNoise(gp*2.7+3.)-.5)*.12*smoothstep(.15,.5,mask.b);
 float edge=clamp(fwidth(level)*1.8,.055,.15);
 float pool=smoothstep(-edge,edge,level-.65+low*.17*fade);
 float shore=smoothstep(.16,.62,level);
-float drift=abs(gp.x+(n1-.5)*.9);
-float track=road*(1.-pave)*max(gBell(drift-1.75,.36),gBell(drift-3.5,.36))*(.35+.9*n2);
 float gap=(1. - smoothstep(.2, .55, mix(ha*.5,hp*.5,pave)));
 float spread=gWave(gp*.21+40.)*.7+n2*.3;
 float film=clamp(.04+.5*track+.4*gap+.75*smoothstep(.38,.66,spread)+rut*.25,0.,1.)*mix(.4,1.,hard);
@@ -190,12 +196,15 @@ rgh=max(rgh,mix(.3,.45,smoothstep(4.,40.,dist)));
 rgh=mix(rgh,.06,pool);
 diffuseColor.rgb=alb;`
 
-const NORMAL = `
+const STREET_NORMAL = `
 float relief=mix(mix(mix(1.2,1.25,close),1.3,road),1.5,pave)*mix(1.,.55,smoothstep(8.,40.,dist));
 relief=mix(relief,1.5,gk);
 vec2 tn=(dat.rg*2.-1.)*relief;
 vec2 uax=dFdx(ua)*6.66,uay=dFdy(ua)*6.66;
-if(dist<5.)tn+=(textureGrad(g_asphalt_d,ua*4.1+.31,uax,uay).rg*2.-1.)*.75*(1.-smoothstep(1.5,5.,dist))*(1.-pave*.6)*mix(.35,1.,road)*(1.-gk);
+if(dist<5.)tn+=(textureGrad(g_asphalt_d,ua*4.1+.31,uax,uay).rg*2.-1.)*.75*(1.-smoothstep(1.5,5.,dist))*(1.-pave*.6)*mix(.35,1.,road)*(1.-gk);`
+
+const WOOD_NORMAL = 'vec2 tn=(dat.rg*2.-1.)*mix(1.1,.52,smoothstep(7.,35.,dist));'
+const WATER_NORMAL = `
 tn*=mix(1.,.6,shore);
 vec2 slope=-tn*vec2(1.,-1.);
 float near=1.-smoothstep(5.,18.,dist);
@@ -240,6 +249,7 @@ export function createGround(
   light: Texture,
   holes: Box[],
   near: Record<string, IUniform>,
+  woodland?: WoodlandFloor,
 ): Mesh {
   const m = new DataTexture(softenPools(new Uint8Array(mask), size), size, size, RGBAFormat)
   m.magFilter = LinearFilter
@@ -248,11 +258,12 @@ export function createGround(
   m.needsUpdate = true
   const mat = new MeshStandardMaterial({ roughness: 1 })
   patch(mat, shared, {
-    key: 'ground',
-    fhead: HEAD,
+    key: woodland ? 'wood-soil' : 'ground',
+    fhead: woodland ? HEAD + FOREST_HEAD : HEAD,
     uniforms: {
       ...maps,
       ...near,
+      ...woodland,
       gHeaps: { value: HEAPS.map((h) => new Vector3(...h)) },
       gMask: { value: m },
       gLight: { value: light },
@@ -261,9 +272,9 @@ export function createGround(
       gMean: { value: [info.asphalt, info.dirt, info.paving].map(brightness) },
     },
     swap: [
-      ['#include <map_fragment>', COLOR],
+      ['#include <map_fragment>', COORDS + (woodland ? FOREST_COLOR : STREET) + WET],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;'],
-      ['#include <normal_fragment_maps>', NORMAL],
+      ['#include <normal_fragment_maps>', (woodland ? WOOD_NORMAL : STREET_NORMAL) + WATER_NORMAL],
       ['#include <lights_fragment_maps>', LIGHT],
       [
         '#include <opaque_fragment>',

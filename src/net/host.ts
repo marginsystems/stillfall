@@ -134,8 +134,14 @@ export function createHost(
       }),
     step() {
       for (const s of seats) if (!s.actor.alive || w.over || !busy(s.actor)) clothe(s)
+      const round = w.round
       const events = stepArena(w, (a) => byActor.get(a)?.queue.take() ?? [])
-      for (const e of events) file(e)
+      if (round === w.round) {
+        for (const e of events) file(e)
+      } else {
+        news = []
+        for (const s of seats) s.own = []
+      }
       const runs = !w.over && !waits(w)
       for (const s of seats) {
         if (s.actor.alive && runs) s.points += lasting(s.points, STEP)

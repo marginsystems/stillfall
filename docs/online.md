@@ -44,6 +44,10 @@ On the page:
 
 ## From the title to the town
 
+Meridian opens each room. When the eight-second board clears, the room switches to Blackbriar, then back to Meridian after the next board. Seats, unlocked gear and career points survive. The new round starts with fresh glass, barrels, spawns, wildlife and hit history. Bit 1 of the scene flags names Blackbriar in every snapshot so that a new arrival or a returning player sees the right map. Protocol 3 requires a client with both levels.
+
+The first level loads before the title. The second loads behind it. A player who reaches the other map while it is still loading sees a progress screen. The copy discards previous positions and predictions before showing a new round. Offline play keeps its own rotation. Open `?map=blackbriar&mute` to start offline in the woods.
+
 The page reaches for the match as soon as its script runs, side by side with loading. Without a ticket (another site, an old arcade page, a phone) nothing happens and the main button starts the match against bots, as before.
 
 The main button joins. `online.enter` answers as soon as the own person stands in the town, at the latest after two seconds. Without an answer the same press ends in a match against bots and a line says so. When the match can be reached later, the game offers it: key J, and a quiet button on the pause and result screens.

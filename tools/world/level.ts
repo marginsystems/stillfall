@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import type { Level, Spawn, Spot } from '../../src/sim/level.ts'
 import type { PropLibrary, SkyInfo } from '../../src/view/world/format.ts'
 import type { Built } from './building.ts'
+import { blackbriar } from './blackbriar.ts'
 import { facades } from './facade.ts'
 import { grounds, LANE, MAST } from './grounds.ts'
 import { lookout } from './lookout.ts'
@@ -63,25 +64,29 @@ const ROAM: [number, number][] = [
   [-20, 40],
 ]
 
-export function compose(): World {
+export function compose(wood = false): World {
   const library = readJson<PropLibrary>(`${OUT}/props.json`)
   const sky = readJson<SkyInfo>(`${OUT}/sky.json`)
   const site = new Site(library.props)
-  const built = town(site)
-  grounds(site)
-  facades(site, built)
-  lookout(site)
+  const forest = wood ? blackbriar(site) : null
+  const built = forest?.built ?? town(site)
+  if (!wood) {
+    grounds(site)
+    facades(site, built)
+    lookout(site)
+  }
   lightRooms(site, built, sky.sun)
   site.settle()
   for (const r of site.rooms) {
     const c: V = [(r.min[0] + r.max[0]) / 2, r.min[1], (r.min[2] + r.max[2]) / 2]
     site.spot('roam', c, [c[0] + 1, c[1], c[2] - 1])
   }
-  for (const [x, z] of ROAM) site.spot('roam', [x, 0, z], MAST)
-  const eye: V = [-1.6, 0, 53]
+  if (!wood) for (const [x, z] of ROAM) site.spot('roam', [x, 0, z], MAST)
+  const eye: V = wood ? [2, 0, 46] : [-1.6, 0, 53]
   const opening: Spawn = { at: eye, yaw: round(yawTo(eye, [0.5, 0, -40])), team: 0 }
-  const boss: Spawn = { at: [LANE, 0, -30], yaw: round(Math.PI), team: 1 }
+  const boss: Spawn = { at: wood ? [-3, 0, -44] : [LANE, 0, -30], yaw: round(Math.PI), team: 1 }
   const level: Level = {
+    ...(forest ? { blackbriar: true, oaks: forest.oaks } : {}),
     half: 70,
     sun: sky.sun,
     solids: site.solids,

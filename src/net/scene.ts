@@ -6,7 +6,7 @@ import type { Vec3 } from '../sim/level.ts'
 import { BLOWS } from '../sim/melee.ts'
 import { personOf } from '../sim/person.ts'
 import { upright } from '../sim/slide.ts'
-import type { Actor, Gun, Halt, Sliding } from '../sim/types.ts'
+import type { Actor, Gun, Halt, Sliding, WolfPose } from '../sim/types.ts'
 import { ARMS, BLOW_IDS, readNews, writeNews } from './news.ts'
 import type { Fresh } from './news.ts'
 import { BODY, MIND, SLID } from './own.ts'
@@ -50,11 +50,13 @@ export interface Fighter {
 export interface Scene {
   tick: number
   round: number
+  blackbriar: boolean
   over: boolean
   since: number
   panes: boolean[]
   hazards: boolean[]
   fighters: Fighter[]
+  wolves?: WolfPose[]
   news: Fresh[]
   halt?: Halt | undefined
 }
@@ -199,7 +201,7 @@ export function writeScene(w: Arena, news: readonly Fresh[]): Uint8Array<ArrayBu
   const out = createWriter(512)
   out.u32(w.tick)
   out.u8(w.round & 255)
-  out.u8(bit(w.over, 0))
+  out.u8(bit(w.over, 0) | bit(!!w.level.blackbriar, 1))
   out.u16(Math.min(65535, Math.round((w.over ? w.overFor : w.clock) * CLOCK)))
   writeMask(
     out,
@@ -219,7 +221,9 @@ export function writeScene(w: Arena, news: readonly Fresh[]): Uint8Array<ArrayBu
 function readScene(r: Reader): Scene {
   const tick = r.u32()
   const round = r.u8()
-  const over = has(r.u8(), 0)
+  const flags = r.u8()
+  const over = has(flags, 0)
+  const blackbriar = has(flags, 1)
   const since = r.u16() / CLOCK
   const panes = readMask(r)
   const hazards = readMask(r)
@@ -233,7 +237,7 @@ function readScene(r: Reader): Scene {
     f.low = more.left > 0 ? more.share() : 0
     return f
   })
-  return { tick, round, over, since, panes, hazards, fighters, news: readNews(r, tick) }
+  return { tick, round, blackbriar, over, since, panes, hazards, fighters, news: readNews(r, tick) }
 }
 
 function writeSelf(out: Writer, w: Arena, a: Actor, ack: number, news: readonly Fresh[]): void {
@@ -368,6 +372,7 @@ export function readSnapshot(bytes: Uint8Array): Snapshot | null {
     const scene = readScene(r)
     const tail = readTail(r, scene.tick)
     scene.halt = tail.halt
+    if (tail.wolves && scene.blackbriar) scene.wolves = tail.wolves
     return { self: self ? self(scene.tick, tail) : null, scene }
   } catch {
     return null

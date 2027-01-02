@@ -13,6 +13,7 @@ import { createOnline, dialSocket } from './game/online.ts'
 import { createPace } from './game/pace.ts'
 import { levelNow, progress as career } from './game/progress.ts'
 import { createVisit, sendVisit } from './game/report.ts'
+import { createRotation } from './game/rotation.ts'
 import { beenHere, loadSettings, saveSettings } from './game/settings.ts'
 import { byHand } from './game/swing.ts'
 import { createTrim, reined } from './game/trim.ts'
@@ -21,6 +22,7 @@ import type { Told } from './net/messages.ts'
 import { PLAIN } from './sim/fittings.ts'
 import type { Kit } from './sim/fittings.ts'
 import { needOf, worth } from './sim/ladder.ts'
+import { mapName } from './sim/maps.ts'
 import { prepare } from './sim/world.ts'
 import type { Ground } from './sim/world.ts'
 import { loadArms } from './view/arms/index.ts'
@@ -65,6 +67,7 @@ const LOST_FOR = 12
 const PAINT_MS = 3500
 
 const params = new URLSearchParams(location.search)
+const preview = params.get('map') === 'blackbriar'
 const debug = params.has('debug') || params.has('film')
 const muted = debug || params.has('autoplay')
 const returning = beenHere()
@@ -121,7 +124,7 @@ const online = createOnline({
   heard: (told) => handlers.heard(told),
   wishes: () => ({ solo: career.solo, look: settings.look, ...handlers.kit() }),
 })
-if (!unable) online.start()
+if (!unable && !preview) online.start()
 
 const score = (points: number, final: boolean): void => {
   if (!debug) report(points, final)
@@ -156,6 +159,7 @@ async function boot(): Promise<void> {
   const arrived = new Promise<void>((done) => (letOthers = done))
   const exchange = debug ? undefined : createExchange(stage.renderer)
   const town = loadWorld(stage.renderer, stage.scene, {
+    blackbriar: preview,
     exchange,
     arrived: () => {
       turn(WORDS.parts)
@@ -194,6 +198,14 @@ async function boot(): Promise<void> {
   stage.attach(world, bothHands(arms, gadgets))
   const hud = createHud(find('hud', HTMLCanvasElement), world.level)
   const game = createGame(ground, { stage, world, soldiers, arms, gadgets, fx, hud, badge, sound: SILENT })
+  const rotation = createRotation(ground, async () => {
+    if (!world.other) throw Error('Missing alternate map')
+    return world.other()
+  })
+  const arrival = find('arrival', HTMLElement)
+  const message = find('destination', HTMLElement)
+  const retry = find('retry-map', HTMLButtonElement)
+  const destination = mapName(!ground.level.blackbriar)
   online.settle(ground)
   handlers.kit = () => game.wish
   game.onWear = (wanted, worn) => {
@@ -250,6 +262,7 @@ async function boot(): Promise<void> {
   let named = false
   let leaving = false
   let joining = false
+  let loadingMap = false
   let live = false
   let alone = false
   let offered = false
@@ -384,15 +397,45 @@ async function boot(): Promise<void> {
     hints = 0
     chain = 0
   }
-  const solo = (note = ''): void =>
+  const arrive = (work: () => void): void => {
+    if (loadingMap) return
+    loadingMap = true
+    arrival.hidden = false
+    retry.hidden = true
+    message.textContent = `Loading ${destination}`
+    const done = (): void => {
+      loadingMap = false
+      arrival.hidden = true
+      work()
+    }
+    const load = (): void => {
+      rotation.ready().then(done, (error: unknown) => {
+        console.warn('Could not load the other map', error)
+        lock.drop()
+        message.textContent = `${destination} did not load`
+        retry.hidden = false
+        retry.focus()
+      })
+    }
+    retry.onclick = () => {
+      if (!game.auto) lock.take()
+      retry.hidden = true
+      message.textContent = `Loading ${destination}`
+      load()
+    }
+    load()
+  }
+  const solo = (note = ''): void => {
+    if (!rotation.next) return arrive(() => solo(note))
     leave(() => {
       const use = hostSeed() || seed++
       live = offered = false
-      game.start(use, { cinema: settings.cine })
+      game.start(use, { cinema: settings.cine }, undefined, rotation.deploy())
       deployed(use)
       handlers.change()
       if (note) hud.hint(note)
     })
+  }
   const stay = (): void => {
     online.join()
     go('play')
@@ -416,7 +459,7 @@ async function boot(): Promise<void> {
     })
   }
   const begin = (): void => {
-    if (leaving || joining) return
+    if (leaving || joining || loadingMap) return
     wake()
     if (!game.auto) lock.take()
     if (!alone && (online.open || online.standing === 'reaching')) enter()
@@ -564,7 +607,7 @@ async function boot(): Promise<void> {
   }
   each('data-live', () => choose(false))
   each('data-ranking', rankings)
-  find('again', HTMLButtonElement).onclick = begin
+  find('again', HTMLButtonElement).onclick = () => choose(true)
   find('cast', HTMLButtonElement).onclick = () => {
     if (leaving || joining) return
     wake()
@@ -625,6 +668,7 @@ async function boot(): Promise<void> {
   })
 
   addEventListener('keydown', (e) => {
+    if (loadingMap) return
     if (e.metaKey || e.altKey) return
     if (state !== 'play' && e.code === UPDATE_KEY && !isBound(settings.binds, UPDATE_KEY)) {
       update.take()
@@ -737,7 +781,7 @@ async function boot(): Promise<void> {
   const visits = params.has('autoplay') && trialSession(location.search, location.hostname) !== null
   if (params.has('autoplay') && !visits) {
     autopilot(game, seed)
-    game.start(seed, { god: params.has('god') })
+    game.start(seed, { god: params.has('god') }, undefined, rotation.deploy())
     go('play')
   } else {
     game.lobby(seed++)
@@ -769,6 +813,7 @@ async function boot(): Promise<void> {
   }
   ready()
   visit.mark('ready')
+  if (!debug) void rotation.ready().catch((error: unknown) => console.warn('Map prefetch failed', error))
   if (exchange) {
     void sharpen(exchange, 'arms/')
     void world.refine()
@@ -782,6 +827,10 @@ async function boot(): Promise<void> {
   let frozen = false
   if (debug)
     expose(game, canvas, {
+      ground,
+      async maps() {
+        await rotation.ready()
+      },
       hold: (on) => (frozen = on),
       play: () => go('play'),
     })
@@ -796,6 +845,8 @@ async function boot(): Promise<void> {
     const dt = Math.min(0.1, passed)
     last = now
     online.watch()
+    if ((live || joining) && online.mirror?.waitingForMap && !ground.alternate) arrive(() => undefined)
+    if (loadingMap) return
     if (live && state === 'pause') resting.advance(passed, online.coast)
     lost = live && !online.open ? lost + passed : 0
     if (lost > LOST_FOR) home()
@@ -824,6 +875,7 @@ async function boot(): Promise<void> {
       const w = game.world
       const p = w.player
       const d = document.body.dataset
+      d.map = mapName(!!w.level.blackbriar).toLowerCase()
       visit.pass(passed, live ? 'online' : 'match', p.alive ? p.guns[p.slot]?.id : undefined)
       visit.drawn(passed, Math.max(trim.share, leastShare))
       d.shots = String(w.stats.shots)

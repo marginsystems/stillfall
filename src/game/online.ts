@@ -4,6 +4,7 @@ import type { Told } from '../net/messages.ts'
 import { createMirror } from '../net/mirror.ts'
 import type { Mirror } from '../net/mirror.ts'
 import type { Kit } from '../sim/fittings.ts'
+import { PATIENCE as RESPAWN } from '../sim/arena.ts'
 import { idle } from '../sim/player.ts'
 import type { Ground } from '../sim/world.ts'
 
@@ -63,7 +64,7 @@ export function createOnline({ session, dial, after, now, change, heard, wishes 
   let wait: Wait | null = null
 
   const hear = (told: Told): void => {
-    if (told.t === 'welcome') mirror?.restart()
+    if (told.t === 'welcome' || told.t === 'place') mirror?.restart()
     if (told.t === 'who') mirror?.who(told.list)
     if (told.t === 'me') me = told
     if (told.t === 'wear') mirror?.wear(told)
@@ -130,6 +131,10 @@ export function createOnline({ session, dial, after, now, change, heard, wishes 
     },
     watch() {
       if (!wait) return
+      if (link.standing === 'open' && mirror?.waitingForMap) {
+        wait.until = now() + RESPAWN + PATIENCE
+        return
+      }
       if (link.standing === 'open' && standing()) answer(true)
       else if (link.standing === 'none' || link.standing === 'refused' || now() > wait.until) answer(false)
     },

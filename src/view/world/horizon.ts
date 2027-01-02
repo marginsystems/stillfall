@@ -18,6 +18,7 @@ const OUT_OF_SIGHT = 1e5
 
 interface Horizon {
   group: Group
+  plant(town: Object3D): void
   update(frame: Pace): void
 }
 
@@ -46,24 +47,24 @@ export function createHorizon(
   maps: Record<string, IUniform>,
   inner: number,
   art: StormArt,
-  town: Object3D,
 ): Horizon {
   const group = new Group()
   ;(shared.wCore.value as Vector3).x = OUT_OF_SIGHT
   const sun = shared.wToSun.value as Vector3
   const flat = Math.hypot(sun.x, sun.z)
-  const ground = (f: Field): Mesh => {
-    const land = terrainMesh(shared, maps, f)
-    const over = terrainMaterial(shared, maps, true)
-    const litter = litterMesh(f, plant(town, f), over, [-sun.x / flat, -sun.z / flat])
-    litter.layers.set(UNMIRRORED_LAYER)
-    return land.add(litter)
-  }
+  const ground = (f: Field): Mesh => terrainMesh(shared, maps, f)
+  const over = terrainMaterial(shared, maps, true)
   const hills = createHills(shared, { ground, built: builtMaterial(shared, maps) }, inner)
   const storm = createStormClock(shared)
   group.add(hills.group, createRegulator(shared, art.core, art.info), createBolt(shared, art.bolt))
   return {
     group,
+    plant(town) {
+      const f = hills.field
+      const litter = litterMesh(f, plant(town, f), over, [-sun.x / flat, -sun.z / flat])
+      litter.layers.set(UNMIRRORED_LAYER)
+      town.add(litter)
+    },
     update(frame) {
       hills.update(frame.time)
       storm(frame)

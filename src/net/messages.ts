@@ -3,7 +3,7 @@ import type { LookId } from '../sim/cast.ts'
 import { FITTINGS, fittingsFor, MOUNTS, rifleOf } from '../sim/fittings.ts'
 import type { Fit, Kit, Outfit } from '../sim/fittings.ts'
 
-export const PROTOCOL = 2
+export const PROTOCOL = 3
 const WORLD = 'stillfall'
 
 export interface Entry {
@@ -54,6 +54,7 @@ export type Told =
   | { t: 'who'; list: Entry[] }
   | { t: 'pong'; at: number }
   | { t: 'rest' }
+  | { t: 'place' }
   | { t: 'me'; points: number; guest: boolean }
   | { t: 'progress'; points: number }
   | ({ t: 'wear' } & Kit)
@@ -180,6 +181,8 @@ export function readText(text: string): Told | null {
       return { t: 'pong', at: count(raw.at) }
     case 'rest':
       return { t: 'rest' }
+    case 'place':
+      return { t: 'place' }
     case 'me':
       return { t: 'me', points: pointsOf(raw.points), guest: raw.guest === true }
     case 'progress':

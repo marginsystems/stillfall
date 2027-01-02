@@ -1,3 +1,4 @@
+import { mapName } from '../sim/maps.ts'
 import type { World } from '../sim/types.ts'
 import { calm, el, find } from './dom.ts'
 import { createBoard } from './flaps.ts'
@@ -50,6 +51,7 @@ export function createResult(): Result {
       outcome = won ? 'Victory' : 'Defeat'
       if (words) words.textContent = outcome
       find('verdict', HTMLElement).textContent = `Survey ${w.score[0]} : ${w.score[1]} Custodians`
+      find('again', HTMLElement).textContent = `Play ${mapName(!w.level.blackbriar)}`
       find('points', HTMLElement).textContent = w.points.toLocaleString('en-US')
       const hit = w.stats.shots ? Math.round((100 * w.stats.hits) / w.stats.shots) : 0
       find('rest', HTMLElement).textContent =

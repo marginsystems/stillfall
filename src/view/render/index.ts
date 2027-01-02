@@ -177,6 +177,7 @@ export const createStage: CreateStage = (canvas) => {
   const tide = makeTide()
 
   let world: WorldView | null = null
+  let calibrated: WorldView['level'] | null = null
   let arms: Arms | null = null
   let spots: Vector3[] = []
   let anchor = 0.18
@@ -223,6 +224,7 @@ export const createStage: CreateStage = (canvas) => {
   }
 
   const calibrate = (w: WorldView): void => {
+    calibrated = w.level
     const first = readWorld(w, spots, 0)
     const guess = balance(first).anchor
     const at = spots[0] ?? new Vector3(0, 1.6, 0)
@@ -235,6 +237,15 @@ export const createStage: CreateStage = (canvas) => {
     if (!(toSun.lengthSq() > 1e-6)) toSun.set(0, 1, 0)
     toSun.normalize()
     air.light({ ...b, toSun, table: sky.table, probed: sky.found })
+  }
+
+  const frameLevel = (w: WorldView): void => {
+    if (drawing) w.fit?.(drawing.shadow, drawing.mirror)
+    w.sun.layers.enable(ARMS_LAYER)
+    shareLights()
+    spots = outdoorSpots(w)
+    calibrate(w)
+    cut = true
   }
 
   const resize = (width: number, height: number, ratio: number): void => {
@@ -368,6 +379,7 @@ export const createStage: CreateStage = (canvas) => {
     cam.layers.enable(UNMIRRORED_LAYER)
     cam.layers.disable(ARMS_LAYER)
     if (world) {
+      if (world.level !== calibrated) frameLevel(world)
       world.prepare(renderer, frame)
       if (sky.stale(scene)) calibrate(world)
     }
@@ -493,13 +505,8 @@ export const createStage: CreateStage = (canvas) => {
       world = w
       arms = a
       showTown()
-      if (drawing) w.fit?.(drawing.shadow, drawing.mirror)
-      w.sun.layers.enable(ARMS_LAYER)
-      shareLights()
-      spots = outdoorSpots(w)
-      calibrate(w)
+      frameLevel(w)
       warmth.reset()
-      cut = true
     },
     prime(lamps) {
       warmth.prime(lamps)

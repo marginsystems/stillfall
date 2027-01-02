@@ -10,7 +10,8 @@ import { createMirror } from '../src/net/mirror.ts'
 import { createArena, enter } from '../src/sim/arena.ts'
 import type { Arena } from '../src/sim/arena.ts'
 import { idle } from '../src/sim/player.ts'
-import { createWorld } from '../src/sim/world.ts'
+import { createWorld, prepare } from '../src/sim/world.ts'
+import { yard } from '../src/sim/yard.ts'
 import { loadGround } from '../tools/net-rig.ts'
 import { signText } from '../src/ui/live.ts'
 import { leadOf, nextRound, ordinal, redeploy, secondsLeft, sidesOf, verdict } from '../src/view/hud/race.ts'
@@ -99,6 +100,32 @@ test('one press joins the running match as soon as the own person stands in the 
   await t.pass(0.3, () => void host.step())
   assert.deepEqual(t.answers, [true])
   assert.equal(t.online.mirror?.world.player.alive, true)
+})
+
+test('a map download can outlast the join timeout and a new room can start on an earlier tick', async () => {
+  const t = await reached()
+  const first = prepare(yard())
+  const second = prepare({ ...yard(), blackbriar: true })
+  t.online.settle(first)
+  t.tell({ t: 'welcome', people: 1 })
+  const before = createHost(second, 3)
+  join(t)
+  const send = (bytes: Uint8Array): void => t.ears?.bytes(bytes)
+  before.enter('Ana', 1, send)
+  await t.pass(3, () => void before.step())
+  assert.deepEqual(t.answers, [])
+  assert.ok(t.online.mirror?.waitingForMap)
+  first.alternate = second
+  await t.pass(0.1, () => void before.step())
+  assert.deepEqual(t.answers, [true])
+  assert.equal(t.online.mirror.world.level, second.level)
+  t.tell({ t: 'place' })
+  assert.equal(t.online.mirror.ready, false)
+  const after = createHost(first, 4)
+  after.enter('Ana', 1, send)
+  await t.pass(0.1, () => void after.step())
+  assert.equal(t.online.mirror.ready, true)
+  assert.equal(t.online.mirror.world.level, first.level)
 })
 
 test('whoever joins while the board is up sees the board, from a place in the town', async () => {

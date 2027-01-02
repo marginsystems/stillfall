@@ -20,5 +20,5 @@ export const lasting = (points: number, seconds: number): number => (points < FI
 
 export function worth(e: SimEvent, id: number): number {
   if (e.type === 'score') return e.id === id ? e.points : 0
-  return e.type === 'hit' && e.by === id && e.id !== id ? e.damage * HURT : 0
+  return e.type === 'hit' && e.by === id && e.id > 0 && e.id !== id ? e.damage * HURT : 0
 }

@@ -76,6 +76,8 @@ export interface Lamp {
 }
 
 export interface Level {
+  blackbriar?: boolean
+  oaks?: Vec3[]
   half: number
   sun: Vec3
   solids: Solid[]

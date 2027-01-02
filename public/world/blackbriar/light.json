@@ -1,0 +1,155 @@
+{
+ "stamp": "7dd027a7b2a4",
+ "range": 1.6,
+ "power": 2.6,
+ "origin": [
+  -72.0,
+  0.6,
+  -72.0
+ ],
+ "spacing": [
+  1.5,
+  1.15,
+  1.5
+ ],
+ "counts": [
+  97,
+  7,
+  97
+ ],
+ "volume": [
+  97,
+  7,
+  118
+ ],
+ "rooms": [
+  {
+   "name": "radio hut radio room",
+   "building": "radio hut",
+   "origin": [
+    -11.85,
+    0.3,
+    -3.35
+   ],
+   "spacing": [
+    0.77,
+    0.81667,
+    0.74444
+   ],
+   "counts": [
+    11,
+    4,
+    10
+   ],
+   "at": [
+    21,
+    0,
+    97
+   ],
+   "probes": 400,
+   "rejected": 40,
+   "texels": 238371,
+   "coverage": 0.927,
+   "occlusion": 0.631,
+   "p10": 0.0308,
+   "median": 0.1581,
+   "p90": 0.4526,
+   "gain": 0.78,
+   "lamps": 6,
+   "windows": 6
+  },
+  {
+   "name": "workshop bay",
+   "building": "workshop",
+   "origin": [
+    22.65,
+    0.3,
+    -28.35
+   ],
+   "spacing": [
+    0.735,
+    0.77,
+    0.735
+   ],
+   "counts": [
+    21,
+    6,
+    21
+   ],
+   "at": [
+    0,
+    0,
+    97
+   ],
+   "probes": 2523,
+   "rejected": 123,
+   "texels": 808664,
+   "coverage": 0.943,
+   "occlusion": 0.737,
+   "p10": 0.0339,
+   "median": 0.1588,
+   "p90": 0.5672,
+   "gain": 0.86,
+   "lamps": 8,
+   "windows": 10
+  },
+  {
+   "name": "guard post office",
+   "building": "guard post",
+   "origin": [
+    -35.85,
+    0.3,
+    16.45
+   ],
+   "spacing": [
+    0.7125,
+    0.78333,
+    0.72857
+   ],
+   "counts": [
+    9,
+    4,
+    8
+   ],
+   "at": [
+    32,
+    0,
+    97
+   ],
+   "probes": 261,
+   "rejected": 27,
+   "texels": 157216,
+   "coverage": 0.938,
+   "occlusion": 0.637,
+   "p10": 0.0306,
+   "median": 0.1352,
+   "p90": 0.6238,
+   "gain": 1.1,
+   "lamps": 1,
+   "windows": 5
+  }
+ ],
+ "scale": 1.1889785511255295,
+ "open": 0.39787960052490234,
+ "samples": 256,
+ "probeSamples": 96,
+ "seconds": 257,
+ "stats": {
+  "atlasMedian": 0.1412,
+  "atlasP95": 0.6566,
+  "coverage": 0.0942,
+  "groundMedian": 0.1806,
+  "indoorMedian": 0.1748,
+  "indoorP90": 0.3288,
+  "outdoorMedian": 0.1144,
+  "indoorContrast": 4.9511,
+  "indoorProbes": 3184,
+  "probes": 68016,
+  "texelsPerMetre": 36.0,
+  "outdoorTexelsPerMetre": 14.0,
+  "directSamples": 96,
+  "lampSamples": 48,
+  "aoSamples": 32,
+  "indoorSpacing": 0.75
+ }
+}

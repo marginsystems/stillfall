@@ -10,6 +10,7 @@ import { personOf } from './person.ts'
 import { between } from './random.ts'
 import { addCloud, CLOUD_LIFE, cloudAt, veiled } from './smoke.ts'
 import type { Actor, Controls, Lob, Pouch, World } from './types.ts'
+import { blastWolves } from './wolves.ts'
 import { add, clamp, copy, dist, dot, ease, heading, len, mix, norm, scale, sub, up } from './vec.ts'
 
 export const FRAGS = 1
@@ -202,6 +203,7 @@ export function reaches(w: World, a: Actor, at: Vec3): number {
 
 function shatter(w: World, t: Lob, at: Vec3, by: Actor | undefined): number {
   let felled = 0
+  blastWolves(w, at, t.owner, blastAt)
   for (const a of w.actors) {
     if (!a.alive || (a.side === t.side && a.id !== t.owner)) continue
     const dmg = reaches(w, a, at)

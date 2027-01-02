@@ -14,7 +14,7 @@ from scipy import ndimage as nd
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / 'work/bake'
-OUT = ROOT / 'public/world'
+BASE = ROOT / 'public/world'
 Y = np.array([.2126, .7152, .0722], 'f4')
 POWER = 2.6
 WATTS = 120.0
@@ -25,8 +25,12 @@ T0 = time.time()
 ap = argparse.ArgumentParser()
 ap.add_argument('--samples', type=int, default=128)
 ap.add_argument('--budget', type=float, default=560)
+ap.add_argument('--blackbriar', action='store_true')
 ap.add_argument('--draft', action='store_true')
 args = ap.parse_args()
+OUT = BASE / 'blackbriar' if args.blackbriar else BASE
+if args.blackbriar:
+    WORK = WORK / 'blackbriar'
 
 
 def say(*a):
@@ -35,9 +39,9 @@ def say(*a):
 
 head = json.loads((WORK / 'scene.json').read_text())
 blob = (WORK / 'scene.bin').read_bytes()
-sky = json.loads((OUT / 'sky.json').read_text())
-lib = json.loads((OUT / 'props.json').read_text())['props']
-pblob = zlib.decompress((OUT / 'props.bin').read_bytes())
+sky = json.loads((BASE / 'sky.json').read_text())
+lib = json.loads((BASE / 'props.json').read_text())['props']
+pblob = zlib.decompress((BASE / 'props.bin').read_bytes())
 
 
 def arr(off, n, t='<f4'):
@@ -122,7 +126,7 @@ scene.world = world
 world.use_nodes = True
 nt = world.node_tree
 env = nt.nodes.new('ShaderNodeTexEnvironment')
-env.image = bpy.data.images.load(str(OUT / 'sky.hdr'))
+env.image = bpy.data.images.load(str(BASE / 'sky.hdr'))
 bg = nt.nodes['Background']
 nt.links.new(env.outputs[0], bg.inputs[0])
 
@@ -203,6 +207,38 @@ shell = mesh('shell', pos, tri, shellmat, uv, col)
 cpos, ctri, ccol, _ = load(head['cast'])
 mesh('cast', cpos, ctri, diffuse('cast')[0], col=ccol)
 
+def woodland(oaks):
+    vs, ts, colors = [], [], []
+    rng = np.random.default_rng(8317)
+
+    def layer(origin, rings, color):
+        first = len(vs)
+        for y, radius in rings:
+            for k in range(8):
+                angle = k * math.pi / 4
+                vs.append(origin + [math.cos(angle) * radius, y, math.sin(angle) * radius])
+                colors.append(color)
+        for j in range(len(rings) - 1):
+            for k in range(8):
+                a, b = first + 8*j + k, first + 8*j + (k+1)%8
+                ts.extend(((a, a+8, b), (b, a+8, b+8)))
+
+    for oak in oaks:
+        trunk = np.array(oak)
+        layer(trunk, [(0., .5), (4., .34), (8.4, .18)], [.11, .076, .042])
+        for i in range(7):
+            angle = i * math.pi / 3 + rng.uniform(-.23, .23)
+            r = rng.uniform(2.3, 3.75) if i < 6 else 0
+            h = rng.uniform(6.2, 9.) if i < 6 else 10.
+            c = trunk + [r*math.cos(angle), h, r*math.sin(angle)]
+            w = rng.uniform(1.6, 2.45)
+            layer(c, [(-2.5,.04),(-1.8,w*.68),(.1,w),(1.9,.75*w),(2.65,.04)], [.07, .105, .035])
+    mesh('oak canopy', np.array(vs), np.array(ts), diffuse('oak')[0], col=np.array(colors))
+
+
+if head.get('oaks'):
+    woodland(head['oaks'])
+
 cache = {}
 P, T, C, base = [], [], [], 0
 for p in head['props']:
@@ -230,7 +266,7 @@ props = mesh('props', np.concatenate(P), np.concatenate(T), diffuse('props')[0],
 G = head['ground']
 F = 1500
 quad = np.array([[-F, 0, F], [F, 0, F], [F, 0, -F], [-F, 0, -F]], 'f4')
-gmat, _ = diffuse('ground', (0.16, 0.12, 0.09))
+gmat, _ = diffuse('ground', (0.105, 0.102, 0.054) if args.blackbriar else (0.16, 0.12, 0.09))
 mesh('ground', quad, np.array([[0, 1, 2], [0, 2, 3]]), gmat)
 say('scene', len(tri), len(ctri), sum(len(t) for t in T), 'triangles,', len(head['lamps']), 'lamps')
 
@@ -343,7 +379,17 @@ def soften(a, sigma):
     return nd.gaussian_filter(a, (sigma, sigma, 0) if a.ndim == 3 else sigma, mode='nearest')
 
 
-probe_test = points(np.array([[0, 30., 0], [0, 30., 0], [-60, 0.05, 0]]), np.array([[0, 1., 0], [0, -1., 0], [0, 1., 0]]), 64, 2)
+def measure_sky():
+    return points(np.array([[0, 30., 0], [0, 30., 0], [-60, 0.05, 0]]), np.array([[0, 1., 0], [0, -1., 0], [0, 1., 0]]), 64, 2)
+sky_strength = 1.0
+probe_test = measure_sky()
+if args.blackbriar:
+    sky_strength = float((np.array(sky['skyRadiance']) @ Y) / (probe_test[0] @ Y))
+    if not 0.25 < sky_strength < 4:
+        raise ValueError('Sky calibration outside the expected exposure range')
+    bg.inputs[1].default_value = sky_strength
+    probe_test = measure_sky()
+    say('HDR exposure for the shared sky', sky_strength)
 say('open sky up/down/ground', probe_test.round(3).tolist(), 'expected up', sky['skyRadiance'])
 
 HALF = 2
@@ -357,7 +403,7 @@ def timing(img, passes, kind='DIFFUSE'):
 
 
 def sky_on(on):
-    bg.inputs[1].default_value = 1.0 if on else 0.0
+    bg.inputs[1].default_value = sky_strength if on else 0.0
     show(skyfill, on)
 
 
@@ -632,7 +678,7 @@ blds = np.array([b['box'] for b in head['buildings']])
 out_in = within(cent, blds, 0.1) | within(cent, blockers, 0.08)
 todo = np.where(~out_in)[0]
 ps = 6 if args.draft else 16
-props.hide_render = True
+props.hide_render = not args.blackbriar
 vals = np.zeros((len(cent), 6, 3), 'f4')
 vals[todo] = sample(cent[todo], ps)
 props.hide_render = False

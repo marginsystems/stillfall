@@ -1,4 +1,5 @@
 import { ranking } from '../../sim/arena.ts'
+import { mapName } from '../../sim/maps.ts'
 import { personOf } from '../../sim/person.ts'
 import type { Actor, World } from '../../sim/types.ts'
 import { Board, letters } from './flaps.ts'
@@ -75,7 +76,9 @@ export const FREE: Form = {
   places: true,
   read: (w) => [{ title: 'EVERYBODY FOR THEMSELVES', ink: 'plain', list: ranking(w) }],
   head: (w) =>
-    w.over ? [verdict(w), `${nextRound(w)}  ·  L FOR THE RANKING`] : ['', `LIVE MATCH  ·  FIRST TO ${w.rules.goal}`],
+    w.over
+      ? [verdict(w), `${mapName(!w.level.blackbriar).toUpperCase()}  ·  ${nextRound(w)}  ·  L FOR RANKS`]
+      : ['', `${mapName(!!w.level.blackbriar).toUpperCase()}  ·  FIRST TO ${w.rules.goal}`],
   ink: (a) => (a.human ? 'friend' : 'plain'),
 }
 

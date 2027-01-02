@@ -154,6 +154,11 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
       if (rehearsal.begin()) grab.wanted = true
     },
     clear() {
+      if (air.ground.level !== world.level) {
+        air.move()
+        town.move(world.level)
+        rain.move()
+      }
       rain.clear()
       blasts.clear()
       rounds.clear()

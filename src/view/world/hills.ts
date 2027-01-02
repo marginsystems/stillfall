@@ -31,6 +31,7 @@ interface Mover {
 }
 
 interface Hills {
+  field: Field
   group: Group
   update(time: number): void
 }
@@ -343,5 +344,5 @@ export function createHills(shared: Record<string, IUniform>, skins: Skins, inne
     nor.needsUpdate = true
   }
   update(0)
-  return { group, update }
+  return { group, update, field: f }
 }

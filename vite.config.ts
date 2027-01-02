@@ -31,6 +31,7 @@ const lightFiles: Plugin = {
   async writeBundle({ dir = 'dist' }) {
     await lightenAll('public', dir)
     packTown('public/world', join(dir, 'world'))
+    packTown('public/world/blackbriar', join(dir, 'world/blackbriar'))
   },
 }
 
