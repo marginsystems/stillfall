@@ -6,13 +6,14 @@
 
 1. `world.prepare` with `autoClear` on and the canvas bound. It works out where everything in the scene is, once for all passes.
 2. Opaque pass into one RGBA16F target with 4x MSAA and a 24 bit depth texture. Layers 0 and `UNMIRRORED_LAYER`. The shadow map is rendered here and only here.
-3. Half resolution pass: GTAO and ray marched sun shafts, packed as (occlusion, outdoor light, indoor light, depth). Then a separable bilateral blur and a temporal resolve with reprojection.
-4. The atmosphere is blended into the same multisampled target as `light + scene * transmittance`. Because it is blended in place, multisampled edges survive.
-5. Deferred transparent objects, drawn with the same camera into the same target. The atmosphere quad is the first item of this render call, which saves one resolve.
-6. Depth of field, only while `look.blur > 0`, blended into the same target.
-7. Depth is cleared and `ARMS_LAYER` is drawn with `arms.camera`. The resolved world depth is kept (`resolveDepthBuffer = false`).
-8. Exposure meter and adaptation, then the bloom chain.
-9. One final pass to the canvas: lens effects, sharpening, bloom, exposure, colour balance, contrast, overlays, filmic curve, split toning, grain, dither.
+3. Steadying: details finer than a pixel are blended with the previous picture, see Shimmer. Only what changes is drawn back into the multisampled target.
+4. Half resolution pass: GTAO and ray marched sun shafts, packed as (occlusion, outdoor light, indoor light, depth). Then a separable bilateral blur and a temporal resolve with reprojection.
+5. The atmosphere is blended into the same multisampled target as `light + scene * transmittance`. Because it is blended in place, multisampled edges survive.
+6. Deferred transparent objects, drawn with the same camera into the same target. The atmosphere quad is the first item of this render call, which saves one resolve.
+7. Depth of field, only while `look.blur > 0`, blended into the same target.
+8. Depth is cleared and `ARMS_LAYER` is drawn with `arms.camera`. The resolved world depth is kept (`resolveDepthBuffer = false`).
+9. Exposure meter and adaptation, then the bloom chain.
+10. One final pass to the canvas: lens effects, sharpening, bloom, exposure, colour balance, contrast, overlays, filmic curve, split toning, grain, dither.
 
 Fog, occlusion, shafts and depth of field are all finished before the arms are drawn, so no mask is needed and arms materials of any kind stay clean.
 
@@ -128,6 +129,7 @@ A soldier of a new kind needs an entry in `ABSENT` as well. `test/standin.test.t
 | Shadows | 4096 pixels over 80 m | 2048 | 1024 |
 | Reflections | the whole picture | half its width and height | none, only the sky's light |
 | Light and haze | occlusion, shafts and dust | the same | fog only |
+| Steadying | on | on | off |
 | Depth of field | on | on | off |
 
 - A setting on Auto follows Quality. Quality on Auto is High and follows `ease` of `trim.ts`: the first step down in resolution takes Medium with it, and Low comes with the lowest resolution. If three steps do not help, both come back to full.
@@ -135,6 +137,7 @@ A soldier of a new kind needs an entry in `ABSENT` as well. `test/standin.test.t
 - The widest angle counts for the world only. The weapon keeps its own camera, and while aiming the world goes back to 60 degrees, so sights and scopes look and magnify the same for everybody.
 - `applyGraphics` is the one call that hands all of it over, the field of view to the camera and the rest to the stage.
 - Anti-aliasing switched off means no smoothing at all. Only a card that cannot smooth edges draws a larger picture instead, and that stays as it is.
+- Steadying has no row of its own in the menu. It follows Quality and is off when anti-aliasing is off.
 - Brightness is a power on the finished picture, so black stays black and white stays white.
 
 ## The way from the mouse to the picture
@@ -145,6 +148,16 @@ Turning is not smoothed: `mousemove` adds to the yaw, and the next frame draws w
 - Movement that is thrown away. The browser adds up all movement since the last frame. A fast turn with a 1600 dpi mouse is over 500 counts a frame, and until 2027-01-03 anything above 500 was ignored and 400 was the most that counted. `src/game/swing.ts` now takes all of it when the browser gives raw movement. Without raw movement Chrome on Windows sometimes reports the jump of the hidden pointer as movement, so there the limit stays and grows with the length of the frame.
 - A lower resolution does not help once the limit is there. On the same busy M4 Max 960 x 540 took 28 to 32 ms, 1423 x 800 and more 28 to 29 ms. So the helper for slow computers still starts at 45 pictures a second. With 55 it made the picture blurry for nothing.
 - `node tools/lag.ts` prints the time from the start of a frame, when the mouse position is taken, to the finished picture.
+
+## Shimmer
+
+Four things made the town flicker while the camera moved, each with its own cure. `node tools/steady.ts` turns or walks a camera through 14 places in steps of a third of a pixel, counts the pixels that go back and forth and draws a map of them. Rain is left out.
+
+- **Depth.** The glass of the far buildings lies 3 cm in front of the wall. With the near plane at 5 cm one step of the 24 bit depth buffer is about 2.8 cm at 153 m, so wall and glass took turns. The near plane is 8 cm in play and 1 cm while the bullet camera crosses a wall. More would show through a ceiling: at the top of a jump the eye is 12.5 cm below it, and with the widest angle of 100 degrees a near plane of 8 cm reaches up 12.4 cm. Glass and trims of the far buildings also carry a few depth steps of priority in the fourth number of `aInfo` (`LIFT` in `world/index.ts`).
+- **Ground.** The height that shifts the stones of the ground was read four times finer than the picture can show, which left salt and pepper instead of stones. `rough` in `ground.ts` picks the level of detail.
+- **Things thinner than a pixel.** Masts, bars, branches, wires and fences. `steady.ts` takes each pixel of the town back to where it was in the previous picture and keeps up to 88 percent of it. The past is held within the range of the nine pixels around it, it counts only where neighbours differ, from 2 m on and fully from 4 m. It is dropped after a cut, outside the picture and where the depth does not fit. Flat walls stay as drawn, so nothing gets softer.
+- **A choice with a tie.** The rain streaks of a wall run along x or z, whichever its normal faces less. On walls turned by exactly 45 degrees, such as the legs of the clock tower, both are the same number, and rounding picked another one in every picture. The whole face jumped between two patterns. `surfaces.ts` now needs a clear difference, and a tie always falls the same way.
+- Moving things are never blended. Their materials write a negative alpha while the opaque pass runs (`toggle('moving')`), and the pass leaves them and their neighbours out.
 
 ## Slow computers
 

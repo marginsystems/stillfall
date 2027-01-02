@@ -62,7 +62,12 @@ const BODY = `{
   }
 }`
 
-function geometry(info: MeshInfo, buf: ArrayBuffer, remap: Uint8Array): BufferGeometry {
+const LIFT: Partial<Record<MeshInfo['kind'], Record<string, number>>> = {
+  far: { paint: 2, trim: 4 },
+  glow: { paint: 2 },
+}
+
+function geometry(info: MeshInfo, buf: ArrayBuffer, remap: Uint8Array, names: readonly string[]): BufferGeometry {
   const n = info.vertices
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(buf, info.pos, n * 3), 3))
@@ -70,6 +75,7 @@ function geometry(info: MeshInfo, buf: ArrayBuffer, remap: Uint8Array): BufferGe
   g.setAttribute('uv', new BufferAttribute(new Float32Array(buf, info.uv, n * 2), 2))
   g.setAttribute('aTint', new BufferAttribute(new Uint8Array(buf, info.tint, n * 4), 4, true))
   const data = new Uint8Array(buf.slice(info.info, info.info + n * 4))
+  for (let i = 0; i < n; i++) data[i * 4 + 3] = LIFT[info.kind]?.[names[data[i * 4]]] ?? 0
   if (info.kind === 'map' || info.kind === 'probe' || info.kind === 'far')
     for (let i = 0; i < n; i++) data[i * 4] = remap[data[i * 4]]
   g.setAttribute('aInfo', new BufferAttribute(data, 4))
@@ -84,6 +90,12 @@ function geometry(info: MeshInfo, buf: ArrayBuffer, remap: Uint8Array): BufferGe
   g.computeBoundingBox()
   return g
 }
+
+const MOVING = -8
+const MOVING_GLSL = `#include <dithering_fragment>
+#ifdef OPAQUE
+gl_FragColor.a=wSwitch.w;
+#endif`
 
 const flat = (t: Texture): Texture => {
   t.generateMipmaps = false
@@ -189,7 +201,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived,
     hidden.push(o)
   }
   for (const m of info.meshes) {
-    const mesh = new Mesh(geometry(m, buf, set.remap), mats[m.kind])
+    const mesh = new Mesh(geometry(m, buf, set.remap, info.layers), mats[m.kind])
     if (m.kind === 'far' || m.kind === 'glow') trimCrown(mesh.geometry, info.core, CORE_FOOT)
     if (m.kind === 'probe' && m.group < 0) sweep(mesh.geometry, stones)
     if (m.kind === 'probe' && m.group === CANTEEN) liftPlates(mesh.geometry)
@@ -256,7 +268,10 @@ export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived,
     const body = m.userData.body === true
     patch(m, shared, {
       key: body ? 'body' : 'dynamic',
-      swap: [[FOUND[0], body ? `${FOUND[1]}\n${BODY}` : FOUND[1]]],
+      swap: [
+        [FOUND[0], body ? `${FOUND[1]}\n${BODY}` : FOUND[1]],
+        ['#include <dithering_fragment>', MOVING_GLSL],
+      ],
     })
   }
 
@@ -346,6 +361,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived,
     toggle(layer, on) {
       if (layer === 'baked') switches.x = on ? 1 : 0
       else if (layer === 'probes') switches.y = on ? 1 : 0
+      else if (layer === 'moving') switches.w = on ? MOVING : 1
       else if (layer === 'shadows') sky.sun.shadow.intensity = on ? 1 : 0
       else mirror.enabled = on
     },

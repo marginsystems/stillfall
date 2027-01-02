@@ -26,6 +26,7 @@ interface Hook {
   live(seed: number, auto?: boolean): Host
   advance(seconds: number): void
   adjust(drawing: Drawing): Promise<void>
+  switches(): object | undefined
   settle(frames?: number): void
   cost(frames?: number): Record<string, number>
   frame(fps?: number, quality?: number): string
@@ -143,6 +144,7 @@ export function expose(game: Game, canvas: HTMLCanvasElement, shell: Shell): voi
       }
     },
     adjust: (drawing) => game.parts.stage.adjust(drawing),
+    switches: () => inspect(game.parts.stage)?.on,
     settle(frames = 6) {
       inspect(game.parts.stage)?.snap()
       for (let i = 0; i < frames; i++) game.parts.stage.draw({ ...game.show.frame, dt: 0, real: 0 })

@@ -46,6 +46,10 @@ export async function loadSurfaces(
   }
 }
 
+const DEPTH_STEP = 2 ** -23
+
+const LIFTED = `gl_Position.z-=aInfo.w*${DEPTH_STEP}*gl_Position.w;`
+
 export const STATIC_VHEAD = `
 attribute vec4 aTint;attribute vec4 aInfo;attribute vec2 aLm;
 varying vec4 vTint;varying vec2 vTex;varying vec2 vLm;varying vec4 vCell;flat varying vec3 vInfo;varying float vNear;
@@ -65,7 +69,8 @@ if(zone>=0){
   float up=wPos.y-lo.y;
   float wallGap=min(gap.x,gap.y);
   vNear=mix(.5,1.,smoothstep(0.,.7,up+max(wOut.y,0.)*.25))*mix(.62,1.,smoothstep(.05,.7,wallGap))*mix(.85,1.,smoothstep(0.,.3,hi.y-wPos.y));
-}`
+}
+${LIFTED}`
 
 export const STATIC_FHEAD = `varying vec4 vTint;varying vec2 vTex;varying vec2 vLm;varying vec4 vCell;flat varying vec3 vInfo;varying float vNear;`
 
@@ -177,7 +182,7 @@ float streak=outside*wall*grime>0.?wFbm(vec2((wPos.x+wPos.z)*2.3,wPos.y*.25)):0.
 alb=mix(alb,alb*vec3(.55,.47,.4),damp*.75);
 alb*=mix(1.,.72+.4*streak,wall*grime*outside*.8);
 if(outside*wall*grime>.01){
-  float side=abs(gN.x)>abs(gN.z)?wPos.z:wPos.x;
+  float side=abs(gN.x)>abs(gN.z)+.004?wPos.z:wPos.x;
   float runs=smoothstep(.5,.78,wNoise(vec2(side*9.1,wPos.y*.42+wNoise(vec2(side*1.3,3.))*5.))*.75+wNoise(vec2(side*31.,wPos.y*.9))*.25)*smoothstep(.35,.62,wFbm(vec2(side*.6,wPos.y*.35)+7.));
   alb*=mix(vec3(1.),vec3(.56,.5,.43),runs*wall*min(1.,grime*1.5)*.75);
 }
@@ -325,7 +330,8 @@ export function glowMaterial(shared: Record<string, IUniform>): MeshBasicMateria
   m.onBeforeCompile = (s) => {
     s.uniforms.wTime = shared.wTime
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aTint;varying vec3 vGlow;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 aTint;attribute vec4 aInfo;varying vec3 vGlow;')
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${LIFTED}`)
       .replace(
         '#include <begin_vertex>',
         '#include <begin_vertex>\nvec3 gc=aTint.rgb*2.;vGlow=gc.b>gc.r*1.5?vec3(.3,.85,1.)*aTint.a*1.8:gc*aTint.a*6.;',

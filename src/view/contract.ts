@@ -38,7 +38,7 @@ export interface WorldView {
   setHazard(index: number, whole: boolean): void
   refine(): Promise<void>
   prepare(renderer: WebGLRenderer, frame: Frame): void
-  toggle(layer: 'baked' | 'probes' | 'shadows' | 'mirror', on: boolean): void
+  toggle(layer: 'baked' | 'probes' | 'shadows' | 'mirror' | 'moving', on: boolean): void
   fit?(shadow: number, mirror: number): void
 }
 
@@ -260,6 +260,7 @@ export interface Drawing {
   mirror: number
   air: boolean
   focus: boolean
+  steady: boolean
   brightness: number
 }
 
