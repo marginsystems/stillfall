@@ -64,6 +64,7 @@ const quick = (data: ArrayBuffer, flip: boolean): Promise<ImageBitmap> =>
 
 interface Reader {
   read: Read
+  readonly lost: boolean
   close(): void
 }
 
@@ -83,6 +84,9 @@ function openReader(): Reader | null {
       gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
       return pixels
+    },
+    get lost() {
+      return gl.isContextLost()
     },
     close: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
   }
@@ -106,7 +110,8 @@ async function trust(): Promise<Trust> {
 }
 
 async function exact(data: ArrayBuffer, flip: boolean): Promise<Picture> {
-  if (!reader) return quick(data, flip)
+  const open = reader?.lost === false ? reader : (reader = openReader())
+  if (!open) return quick(data, flip)
   const address = URL.createObjectURL(new Blob([data]))
   try {
     const image = new Image()
@@ -116,7 +121,7 @@ async function exact(data: ArrayBuffer, flip: boolean): Promise<Picture> {
       image.src = address
     })
     const { naturalWidth: width, naturalHeight: height } = image
-    return Object.assign(new ImageData(reader.read(image, width, height, flip), width, height), {
+    return Object.assign(new ImageData(open.read(image, width, height, flip), width, height), {
       close: () => undefined,
     })
   } finally {
