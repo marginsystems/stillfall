@@ -1,6 +1,6 @@
 import { Euler, Group, PerspectiveCamera, Vector3 } from 'three'
 import type { Object3D } from 'three'
-import type { BladeId, GadgetId, HeldId } from '../../sim/kinds.ts'
+import type { HeldId } from '../../sim/kinds.ts'
 import { createAway } from '../arms/away.ts'
 import type { Fitted } from '../arms/hand/fitting.ts'
 import { createHeading } from '../arms/heading.ts'
@@ -9,12 +9,14 @@ import { createReach } from '../arms/reach.ts'
 import type { Baked, Reach, Stance } from '../arms/reach.ts'
 import { clamp, lerp, smooth } from '../arms/spring.ts'
 import type { Key } from '../arms/track.ts'
-import type { GadgetState } from '../contract.ts'
+import type { Carried, GadgetState } from '../contract.ts'
 import { HELD_SCALE } from './flight.ts'
 import { KNIFE_GRIPS, SAW_GRIPS, takeOf, TOOL_GRIPS } from './grips.ts'
 import { TOOLS } from './kit.ts'
 import { createKnifeMotion } from './knife.ts'
 import type { KnifeMotion } from './knife.ts'
+import { createLobHands, LOB_GRIPS } from './lob.ts'
+import type { LobHands } from './lob.ts'
 import { buildKnife, buildRipper, buildToolbox, THIN } from './models.ts'
 import type { Knife, Ripper, Scenes, Toolbox } from './models.ts'
 import { createGadgetMotion } from './motion.ts'
@@ -24,7 +26,7 @@ import { fed, FEED_FROM, FEED_TO, LET_GO, SWAP_AT, THROW_HAND, THROW_TIME } from
 const FOV = 52
 const DIAL_GEAR = 5
 const KNIFE_FOV = 46
-const PUT_AWAY = { saw: 0.34, tools: 0.2, knife: 0.2 }
+const PUT_AWAY = { saw: 0.34, tools: 0.2, knife: 0.2, lob: 0.2 }
 const SAW_CARRY: Stance['carry'] = {
   left: [-0.06, -0.38, -0.28],
   right: [0.2, -0.38, 0.05],
@@ -47,6 +49,7 @@ export interface GadgetRig {
   ripper: Ripper
   box: Toolbox
   knife: Knife
+  lobs: LobHands
   readonly fresh: boolean
   fitted: Record<string, Fitted>
   update(state: GadgetState, dt: number, eye: PerspectiveCamera): boolean
@@ -66,14 +69,16 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
   const ripper = buildRipper(scenes)
   const box = buildToolbox(scenes)
   const knife = buildKnife(scenes)
+  const lobs = createLobHands(scenes)
   const fitted: Record<string, Fitted> = {}
   for (const [k, f] of Object.entries(reach.add(ripper.model, SAW_GRIPS, baked))) fitted[`saw ${k}`] = f
   for (const [k, f] of Object.entries(reach.add(box.model, TOOL_GRIPS, baked))) fitted[`tools ${k}`] = f
   for (const [k, f] of Object.entries(reach.add(knife.model, KNIFE_GRIPS, baked))) fitted[`knife ${k}`] = f
+  for (const [k, f] of Object.entries(reach.add(lobs.model, LOB_GRIPS, baked))) fitted[`lob ${k}`] = f
   const holds: Key[][] = TOOLS.map((_, i) => [{ t: 0, take: takeOf(i) }])
   const throws: Key[][] = TOOLS.map((_, i) => THROW_HAND.map((k) => ({ ...k, take: takeOf(i) })))
-  const models = { saw: ripper.model, tools: box.model, knife: knife.model }
-  root.add(ripper.model.root, box.model.root, knife.model.root, reach.root)
+  const models = { saw: ripper.model, tools: box.model, knife: knife.model, lob: lobs.model }
+  root.add(ripper.model.root, box.model.root, knife.model.root, lobs.model.root, reach.root)
   root.traverse((o) => (o.frustumCulled = false))
   root.visible = false
 
@@ -87,8 +92,8 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
   const turn = new Euler(0, 0, 0, 'YXZ')
   let eye = camera
   let stale = true
-  let shown: GadgetId | BladeId | null = null
-  let held: GadgetId | BladeId | null = null
+  let shown: Carried | null = null
+  let held: Carried | null = null
 
   function work(): void {
     const { pose, since } = motion
@@ -126,9 +131,9 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
     camera.updateMatrixWorld()
   }
 
-  function show(kind: GadgetId | BladeId, fov: number): void {
+  function show(kind: Carried, fov: number): void {
     for (const [k, m] of Object.entries(models)) m.root.visible = k === kind
-    reach.left.mesh.visible = kind === 'saw'
+    reach.left.mesh.visible = kind === 'saw' || kind === 'lob'
     if (camera.aspect === eye.aspect && camera.fov === fov) return
     camera.aspect = eye.aspect
     camera.fov = fov
@@ -164,18 +169,21 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
     ripper,
     box,
     knife,
+    lobs,
     fitted,
     get fresh() {
-      return shown === 'knife' ? blade.fresh : motion.fresh
+      return shown === 'lob' ? stale : shown === 'knife' ? blade.fresh : motion.fresh
     },
     reset() {
       motion.reset()
       blade.reset()
+      lobs.reset()
       heading.reset()
       stale = true
     },
     muzzle(out) {
-      if (motion.kind === 'saw') out.copy(muzzleAt).applyMatrix4(ripper.model.root.matrix)
+      if (shown === 'lob') out.copy(lobs.model.root.position)
+      else if (motion.kind === 'saw') out.copy(muzzleAt).applyMatrix4(ripper.model.root.matrix)
       else out.copy(box.centres[motion.tool]).applyMatrix4(box.model.root.matrix)
       if (out.z > -0.2) out.z = -0.2
       return reproject(out, camera, eye)
@@ -202,15 +210,22 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
       heading.step(root.position, root.quaternion, dt)
       const carry = { state, dt, aspect: view.aspect, rise: heading.rise, side: heading.side }
       if (state.weapon === 'knife' || blade.blow) blade.step(carry)
-      if (state.weapon !== 'knife') motion.step(carry)
+      if (state.weapon !== 'knife' && state.weapon !== 'lob') motion.step(carry)
 
       if (held && !state.quick && (held !== state.weapon || state.leave !== undefined)) {
         const last = models[held]
         const going = state.leave ?? state.draw / PUT_AWAY[held]
-        if (away.step(last.root, going)) return hold(dt, last.id, away.stance, held === 'saw')
+        if (away.step(last.root, going)) return hold(dt, last.id, away.stance, held === 'saw' || held === 'lob')
       }
       held = state.weapon
       if (state.weapon === 'knife') return wield(state, dt)
+      if (state.weapon === 'lob') {
+        show('lob', KNIFE_FOV)
+        root.visible = true
+        const stance = { ...lobs.step(state.toss ?? { kind: 'frag', pull: 0, swing: -1 }, carry), fresh: stale }
+        stale = false
+        return hold(dt, lobs.model.id, away.keep(stance), true)
+      }
       const saw = motion.kind === 'saw'
       show(motion.kind, FOV * lerp(1, saw ? 1.08 : 1.04, motion.aim))
       const model = models[motion.kind]

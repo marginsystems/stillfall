@@ -9,9 +9,10 @@ const CLOUD_FADE = 3
 const CLOUD_GROWS = 0.55
 const CLOUD_REACH = 3
 const MOST_CLOUDS = 6
+export const CLOUD_ROOM = 20
 const THICKNESS = 0.95
 const HIDES = 1.7
-const PUFFS = 24
+export const PUFFS = 24
 const PUFF = 1.25
 const SMALL = 0.55
 const YOUNG = 0.35
@@ -47,11 +48,11 @@ export function cloudAt(f: Field, id: number, from: Vec3, age = 0): Cloud {
 }
 
 const grownOf = (age: number): number => 1 - Math.exp(-age / CLOUD_GROWS)
-const thickOf = (age: number): number =>
+export const thickOf = (age: number): number =>
   THICKNESS * clamp(age / YOUNG, 0, 1) * (1 - ease(clamp((age - CLOUD_LIFE + CLOUD_FADE) / CLOUD_FADE, 0, 1)))
 
-const puffPlace = (c: Cloud, p: Puff): Vec3 => add(add(c.at, p.way, p.reach * grownOf(c.age)), WIND, c.age)
-const puffSize = (c: Cloud, p: Puff): number =>
+export const puffPlace = (c: Cloud, p: Puff): Vec3 => add(add(c.at, p.way, p.reach * grownOf(c.age)), WIND, c.age)
+export const puffSize = (c: Cloud, p: Puff): number =>
   p.size * mix(0.3, 1, grownOf(c.age)) * (1 + (SPREADS * c.age) / CLOUD_LIFE)
 
 function hazeIn(c: Cloud, a: Vec3, d: Vec3, l: number): number {
@@ -80,6 +81,7 @@ export const veiled = (w: World, a: Vec3, b: Vec3): boolean => haze(w, a, b) > H
 
 export function addCloud(w: World, c: Cloud): void {
   w.clouds.push(c)
+  w.clouds.splice(0, w.clouds.length - CLOUD_ROOM)
   const fading = CLOUD_LIFE - CLOUD_FADE
   w.clouds.slice(0, -MOST_CLOUDS).forEach((old) => (old.age = Math.max(old.age, fading)))
 }
