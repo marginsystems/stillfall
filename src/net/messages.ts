@@ -1,3 +1,6 @@
+import { FITTINGS, fittingsFor, MOUNTS } from '../sim/fittings.ts'
+import type { Fit, Outfit } from '../sim/fittings.ts'
+
 export const PROTOCOL = 2
 const WORLD = 'stillfall'
 
@@ -35,6 +38,7 @@ export type Told =
   | { t: 'rest' }
   | { t: 'me'; points: number; guest: boolean }
   | { t: 'progress'; points: number }
+  | { t: 'wear'; outfit: Outfit }
   | ({ t: 'ranking' } & Ranking)
 
 type Row = [id: number, name: string, flags: number, kills: number, deaths: number, points: number, level: number]
@@ -46,9 +50,26 @@ const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(
 const pointsOf = (v: unknown): number => Math.max(0, count(v))
 const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 const there = <T>(v: T | null): v is T => v !== null
+const FITTED = [...new Set(Object.values(FITTINGS).flatMap(({ fits }) => fits))]
 
 export const hello = (ticket: string): string =>
   JSON.stringify({ t: 'hello', v: 1, ticket, world: WORLD, profile: { protocol: PROTOCOL } })
+
+export function readOutfit(v: unknown): Outfit {
+  const outfit: Outfit = {}
+  if (!isFields(v)) return outfit
+  for (const arm of FITTED) {
+    const wanted = v[arm]
+    if (!isFields(wanted)) continue
+    const fit: Fit = {}
+    for (const mount of MOUNTS) {
+      const id = fittingsFor(arm, mount).find((known) => known === wanted[mount])
+      if (id) fit[mount] = id
+    }
+    if (Object.keys(fit).length) outfit[arm] = fit
+  }
+  return outfit
+}
 
 export const rowOf = (e: Entry): Row => [
   e.id,
@@ -113,6 +134,8 @@ export function readText(text: string): Told | null {
       return { t: 'me', points: pointsOf(raw.points), guest: raw.guest === true }
     case 'progress':
       return { t: 'progress', points: pointsOf(raw.points) }
+    case 'wear':
+      return { t: 'wear', outfit: readOutfit(raw.outfit) }
     case 'who':
       return { t: 'who', list: listOf(raw.list).map(entryOf).filter(there) }
     case 'ranking':

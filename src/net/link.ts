@@ -1,3 +1,4 @@
+import type { Outfit } from '../sim/fittings.ts'
 import { hello, readText } from './messages.ts'
 import type { Told } from './messages.ts'
 
@@ -42,6 +43,7 @@ export interface Link {
   ask(): void
   send(bytes: Uint8Array<ArrayBuffer>): void
   account(ticket: string): void
+  wear(outfit: Outfit): void
 }
 
 const WAITS = [0.4, 1, 2, 4, 6]
@@ -179,5 +181,6 @@ export function createLink(parts: LinkParts): Link {
       if (standing === 'open') call?.line?.send(bytes)
     },
     account: (ticket) => say({ t: 'account', ticket }),
+    wear: (outfit) => say({ t: 'wear', outfit }),
   }
 }

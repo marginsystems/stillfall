@@ -84,6 +84,22 @@ Online the server alone counts, and it keeps the points under the name in the ti
 
 The offer to make an account comes up on the death screen after a new level, at most every two and a half minutes, and never holds up the return. `OWA.account.signup()` has to run inside the key press, otherwise the browser blocks the new tab. Pages without `OWA.account` offer nothing.
 
+## Fitted weapons
+
+The page says what it would like to carry, the server decides, and only its answer counts.
+
+| Text | Direction | Meaning |
+| --- | --- | --- |
+| `{"t":"join","outfit":{"carbine":{"optic":"meridian"}}}` | up | the choice, together with the wish for a place |
+| `{"t":"wear","outfit":{}}` | up | the choice has changed |
+| `{"t":"wear","outfit":{"carbine":{"optic":"meridian"}}}` | down | what the person carries from now on. Comes after every `join` and with every change |
+
+- `host.ts` keeps the wish of every seat and grants what the level of its points allows (`permitted`). A part above the level waits, so the level-up that earns it also brings it.
+- A change counts at once while the person is down, out of the town or looking at the board. Otherwise it waits until they neither fire, aim, reload nor work the bolt, so no shot is lost.
+- The answer dresses the own person in `mirror.ts`. Page and server then read the same numbers from `specOf`, and the prediction notices nothing.
+- A server that answers nothing leaves the plain weapons, and so does every new connection until the answer is there.
+- A silenced shot has bit 4 set in its weapon byte. A page that does not know it hears a carbine.
+
 ## The Full Stop
 
 Five kills in one life earn a stop of the whole map for 3 s, ten kills one for 5 s, and so on with every fifth and tenth kill after that. It stays until it is used (key T) or its owner falls. Offline the fifth kill only fills the charge of held time.
@@ -119,6 +135,8 @@ A page can be older than the server, because people keep it open. So the server 
 - the upper four bits of a weapon in a shot and in the own weapons, and an explosion at no barrel (255)
 
 Everything else needs a new `PROTOCOL`, and then the title says "New version, reload the page" and Deploy starts a match against bots.
+
+A page can also be newer than the server. It may send texts with another `t` and more fields in a text, and the server leaves out what it does not know. Orders are read strictly: one bit or weapon number too many closes the line. So a server that knows a new order goes live before the page that sends it.
 
 The key of the Full Stop is the upper bit of the number of steps in an order. A page sets it only after the server said that a stop is ready, so a server that knows none never sees it.
 

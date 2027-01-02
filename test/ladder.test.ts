@@ -95,7 +95,7 @@ test('broken and missing notes in the browser start from zero', () => {
 
 test('the host counts for every seat, keeps the count over rounds and tells the level', () => {
   const host = createHost(ground, 5)
-  const seats: Seat[] = [host.enter('Ana', 1, () => undefined, 640), host.enter('Ben', 2, () => undefined)]
+  const seats: Seat[] = [host.enter('Ana', 1, () => undefined, { points: 640 }), host.enter('Ben', 2, () => undefined)]
   const flyer = createPilot(3)
   let given = 0
   let seq = 1

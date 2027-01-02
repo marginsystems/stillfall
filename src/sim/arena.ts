@@ -2,11 +2,12 @@ import { sees, stepBot } from './bots.ts'
 import { bodyRate } from './bubble.ts'
 import { clear } from './collide.ts'
 import { stepBullets, stepHazards } from './combat.ts'
+import type { Outfit } from './fittings.ts'
 import { callHalt, earn, haltedBody, haltedTown, keepHalt, passed } from './fullstop.ts'
 import { stepThrown } from './gadgets.ts'
 import type { Spawn, Vec3 } from './level.ts'
 import { FARTHEST, forget, remember } from './past.ts'
-import { createPerson, personOf } from './person.ts'
+import { createPerson, dress, personOf } from './person.ts'
 import { setSlow, stepHold, stepPlayer } from './player.ts'
 import { rand } from './random.ts'
 import type { Actor, Controls, Rules, SimEvent, World } from './types.ts'
@@ -127,10 +128,11 @@ function deploy(w: World, a: Actor): void {
   place(w, a, quietSpawn(w, a))
 }
 
-export function enter(w: Arena, name: string, seed: number): Actor {
+export function enter(w: Arena, name: string, seed: number, outfit: Outfit = {}): Actor {
   const a = actor({ nextId: seat(w) }, name, 1, 'rifleman', true)
   a.side = a.id
   a.person = createPerson(seed >>> 0)
+  dress(a, outfit)
   w.actors.push(a)
   if (w.over) {
     const { at, yaw } = quietSpawn(w, a)
