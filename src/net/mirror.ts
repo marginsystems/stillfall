@@ -71,7 +71,7 @@ export function createMirror(
   now: () => number,
   send: (bytes: Uint8Array<ArrayBuffer>) => void,
 ): Mirror {
-  const w = createWorld(ground, 1, { ...ARENA, mirror: true })
+  const w = createWorld(ground, 1, { ...ARENA, mirror: true, noClash: true })
   const p = w.player
   w.nextId = OWN_IDS
   w.slip = [0, 0, 0]

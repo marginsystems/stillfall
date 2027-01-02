@@ -121,6 +121,47 @@ test('a page that hears nothing holds still instead of running ahead', () => {
   assert.ok(dist(there, player.pos) > 1, 'the page does not go on')
 })
 
+test('a round that meets another counts when the server says so, not before', () => {
+  const line = connect()
+  const w = line.mirror.world
+  Object.assign(w, { slow: 1, slowing: true, charge: 1 })
+  const { player } = w
+  Object.assign(player, { draw: 1, cool: 0, slot: 1 })
+  line.mirror.step(idle(player.yaw, 0))
+  const mine = w.bullets.length
+  Object.assign(player, { draw: 1, cool: 0 })
+  const [x, y, z] = player.pos
+  const ahead: Vec3 = [x - Math.sin(player.yaw) * 2, y + 1.64, z - Math.cos(player.yaw) * 2]
+  w.bullets.push({
+    id: 1,
+    owner: 999,
+    team: 1,
+    side: 999,
+    weapon: 'carbine',
+    pos: ahead,
+    prev: ahead,
+    vel: [0, 0, 0.001],
+    from: ahead,
+    age: 0,
+    travelled: 0,
+    pierce: 0,
+    passed: -1,
+    glass: false,
+    scoped: false,
+    slowed: false,
+    hero: false,
+    whizzed: true,
+    dead: false,
+  })
+  const events = line.mirror.step({ ...idle(player.yaw, 0), fire: true })
+  assert.ok(events.some((e) => e.type === 'shot' && e.id === player.id))
+  assert.deepEqual(
+    events.filter((e) => e.type === 'clash' || e.type === 'score'),
+    [],
+  )
+  assert.ok(w.bullets.length > mine)
+})
+
 test('a line that stands still costs the moment, not the rest of the match', () => {
   const still = { from: 8, every: 12, lasts: 1.5 }
   const { visitors } = playOnline({ rtt: 0.04, jitter: 0.006, loss: 0, still }, 2, 40)
