@@ -163,7 +163,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
   const props = await loadProps(load, renderer, library, info.props, shared, aniso)
 
   const sky = createSky(renderer, scene, skyInfo, photo, env, shared)
-  holder.ready = () => sky.sun.shadow.map !== null
+  holder.ready = () => sky.shaded()
 
   const root = new Group()
   root.name = 'world'
