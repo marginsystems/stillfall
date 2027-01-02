@@ -21,8 +21,8 @@ import type { Ground } from './world.ts'
 export const PLACES = 12
 export const CROWD = 10
 export const BOARD = 8
-export const REDEPLOY = 1.5
-export const PATIENCE = 5
+export const REDEPLOY = 3
+export const PATIENCE = 6.5
 const BOT_BACK = 4
 const CALM = 3
 const STARVED = 15
@@ -196,13 +196,13 @@ function crowd(w: Arena): void {
   const bots = w.actors.filter((a) => !a.human)
   const extra = fighting(w).length - (w.rules.crowd ?? CROWD)
   if (extra > 0 && bots.length) {
-    const out = bots.find((a) => !a.alive) ?? bots.find((a) => unseen(w, a))
+    const out = bots.find((a) => a.alive && unseen(w, a))
     if (out) leave(w, out)
   }
   for (let i = extra; i < 0; i++) {
     const taken = new Set(w.actors.map((a) => a.name))
     const sharp = w.actors.filter((a) => a.kind === 'marksman').length < MARKSMEN
-    const name = BOTS.find((n) => !taken.has(n)) ?? 'Custodian'
+    const name = BOTS.map((n) => `Bot ${n}`).find((n) => !taken.has(n)) ?? 'Bot'
     const a = actor({ nextId: seat(w) }, name, 1, sharp ? 'marksman' : 'rifleman', false)
     a.side = a.id
     w.actors.push(a)
@@ -210,9 +210,20 @@ function crowd(w: Arena): void {
   }
 }
 
+const unarmed = (c: Controls): Controls => ({
+  ...c,
+  fire: false,
+  aim: false,
+  reload: false,
+  melee: false,
+  slow: false,
+  stop: false,
+  lob: null,
+})
+
 export function obey(w: World, a: Actor, c: Controls): void {
   if (!w.over) stepHold(w, a, c, STEP)
-  if (!w.over && a.alive) stepPlayer(w, a, c, STEP * bodyRate(w, a))
+  if (a.alive) stepPlayer(w, a, w.over ? unarmed(c) : c, STEP * bodyRate(w, a))
   else a.trigger = c.fire
   const me = personOf(w, a)
   me.stall = passed(me.stall)
@@ -301,7 +312,7 @@ export function stepArena(w: Arena, orders: (a: Actor) => readonly Order[]): Sim
   keepHalt(w)
   for (const a of people(w)) serve(w, a, orders(a))
   if (!w.over) crowd(w)
-  fight(w, STEP * (w.over ? stillness(w.overFor) : 1))
+  fight(w, STEP)
   earn(w)
   lend(w)
   if (w.over) {
@@ -320,5 +331,3 @@ export function stepArena(w: Arena, orders: (a: Actor) => readonly Order[]): Sim
   w.events = []
   return out
 }
-
-export const stillness = (since: number): number => Math.max(0.02, (1 - clamp(since / 0.7, 0, 1)) ** 2)

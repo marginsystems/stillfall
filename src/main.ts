@@ -8,7 +8,7 @@ import { autopilot, createGame, SILENT } from './game/game.ts'
 import type { Game } from './game/game.ts'
 import { hostSeed, tell } from './game/host.ts'
 import { createLock } from './game/lock.ts'
-import { createOffer, wordsOf } from './game/offer.ts'
+import { CALL, createOffer, wordsOf } from './game/offer.ts'
 import { createOnline, dialSocket } from './game/online.ts'
 import { createPace } from './game/pace.ts'
 import { levelNow, progress as career } from './game/progress.ts'
@@ -299,6 +299,7 @@ async function boot(): Promise<void> {
     visit.at(next === 'muster' ? 'title' : next)
     update.fight(next === 'play')
     tell({ type: 'screen', screen: next })
+    hud.climb.release()
     game.input.clear()
     applySound()
     if (was === 'muster') game.muster.leave()
@@ -370,10 +371,14 @@ async function boot(): Promise<void> {
       work()
     })
   }
+  const applyMouse = (): void => {
+    game.input.sensitivity = settings.sens
+    game.input.aimSensitivity = settings.aimSens
+  }
   const deployed = (use: number): void => {
     hud.climb.start(career.points)
     tell({ type: 'start', seed: use })
-    game.input.sensitivity = settings.sens
+    applyMouse()
     go('play')
     game.parts.sound.play({ type: 'ui', name: 'start' })
     began = game.world.real
@@ -542,9 +547,7 @@ async function boot(): Promise<void> {
     if (e.type === 'death' && e.id === game.world.player.id) {
       offer.died()
       if (offer.on) visit.offer(false)
-      hud.climb.offer = offer.on
-        ? { key: 'ENTER', words: wordsOf(levelNow(), career.points), call: 'Make a free account and keep them' }
-        : null
+      hud.climb.offer = offer.on ? { ...CALL, words: wordsOf(levelNow(), career.points) } : null
     }
     if (e.type === 'chain') chain = Math.max(chain, e.count)
     if (e.type === 'slow' && e.on) taught = true
@@ -596,7 +599,7 @@ async function boot(): Promise<void> {
     home()
   }
   const applySettings = (): void => {
-    game.input.sensitivity = settings.sens
+    applyMouse()
     if (!live) game.world.rules.cinema = settings.cine
     saveSettings(settings)
     wake()
@@ -657,8 +660,7 @@ async function boot(): Promise<void> {
       return
     }
     if (e.code === 'Enter' && hud.climb.offer) {
-      hud.climb.offer = null
-      keep()
+      if (!e.repeat) hud.climb.press()
       return
     }
     if (e.code === 'KeyL' && live && game.world.over) {
@@ -679,8 +681,14 @@ async function boot(): Promise<void> {
     else if (e.code === UPDATE_KEY) update.take()
     else if (e.code === 'KeyJ' && !live && online.open) choose(false)
   })
-  addEventListener('keyup', (e) => game.input.release(e.code))
-  addEventListener('blur', () => game.input.clear())
+  addEventListener('keyup', (e) => {
+    if (e.code === 'Enter') hud.climb.release()
+    game.input.release(e.code)
+  })
+  addEventListener('blur', () => {
+    hud.climb.release()
+    game.input.clear()
+  })
   canvas.addEventListener('mousedown', (e) => {
     if (state !== 'play') return
     e.preventDefault()
@@ -696,7 +704,7 @@ async function boot(): Promise<void> {
   addEventListener('mousemove', (e) => {
     if (state !== 'play' || !(lock.on || lock.free) || game.world.cinema) return
     if (!byHand(e.movementX, e.movementY, performance.now() - last, lock.raw)) return
-    game.input.look(e.movementX, e.movementY, game.show.rig.zoom)
+    game.input.look(e.movementX, e.movementY, game.show.rig.zoom, game.world.player.aim)
   })
   let wheelAt = 0
   addEventListener(
@@ -818,6 +826,7 @@ async function boot(): Promise<void> {
         offer.back()
         hud.climb.offer = null
       }
+      if (hud.climb.hold(passed)) keep()
       if (!game.auto && trim.spent && settings.scale > 0.5 && game.world.clock > 14 && crawls(dt))
         hud.hint('Running slowly? Press Esc and lower the render scale.')
       const w = game.world

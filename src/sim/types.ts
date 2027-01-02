@@ -407,6 +407,7 @@ export interface Person extends Seeded {
   chain: number
   chainAt: number
   late?: number
+  ping?: number
   away?: boolean
   idle?: number
   stall?: Stall | undefined

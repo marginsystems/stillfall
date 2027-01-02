@@ -1,10 +1,23 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ARENA, BOARD, CROWD, createArena, enter, leave, people, setAway, stepArena, waits } from '../src/sim/arena.ts'
+import {
+  ARENA,
+  BOARD,
+  CROWD,
+  createArena,
+  enter,
+  leave,
+  people,
+  REDEPLOY,
+  setAway,
+  stepArena,
+  waits,
+} from '../src/sim/arena.ts'
 import type { Arena, Order } from '../src/sim/arena.ts'
 import { eyeOf, partAt } from '../src/sim/body.ts'
 import { BUBBLE } from '../src/sim/bubble.ts'
 import { cast } from '../src/sim/collide.ts'
+import { hurt } from '../src/sim/combat.ts'
 import type { Vec3 } from '../src/sim/level.ts'
 import { FARTHEST } from '../src/sim/past.ts'
 import { personOf } from '../src/sim/person.ts'
@@ -47,8 +60,7 @@ test('bots fill the match and make room for people', () => {
   const w = createArena(ground, 1)
   assert.equal(w.actors.length, CROWD)
   for (let n = 1; n <= 4; n++) {
-    enter(w, `Guest ${n}`, n)
-    for (const a of w.actors) if (!a.human && a.alive) a.alive = false
+    enter(w, `Guest ${n}`, n).alive = false
     run(w, 30)
     assert.equal(w.actors.length, CROWD)
     assert.equal(people(w).length, n)
@@ -74,6 +86,16 @@ test('without bots only people are in the match, and its clock waits for the sec
   ben.kills = ARENA.goal
   run(w, Math.ceil(BOARD / STEP) + 4)
   assert.deepEqual([w.round, w.actors.length, people(w).every((a) => a.alive)], [2, 2, true])
+})
+
+test('a bot says so in its name, and one that has just fallen stays where it lies', () => {
+  const w = createArena(ground, 1)
+  const bots = [...w.actors]
+  assert.ok(bots.every((a) => a.name.startsWith('Bot ')))
+  for (const a of bots) Object.assign(a, { alive: false, deadFor: 0 })
+  enter(w, 'Ana', 1).alive = false
+  run(w, 30)
+  assert.ok(bots.every((a) => w.actors.includes(a)))
 })
 
 test('bots leave a running match where nobody sees it, and come back at once', () => {
@@ -138,9 +160,9 @@ test('a fallen person waits a moment, then the trigger brings them back', () => 
   const { w, who } = duel('Ana')
   who[0].alive = false
   who[0].deadFor = 0
-  run(w, 60, () => ({ jump: true }))
+  run(w, 150, () => ({ jump: true }))
   assert.equal(who[0].alive, false)
-  run(w, 60, (a) => ({ jump: a.deadFor > 1.6 }))
+  run(w, 60, (a) => ({ jump: a.deadFor > REDEPLOY + 0.1 }))
   assert.equal(who[0].alive, true)
 })
 
@@ -158,6 +180,29 @@ test('a round ends at the goal, shows the board, and the next one starts with ev
   assert.equal(w.round, 2)
   assert.equal(who[0].kills, 0)
   for (const a of who) assert.ok(a.alive && w.actors.includes(a))
+})
+
+test('when a round is over everybody walks on, and nobody fires or gets hurt', () => {
+  const w = createArena(loadGround(), 5)
+  const ana = enter(w, 'Ana', 1)
+  ana.kills = ARENA.goal
+  run(w, 1)
+  assert.equal(w.over, true)
+  ana.shield = 0
+  ana.pos[1] += 0.8
+  const from: Vec3 = [...ana.pos]
+  const health = w.actors.map((a) => a.health)
+  const spots = new Map(w.actors.map((a): [Actor, Vec3] => [a, [...a.pos]]))
+  const events = run(w, 240, () => ({ forward: 1, fire: true, melee: true, slow: true }))
+  assert.ok(Math.hypot(ana.pos[0] - from[0], ana.pos[2] - from[2]) > 2)
+  assert.ok(ana.pos[1] < from[1], 'a jump ends on the ground')
+  assert.ok(w.actors.some((a) => !a.human && dist(a.pos, spots.get(a) ?? a.pos) > 1))
+  assert.ok(!events.some(({ type }) => type === 'shot' || type === 'hit' || type === 'death' || type === 'slow'))
+  hurt(w, ana, w.actors[0], 500, 'chest', eyeOf(ana), [0, 0, 1], 'blast')
+  assert.deepEqual(
+    w.actors.map((a) => a.health),
+    health,
+  )
 })
 
 test('everybody can hurt everybody, and the points go to the one who fired', () => {

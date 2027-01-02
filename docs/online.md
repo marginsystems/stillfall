@@ -69,7 +69,10 @@ To try it: run a match server on your computer that accepts test tickets, and op
 - No bullet camera, no boss. A living player always keeps their view.
 - Whoever arrives looks towards the nearest opponent if the view there is open for 8 m, otherwise along the open way closest to it (`openView` in `src/sim/arena.ts`). Four of the 77 places have no open way at all. People are not put there, bots are.
 - A person who rests (menu open, tab hidden) leaves the town after 3 s without being hurt, and comes back at a quiet place.
-- At the end of a round everything eases to a standstill behind the board.
+- When a round is over everybody walks on for the eight seconds of the board, and nobody can be hurt: weapons stay down (`unarmed` in `src/sim/arena.ts`), fighters look for nobody, `hurt` does nothing. Until January 3, 2027 the town eased to a standstill instead, and people hung in the air.
+- The fallen lie for about eight seconds. People can come back after 3 s and do so by themselves after 6.5 s. A bot makes room for a person only while it is alive and nobody sees it.
+- Bots carry "Bot" in front of their name. The server sends names, so the page shows them everywhere without knowing about it.
+- The ninth field of a person in the list is their ping in milliseconds, measured by the server on the connection every five seconds. Bots and older servers send none, and the board leaves the place empty.
 - `rules.crowd` is the number of fighters that bots fill a match up to: ten, or none for friends who want to be among themselves. It can change while a match runs. Bots then go when they are down or when nobody sees them, and come back at once.
 - With fewer than two fighters the clock of the round stands still and being alive earns nothing (`waits` in `src/sim/arena.ts`). With bots that never happens.
 
@@ -90,7 +93,7 @@ Online the server alone counts, and it keeps the points under the name in the ti
 | `{"t":"progress","points":498}` | down | at most once a second, at once on a new level |
 | `{"t":"ranking","list":[["Ana",2310,31,12,1]],"mine":null,"of":83}` | down | name, points, kills, deaths, place. Twenty rows at most, and the own row wherever it stands |
 
-The offer to make an account comes up on the death screen after a new level, at most every two and a half minutes, and never holds up the return. `OWA.account.signup()` has to run inside the key press, otherwise the browser blocks the new tab. Pages without `OWA.account` offer nothing.
+The offer to make an account comes up on the death screen after a new level, at most every two and a half minutes, and never holds up the return. Enter has to be held for half a second: as a plain press it opened the page within 1 to 4 s for six of the first eight people, before anybody could have read the offer, and none of them made an account. `OWA.account.signup()` has to run while the press still counts for the browser, otherwise it blocks the new tab. Safari allows one second. Pages without `OWA.account` offer nothing.
 
 ## Fitted weapons
 

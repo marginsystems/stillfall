@@ -305,7 +305,9 @@ export function stepBot(w: World, a: Actor, dt: number): void {
   br.repath -= dt
   br.strafeFor -= dt
   br.rest -= dt
-  if (br.think <= 0 && !dazed(a)) {
+  const calm = w.over && !!w.rules.free
+  if (calm) br.target = -1
+  if (br.think <= 0 && !calm && !dazed(a)) {
     br.think = between(w, 0.15, 0.3)
     look(w, a)
   }
