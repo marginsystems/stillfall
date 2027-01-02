@@ -27,7 +27,7 @@ import { shapeOf, sizeOf } from '../src/view/gadgets/models.ts'
 import { createGadgetMotion } from '../src/view/gadgets/motion.ts'
 import type { GadgetMotion } from '../src/view/gadgets/motion.ts'
 import { loadOf, SAW_HIP, SWAP_AT, THROW_TIME, TOOL_HIP } from '../src/view/gadgets/moves.ts'
-import { SUPPORTING, bendOf, strained } from '../tools/arms/wrist.ts'
+import { SUPPORTING, THROWING, bendOf, strained } from '../tools/arms/wrist.ts'
 import { carrying, loadGadgetRig, loadScenes } from '../tools/gadgets/rig.ts'
 
 const DT = 1 / 60
@@ -290,5 +290,23 @@ test('the arm under the launcher bends like a human arm', async () => {
     const over = strained(bendOf(rig.reach.left, rig.camera), SUPPORTING)
     if (over.length) wrong.push(`${name}: ${over.join(', ')}`)
   }
+  assert.deepEqual(wrong, [])
+})
+
+test('the hand follows every throw in line with the arm', async () => {
+  const rig = await loadGadgetRig()
+  const eye = new PerspectiveCamera(62, 16 / 9, 0.05, 1000)
+  const wrong: string[] = []
+  TOOLS.forEach(({ file }, variant) => {
+    const s = carrying('tools', { variant })
+    rig.reset()
+    for (let i = 0; i < 12; i++) rig.update(s, DT, eye)
+    rig.motion.fire('tools', variant)
+    for (let i = 1; i <= 9; i++) {
+      rig.update(s, DT, eye)
+      const over = i < 3 ? [] : strained(bendOf(rig.reach.right, rig.camera), THROWING)
+      if (over.length) wrong.push(`${file} after ${i} frames: ${over.join(', ')}`)
+    }
+  })
   assert.deepEqual(wrong, [])
 })

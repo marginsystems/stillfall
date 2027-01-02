@@ -11,7 +11,7 @@ export interface Bend {
   slope: number
 }
 
-type Limits = Readonly<Record<keyof Bend, readonly [number, number]>>
+type Limits = Readonly<Partial<Record<keyof Bend, readonly [number, number]>>>
 
 export const SUPPORTING: Limits = {
   back: [-15, 40],
@@ -25,6 +25,11 @@ export const TRIGGER: Limits = {
   thumbward: [-30, 25],
   turned: [15, 95],
   slope: [115, 150],
+}
+
+export const THROWING: Limits = {
+  back: [-25, 10],
+  thumbward: [-12, 12],
 }
 
 const at = (o: Object3D): Vector3 => o.getWorldPosition(new Vector3())
@@ -69,8 +74,8 @@ export function bendOf(arm: Arm, camera: PerspectiveCamera): Bend {
 }
 
 export function strained(bend: Bend, limits: Limits): string[] {
-  const parts = Object.keys(limits) as (keyof Bend)[]
+  const parts = Object.entries(limits) as [keyof Bend, readonly [number, number]][]
   return parts
-    .filter((k) => !Number.isFinite(bend[k]) || bend[k] < limits[k][0] || bend[k] > limits[k][1])
-    .map((k) => `${k} ${Math.round(bend[k])}`)
+    .filter(([k, [low, high]]) => !(bend[k] >= low && bend[k] <= high))
+    .map(([k]) => `${k} ${Math.round(bend[k])}`)
 }
