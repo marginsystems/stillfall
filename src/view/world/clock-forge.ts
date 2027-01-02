@@ -39,25 +39,31 @@ export class Forge {
 
   private vertex(f: Finish, p: Vec3, n: Vec3, u: number, v: number): number {
     const i = this.pos.length / 3
-    this.p.set(...p).applyMatrix4(this.at)
-    this.n.set(...n).transformDirection(this.at)
+    this.p.set(p[0], p[1], p[2]).applyMatrix4(this.at)
+    this.n.set(n[0], n[1], n[2]).transformDirection(this.at)
     this.pos.push(this.p.x, this.p.y, this.p.z)
     this.nor.push(this.n.x * 127, this.n.y * 127, this.n.z * 127, 0)
     this.uv.push(u / f.metres, v / f.metres)
-    this.tint.push(...f.tint.map((c) => Math.min(255, c * 127.5)), f.grime * 255)
+    const [r, g, b] = f.tint
+    this.tint.push(Math.min(255, r * 127.5), Math.min(255, g * 127.5), Math.min(255, b * 127.5), f.grime * 255)
     this.info.push(f.layer, this.zone + 1, 0, 0)
     return i
   }
 
   quad(f: Finish, corners: readonly Vec3[], normals: readonly Vec3[], uv: readonly Point[]): void {
     const [a, b, c] = corners
-    const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
-    const g = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
-    const face = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]]
-    const out = normals[0].map((v, k) => v + normals[1][k] + normals[2][k])
-    const turned = face[0] * out[0] + face[1] * out[1] + face[2] * out[2] < 0
-    const i = corners.map((p, k) => this.vertex(f, p, normals[k], ...uv[k]))
-    for (let k = 1; k < i.length - 1; k++) this.idx.push(i[0], i[turned ? k + 1 : k], i[turned ? k : k + 1])
+    const [m, n, o] = normals
+    const [ex, ey, ez] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+    const [gx, gy, gz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+    const turned =
+      (ey * gz - ez * gy) * (m[0] + n[0] + o[0]) +
+        (ez * gx - ex * gz) * (m[1] + n[1] + o[1]) +
+        (ex * gy - ey * gx) * (m[2] + n[2] + o[2]) <
+      0
+    const first = this.pos.length / 3
+    for (let k = 0; k < corners.length; k++) this.vertex(f, corners[k], normals[k], uv[k][0], uv[k][1])
+    for (let k = 1; k < corners.length - 1; k++)
+      this.idx.push(first, first + (turned ? k + 1 : k), first + (turned ? k : k + 1))
   }
 
   grid(

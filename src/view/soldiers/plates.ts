@@ -50,9 +50,9 @@ export function wrapHull(g: BufferGeometry, bones: readonly number[], f: Frame, 
   const index = g.getIndex()
   const count = index ? index.count : pos.count
   const main = (i: number): number => {
-    const w = [weight.getX(i), weight.getY(i), weight.getZ(i), weight.getW(i)]
-    const j = [joint.getX(i), joint.getY(i), joint.getZ(i), joint.getW(i)]
-    return j[w.indexOf(Math.max(...w))]
+    let best = 0
+    for (let m = 1; m < 4; m++) if (weight.getComponent(i, m) > weight.getComponent(i, best)) best = m
+    return joint.getComponent(i, best)
   }
   const tri = [new Vector3(), new Vector3(), new Vector3()]
   const at = new Vector3()
@@ -75,7 +75,7 @@ export function wrapHull(g: BufferGeometry, bones: readonly number[], f: Frame, 
         const y = at.dot(side)
         const turnAt = Math.round((Math.atan2(y, x) / (Math.PI * 2) + 1) * AROUND) % AROUND
         const k = row * AROUND + turnAt
-        r[k] = Math.max(r[k], Math.hypot(x, y))
+        r[k] = Math.max(r[k], Math.sqrt(x * x + y * y))
       }
   }
   const near = (k: number, dx: number, dy: number): number => {

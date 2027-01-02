@@ -16,25 +16,39 @@ export function hug(s: Solid, body: BufferGeometry, bones: readonly number[]): G
   })
   const near: number[] = []
   for (let i = 0; i < pos.count; i++) {
-    const at = [pos.getX(i), pos.getY(i), pos.getZ(i)]
-    if (!at.every((v, k) => v > low[k] && v < high[k])) continue
+    const x = pos.getX(i)
+    if (!(x > low[0] && x < high[0])) continue
+    const y = pos.getY(i)
+    const z = pos.getZ(i)
+    if (!(y > low[1] && y < high[1] && z > low[2] && z < high[2])) continue
     let own = 0
     for (let m = 0; m < 4; m++) if (bones.includes(joint.getComponent(i, m))) own += weight.getComponent(i, m)
     if (own > 0.7) near.push(i)
   }
+  const count = near.length
+  const spots = Float32Array.from({ length: count * 3 }, (_, i) => pos.getComponent(near[Math.floor(i / 3)], i % 3))
+  const far = new Float64Array(count)
   const out: Grip = { joints: [], pulls: [] }
   for (let k = 0; k < s.at.length; k += 3) {
-    const far = near.map((i) => Math.hypot(pos.getX(i) - s.at[k], pos.getY(i) - s.at[k + 1], pos.getZ(i) - s.at[k + 2]))
-    const least = far.reduce((a, b) => Math.min(a, b), Infinity)
+    const [px, py, pz] = [s.at[k], s.at[k + 1], s.at[k + 2]]
+    let least = Infinity
+    for (let n = 0; n < count; n++) {
+      const x = spots[n * 3] - px
+      const y = spots[n * 3 + 1] - py
+      const z = spots[n * 3 + 2] - pz
+      far[n] = Math.sqrt(x * x + y * y + z * z)
+      if (far[n] < least) least = far[n]
+    }
     const sum = new Map<number, number>()
-    far.forEach((d, n) => {
-      if (d > least + SOFT * 2) return
+    for (let n = 0; n < count; n++) {
+      const d = far[n]
+      if (d > least + SOFT * 2) continue
       const pull = Math.exp(-(((d - least) / SOFT) ** 2))
       for (let m = 0; m < 4; m++) {
         const b = joint.getComponent(near[n], m)
         if (bones.includes(b)) sum.set(b, (sum.get(b) ?? 0) + pull * weight.getComponent(near[n], m))
       }
-    })
+    }
     const best = [...sum].sort((a, b) => b[1] - a[1]).slice(0, 4)
     const total = best.reduce((a, b) => a + b[1], 0) || 1
     for (let m = 0; m < 4; m++) {

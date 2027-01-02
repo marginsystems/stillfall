@@ -37,19 +37,22 @@ export function spansOf(pos: Numbers, index: Numbers, sink = 0): Spans {
     counts.push(to - from)
     from = to
   }
+  const full = (held: number, corner: number): boolean => {
+    if (held < LEAST || held % 2) return false
+    if (held >= MOST) return true
+    const wide = Math.hypot(grown[3] - grown[0], grown[4] - grown[1], grown[5] - grown[2])
+    return wide > Math.max(REACH.least, Math.hypot(pos[corner], pos[corner + 2]) * REACH.share)
+  }
   for (let t = 0; t < index.length; t += 3) {
     const fresh = t === from
+    const i = index[t] * 3
+    const j = index[t + 1] * 3
+    const k = index[t + 2] * 3
     for (let a = 0; a < 3; a++) {
-      const x = pos[index[t] * 3 + a]
-      const y = pos[index[t + 1] * 3 + a]
-      const z = pos[index[t + 2] * 3 + a]
-      grown[a] = Math.min(fresh ? Infinity : box[a], x, y, z)
-      grown[a + 3] = Math.max(fresh ? -Infinity : box[a + 3], x, y, z)
+      grown[a] = Math.min(fresh ? Infinity : box[a], pos[i + a], pos[j + a], pos[k + a])
+      grown[a + 3] = Math.max(fresh ? -Infinity : box[a + 3], pos[i + a], pos[j + a], pos[k + a])
     }
-    const held = (t - from) / 3
-    const wide = Math.hypot(grown[3] - grown[0], grown[4] - grown[1], grown[5] - grown[2])
-    const reach = Math.max(REACH.least, Math.hypot(pos[index[t] * 3], pos[index[t] * 3 + 2]) * REACH.share)
-    if (held % 2 === 0 && (held >= MOST || (held >= LEAST && wide > reach))) {
+    if (full((t - from) / 3, i)) {
       close(t)
       t -= 3
       continue

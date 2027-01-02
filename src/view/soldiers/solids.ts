@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Matrix4, Uint8BufferAttribute, Uint16BufferAttribute, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three'
 
 export interface Grip {
   joints: number[]
@@ -54,27 +54,35 @@ export function toGeometry(s: Solid): BufferGeometry {
 }
 
 export function weld(parts: readonly (readonly [Solid, number])[]): BufferGeometry {
-  const all = makeSolid()
-  const joints: number[] = []
-  const pulls: number[] = []
+  const points = parts.reduce((sum, [s]) => sum + s.at.length / 3, 0)
+  const corners = parts.reduce((sum, [s]) => sum + s.index.length, 0)
+  const at = new Float32Array(points * 3)
+  const up = new Float32Array(points * 3)
+  const tag = new Float32Array(points * 4)
+  const joints = new Uint8Array(points * 4)
+  const pulls = new Uint16Array(points * 4)
+  const index = points > 65535 ? new Uint32Array(corners) : new Uint16Array(corners)
+  let first = 0
+  let next = 0
   for (const [s, bone] of parts) {
-    const first = all.at.length / 3
-    for (const k of ['at', 'up', 'tag'] as const) for (const x of s[k]) all[k].push(x)
-    for (const i of s.index) all.index.push(i + first)
+    at.set(s.at, first * 3)
+    up.set(s.up, first * 3)
+    tag.set(s.tag, first * 4)
+    for (const i of s.index) index[next++] = i + first
     const count = s.at.length / 3
-    joints.push(...(s.grip?.joints ?? Array.from({ length: count * 4 }, (_, i) => (i % 4 ? 0 : bone))))
-    pulls.push(...(s.grip?.pulls ?? Array.from({ length: count * 4 }, (_, i) => (i % 4 ? 0 : 1))))
+    for (let i = 0; i < count * 4; i++) {
+      joints[first * 4 + i] = s.grip ? s.grip.joints[i] : i % 4 ? 0 : bone
+      pulls[first * 4 + i] = Math.round((s.grip ? s.grip.pulls[i] : i % 4 ? 0 : 1) * 65535)
+    }
+    first += count
   }
-  const g = toGeometry(all)
-  g.setAttribute('skinIndex', new Uint8BufferAttribute(joints, 4))
-  g.setAttribute(
-    'skinWeight',
-    new Uint16BufferAttribute(
-      pulls.map((w) => Math.round(w * 65535)),
-      4,
-      true,
-    ),
-  )
+  const g = new BufferGeometry()
+  g.setAttribute('position', new BufferAttribute(at, 3))
+  g.setAttribute('normal', new BufferAttribute(up, 3))
+  g.setAttribute('aTag', new BufferAttribute(tag, 4))
+  g.setIndex(new BufferAttribute(index, 1))
+  g.setAttribute('skinIndex', new BufferAttribute(joints, 4))
+  g.setAttribute('skinWeight', new BufferAttribute(pulls, 4, true))
   return g
 }
 

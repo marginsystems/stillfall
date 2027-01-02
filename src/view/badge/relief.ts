@@ -3,6 +3,8 @@ import { BufferAttribute, BufferGeometry } from 'three'
 export type Field = (x: number, y: number, z: number) => number
 type Triple = readonly [x: number, y: number, z: number]
 
+const far = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z)
+
 export function egg(x: number, y: number, z: number, c: Triple, r: Triple, tilt = 0): number {
   const dx = x - c[0]
   const dy = y - c[1]
@@ -11,8 +13,8 @@ export function egg(x: number, y: number, z: number, c: Triple, r: Triple, tilt 
   const u = (dx * cos + dy * sin) / r[0]
   const v = (dy * cos - dx * sin) / r[1]
   const w = (z - c[2]) / r[2]
-  const near = Math.hypot(u, v, w)
-  const slope = Math.hypot(u / r[0], v / r[1], w / r[2])
+  const near = far(u, v, w)
+  const slope = far(u / r[0], v / r[1], w / r[2])
   return slope < 1e-6 ? -Math.min(r[0], r[1], r[2]) : (near * (near - 1)) / slope
 }
 
@@ -24,7 +26,7 @@ export function rod(x: number, y: number, z: number, a: Triple, b: Triple, r: nu
   const py = y - a[1]
   const pz = z - a[2]
   const t = Math.min(1, Math.max(0, (px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz)))
-  return Math.hypot(px - bx * t, py - by * t, pz - bz * t) - r
+  return far(px - bx * t, py - by * t, pz - bz * t) - r
 }
 
 export function blend(a: number, b: number, k: number): number {
@@ -59,7 +61,7 @@ export function relief(field: Field, box: Box): BufferGeometry {
     const gx = field(x + e, y, z) - field(x - e, y, z)
     const gy = field(x, y + e, z) - field(x, y - e, z)
     const gz = field(x, y, z + e) - field(x, y, z - e)
-    const l = Math.hypot(gx, gy, gz) || 1
+    const l = far(gx, gy, gz) || 1
     normal[0] = gx / l
     normal[1] = gy / l
     normal[2] = gz / l

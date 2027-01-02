@@ -52,23 +52,17 @@ export function refine(g: BufferGeometry, pick: Pick, level: number): BufferGeom
   const at: number[] = []
   const list = new Map<string, number[]>()
   const wide = (n: string): number => g.getAttribute(n).itemSize
-  const read = (n: string, i: number): number[] => {
-    const a = g.getAttribute(n)
-    return Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k))
-  }
   const all = ['normal', ...extra]
-  for (let i = 0; i < pos.count; i++) at.push(pos.getX(i), pos.getY(i), pos.getZ(i))
-  for (const n of all) {
+  const copied = (n: string): number[] => {
+    const a = g.getAttribute(n)
     const out: number[] = []
-    for (let i = 0; i < pos.count; i++) out.push(...read(n, i))
-    list.set(n, out)
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out.push(a.getComponent(i, k))
+    return out
   }
-  const bones: number[] = []
-  const pulls: number[] = []
-  for (let i = 0; i < pos.count; i++) {
-    bones.push(...read('skinIndex', i))
-    pulls.push(...read('skinWeight', i))
-  }
+  for (let i = 0; i < pos.count; i++) at.push(pos.getX(i), pos.getY(i), pos.getZ(i))
+  for (const n of all) list.set(n, copied(n))
+  const bones = copied('skinIndex')
+  const pulls = copied('skinWeight')
   const faces: number[] = []
   const known = new Map<string, number>()
   const add = (c: readonly Corner[], w: readonly number[], spot: Vector3): number => {
@@ -82,15 +76,17 @@ export function refine(g: BufferGeometry, pick: Pick, level: number): BufferGeom
     if (old !== undefined) return old
     const id = at.length / 3
     at.push(spot.x, spot.y, spot.z)
-    for (const n of all) {
+    for (const [n, own] of list) {
       const size = wide(n)
-      const out = Array.from({ length: size }, () => 0)
-      c.forEach((x, k) => read(n, x.i).forEach((value, m) => (out[m] += (value * w[k]) / level)))
-      if (n === 'normal') {
-        const l = Math.hypot(...out) || 1
-        out.forEach((value, m) => (out[m] = value / l))
+      const from = own.length
+      for (let m = 0; m < size; m++) {
+        let sum = 0
+        for (let k = 0; k < c.length; k++) sum += (own[c[k].i * size + m] * w[k]) / level
+        own.push(sum)
       }
-      list.get(n)?.push(...out)
+      if (n !== 'normal') continue
+      const l = Math.hypot(own[from], own[from + 1], own[from + 2]) || 1
+      for (let m = 0; m < size; m++) own[from + m] /= l
     }
     const held = new Map<number, number>()
     c.forEach((x, k) => {
