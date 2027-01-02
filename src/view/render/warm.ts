@@ -1,7 +1,7 @@
 import { Group, PerspectiveCamera, PointLight } from 'three'
 import type { Material, Object3D, Scene, Texture, WebGLRenderer, WebGLRenderTarget } from 'three'
 import { ARMS_LAYER, UNMIRRORED_LAYER } from '../assets.ts'
-import { texturesIn } from './pictures.ts'
+import { release, texturesIn } from './pictures.ts'
 
 const PINNED = 400
 const LINKED = 0x91b1
@@ -72,6 +72,7 @@ export function makeWarmth(renderer: WebGLRenderer, scene: Scene, target: WebGLR
       const t = waiting.pop()
       if (!t) return
       renderer.initTexture(t)
+      release(t, waiting)
     }
   }
   const uploadAside = (): void => {
