@@ -314,6 +314,7 @@ export function createHills(shared: Record<string, IUniform>, skins: Skins, inne
   const live = new Mesh(geo, skins.built)
   live.name = 'hills-moving'
   live.frustumCulled = false
+  live.userData.changes = true
 
   const group = new Group()
   group.name = 'hills'

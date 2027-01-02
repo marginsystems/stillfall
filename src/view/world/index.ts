@@ -22,6 +22,7 @@ import { createDress, liftPlates } from './dress.ts'
 import { sweep } from './dress-stone.ts'
 import { createGround, groundMaps, nearGround } from './ground.ts'
 import { createHorizon, loadStorm } from './horizon.ts'
+import { drawAllInView } from './in-view.ts'
 import { createLoader } from './load.ts'
 import { createMirror } from './mirror.ts'
 import { createPanes } from './panes.ts'
@@ -241,6 +242,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
   root.add(ground, horizon.group, panes.mesh)
   scene.add(root)
   root.updateMatrixWorld(true)
+  drawAllInView(root)
 
   const lit = new WeakSet<Material>()
   const dynamic = (m: MeshStandardMaterial): void => {

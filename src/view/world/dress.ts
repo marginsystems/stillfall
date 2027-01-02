@@ -198,6 +198,7 @@ export function createDress(p: DressParts): Dress {
     }),
   ])
   add(small.geometry, p.body, true, 'dress-pebbles')
+  for (const strip of group.children) strip.userData.changes = true
 
   const big = new Forge()
   for (const h of HEAPS) heap(big, stones, h)

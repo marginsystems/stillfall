@@ -110,7 +110,7 @@ Each probe stores the six hemispheres as they were baked, an ambient cube of six
 
 ## Rendering
 
-All architecture shares one material per lighting mode through texture arrays, and props are merged per building. Interiors beyond 50 m are hidden, small and glass props beyond 22 m, and interiors beyond 15 m stop casting shadows. Distant rocks are split into eight sectors so that most are culled. Distant terrain, scenery and the core use an unshadowed analytic light.
+All architecture shares one material per lighting mode through texture arrays, and props are merged per building. Interiors beyond 50 m are hidden, small and glass props beyond 22 m, and interiors beyond 15 m stop casting shadows. Distant rocks are split into eight sectors so that most are culled. The merged meshes are far larger than a view, so `in-view.ts` draws only their parts in view, in the main picture, the reflection and the shadow map alike. `spans.ts` cuts each index buffer, in its own order, into runs of 128 to 1,024 triangles with a box around each. Before a mesh is drawn, the boxes are held against the camera of that pass, and the runs that reach into it go out in one `WEBGL_multi_draw` call, or one draw per run where the browser lacks it. The order of the triangles stays, so the picture is the same to the last bit. In the street 1.5 million triangles in the main picture become 0.3 million. Meshes whose corners move on the processor carry `userData.changes` and are left out, ground that sinks in its shader says how far in `userData.sink`, and every box is wider than leaves sway (`SWAY`). Distant terrain, scenery and the core use an unshadowed analytic light.
 
 Puddles share one planar reflection at y = 0, full resolution, half float, 4x MSAA, with an oblique near plane. The pass is skipped when no puddle within 90 m is in view. Rain ripples follow `frame.time`. The ground, decals, foliage and everything floating above the core sit on `UNMIRRORED_LAYER`. Distant scenery gets its own distance haze inside the reflection (`wInMirror`), because the stage's fog does not reach that pass.
 
@@ -216,6 +216,7 @@ The street used one 2048 px asphalt scan and one soil scan, 3 m per tile. At eye
 
 ## Traps
 
+- A run of triangles has to start at an even one. Offsets into an index buffer of 16 bit numbers must be a multiple of 4 bytes on Metal, or the browser copies the buffer for every new offset.
 - `asset()` returns a relative path. The world loader resolves it against the site root when the page is under `lab/`.
 - `steel_frame_shelves_01` ships at ten times its size.
 - Fetch the outputs in the same run as the bake when building on a remote machine.
