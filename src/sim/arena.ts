@@ -1,6 +1,7 @@
 import { sees, stepBot } from './bots.ts'
 import { bodyRate } from './bubble.ts'
-import { clear } from './collide.ts'
+import { cast, clear } from './collide.ts'
+import type { Field } from './collide.ts'
 import { stepBullets, stepHazards } from './combat.ts'
 import { PLAIN } from './fittings.ts'
 import type { Kit } from './fittings.ts'
@@ -12,7 +13,7 @@ import { createPerson, dress, personOf } from './person.ts'
 import { setSlow, stepHold, stepPlayer } from './player.ts'
 import { rand } from './random.ts'
 import type { Actor, Controls, Rules, SimEvent, World } from './types.ts'
-import { clamp, copy, dist, sub, up, yawOf } from './vec.ts'
+import { clamp, copy, dist, heading, sub, up, yawOf } from './vec.ts'
 import { actor, createWorld, place, STEP } from './world.ts'
 import type { Ground } from './world.ts'
 
@@ -26,6 +27,9 @@ const CALM = 3
 const STARVED = 15
 const MARKSMEN = 2
 const NEAREST = 18
+const WAYS = 24
+const OPEN = 8
+const ENOUGH = 16
 
 export const ARENA: Rules = {
   allies: 0,
@@ -95,11 +99,38 @@ export function outcome(w: World): 'won' | 'draw' | 'lost' {
 }
 const fighting = (w: World): Actor[] => w.actors.filter((a) => !isAway(w, a))
 
+function openView(f: Field, at: Vec3, toward: number): number | null {
+  const sight = (yaw: number): number => cast(f, up(at, 1.6), heading(yaw), ENOUGH)?.t ?? ENOUGH
+  let best: number | null = null
+  let top = -Infinity
+  for (let i = 0; i < WAYS; i++) {
+    const turn = (i / WAYS) * Math.PI * 2
+    const yaw = toward + turn
+    const open = Math.min(sight(yaw - 0.15), sight(yaw), sight(yaw + 0.15))
+    const v = open + Math.cos(turn) * 6
+    if (open < OPEN || v <= top) continue
+    top = v
+    best = Math.atan2(Math.sin(yaw), Math.cos(yaw))
+  }
+  return best
+}
+
+const nooks = new WeakMap<Field, ReadonlySet<Vec3>>()
+
+function nooksOf(f: Field, places: readonly Vec3[]): ReadonlySet<Vec3> {
+  const known = nooks.get(f)
+  if (known) return known
+  const found = new Set(places.filter((at) => openView(f, at, 0) === null))
+  nooks.set(f, found)
+  return found
+}
+
 function quietSpawn(w: World, a: Actor): Spawn {
   const foes = w.actors.filter((o) => o.alive && o !== a)
   const { opening, spawns, spots } = w.level
   const options: Vec3[] = [opening.at, ...spawns.map((s) => s.at)]
   for (const s of spots) if (s.kind === 'roam') options.push(s.at)
+  const shut = nooksOf(w.field, options)
   let best: Spawn = { at: options[0], yaw: opening.yaw, team: a.team }
   let top = -Infinity
   for (const at of options) {
@@ -113,7 +144,8 @@ function quietSpawn(w: World, a: Actor): Spawn {
       }
     }
     let v = near ? -Math.abs(gap - 34) : 0
-    v += rand(w) * 12 - (dist(at, a.pos) < 20 ? 12 : 0) - (gap < NEAREST ? 200 : 0)
+    v +=
+      rand(w) * 12 - (dist(at, a.pos) < 20 ? 12 : 0) - (gap < NEAREST ? 200 : 0) - (a.human && shut.has(at) ? 500 : 0)
     if (v <= top) continue
     for (const o of foes)
       if (dist(o.pos, at) < 80 && clear(w.field, up(at, 1.6), up(o.pos, 1.6))) v -= o.human ? 40 : 25
@@ -121,6 +153,7 @@ function quietSpawn(w: World, a: Actor): Spawn {
     top = v
     best = { at, yaw: near ? yawOf(sub(near.pos, at)) : 0, team: a.team }
   }
+  if (a.human) best.yaw = openView(w.field, best.at, best.yaw) ?? best.yaw
   return best
 }
 

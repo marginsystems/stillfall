@@ -4,14 +4,16 @@ import { ARENA, BOARD, CROWD, createArena, enter, leave, people, setAway, stepAr
 import type { Arena, Order } from '../src/sim/arena.ts'
 import { eyeOf, partAt } from '../src/sim/body.ts'
 import { BUBBLE } from '../src/sim/bubble.ts'
+import { cast } from '../src/sim/collide.ts'
 import type { Vec3 } from '../src/sim/level.ts'
 import { FARTHEST } from '../src/sim/past.ts'
 import { personOf } from '../src/sim/person.ts'
 import { idle } from '../src/sim/player.ts'
 import type { Actor, SimEvent } from '../src/sim/types.ts'
-import { dist, norm, pitchOf, sub, yawOf } from '../src/sim/vec.ts'
+import { dist, heading, norm, pitchOf, sub, yawOf } from '../src/sim/vec.ts'
 import { prepare, STEP } from '../src/sim/world.ts'
 import { yard } from '../src/sim/yard.ts'
+import { loadGround } from '../tools/net-rig.ts'
 
 const ground = prepare(yard())
 type Play = (a: Actor) => Partial<Order>
@@ -197,6 +199,21 @@ test('the same seed and the same orders give the same match', () => {
     return JSON.stringify([w.actors.map((a) => [a.id, a.pos, a.kills]), events.length])
   }
   assert.equal(play(), play())
+})
+
+test('nobody comes back facing a wall', () => {
+  const town = loadGround()
+  const w = createArena(town, 3)
+  const places = new Set<string>()
+  for (let i = 0; i < 60; i++) {
+    const a = enter(w, 'Ana', i)
+    const ahead = cast(town.field, eyeOf(a), heading(a.yaw), 60)?.t ?? 60
+    assert.ok(ahead > 8, `${ahead} m in front of ${a.pos.join()}`)
+    places.add(a.pos.join())
+    run(w, 90)
+    leave(w, a)
+  }
+  assert.ok(places.size > 20, `${places.size} places`)
 })
 
 test('people are put down away from the others', () => {
