@@ -15,6 +15,7 @@ import { createOnline, dialSocket } from './game/online.ts'
 import { createPace } from './game/pace.ts'
 import { levelNow, progress as career } from './game/progress.ts'
 import { createVisit, sendVisit } from './game/report.ts'
+import { rescue } from './game/rescue.ts'
 import { loadSettings, saveSettings } from './game/settings.ts'
 import { createTrim, reined } from './game/trim.ts'
 import { createClock } from './loop.ts'
@@ -43,6 +44,7 @@ import { createEarly } from './ui/early.ts'
 import { createSlider, createSwitch } from './ui/fields.ts'
 import { createBoard } from './ui/flaps.ts'
 import { createLiveSign } from './ui/live.ts'
+import { showLost } from './ui/lost.ts'
 import { createRoster, welcome } from './ui/muster.ts'
 import { createRanks } from './ui/ranks.ts'
 import { createResult } from './ui/result.ts'
@@ -836,7 +838,11 @@ async function boot(): Promise<void> {
   requestAnimationFrame(loop)
 }
 
-canvas.addEventListener('webglcontextrestored', () => location.reload())
+rescue(canvas, (text) => {
+  lock.drop()
+  document.body.dataset.error = '1'
+  showLost(text, () => location.reload())
+})
 
 const start = unable ? wait() : boot()
 start.catch((e: unknown) => {
