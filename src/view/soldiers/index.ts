@@ -2,10 +2,10 @@ import { Group, Mesh, MeshStandardMaterial, Quaternion, Texture, Vector3 } from 
 import type { BufferGeometry, PerspectiveCamera, Scene } from 'three'
 import { FIRST_LOOK } from '../../sim/cast.ts'
 import type { LookId } from '../../sim/cast.ts'
-import { cast, createField, floorAt } from '../../sim/collide.ts'
+import { createField } from '../../sim/collide.ts'
 import type { Field } from '../../sim/collide.ts'
 import type { SoldierKind, WeaponId } from '../../sim/kinds.ts'
-import type { Team } from '../../sim/level.ts'
+import type { Team, Vec3 } from '../../sim/level.ts'
 import { hasLocal, loadBytes, pictureFrom, UNMIRRORED_LAYER } from '../assets.ts'
 import type { LoadSoldiers, SoldierPose, Soldiers, WorldSoon } from '../contract.ts'
 import { shapeOf } from '../gadgets/models.ts'
@@ -29,10 +29,12 @@ import { disposeHolder, makeBlob, makeFigure, readBody } from './looks.ts'
 import type { BodyAsset, Figure } from './looks.ts'
 import { parseMotion } from './motion.ts'
 import type { Motion } from './motion.ts'
+import { floorUnder, roomIn } from './lie.ts'
+import type { Ground } from './lie.ts'
 import { createParade } from './parade.ts'
 import { createRegulators } from './regulators.ts'
 import { B, COUNT } from './skeleton.ts'
-import { begin, freeze, restsNow, TAKES, wither } from './remains.ts'
+import { begin, freeze, hasLanded, restsNow, TAKES, wither } from './remains.ts'
 import type { Remains } from './remains.ts'
 import { createSteam } from './steam.ts'
 import { SEAT } from './stroke.ts'
@@ -72,6 +74,7 @@ interface Soldier {
   blade: Mesh
   tunnel?: Tunnel | null
   still: boolean
+  down: boolean
   dust: Remains | null
 }
 
@@ -169,20 +172,12 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
   const dust = createDust(layer, world)
   const passing = new Set<Soldier>()
   let tick = 0
+  const landed: Vec3[] = []
   let field: Field | null = null
   let shown: Promise<Motion> | null = null
-  const room: Room = (at, dx, dz, max) => {
-    field ??= createField(world.level)
-    const hit = cast(field, [at.x, at.y + 0.5, at.z], [dx, 0, dz], max)
-    let free = hit ? hit.t : max
-    if (at.y > 0.6)
-      for (let s = 0.5; s < free; s += 0.5)
-        if (floorAt(field, at.x + dx * s, at.z + dz * s, at.y) < at.y - 0.5) {
-          free = s
-          break
-        }
-    return free
-  }
+  const shape = (): Field => (field ??= createField(world.level))
+  const room: Room = (at, dx, dz, max) => roomIn(shape(), at, dx, dz, max)
+  const ground: Ground = (x, z, y) => floorUnder(shape(), x, z, y)
 
   function spawn(p: SoldierPose): Soldier {
     const body = bodyFor(p)
@@ -243,6 +238,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
       level: 1,
       blade: edge,
       still: false,
+      down: false,
       dust: null,
     }
   }
@@ -367,10 +363,12 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     lib,
     textures: [...bodies.flatMap((b) => b.skins.filter((t) => t !== null)), ...looks.flatMap((m) => texturesOf(m))],
     parade,
+    landed,
     find: (id) => live.get(id)?.anim,
     has: (look) => look === FIRST_LOOK || wardrobe.get(look) !== null,
     update(poses, frame) {
       tick++
+      landed.length = 0
       lens = frame.camera
       clockwork.value = frame.time
       for (const p of poses) {
@@ -403,6 +401,10 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
         if (s.clock) turnClock(s.clock, !s.anim.death, frame.slow > 0.5 && !s.anim.death ? 0 : dt)
         if (s.kind === 'warden') steam.add(s.anim, dt)
         show(s, p, frame.time, dt)
+        if (!s.down && hasLanded(s.anim)) {
+          s.down = true
+          landed.push([s.blob.position.x, s.anim.at.y, s.blob.position.z])
+        }
         if (restsNow(s.anim, s.clock)) {
           s.still = true
           freeze(s.holder)
@@ -433,7 +435,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     },
     die(id, part, dir, force, brisk) {
       const s = live.get(id)
-      if (s) kill(s.anim, part, dir, force, undefined, room, brisk)
+      if (s) kill(s.anim, part, dir, force, undefined, room, brisk, ground)
     },
     muzzle(id, out) {
       const s = live.get(id)

@@ -27,6 +27,8 @@ import { gait, makeGait } from './gait.ts'
 import type { Drive, Gait, Gaits } from './gait.ts'
 import { clampPitch, grip, keepInReach, level, kickCurve, place } from './hold.ts'
 import type { Carry, GunSpec, Hands, Held } from './hold.ts'
+import { armFloor, armsOnFloor, heightAt, layAlong, slopeAt } from './lie.ts'
+import type { Ground, Slope } from './lie.ts'
 import { clipOf, copyPose, makePose, mixPose, mixUpper, sample } from './motion.ts'
 import type { Clip, Motion, Pose } from './motion.ts'
 import { makePoise, poise } from './poise.ts'
@@ -34,11 +36,13 @@ import type { Poise, Stance } from './poise.ts'
 import {
   addFlinches,
   applyReaction,
+  BLAST_TURN,
   chooseDeath,
   deathTurn,
   flinch,
   impact,
   joltOf,
+  known,
   makeReaction,
   shoveOf,
   snap,
@@ -91,6 +95,7 @@ interface Death {
   feet: [Vector3, Vector3]
   grip: Vector3
   aimQ: Quaternion
+  slope: Slope | null
 }
 
 export type Room = (at: Vector3, dx: number, dz: number, max: number) => number
@@ -270,7 +275,7 @@ function live(a: Animator, p: SoldierPose, dt: number): void {
   plantFeet(rig, pose, a.feet, a.world, dt, skid < 0.02 && (still || easing) ? 1 : 0, easing)
   if (skid > 0) {
     skidPose(rig, pose, skid, raw / (8 * a.build.pace), a.skid.clock)
-    const sunk = Math.min(-lowest(a, true) - 0.01, LIFT)
+    const sunk = Math.min(-lowest(a, true, null) - 0.01, LIFT)
     if (sunk > 0) pose.hips.y += sunk
     if (sunk > 0) solve(rig, pose)
   }
@@ -297,12 +302,14 @@ function live(a: Animator, p: SoldierPose, dt: number): void {
   a.fresh = false
 }
 
-function lowest(a: Animator, feet: boolean): number {
+function lowest(a: Animator, feet: boolean, slope: Slope | null): number {
   let low = Infinity
   for (const pr of a.build.probes) {
     if (!feet && (pr.bone === B.lFoot || pr.bone === B.rFoot)) continue
-    const y = v.copy(pr.at).applyQuaternion(a.rig.wq[pr.bone]).y + a.rig.wp[pr.bone].y
-    if (y < low) low = y
+    v.copy(pr.at).applyQuaternion(a.rig.wq[pr.bone]).add(a.rig.wp[pr.bone])
+    const { y } = v
+    const under = slope ? heightAt(slope, v.applyMatrix4(a.world)) - a.at.y : 0
+    if (y - under < low) low = y - under
   }
   return low
 }
@@ -310,8 +317,8 @@ function lowest(a: Animator, feet: boolean): number {
 function weigh(a: Animator, d: Death, dt: number, run: number): void {
   const { rig, pose } = a
   const lying = smooth(0.62, 0.3, pose.hips.y / rig.scale)
-  const stand = lying < 1 ? Math.max(-lowest(a, true), 0) : 0
-  const lie = lying > 0 ? -lowest(a, false) - 0.02 * rig.scale : 0
+  const stand = lying < 1 ? Math.max(-lowest(a, true, null), 0) : 0
+  const lie = lying > 0 ? -lowest(a, false, d.slope) - 0.02 * rig.scale : 0
   const want = stand * (1 - lying) + lie * lying
   if (d.age > 0) d.lift += (want - d.lift) * (d.age <= run ? 0 : damp(want > d.lift ? 30 : 12, dt))
   pose.hips.y += d.lift
@@ -319,6 +326,7 @@ function weigh(a: Animator, d: Death, dt: number, run: number): void {
 
 function dying(a: Animator, d: Death, dt: number): void {
   const { rig, pose } = a
+  if (a.dropped && d.slope && !a.dropped.still) a.dropped.floor = heightAt(d.slope, a.dropped.pos)
   if (a.dropped) fall(a.dropped, a.spec, d.brisk ? dt * d.rate * 1.6 : dt)
   if (d.t > d.clip.duration + 1 && a.dropped?.still) return
   const before = d.clock
@@ -352,10 +360,16 @@ function dying(a: Animator, d: Death, dt: number): void {
     if (d.blow.cause === 'saw') fold(rig, pose, d.blow, d.clock, d.age)
     if (d.toss.height <= 0 && d.age > 0) buckle(rig, pose, d.feet, turn, d.age)
   }
+  if (d.slope) layAlong(rig, pose, d.slope, a.world, smooth(0.75, 0.3, pose.hips.y / rig.scale))
   weigh(a, d, dt, run * d.rate)
   if (d.toss.height > 0) pose.hips.y += hop(d.toss, d.age)
   else if (!d.brisk) pose.hips.y += settle(rig, pose, d.blow.side, d.t - d.clip.land)
   solve(rig, pose)
+  if (d.age > 0.1) {
+    const { slope } = d
+    const rest = smooth(d.clip.land, d.clip.land + 0.6, d.t)
+    armsOnFloor(rig, pose, slope ? (at) => armFloor(slope, at.applyMatrix4(a.world), rest) - a.at.y : undefined)
+  }
   a.loose = smooth(0.1, 0.6, d.age)
   if (!a.dropped) {
     carry.aim = 0
@@ -374,13 +388,15 @@ function letGo(a: Animator, d: Death): void {
   const rot = new Quaternion().setFromRotationMatrix(a.world).multiply(a.held.q)
   const c = hash(a.id * 31 + 7)
   const vel = a.vel.clone().multiplyScalar(0.7)
-  const push = d.name === 'die_blast' ? 3 : 1.3
+  const blown = d.blow.cause === 'blast'
+  const push = blown ? 3 : 1.3
   const ang = d.base + d.turn + d.entry.fall + (c < 0.5 ? -1 : 1) * (1.1 + hash(a.id + 3) * 0.6)
   vel.addScaledVector(d.way, d.toss.reach * 1.2)
   vel.x += -Math.sin(ang) * push * d.reach
   vel.z += -Math.cos(ang) * push * d.reach
-  vel.y = d.name === 'die_blast' ? 3 : d.brisk ? 0 : 0.5
-  a.dropped = drop(pos, rot, vel, a.at.y, c)
+  vel.y = blown ? 3 : d.brisk ? 0 : 0.5
+  const floor = d.slope ? heightAt(d.slope, pos) : a.at.y
+  a.dropped = drop(pos, rot, vel, floor, c)
 }
 
 export function animate(a: Animator, p: SoldierPose, dt: number): void {
@@ -415,7 +431,15 @@ function leadOf(brisk: boolean, hold: number, cause: Blow['cause'], give: number
   return Math.max(0, give - 0.1)
 }
 
-const SIDED = new Set<DeathName>(['die_left', 'die_right'])
+const SIDED = new Set<DeathName>([
+  'die_left',
+  'die_right',
+  'die_blast_left',
+  'die_blast_right',
+  'die_leg_left',
+  'die_leg_right',
+])
+const isBlast = (name: DeathName): boolean => name.startsWith('die_blast')
 
 function entries(a: Animator, name: DeathName, from: Pose, start: (c: Clip) => number): Entry[] {
   const out: Entry[] = []
@@ -444,6 +468,7 @@ export function kill(
   forced?: DeathName,
   room?: Room,
   brisk = false,
+  ground?: Ground,
 ): void {
   if (a.death) return
   const g = a.gait
@@ -459,14 +484,17 @@ export function kill(
   const chance = hash(a.id * 17 + 5)
   const name =
     forced ??
-    chooseDeath({
-      part,
-      from: wrap(travel + Math.PI),
-      force,
-      crouch: g.crouch,
-      running: speed > 3 && Math.abs(ahead) < 1,
-      chance: hash(a.id * 7 + 1),
-    })
+    known(
+      a.lib.motion,
+      chooseDeath({
+        part,
+        from: wrap(travel + Math.PI),
+        force,
+        crouch: g.crouch,
+        running: speed > 3 && Math.abs(ahead) < 1,
+        chance: hash(a.id * 7 + 1),
+      }),
+    )
   const from = copyPose(makePose(), a.pose)
   const hold = brisk ? (part === 'head' ? HOLD : 0) : LOCK[cause]
   const start = (c: Clip): number => leadOf(brisk, hold, cause, giveOf(a.lib.motion, c), c)
@@ -477,7 +505,7 @@ export function kill(
     : fresh(entries(a, name, from, start), recent, chance)
   let turn = forced ? 0 : deathTurn(name, entry.fall, travel, ahead)
   let reach = 1
-  let toss = forced && name !== 'die_blast' ? TOSS.shot : TOSS[cause]
+  let toss = forced && !isBlast(name) ? TOSS.shot : TOSS[cause]
   const away = new Vector3(dir[0], 0, dir[2])
   if (away.lengthSq() < 1e-8) away.set(Math.sin(g.facing.x), 0, Math.cos(g.facing.x))
   away.normalize()
@@ -490,19 +518,22 @@ export function kill(
     let best = Math.min(1, free(entry, turn) / extent(a, entry))
     if (best < 1 && !forced) {
       const options: DeathName[] = [name, 'die_head', 'die_front', 'die_front2', 'die_left', 'die_right', 'die_back']
-      search: for (const o of options) {
-        const e = fresh(entries(a, o, from, start), recent, chance)
-        for (const by of [0, 0.6, -0.6, 1.1, -1.1]) {
-          const k = Math.min(1, free(e, by) / extent(a, e))
-          if (k > best + 0.15) {
-            best = k
-            chosen = o
-            entry = e
-            turn = by
-            if (k >= 1) break search
+      const most = cause === 'blast' ? BLAST_TURN : Math.PI
+      const found = options.map((o) => ({ o, e: fresh(entries(a, o, from, start), recent, chance) }))
+      search: for (const against of [false, true])
+        for (const { o, e } of found)
+          for (const way of [0, 0.6, -0.6, 1.1, -1.1]) {
+            const by = clamp(way, -most, most)
+            if (Math.cos(by + e.fall - travel) < 0 !== against) continue
+            const k = Math.min(1, free(e, by) / extent(a, e))
+            if (k > best + (against ? 0.45 : 0.15)) {
+              best = k
+              chosen = o
+              entry = e
+              turn = by
+              if (k >= 1) break search
+            }
           }
-        }
-      }
     }
     reach = clamp(best, 0.25, 1)
     if (toss.reach > 0) {
@@ -516,7 +547,7 @@ export function kill(
   const pace = a.build.pace < 1 ? 0.86 : 1
   const loosen = a.rig.wq[B.chest].clone().invert()
   const power = brisk
-    ? (chosen === 'die_blast' ? 0 : clamp(0.55 + force * 0.3, 0.6, 1.3) * (hold ? 0.6 : 1)) * a.build.heft
+    ? (cause === 'blast' ? 0 : clamp(0.55 + force * 0.3, 0.6, 1.3) * (hold ? 0.6 : 1)) * a.build.heft
     : clamp(0.62 + force * 0.17, 0.7, 1.3) * (0.4 + 0.6 * a.build.heft)
   const rate = brisk ? clamp((entry.clip.land || 1) / 1.1, 1, 1.5) : pace
   a.death = {
@@ -545,6 +576,7 @@ export function kill(
     feet: [a.rig.wp[LEGS[0].end].clone(), a.rig.wp[LEGS[1].end].clone()],
     grip: a.held.pos.clone().sub(a.rig.wp[B.chest]).applyQuaternion(loosen),
     aimQ: loosen.clone().multiply(a.held.q),
+    slope: ground ? slopeAt(ground, a.at) : null,
   }
 }
 

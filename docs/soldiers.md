@@ -102,7 +102,7 @@ The gun leads and both arms follow with two-bone IK. Clips carry a gun transform
 
 Names of hits and deaths say where the shot came from.
 
-Optional clips: `<name>@2`, `<name>@3` and so on are alternatives to a death or hit, and `hit_hard` is a heavier flinch for gut hits and hard chest hits. A death alternative is chosen by soldier id, a hit alternative in turn. A set without them plays the required clip. Set A has 63 clips in all and set B 60.
+Optional clips: `<name>@2`, `<name>@3` and so on are alternatives to a death or hit, and `hit_hard` is a heavier flinch for gut hits and hard chest hits. A death alternative is chosen by soldier id, a hit alternative in turn. A set without them plays the required clip. Set A has 71 clips in all and set B 69. Eight of them in each set are the falls in `SPECIAL` (`react.ts`).
 
 ### Behaviour
 
@@ -118,7 +118,11 @@ Optional clips: `<name>@2`, `<name>@3` and so on are alternatives to a death or 
 - `die` takes the cause from `force` (`causeOf`): up to 2.8 a shot, to 4 a saw, to 4.8 a tool, above that a blast. The body first locks: 0.15 s for a shot, 0.16 s for a saw, 0.10 s for a tool, 0.06 s for a blast. Shoulders and hands tighten, nothing else moves. Then the weight goes out of it. Clips start close to the point where their own knees give way, so nobody dances before the fall.
 - Shots fall knees first with the push of the hit in the trunk. A saw folds the body around the cut. A tool snaps the head and takes him off his feet. A blast throws him.
 - Every death clip also exists mirrored, except those that belong to one side. The last five falls are not repeated.
-- After the lock `die` blends from the current pose over 0.2 s and lets the gun fall. An impact impulse throws the trunk, head and arms along the shot in the first third of a second. Corpses are kept on the floor using surface probes stored in each body. The floor is assumed flat at the height of `pos`. When a wall or a drop lies in the way, another death or a turn of up to 63 degrees is tried, and failing that the travel is shortened. For the bullet camera (`brisk`) slow deaths skip up to 0.7 s of their lead-in and play up to 1.5 times faster. A brisk headshot first holds the body still for 0.12 s of world time, with only a small snap of the head.
+- After the lock `die` blends from the current pose over 0.2 s and lets the gun fall. An impact impulse throws the trunk, head and arms along the shot in the first third of a second. Corpses are kept on the floor using surface probes stored in each body. When a wall or a drop lies in the way, another death or a turn of up to 63 degrees is tried, and failing that the travel is shortened. For the bullet camera (`brisk`) slow deaths skip up to 0.7 s of their lead-in and play up to 1.5 times faster. A brisk headshot first holds the body still for 0.12 s of world time, with only a small snap of the head.
+- `chooseDeath` also knows eight falls a set may lack (`SPECIAL` in `react.ts`): three more directions of a blast, the saw in the gut, the knife in the back, a leg that gives way to either side and a crouched body thrown back. `known` swaps a missing one for the ordinary fall named beside it. A blast is turned by at most 0.9 rad towards its push.
+- `lie.ts` fits the body to the ground. `armsOnFloor` lifts elbows, hands and fingers that would end in it. On stairs it uses the mean of five heights around the hand, so that an arm sliding over an edge does not jump. `slopeAt` probes the floor 0.85 and 1.7 m around the body once; on a flat place it returns null and nothing more is done. On stairs and slopes `layAlong` pitches the whole body along the line from feet to head as it comes down, and the surface probes and the dropped gun use the height under them.
+- `roomAlong` finds how far a body can fall one way. It follows the floor in steps of 0.3 m, so a staircase is open both ways, while a drop of more than 0.5 m and a wall end it. One ray along a staircase would hit the next step. A railing ends the way too: shots pass it, so a ray does not see it, but its top edge stands out of the floor. `floorUnder` looks only right under a point and is followed outward in the same steps, so that a body lies on neither a handrail nor a window sill beside it. When the room is short, `kill` may swap the fall: it tries the ones that go along with the shot first, and one against it has to win three times as much room.
+- A body that has come down is listed in `landed` for one frame (`hasLanded`). `present.ts` makes a splash there when it lies in water.
 - Everything advances on `frame.dt`.
 
 ### Bodies that stay
@@ -175,7 +179,7 @@ A 9 s course of starts, stops, a strafe reversal and two turns, driven with the 
 
 In steady poses and gaits the mean head position moved at most 38 mm in set A and 37 mm in set B.
 
-File sizes: `public/soldiers/guns.glb` 5.12 MB, `marksman.glb` 3.73 MB, `marksman1.webp` 0.35 MB, `motion.bin` 0.59 MB, `rifleman.glb` 3.32 MB, `rifleman1.webp` 0.36 MB, `warden.glb` 3.35 MB, `warden1.webp` 0.30 MB, `private/soldiers/motion.bin` 0.60 MB. `public/soldiers` totals 17.1 MB, 0.8 MB less than before the regulators.
+File sizes: `public/soldiers/guns.glb` 5.80 MB, `marksman.glb` 3.73 MB, `marksman1.webp` 0.35 MB, `motion.bin` 0.73 MB, `rifleman.glb` 3.32 MB, `rifleman1.webp` 0.36 MB, `warden.glb` 3.35 MB, `warden1.webp` 0.30 MB, `private/soldiers/motion.bin` 0.72 MB. `public/soldiers` totals 17.9 MB.
 
 ## Rebuilding
 
@@ -190,7 +194,7 @@ bash tools/soldiers/build.sh private
 
 Downloads go to `$SOLDIERS_CACHE` (default `/tmp/soldiers-cache`). `guns` reads `public/arms/carbine.glb`, `repeater.glb` and `sniper.glb`, or the folder in `$ARMS_DIR`.
 
-`motion` needs `UAL1_Standard_RM.glb` and `UAL2_Standard_RM.glb` in `$SOLDIERS_CACHE/src` and the Kimodo takes named in `set_b.py` in `$SOLDIERS_CACHE/open/kimodo`, with `prompts.json` mapping each take to its prompt. The raw takes are not shipped; their prompts and seeds are in the header of `motion.bin`. `private` needs the Mixamo FBX files named in `set_a.py` and `extra.py` in `$SOLDIERS_CACHE/fbx`: the Pro Rifle pack as `mx <name>.fbx`, the `mx2` and `mx4` takes and `rifle-hit-to-back.fbx`. `extra.py` then folds the newer Kimodo takes it names into either set and skips any that are missing. Keep that cache outside the repository.
+`motion` needs `UAL1_Standard_RM.glb` and `UAL2_Standard_RM.glb` in `$SOLDIERS_CACHE/src` and the Kimodo takes named in `set_b.py` in `$SOLDIERS_CACHE/open/kimodo`, with `prompts.json` mapping each take to its prompt. The raw takes are not shipped; their prompts and seeds are in the header of `motion.bin`. `private` needs the Mixamo FBX files named in `set_a.py` and `extra.py` in `$SOLDIERS_CACHE/fbx`: the Pro Rifle pack as `mx <name>.fbx`, the `mx2` and `mx4` takes and `rifle-hit-to-back.fbx`. `extra.py` then folds the newer Kimodo takes it names into either set and skips any that are missing, and `falls.py` does the same with the falls made for one cause each. Keep that cache outside the repository.
 
 `bodies` runs three scripts: `bodies.py` writes the models and the first custodian colours, `repaint.py <folder that bodies.py wrote> <output> [preview folder] [kind ...]` paints the three uniforms over them, and `slim.py` drops textures of `warden.glb` that the game replaces with shaders. `repaint.py` reads light and dark from the colours that `bodies.py` wrote, so it must not run on its own output.
 
@@ -234,6 +238,7 @@ A soldier has 52 bones with the fingers, and a match up to 13 skeletons: about 7
 - Set B's backward crouch is the forward cycle reversed, its right hit mirrors the left and its back hit is a bent copy. Its reload borrows only timing and reach from the Mesh2Motion take. Its blast death is a short, stylised knockback.
 - Set A's left side walk slips most at toe-off. Its left death mirrors the right one.
 - Set A's Mixamo cycles are deeply crouched. Hips were raised and lean reduced, but knees stay bent about 40 degrees in a walking stance. Only the forward run and the sprint are Kimodo takes. They keep the Mixamo carry and elbow directions, so `seat` in `tools/soldiers/takes.py` neither relaxes them nor applies the elbow hints of set B; the other run directions are Mixamo cycles stretched to 0.57 s.
+- Kimodo throws nobody through the air. Only `die_blast` leaves the ground; a blast from behind or from the side knocks the body down. Its crouching takes all fall forward, so `die_crouch_back` is the end of a standing fall, cut from the squat on.
 - Starts and stops are shaped in code, with no start, stop or pivot clips. There is no ragdoll and no foot placement on stairs. Dropped guns ignore walls, and a shortened fall slides the feet.
 - Fingers hold one fixed grip per gun. Reloads do not move the magazine. The pistol has no clips of its own and reuses the rifle reload.
 - The warden's legs differ in proportion from the reference skeleton, so its feet drift 2 to 4 cm per stance.

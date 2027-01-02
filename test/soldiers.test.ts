@@ -2,18 +2,22 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three'
+import { floorAt } from '../src/sim/collide.ts'
+import { loadGround } from '../tools/net-rig.ts'
 import type { SoldierPose } from '../src/view/contract.ts'
 import { animate, jointOf, kill, makeAnimator, muzzleOf, shoot, strike } from '../src/view/soldiers/animator.ts'
-import type { Animator, Build, Library } from '../src/view/soldiers/animator.ts'
+import type { Animator, Build, Library, Room } from '../src/view/soldiers/animator.ts'
 import { jolt, makeTicker, tick } from '../src/view/soldiers/clock.ts'
 import { causeOf } from '../src/view/soldiers/fall.ts'
 import { DIRS, makeGaits, pickOctant, ringWeights } from '../src/view/soldiers/gait.ts'
 import { gunSpec, makeHands } from '../src/view/soldiers/hold.ts'
 import { advance, measureFlow, measureSlide, stand, walk } from '../src/view/soldiers/measure.ts'
 import { clipOf, makePose, parseMotion, sample } from '../src/view/soldiers/motion.ts'
-import { chooseDeath, DEATHS } from '../src/view/soldiers/react.ts'
+import { BLAST_TURN, chooseDeath, DEATHS } from '../src/view/soldiers/react.ts'
 import type { DeathName } from '../src/view/soldiers/react.ts'
 import { restsNow } from '../src/view/soldiers/remains.ts'
+import { floorUnder, roomAlong, roomIn, slopeAt } from '../src/view/soldiers/lie.ts'
+import type { Ground } from '../src/view/soldiers/lie.ts'
 import { refine } from '../src/view/soldiers/refine.ts'
 import { B, BONES, COUNT } from '../src/view/soldiers/skeleton.ts'
 import { thin } from '../src/view/soldiers/thin.ts'
@@ -116,9 +120,185 @@ test('deaths follow the direction, body part and force of the hit', () => {
   assert.equal(chooseDeath({ ...f, from: 1.6 }), 'die_left')
   assert.equal(chooseDeath({ ...f, from: -1.6 }), 'die_right')
   assert.equal(chooseDeath({ ...f, part: 'head' }), 'die_head')
-  assert.equal(chooseDeath({ ...f, crouch: 1 }), 'die_crouch')
+  assert.equal(chooseDeath({ ...f, crouch: 1 }), 'die_crouch_back')
   assert.equal(chooseDeath({ ...f, running: true }), 'die_run')
   assert.equal(chooseDeath({ ...f, force: 5, crouch: 1 }), 'die_blast')
+  assert.equal(chooseDeath({ ...f, force: 5, from: 3 }), 'die_blast_back')
+  assert.equal(chooseDeath({ ...f, force: 5, from: 1.6 }), 'die_blast_left')
+  assert.equal(chooseDeath({ ...f, force: 3 }), 'die_gut')
+  assert.equal(chooseDeath({ ...f, force: 1.7, from: 3 }), 'die_stab')
+  assert.equal(chooseDeath({ ...f, part: 'leg', chance: 0.1 }), 'die_leg_left')
+  assert.equal(chooseDeath({ ...f, crouch: 1, from: 3 }), 'die_crouch')
+})
+
+test('a body on stairs lies along them and a flat place costs nothing', () => {
+  const level = slopeAt(() => 0, new Vector3())
+  assert.equal(level, null)
+  const stairs = (_x: number, z: number): number => Math.floor(z / 0.3) * 0.17
+  const tops: number[] = []
+  for (const ground of [undefined, stairs]) {
+    const p = stand(3)
+    const a = soldier(libs[0], p)
+    kill(a, 'chest', [0, 0, 1], 2, undefined, undefined, false, ground)
+    p.alive = false
+    run(a, p, 6)
+    const height = (b: number): number => {
+      const at = a.rig.wp[b].clone().applyMatrix4(a.world)
+      return at.y - (ground ? stairs(at.x, at.z) : 0)
+    }
+    tops.push(Math.max(...[B.head, B.hips, B.chest, B.lFoot, B.rFoot].map(height)))
+    assert.ok(Math.min(...[B.head, B.hips, B.chest].map(height)) > -0.08)
+    assert.ok(a.dropped?.still)
+  }
+  assert.ok(tops[1] < tops[0] + 0.25, tops.join(' '))
+})
+
+test('there is room to fall along stairs but not over an edge or through a wall', () => {
+  const at = new Vector3(0, 2, 0)
+  const clear = (_from: Vector3, length: number): number => length
+  const steps = (_x: number, z: number): number => 2 + Math.floor(z / 0.3 + 0.01) * 0.2
+  const solid = (from: Vector3, length: number): number =>
+    from.y + 0.5 < steps(0, from.z + length) ? length / 2 : length
+  for (const way of [1, -1]) assert.equal(roomAlong(steps, solid, at, [0, way], 1.9), 1.9)
+  const edge = (_x: number, z: number): number => (z > 1 ? 0 : 2)
+  assert.ok(Math.abs(roomAlong(edge, clear, at, [0, 1], 1.9) - 1.2) < 1e-6)
+  const wall = (from: Vector3, length: number): number => Math.min(length, 0.8 - from.z)
+  assert.ok(Math.abs(roomAlong(() => 2, wall, at, [0, 1], 1.9) - 0.8) < 1e-6)
+  assert.ok(Math.abs(roomAlong(steps, wall, at, [0, 1], 1.9) - 0.8) < 1e-6)
+})
+
+test('a blast never turns a body by more than its cap, also beside a wall', () => {
+  for (const lib of libs)
+    for (const wide of [0.75, 0.6, 0.5, 0.4])
+      for (const [x, z] of [
+        [0, 1],
+        [0, -1],
+        [1, 0],
+        [-1, 0],
+      ]) {
+        const a = soldier(lib, stand(1))
+        kill(a, 'chest', [x, 0, z], 5, undefined, (_at, dx, dz, max) => (dx * x + dz * z > wide ? 0.3 : max))
+        assert.ok(a.death)
+        assert.ok(Math.abs(a.death.turn) <= BLAST_TURN, `${a.death.turn}`)
+      }
+})
+
+test('no arm of a body on stairs stays in a step', () => {
+  const stairs = (_x: number, z: number): number => Math.floor(z / 0.3) * 0.17
+  for (const lib of libs)
+    for (const id of [1, 2, 3, 4])
+      for (const push of [1, -1]) {
+        const p = stand(id)
+        const a = soldier(lib, p)
+        kill(a, 'chest', [0, 0, push], 2, undefined, undefined, false, stairs)
+        p.alive = false
+        run(a, p, 5)
+        for (const b of [B.lFore, B.rFore, B.lHand, B.rHand]) {
+          const at = a.rig.wp[b].clone().applyMatrix4(a.world)
+          const gap = at.y - stairs(at.x, at.z)
+          assert.ok(gap > 0, `${a.death?.name} ${BONES[b]} ${gap}`)
+        }
+      }
+})
+
+test('a weapon thrown by a blast lies on the step under it', () => {
+  const stairs = (_x: number, z: number): number => Math.floor(z / 0.3) * 0.17
+  for (const lib of libs)
+    for (const id of [1, 2, 3, 4, 5, 6])
+      for (const push of [1, -1]) {
+        const p = stand(id)
+        const a = soldier(lib, p)
+        kill(a, 'chest', [0, 0, push], 5, undefined, undefined, false, stairs)
+        p.alive = false
+        run(a, p, 6)
+        assert.ok(a.dropped?.still)
+        const over = a.dropped.pos.y - stairs(a.dropped.pos.x, a.dropped.pos.z)
+        assert.ok(over > 0 && over < 0.16, `${a.death?.name} gun ${over} over its step`)
+      }
+})
+
+test('a blast throws the weapon also when a wall forces an ordinary fall', () => {
+  let ordinary = 0
+  for (const lib of libs)
+    for (const wide of [0.6, 0.4, 0, -0.5]) {
+      const p = stand(1)
+      const a = soldier(lib, p)
+      kill(a, 'chest', [0, 0, 1], 5, undefined, (_at, _dx, dz, max) => (dz > wide ? 0.3 : max))
+      if (!a.death?.name.startsWith('die_blast')) ordinary++
+      p.alive = false
+      for (let i = 0; i < 240 && !a.dropped; i++) animate(a, p, 1 / 120)
+      assert.ok(a.dropped && a.dropped.vel.y > 2, `${a.death?.name} ${a.dropped?.vel.y}`)
+    }
+  assert.ok(ordinary > 0)
+})
+
+test('somebody killed in the middle of a slide goes down without a jump and ends on the floor', () => {
+  const was = new Vector3()
+  const now = new Vector3()
+  for (const lib of libs)
+    for (const part of ['chest', 'head', 'leg'] as const)
+      for (const push of [1, -1]) {
+        const p = stand(2)
+        const a = soldier(lib, p)
+        p.low = p.crouch = 1
+        walk(p, 7, 0)
+        run(a, p, 0.6)
+        kill(a, part, [0, 0, push], 1)
+        p.alive = false
+        was.copy(a.rig.wp[B.hips])
+        let jump = 0
+        let top = 0
+        for (let i = 0; i < 480; i++) {
+          animate(a, p, 1 / 120)
+          now.copy(a.rig.wp[B.hips])
+          jump = Math.max(jump, now.distanceTo(was))
+          top = Math.max(top, now.y)
+          was.copy(now)
+        }
+        const what = `${a.death?.name} ${part} ${push}: jump ${jump.toFixed(3)} top ${top.toFixed(2)} end ${now.y.toFixed(2)}`
+        assert.ok(jump < 0.06, what)
+        assert.ok(now.y > 0.03 && now.y < 0.45, what)
+      }
+})
+
+test('a shot from behind on the stairs lays nearly every body on the steps and hardly ever against the shot', () => {
+  const { field } = loadGround()
+  const room: Room = (at, dx, dz, max) => roomIn(field, at, dx, dz, max)
+  const ground: Ground = (x, z, y) => floorUnder(field, x, z, y)
+  let all = 0
+  let against = 0
+  let hanging = 0
+  for (const lib of libs)
+    for (let step = 0; step < 17; step++)
+      for (const z of [4.2, 4.5, 4.8])
+        for (let id = 1; id <= 6; id++) {
+          const p = stand(id)
+          const x = 24.8 + step * 0.2
+          p.pos = [x, floorAt(field, x, z, 3), z]
+          p.yaw = -Math.PI / 2
+          const a = soldier(lib, p)
+          kill(a, 'chest', [1, 0, 0], 1, undefined, room, false, ground)
+          p.alive = false
+          run(a, p, 2.5)
+          all++
+          const hips = a.rig.wp[B.hips].clone().applyMatrix4(a.world)
+          if (hips.y - floorUnder(field, hips.x, hips.z, p.pos[1] + (x - hips.x) * 0.65) > 0.8) hanging++
+          if (a.rig.wp[B.head].clone().applyMatrix4(a.world).x < x - 0.3) against++
+        }
+  assert.ok(against / all < 0.03, `${against} of ${all} against the shot`)
+  assert.ok(hanging / all < 0.005, `${hanging} of ${all} in the air`)
+})
+
+test('a heavy tool lets the weapon drop, only a blast throws it', () => {
+  for (const lib of libs)
+    for (let id = 1; id <= 8; id++) {
+      const p = stand(id)
+      const a = soldier(lib, p)
+      kill(a, 'chest', [0, 0, 1], 4.5)
+      p.alive = false
+      for (let i = 0; i < 240 && !a.dropped; i++) animate(a, p, 1 / 120)
+      assert.ok(a.dropped && a.dropped.vel.y < 1, `${a.death?.name} ${a.dropped?.vel.y}`)
+    }
 })
 
 test('the blend ring and the choice of lower body direction', () => {
@@ -322,6 +502,18 @@ for (const lib of libs) {
       assert.ok(y > 0.03 && y < 0.45, `${name} hips at ${y}`)
       assert.ok(a.dropped, name)
       assert.ok(a.dropped.pos.y < 0.15, `${name} gun at ${a.dropped.pos.y}`)
+    }
+  })
+
+  test(`${tag} no arm of a fallen body stays in the ground`, () => {
+    for (const name of m.clips.keys()) {
+      if (!name.startsWith('die_') || name.includes('@')) continue
+      const p = stand(4)
+      const a = soldier(lib, p)
+      kill(a, 'chest', [0, 0, 1], 1, name as DeathName)
+      p.alive = false
+      run(a, p, 4)
+      for (const b of [B.lFore, B.rFore, B.lHand, B.rHand]) assert.ok(a.rig.wp[b].y > -0.03, `${name} ${BONES[b]}`)
     }
   })
 

@@ -6,7 +6,7 @@ import { awardsFor } from '../sim/awards.ts'
 import type { LookId } from '../sim/cast.ts'
 import { bodyRate, BUBBLE } from '../sim/bubble.ts'
 import { crossing } from '../sim/collateral.ts'
-import { cast } from '../sim/collide.ts'
+import { cast, floorSurface } from '../sim/collide.ts'
 import { actorById } from '../sim/combat.ts'
 import { nextTool } from '../sim/gadgets.ts'
 import { isBlade, isGadget } from '../sim/kinds.ts'
@@ -103,6 +103,7 @@ const SHUT = 0.3
 const ALONE = 3.2
 const LIES = 10
 const MOST_BODIES = 8
+const BODY_SPLASH = 2.6
 const SHARP = { blur: 0.2, sway: 0.5, exposure: 1.14 } as const
 const held = (id: WeaponId): HeldId => (id === 'heavy' ? 'carbine' : id)
 const KEEPS: ReadonlySet<SimEvent['type']> = new Set(['impact', 'cut', 'death', 'kill', 'score', 'chain'])
@@ -555,6 +556,7 @@ export function createPresenter(parts: Parts): Presenter {
       }
       if (rehearsal) poses.push(...standIns(arr(stage.camera.position), arr(stage.camera.getWorldDirection(v))))
       soldiers.update(poses, frame)
+      for (const at of soldiers.landed ?? []) if (floorSurface(w.field, ...at) === 'water') fx.splash(at, BODY_SPLASH)
       if (view.stand) soldiers.parade?.update(frame)
 
       arms.kick(kick)

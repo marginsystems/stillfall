@@ -13,6 +13,8 @@ export function restsNow(a: Animator, clock: Ticker | null): boolean {
   return !clock || clock.dark > DARK
 }
 
+export const hasLanded = (a: Animator): boolean => !!a.death && a.death.t >= a.death.clip.land
+
 export function freeze(holder: Object3D): void {
   holder.updateMatrixWorld(true)
   holder.updateMatrixWorld = () => undefined
