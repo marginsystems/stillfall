@@ -5,6 +5,7 @@ export interface View {
   pitch: number
   wide: number
   at: readonly [number, number, number]
+  half?: readonly [number, number, number]
   roams: boolean
 }
 
@@ -15,6 +16,7 @@ export interface Turn {
   readonly close: number
   readonly at: readonly [number, number, number]
   show(view: View, jump?: boolean): void
+  resize(view: View): void
   grab(): void
   drag(dx: number, dy: number, dt: number): void
   drop(): void
@@ -27,8 +29,8 @@ const ROUND = Math.PI * 2
 const LOWEST = -0.7
 const HIGHEST = 1.1
 const REST_SECONDS = 4
-const IDLE_SPEED = 0.16
-const SWAY = 0.11
+const SHOW = { speed: -0.115, rate: 0.29 }
+const SWAY = { speed: 0.11, rate: 0.55 }
 const NEAREST = 0.45
 const FARTHEST = 1.3
 const TOP_SPEED = 9
@@ -63,7 +65,8 @@ export function createTurn(first: View, options: { still: boolean }): Turn {
     quiet += dt
     const idle = quiet > REST_SECONDS && !options.still
     phase = idle ? phase + dt : 0
-    const drift = !idle ? 0 : view.roams ? IDLE_SPEED : SWAY * Math.cos(phase * 0.55)
+    const { speed, rate } = view.roams ? SHOW : SWAY
+    const drift = idle ? speed * Math.cos(phase * rate) : 0
     yaw.v = ease(yaw.v, drift, idle ? 1.1 : 2.6, dt)
     yaw.x += yaw.v * dt
     const inside = clamp(pitch.x, LOWEST, HIGHEST)
@@ -100,6 +103,9 @@ export function createTurn(first: View, options: { still: boolean }): Turn {
       free = held = false
       quiet = 0
       settle(jump)
+    },
+    resize(next) {
+      view = { ...next, yaw: view.yaw, pitch: view.pitch }
     },
     grab() {
       touch()

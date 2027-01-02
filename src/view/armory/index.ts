@@ -5,13 +5,14 @@ import type { CarryId } from '../../sim/kinds.ts'
 import { rooted } from '../arms/outfit.ts'
 import { clamp, Spring } from '../arms/spring.ts'
 import { createBench } from './bench.ts'
-import type { Margins } from './bench.ts'
+import { createFramer, frameOf } from './frame.ts'
+import type { Room } from './frame.ts'
 import { createGun } from './gun.ts'
 import type { Gun, Hanger } from './gun.ts'
 import { createTurn } from './turn.ts'
-import type { Turn } from './turn.ts'
+import type { Turn, View } from './turn.ts'
 
-export type { Hanger, Margins }
+export type { Hanger, Room }
 
 export interface Model {
   root: Object3D
@@ -32,8 +33,9 @@ export interface Workshop {
   take(arm: CarryId, fit: Fit, jump: boolean): void
   fit(fit: Fit, jump: boolean): void
   look(mount: Mount | null, jump?: boolean): void
+  room(room: Room): void
   step(dt: number): boolean
-  draw(margins: Margins): void
+  draw(): void
 }
 
 const PICTURE = 'armory/bench.webp'
@@ -50,7 +52,15 @@ export async function openWorkshop({ renderer, models, hanger, still }: Plan): P
   }
   let gun = [...guns.values()][0]
   const places = new Map([...guns.values()].map((g) => [g, new Spring(1.9, 1)]))
-  const turn = createTurn(gun.view(null), { still })
+  let view = gun.view(null)
+  const turn = createTurn(view, { still })
+  let room: Room = { width: 16, height: 9, left: 0, right: 0, top: 0, bottom: 0 }
+  const framer = createFramer()
+  const show = (next: View, jump: boolean): void => {
+    view = next
+    turn.show(view, jump)
+    if (jump) framer.rest(frameOf(view, room))
+  }
   let mount: Mount | null = null
   const waits: Promise<void>[] = []
   for (const g of guns.values()) {
@@ -78,17 +88,23 @@ export async function openWorkshop({ renderer, models, hanger, still }: Plan): P
         gun = next
         gun.root.visible = true
       }
-      turn.show(gun.view(null), jump)
+      show(gun.view(null), jump)
     },
-    fit: (fit, jump) => gun.fit(fit, jump),
+    fit(fit, jump) {
+      if (!gun.fit(fit, jump) || mount) return
+      view = gun.view(null)
+      turn.resize(view)
+    },
     look(next, jump = false) {
       if (next === mount && !jump) return
       mount = next
-      turn.show(gun.view(mount), jump)
+      show(gun.view(mount), jump)
     },
+    room: (next) => (room = next),
     step(dt) {
       const step = clamp(dt, 0, 0.1)
       turn.step(step)
+      framer.step(step, frameOf(view, room))
       for (const [g, place] of places) {
         if (!g.root.visible) continue
         place.step(step, g === gun ? 0 : -1)
@@ -98,8 +114,8 @@ export async function openWorkshop({ renderer, models, hanger, still }: Plan): P
       }
       return gun.step(step)
     },
-    draw(margins) {
-      const across = bench.aim(turn, margins)
+    draw() {
+      const across = bench.aim(turn, framer.now, room)
       for (const [g, place] of places) if (g.root.visible) g.hold(turn, across * place.x)
       bench.draw()
     },

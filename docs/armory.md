@@ -7,6 +7,7 @@ A menu of its own where players turn their weapons in 3D and choose the parts th
 | `src/game/outfit.ts`                 | The choice: which parts on which weapon, and which rifle is carried. Saved under `stillfall.outfit` beside the settings |
 | `src/game/armory.ts`                 | The door: loads the armory when it is opened first, hands the canvas over and back                                      |
 | `src/view/armory/turn.ts`            | Turning, momentum, closeness and the swing to a mount. No Three.js, tested                                              |
+| `src/view/armory/frame.ts`           | How close the camera stands, so that the weapon fills the free room. Springs for a new window size. Tested              |
 | `src/view/armory/gun.ts`, `slide.ts` | The weapon on show, and how parts slide on and off                                                                      |
 | `src/view/armory/bench.ts`           | The second scene: light, picture of the workshop, the last pass to the screen                                           |
 | `src/ui/armory/`                     | The menu: weapons, mounts, parts, numbers, level                                                                        |
@@ -44,12 +45,18 @@ The rack of muzzle, grip and magazine (`createFittings`) also folds the iron sig
 - The town is not drawn while the armory is open, and a match against bots stands still.
 - On closing, the game draws one frame in the same task. Otherwise the workshop would stay behind the pause screen.
 
+## The room for the weapon
+
+- `measure()` in `src/ui/armory/index.ts` finds the free room between the columns, the head and the row of weapons in px. `frameOf` puts the measured box of the weapon, with the parts it wears, into that room as its first view shows it.
+- Scale and centre are springs in px. When the window changes, the weapon keeps its place on the screen and glides to the new one.
+- Open Web Arcade draws its menu button over the game, 30 x 30 px at left 8 and top 8. Nothing to read or press may reach into the first 44 px from both edges, so the head starts at 52 px.
+
 ## Motion
 
 - Everything in 3D runs on the springs of `src/view/arms/spring.ts`, which are exact for any step, so a slow computer sees the same motion.
 - A part travels along its way (`WAYS` in `gun.ts`) in about a third of a second and dissolves in over the first half. The click sounds when it is 5 percent from its seat.
 - What `hang` took away is drawn on as a ghost that travels off. Parts are compared by their geometry, so a hanger may rebuild all parts at every call and only the changed one moves.
-- After 4 seconds without a touch the weapon turns by itself. At a mount it only sways. With `prefers-reduced-motion` it stands still.
+- After 4 seconds without a touch the weapon sways by itself, by about 23 degrees to each side and less at a mount. A full turn showed its thin end for a third of the time. With `prefers-reduced-motion` it stands still.
 
 ## Rebuilding the workshop picture
 

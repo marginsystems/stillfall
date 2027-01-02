@@ -4,7 +4,7 @@ import { FITTINGS, fittingsFor, MOUNTS, permitted, rifleAt, RIFLES } from '../..
 import type { Fit, FittingId, Mount } from '../../sim/fittings.ts'
 import type { CarryId } from '../../sim/kinds.ts'
 import { WEAPONS } from '../../sim/weapons.ts'
-import type { Margins, Workshop } from '../../view/armory/index.ts'
+import type { Workshop } from '../../view/armory/index.ts'
 import { calm, el } from '../dom.ts'
 import { createLabel } from '../label.ts'
 import { createMover } from '../mover.ts'
@@ -44,7 +44,7 @@ const BARE: Readonly<Record<Mount, string>> = {
   magazine: 'Own magazine',
 }
 const TURN = 0.0075
-const ROW = 0.9
+const AIR = 12
 
 const bareName = (arm: CarryId, mount: Mount): string =>
   arm === 'sniper' && mount === 'optic' ? `Own scope ${WEAPONS.sniper.zoom}x` : BARE[mount]
@@ -56,7 +56,6 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
   let arm: CarryId = rifleAt(rifleNow(), progress().level)
   let mount: Mount | null = null
   let looked: { mount: Mount; id: FittingId } | null = null
-  let margins: Margins = { left: 0, right: 0, top: 0, bottom: 0 }
 
   const root = el('section', 'armory')
   root.setAttribute('role', 'dialog')
@@ -251,21 +250,19 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
   }
 
   const measure = (): void => {
-    const w = Math.max(1, innerWidth)
-    const h = Math.max(1, innerHeight)
-    const { paddingLeft, paddingBottom } = getComputedStyle(root)
-    const side = (e: HTMLElement): number => e.offsetWidth + 2 * parseFloat(paddingLeft)
+    const width = Math.max(1, innerWidth)
+    const height = Math.max(1, innerHeight)
     const under = left.offsetTop + left.offsetHeight
-    if (right.offsetTop >= under) {
-      margins = { left: 0, right: 0, top: under / h, bottom: 1 - right.offsetTop / h }
-      return
-    }
-    margins = {
-      left: side(left) / w,
-      right: side(right) / w,
-      top: (head.offsetHeight * ROW) / h,
-      bottom: (foot.offsetHeight + parseFloat(paddingBottom)) / h,
-    }
+    const room =
+      right.offsetTop >= under
+        ? { left: AIR, right: AIR, top: under, bottom: height - right.offsetTop }
+        : {
+            left: left.offsetLeft + left.offsetWidth + AIR,
+            right: width - right.offsetLeft + AIR,
+            top: head.offsetTop + head.offsetHeight,
+            bottom: height - foot.offsetTop,
+          }
+    shop.room({ width, height, ...room })
   }
 
   let drag: { x: number; y: number; t: number } | null = null
@@ -373,7 +370,7 @@ export function createArmory({ shop, mounts: offered, progress, click, close }: 
       bars.step(dt)
       if (shop.step(dt)) click()
       if (Math.abs(shop.turn.yaw - spoken) > (document.activeElement === stage ? 0.5 : 0.1)) speak()
-      if (seen) shop.draw(margins)
+      if (seen) shop.draw()
     },
     refresh() {
       if (!on) return
