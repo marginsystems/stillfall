@@ -52,7 +52,7 @@ const debug = params.has('debug') || params.has('film')
 const muted = debug || params.has('autoplay')
 const settings = loadSettings()
 if (params.has('mute')) settings.sound = false
-const unable = !debug && touchOnly((query) => matchMedia(query).matches, location.hash)
+const unable = !debug && touchOnly((query) => matchMedia(query).matches)
 const dial = createDial()
 const tips = unable ? null : createTips(find('tip', HTMLElement), settings.binds)
 const say = createLabel(find('status', HTMLElement))

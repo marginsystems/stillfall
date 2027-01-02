@@ -79,13 +79,8 @@ body[data-screen='play'] {
   object-position: 53% 18%;
 }
 
-#anyway,
 body[data-still] .act {
   display: none;
-}
-
-body[data-still] #anyway {
-  display: block;
 }
 
 #veil {
