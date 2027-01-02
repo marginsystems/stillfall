@@ -142,7 +142,18 @@ Snapshots come down 30 times a second: the own state in full, everybody else in 
 
 A server must refuse a batch that `readOrders` or the queue refuses. The queue gives one step for every step of the match and saves up at most 15, so sending more buys no speed.
 
-At most 30 steps wait in the queue. When a stalled line delivers more at once, the oldest ones are dropped and still count as seen. That is on purpose: the browser removes every seen step from its list and replays the others on top of the state that came with the count. Steps that never happened on the server must leave that list too, or the browser would replay them for ever. The own position then eases over by what the dropped steps would have moved it.
+At most 30 steps wait in the queue. When a stalled line delivers more at once, only what can be served at once is kept, 15 steps. The oldest ones are dropped and still count as seen. That is on purpose: the browser removes every seen step from its list and replays the others on top of the state that came with the count. Steps that never happened on the server must leave that list too, or the browser would replay them for ever. The own position then eases over by what the dropped steps would have moved it.
+
+What waits in the queue makes every shot late by as much. One order comes in and one goes out on each step, so without help a queue never gets shorter again, and a clock that runs 0.05 percent fast adds two orders a minute. So the queue looks at the fewest orders that waited within two seconds (`WATCH` in `queue.ts`). That many were never needed, and it gives up one of them every eight steps. It picks only orders that change nothing: no press, the trigger and the sights as in the next one. The player is moved by one step at most, which nobody sees.
+
+When something stalls:
+
+- No word from the match for half a second: the own player waits where they stand (`SILENT` in `mirror.ts`). The page would otherwise walk on alone and be taken back by up to 23 m.
+- A picture of the others is late: they go on the way they went between the last two pictures, for eight steps at most and never into a wall (`onward`). This bridges the slowest pictures, so `timeline.ts` waits for 82 of 100 and not for all.
+- The page was away: what lasts is played when it returns, which is falls, points, chains and broken glass. Sounds, sparks and steps older than half a second are left out. Before that, up to 71 of them played in one picture.
+- A fall older than the life on show is left out. A lost picture brings its news together with the next one, and by then the person may be back.
+
+Two rounds that meet in held time count when the match says so (`noClash` in the copy). The page shows the others a moment late, so it saw meetings that never were and promised points for them.
 
 A page can be older than the server, because people keep it open. So the server may send more than a page knows, in these places and nowhere else:
 
@@ -161,12 +172,33 @@ A page can also be newer than the server. It may send texts with another `t` and
 
 The key of the Full Stop is the upper bit of the number of steps in an order. A page sets it only after the server said that a stop is ready, so a server that knows none never sees it.
 
-## Measured (January 2027, `test/net-online.test.ts` and `tools/net-rig.ts`)
+## Measured (January 2027, `tools/net-lines.ts`)
 
-| Line | Corrections a minute | Own position off, 99 of 100 steps | Others shown behind by |
-| --- | --- | --- | --- |
-| close by | 1 to 5 | under 0.01 m | 4 steps |
-| 120 ms, 20 ms jitter, 2 percent loss | 0 to 2 | under 0.01 m | 11 steps |
+Three players who aim and shoot for two minutes among seven bots, each line twice with two seeds. Everything but the first four rows runs over the 40 ms line.
+
+| Line or page | Corrections a minute | Own position off, 99 of 100 steps | Largest jump | Others shown behind by, steps | Hits refused before | Hits refused now |
+| --- | --- | --- | --- | --- | --- | --- |
+| 30 ms, 4 ms jitter | 2.3 and 3.7 | 0.00 and 0.01 m | 0.2 m | 4.0 | 9 % and 2 % | 3 % and 2 % |
+| 40 ms, 6 ms jitter, 60 pictures a second | 9.7 and 4.3 | 0.02 and 0.01 m | 0.2 m | 4.0 | 4 % and 3 % | 3 % |
+| 120 ms, 20 ms jitter, 2 percent loss | 5.3 and 2.7 | 0.04 and 0.00 m | 0.4 and 0.3 m | 7.8 and 8.1 | 21 % and 19 % | 6 % and 17 % |
+| 250 ms, 60 ms jitter, 5 percent loss | 12.2 and 6.3 | 0.10 and 0.06 m | 0.9 and 0.4 m | 17.1 and 17.2 | 70 % and 58 % | 52 % and 54 % |
+| stands still for 1 s, every 40 s | 3.2 and 5.0 | 0.01 and 0.03 m | 1.9 m | 4.9 | 27 % and 49 % | 6 % and 5 % |
+| stands still for 3 s, every 40 s | 7.3 and 8.2 | 0.03 and 0.04 m | 1.8 and 1.9 m | 4.9 | 57 % and 47 % | 13 % and 1 % |
+| stands still for 8 s, every 40 s | 5.2 and 12.3 | 0.01 and 0.04 m | 0.7 and 1.9 m | 4.9 | 66 % and 52 % | 5 % and 14 % |
+| from 40 to 400 ms and back within a minute | 2.0 and 11.2 | 0.01 and 0.08 m | 0.4 m | 11.6 | 27 % and 55 % | 23 % and 45 % |
+| 20 pictures a second | 3.8 and 2.8 | 0.02 and 0.00 m | 0.2 and 0.5 m | 6.0 | 8 % and 6 % | 8 % and 6 % |
+| 30 pictures a second | 16.8 and 3.5 | 0.05 and 0.01 m | 0.2 m | 4.0 | 3 % and 2 % | 2 % and 5 % |
+| 144 pictures a second | 3.0 and 4.3 | 0.01 m | 0.5 and 0.2 m | 4.0 | 1 % and 3 % | 0 % and 2 % |
+| a tab that sleeps for 5 s, every 40 s | 2.3 and 4.8 | 0.00 and 0.03 m | 0.2 m | 5.1 | 2 % and 3 % | 1 % and 4 % |
+| a clock 0.05 percent too fast, 20 minutes | 4.1 and 5.5 | 0.01 and 0.02 m | 0.3 and 0.5 m | 4.3 | 23 % and 21 % | 4 % and 3 % |
+| a clock 0.05 percent too slow, 20 minutes | 4.8 and 5.5 | 0.01 and 0.02 m | 0.5 m | 4.4 | 5 % and 4 % | 3 % and 4 % |
+
+- A hit is refused when the page saw an own round strike somebody and the host gave nothing for it. Rounds that met another round in held time are left out, that is a rule. `tools/net-witness.ts` follows every own round on both sides by the number of its order and names the reason: the target stood elsewhere, had already fallen, had a shield, or the shot was never fired because the shooter had fallen.
+- "Before" is the state of January 2, 2027. The worst number came from orders that stayed in the queue for good after one pause, or after minutes with a clock that runs fast (see Messages). Each of them then counted a quarter of a second late.
+- At 250 ms with 5 percent loss a shot reaches the match about 30 steps after the moment the shooter saw. The match looks back 15 (`FARTHEST` in `past.ts`), so half of the hits are still refused. That limit protects the people who are shot at. It is a rule, and nothing on the page can mend it.
+- The page reads its messages right before it draws, as a busy one does. So 20 pictures a second show the others two steps later than 60.
+- `link.ts` gives up after 7 s of silence and dials again. The row with 8 s leaves that out and shows host and copy alone.
+- All of this ran in Node on one computer. What the line between real players and the live server does has to be measured there.
 
 9 kB a second down and 0.7 kB up for each player. One step of the match takes 0.03 to 0.06 ms with ten fighters.
 
