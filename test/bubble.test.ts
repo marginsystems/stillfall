@@ -59,6 +59,17 @@ test('one hit breaks the bubble and takes the rest of its time', () => {
   assert.equal(canHold(w, ana), false)
 })
 
+test('a hit that kills takes the charge too', () => {
+  const { w, who } = meet(40, 10)
+  const [ana, ben] = who
+  run(w, 1, press(ana))
+  run(w, 10)
+  hit(w, ben, ana, 500)
+  run(w, 1)
+  assert.equal(ana.alive, false)
+  assert.ok(personOf(w, ana).charge < 0.01)
+})
+
 test('a bot breaks it too, the fall of a bubble spares the others, and a scratch of their own does nothing', () => {
   const { w, who } = meet(40, 10, -30)
   const [ana, ben, cleo] = who

@@ -526,7 +526,6 @@ async function boot(): Promise<void> {
     }
     if (e.type === 'kill' && e.kill.by === game.world.player.id) score(game.world.points, false)
     if (!live && !debug) career.gain(worth(e, game.world.player.id))
-    if (e.type === 'over' || (e.type === 'death' && e.id === game.world.player.id)) update.remind()
     if (e.type === 'death' && e.id === game.world.player.id) {
       if (live && !taught && reminded < 3 && isCharged(game.world, game.world.player)) {
         reminded++
@@ -641,10 +640,7 @@ async function boot(): Promise<void> {
       choose(false)
       return
     }
-    if (state !== 'play') {
-      if (e.code === UPDATE_KEY && !isBound(settings.binds, UPDATE_KEY)) update.take()
-      return
-    }
+    if (state !== 'play') return
     if (e.code === 'Escape' || e.code === 'KeyP') {
       halt()
       return

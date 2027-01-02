@@ -241,8 +241,8 @@ export function hurt(
   }
   const blade = cause === 'knife' && { blade: true }
   w.events.push({ type: 'hit', id: v.id, by: by?.id ?? -1, part, at, dir, damage: dmg, killed, ...blade })
+  if (w.rules.free && v.human && by && by !== v && dmg > 0) setSlow(w, false, v, true)
   if (!killed) {
-    if (w.rules.free && v.human && by && by !== v && dmg > 0) setSlow(w, false, v, true)
     if (by && !v.human) {
       alert(v, by)
       if (v.brain.target < 0) {

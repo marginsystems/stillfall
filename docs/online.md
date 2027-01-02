@@ -62,7 +62,7 @@ To try it: run a match server on your computer that accepts test tickets, and op
 
 - `a.side` says who can hurt whom. Offline it is the team, online everybody is their own side.
 - Held time reaches 9 m. Others inside walk, aim and reload at 0.35 of their pace, rounds and thrown things fly at 0.03. Whoever holds time is not slowed by it, and neither are their own rounds. A full charge lasts 2.5 s instead of 6, and a bubble opens from two fifths of a charge instead of 0.15.
-- One hit by anybody else, also by a bot, breaks the bubble of the person it hits and takes the rest of the charge. Falls and own shots do not. A death closes it and leaves the charge.
+- One hit by anybody else, also by a bot, breaks the bubble of the person it hits and takes the rest of the charge, also when it kills. Falls and own shots do not.
 - Whoever opens first owns the place. Nobody opens a bubble within 9 m of a person who holds one, and when two open bubbles come that close, the later one closes and keeps its charge (`firstComeFirstServed`, once a step after all orders). The same step counts as a tie, then the lower id stays.
 - The page predicts its own bubble with the same rules. When the server closed it, `reconcile` in `src/net/mirror.ts` reports that as an event, with `broken` when the charge is gone too. Of others the page only gets how far their bubble is open, and reads from rising or falling whether they still hold it.
 - The bubble goes with its holder. A bubble that stays where it was set was tried in January 2027, 16 rounds against bots each: 915 kills and 7 deaths with the one that follows, 923 and 4 with the one that stays, 930 and 4 without holding time at all. On average 0.04 to 0.11 bots stood inside it, so bots cannot settle the question, people can.
