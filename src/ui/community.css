@@ -1,0 +1,28 @@
+[data-discord] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+[data-discord] svg {
+  width: 1.25em;
+  height: 1.25em;
+}
+
+body[data-still] #title .row:has([data-discord]:not([hidden])) {
+  display: flex;
+  margin-top: 6px;
+}
+
+body[data-still] #title .row > :not([data-discord]) {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  #title .row,
+  #pause .row,
+  #over .row {
+    max-width: 100%;
+    gap: 0 14px;
+  }
+}

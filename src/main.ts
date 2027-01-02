@@ -1,6 +1,6 @@
 import { loadSound } from './audio/index.ts'
 import { firstKey, isBound } from './binds.ts'
-import { account, feedback, ready, report, session, trialSession } from './game/arcade.ts'
+import { account, ready, report, session, trialSession } from './game/arcade.ts'
 import { createDoor } from './game/armory.ts'
 import { expose } from './game/debug.ts'
 import { bothHands } from './game/carry.ts'
@@ -48,7 +48,7 @@ import { createResult } from './ui/result.ts'
 import { createRise } from './ui/rise.ts'
 import { createScreens, springy } from './ui/screens.ts'
 import type { Sheet } from './ui/screens.ts'
-import { createSheets, offerFeedback } from './ui/sheets.ts'
+import { createSheets, offerCommunity } from './ui/sheets.ts'
 import { standby, touchOnly } from './ui/standby.ts'
 import { createTips } from './ui/tips.ts'
 import { createWords } from './ui/words.ts'
@@ -424,7 +424,6 @@ async function boot(): Promise<void> {
     screens.show(on ?? (state === 'play' ? null : state))
   }
   const ranks = createRanks((on) => sheet(on ? 'ranking' : null))
-  offerFeedback(feedback())
   const sheets = createSheets((open) => {
     options.attend(open === 'settings')
     if (open === 'notes') notes.hush()
@@ -818,6 +817,7 @@ async function boot(): Promise<void> {
 
 canvas.addEventListener('webglcontextrestored', () => location.reload())
 
+offerCommunity(window.OWA)
 const start = unable ? wait() : boot()
 start.catch((e: unknown) => {
   console.error(e)

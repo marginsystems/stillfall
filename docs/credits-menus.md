@@ -7,3 +7,5 @@
 | `src/ui/clock/*.webp` | Made for Stillfall, modelled and rendered with `src/ui/clock/clock.py`, packed with `pack.py` and `wall.py` | Marat Arguinbaev | Same as this repository | None |
 
 The split flaps, the key caps, the mouse icons and all controls are drawn in code.
+
+The Discord mark in `index.html` is the same one Open Web Arcade uses for its community link. The mark belongs to Discord.

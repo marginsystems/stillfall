@@ -34,6 +34,7 @@ test('the light start offers no way into the game, which takes three times the m
     '<button class="second" data-settings>',
     '<button class="plain" data-notes>',
     '<button class="plain" data-feedback>',
+    '<button class="plain" data-discord hidden>',
     '<button id="newclose" aria-label="Close">',
     '<button class="second" data-notes>',
   ])

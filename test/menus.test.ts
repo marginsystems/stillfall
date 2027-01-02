@@ -3,9 +3,54 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { defaultBinds, isBound, rebind } from '../src/binds.ts'
 import { ago, isNews, NOTES } from '../src/game/notes.ts'
+import { offerCommunity } from '../src/ui/sheets.ts'
 import { createNotice, KEY, REMIND, STAY } from '../src/ui/update.ts'
 
 const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+
+test('the title, pause and match over screens each offer one Discord button beside feedback', () => {
+  const page = read('index.html')
+  for (const name of ['title', 'pause', 'over']) {
+    const screen = page.split(`<section id="${name}"`)[1].split('</section>')[0]
+    assert.match(screen, /data-feedback>Send feedback/)
+    assert.equal(screen.match(/data-discord hidden/g)?.length, 1)
+    assert.match(screen, /<svg aria-hidden="true"[^>]*><use href="#discord-mark" \/><\/svg>\s*Join our Discord/)
+  }
+})
+
+interface LinkButton {
+  hidden: boolean
+  onclick: (() => unknown) | null
+}
+
+test('only available actions show up and a press calls the arcade once, straight away', (t) => {
+  const buttons = (): LinkButton[] => Array.from({ length: 3 }, () => ({ hidden: true, onclick: null }))
+  const notes = buttons()
+  const invites = buttons()
+  const groups = new Map([
+    ['[data-feedback]', notes],
+    ['[data-discord]', invites],
+  ])
+  Object.assign(globalThis, { document: { querySelectorAll: (key: string) => groups.get(key) ?? [] } })
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, 'document')
+  })
+  const calls: string[] = []
+  const feedback = { open: () => calls.push('feedback') }
+  const discord = { open: () => calls.push('discord') }
+  offerCommunity({ feedback })
+  assert.ok(notes.every((button) => !button.hidden))
+  assert.ok(invites.every((button) => button.hidden && !button.onclick))
+  offerCommunity({ discord })
+  assert.ok(notes.every((button) => button.hidden && !button.onclick))
+  assert.ok(invites.every((button) => !button.hidden))
+  offerCommunity({ feedback, discord })
+  assert.deepEqual(calls, [])
+  for (const button of [...invites, ...notes]) button.onclick?.()
+  assert.deepEqual(calls, ['discord', 'discord', 'discord', 'feedback', 'feedback', 'feedback'])
+  offerCommunity(undefined)
+  assert.ok([...invites, ...notes].every((button) => button.hidden && !button.onclick))
+})
 
 interface Bench {
   notice: ReturnType<typeof createNotice>
