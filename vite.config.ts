@@ -2,6 +2,8 @@ import { cpSync, createReadStream, existsSync, readdirSync, statSync } from 'nod
 import { join, resolve, sep } from 'node:path'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
+import { packTown } from './tools/lanes.ts'
+import { lightenAll } from './tools/models.ts'
 
 const data = resolve('private')
 
@@ -24,11 +26,19 @@ function localAssets(): Plugin {
   }
 }
 
+const lightFiles: Plugin = {
+  name: 'light-files',
+  writeBundle({ dir = 'dist' }) {
+    lightenAll('public', dir)
+    packTown('public/world', join(dir, 'world'))
+  },
+}
+
 const labs = process.env.LABS && existsSync('lab') ? readdirSync('lab').filter((f) => f.endsWith('.html')) : []
 
 export default defineConfig({
   base: './',
-  plugins: [localAssets()],
+  plugins: [localAssets(), lightFiles],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 2000,

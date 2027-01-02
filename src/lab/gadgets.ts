@@ -132,6 +132,7 @@ runBench(async (canvas) => {
   }
 
   return {
+    renderer,
     shots: [...SHOTS.keys()],
     show(name) {
       shot = SHOTS.get(name) ?? shot

@@ -10,6 +10,7 @@ import type {
 } from 'three'
 import type { GadgetId, HeldId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
 import type { Level, Surface, Team, Vec3 } from '../sim/level.ts'
+import type { Exchange } from './exchange.ts'
 
 export interface Frame {
   dt: number
@@ -39,7 +40,7 @@ export interface WorldView {
 export interface WorldLoad {
   progress: (share: number) => void
   arrived?: () => void
-  quick?: boolean
+  exchange?: Exchange
 }
 
 export type LoadWorld = (renderer: WebGLRenderer, scene: Scene, how: WorldLoad) => Promise<WorldView>

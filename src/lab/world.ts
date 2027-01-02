@@ -21,6 +21,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { UNMIRRORED_LAYER } from '../view/assets.ts'
 import { createLoader } from '../view/world/load.ts'
 import type { Frame } from '../view/contract.ts'
+import { createExchange } from '../view/exchange.ts'
 import type { SceneInfo } from '../view/world/format.ts'
 import { loadWorld } from '../view/world/index.ts'
 import { runBench } from './bench.ts'
@@ -62,7 +63,10 @@ runBench(async (canvas) => {
   camera.layers.enable(UNMIRRORED_LAYER)
   const frame: Frame = { dt: 0.016, real: 0.016, time: 12, slow: 0, camera }
   const start = performance.now()
-  const world = await loadWorld(renderer, scene, { progress: () => {}, quick: params.has('quick') })
+  const world = await loadWorld(renderer, scene, {
+    progress: () => {},
+    exchange: params.has('quick') ? createExchange(renderer) : undefined,
+  })
   const loadMs = Math.round(performance.now() - start)
   if (params.has('noclocks')) scene.getObjectByName('clocks')?.removeFromParent()
   const info = await createLoader(() => {}).json<SceneInfo>('scene.json')

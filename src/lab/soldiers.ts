@@ -588,6 +588,7 @@ runBench(async (canvas) => {
   }
 
   return {
+    renderer,
     shots: Object.keys(shots),
     show(name) {
       const s = shots[name] ?? shots['lineup-front']

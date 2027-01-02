@@ -1,7 +1,7 @@
 import { NoColorSpace, SRGBColorSpace, Texture } from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import type { DataTexture } from 'three'
-import { asset } from '../assets.ts'
+import { asset, inflate, pictureFrom } from '../assets.ts'
 
 export interface Loader {
   json<T>(path: string): Promise<T>
@@ -22,19 +22,7 @@ async function bytes(path: string, priority: RequestPriority = 'auto'): Promise<
   return r.arrayBuffer()
 }
 
-async function inflate(data: ArrayBuffer): Promise<ArrayBuffer> {
-  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate'))
-  return new Response(stream).arrayBuffer()
-}
-
-const decode = (data: ArrayBuffer, flip = false): Promise<ImageBitmap> =>
-  createImageBitmap(new Blob([data]), {
-    premultiplyAlpha: 'none',
-    colorSpaceConversion: 'none',
-    imageOrientation: flip ? 'flipY' : 'from-image',
-  })
-
-export const pictureLater = (path: string): Promise<ImageBitmap> => bytes(path, 'low').then((data) => decode(data))
+export const pictureLater = (path: string): Promise<ImageBitmap> => bytes(path, 'low').then((data) => pictureFrom(data))
 
 export function createLoader(progress: (share: number) => void, arrived?: () => void): Loader {
   let asked = 0
@@ -58,11 +46,11 @@ export function createLoader(progress: (share: number) => void, arrived?: () => 
   return {
     json: <T>(path: string) => track(get(path).then((b) => JSON.parse(new TextDecoder().decode(b)) as T)),
     packed: (path) => track(get(path).then(inflate)),
-    bitmap: (path) => track(get(path).then((data) => decode(data))),
+    bitmap: (path) => track(get(path).then((data) => pictureFrom(data))),
     texture: (path, srgb, flip = false) =>
       track(
         get(path)
-          .then((data) => decode(data, flip))
+          .then((data) => pictureFrom(data, flip))
           .then((b) => {
             const t = new Texture(b)
             t.flipY = false

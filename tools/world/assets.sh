@@ -14,7 +14,7 @@ what=${*:-sky surfaces props}
 for step in $what; do
   $PY tools/world/$step.py
 done
-$PY tools/world/halves.py
+$PY tools/halves.py $(cd public/world && ls surfaces props | sed -n 's/\.[a-z]*$//p')
 cp "$WORLD_CACHE"/*-preview.jpg work/ 2>/dev/null || true
 cp "$WORLD_CACHE"/credits.json work/credits.json
 du -sh public/world public/world/*

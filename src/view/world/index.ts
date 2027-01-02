@@ -23,6 +23,7 @@ import { sweep } from './dress-stone.ts'
 import { createGround, groundMaps, nearGround } from './ground.ts'
 import { createHorizon, loadStorm } from './horizon.ts'
 import { drawAllInView } from './in-view.ts'
+import { straighten } from './lanes.ts'
 import { createLoader, pictureLater } from './load.ts'
 import { createMirror } from './mirror.ts'
 import { createPanes } from './panes.ts'
@@ -90,9 +91,9 @@ const flat = (t: Texture): Texture => {
   return t
 }
 
-export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived, quick = false }) => {
+export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived, exchange }) => {
   const load = createLoader(progress, arrived)
-  const slabs = createSlabs(renderer, quick, (path) => load.bitmap(path), pictureLater)
+  const slabs = createSlabs(renderer, exchange ?? null, (path) => load.bitmap(path), pictureLater)
   progress(0)
   const [level, info, skyInfo, lightInfo, surfaces, library] = await Promise.all([
     load.json<unknown>('level.json').then(parseLevel),
@@ -135,7 +136,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived,
   Object.assign(shared, mirror.uniforms)
 
   const pending = Promise.all([
-    load.packed('scene.bin'),
+    load.packed('scene.bin').then(straighten),
     load.packed('ground.bin'),
     load.packed('probes.bin'),
     load.texture('light.webp', false),
@@ -306,7 +307,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived,
     },
     refine: () => slabs.refine(),
     prepare(r, frame) {
-      slabs.step(frame.real)
+      exchange?.step(frame.real)
       time.value = frame.time
       frame.camera.updateMatrixWorld()
       eye.setFromMatrixPosition(frame.camera.matrixWorld)

@@ -53,6 +53,7 @@ bash tools/gadgets/build.sh                  # everything
 /tmp/bake/bin/python tools/gadgets/ripper.py # only frame and blade
 /tmp/bake/bin/python tools/gadgets/repaint.py pan # repaint a freshly converted tool
 node tools/gadgets/bake.ts                   # only refit the grips
+python3 tools/halves.py                      # small copies of new pictures, build.sh does it at its end
 ```
 
 `tools/gadgets/stage.py` fetches and verifies a pinned NVIDIA SimReady package and reads its visible meshes and OmniPBR inputs with `usd-core`, which `build.sh` installs into `/tmp/usd` because the Blender wheel ships no `pxr`. `convert_warehouse.py` orients the mesh (long axis +Y with the head up, thin axis Z; for cutters and pliers the head is the end with the faces whose SimReady material name contains `__metal__`), scales it, packs several texture sets or UDIM tiles into one atlas, decimates in Blender and writes previews to `work/gadgets-look/`. `repaint.py` then replaces the three maps of each tool: worn edges from the true distance to the nearest sharp edge, dirt, grain of the hickory handle, seasoning of the pan. It marks the file and refuses to paint it twice, since it reads the original maps. Convert the tool again before changing its paint.

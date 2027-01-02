@@ -4,11 +4,14 @@ import { test } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import { Texture } from 'three'
 import type { Box2, Vector3, WebGLRenderer } from 'three'
-import { finestAt } from '../src/view/world/levels.ts'
+import { createExchange, inTurn, tilesOf } from '../src/view/exchange.ts'
+import type { Exchange } from '../src/view/exchange.ts'
+import { finestAt } from '../src/view/levels.ts'
 import type { PropLibrary } from '../src/view/world/format.ts'
 import { pageSlab } from '../src/view/world/props.ts'
-import { createSlabs, halved, inTurn, sheet, stack, tilesOf } from '../src/view/world/slabs.ts'
+import { createSlabs, halved, sheet, stack } from '../src/view/world/slabs.ts'
 import type { Slab } from '../src/view/world/slabs.ts'
+import { areaOf } from './pictures.ts'
 
 interface Copy {
   from: string
@@ -18,6 +21,7 @@ interface Copy {
 
 interface Desk {
   renderer: WebGLRenderer
+  exchange: Exchange
   copies: Copy[]
   asked: string[]
   picture: (path: string) => Promise<ImageBitmap>
@@ -25,18 +29,6 @@ interface Desk {
 
 const WORLD = 'public/world'
 const FRAME = 1 / 60
-
-const areaOf = (file: string): [number, number] => {
-  const b = readFileSync(file)
-  if (file.endsWith('.webp')) {
-    const at = b.indexOf('VP8 ')
-    assert.ok(at > 0, `${file} is not a plain webp picture`)
-    return [b.readUInt16LE(at + 14) & 0x3fff, b.readUInt16LE(at + 16) & 0x3fff]
-  }
-  let at = 2
-  while (b[at + 1] < 0xc0 || b[at + 1] > 0xc2) at += 2 + b.readUInt16BE(at + 2)
-  return [b.readUInt16BE(at + 7), b.readUInt16BE(at + 5)]
-}
 
 function desk(missing = ''): Desk {
   const copies: Copy[] = []
@@ -57,24 +49,32 @@ function desk(missing = ''): Desk {
     if (path === missing) throw Error(`${path} answered 404`)
     return { path, width: 0, height: 0, close: () => undefined } as ImageBitmap
   }
-  return { renderer: fake as unknown as WebGLRenderer, copies, asked, picture }
+  const renderer = fake as unknown as WebGLRenderer
+  return { renderer, exchange: createExchange(renderer), copies, asked, picture }
 }
 
 const wall: Slab = stack(['plaster', 'worn'], 'c', 2048, 8)
 
 test('the tiles of a picture cover it once, wherever it stands on its page', () => {
-  for (const size of [256, 512, 1024, 2048]) {
+  const sizes = [
+    [256, 256],
+    [512, 1024],
+    [1024, 1024],
+    [2048, 1024],
+    [1536, 640],
+  ]
+  for (const [width, height] of sizes) {
     const seen = new Set<string>()
-    const tiles = tilesOf({ x: 4096, y: 2048, layer: 7 }, size)
+    const tiles = tilesOf({ x: 4096, y: 2048, layer: 7 }, width, height)
     for (const t of tiles) {
       assert.equal(t.layer, 7)
       assert.deepEqual([t.x - t.toX, t.y - t.toY], [4096, 2048])
-      for (let y = 0; y < t.size; y += 64) for (let x = 0; x < t.size; x += 64) seen.add(`${t.toX + x},${t.toY + y}`)
+      for (let y = 0; y < t.height; y += 64) for (let x = 0; x < t.width; x += 64) seen.add(`${t.toX + x},${t.toY + y}`)
     }
-    assert.equal(seen.size, (size / 64) ** 2)
+    assert.equal(seen.size, (width * height) / 64 ** 2)
     assert.equal(
-      tiles.reduce((sum, t) => sum + t.size ** 2, 0),
-      size ** 2,
+      tiles.reduce((sum, t) => sum + t.width * t.height, 0),
+      width * height,
     )
   }
 })
@@ -113,7 +113,7 @@ test('the finest level comes in smoothly, without a step back', () => {
 
 test('a quick start draws the small copies and never waits for the large ones', async () => {
   const d = desk()
-  const slabs = createSlabs(d.renderer, true, d.picture, d.picture)
+  const slabs = createSlabs(d.renderer, d.exchange, d.picture, d.picture)
   const slot = await slabs.lay(wall)
   assert.deepEqual(d.asked, ['surfaces/half/plaster_c.webp', 'surfaces/half/worn_c.webp'])
   assert.deepEqual(
@@ -121,7 +121,7 @@ test('a quick start draws the small copies and never waits for the large ones', 
     [1024, 1024],
   )
   const small = slot.value as Texture
-  slabs.step(FRAME)
+  d.exchange.step(FRAME)
   assert.equal(slot.value, small)
 
   let sharp = false
@@ -131,7 +131,7 @@ test('a quick start draws the small copies and never waits for the large ones', 
   while (slot.value === small && frames < 200) {
     await setImmediate()
     const sent = d.copies.length
-    slabs.step(FRAME)
+    d.exchange.step(FRAME)
     assert.ok(d.copies.length - sent <= 2, 'more than two tiles in one frame')
     frames++
   }
@@ -141,21 +141,21 @@ test('a quick start draws the small copies and never waits for the large ones', 
   assert.ok(d.copies.slice(before).every((c) => c.to === large && c.size === 512))
   assert.deepEqual(d.asked.slice(2), ['surfaces/plaster_c.webp', 'surfaces/worn_c.webp'])
   assert.equal(sharp, false, 'the fade has only begun')
-  for (let t = 0; t < 1.3; t += FRAME) slabs.step(FRAME)
+  for (let t = 0; t < 1.3; t += FRAME) d.exchange.step(FRAME)
   await setImmediate()
   assert.equal(sharp, true)
 })
 
 test('a computer that falls behind gets one tile a frame', async () => {
   const d = desk()
-  const slabs = createSlabs(d.renderer, true, d.picture, d.picture)
+  const slabs = createSlabs(d.renderer, d.exchange, d.picture, d.picture)
   await slabs.lay(wall)
   void slabs.refine()
   const before = d.copies.length
   for (let i = 0; i < 20; i++) {
     await setImmediate()
     const sent = d.copies.length
-    slabs.step(1 / 30)
+    d.exchange.step(1 / 30)
     assert.ok(d.copies.length - sent <= 1)
   }
   assert.ok(d.copies.length - before > 8)
@@ -164,13 +164,13 @@ test('a computer that falls behind gets one tile a frame', async () => {
 test('a full picture that does not arrive leaves the small one in place', async (t) => {
   const warn = t.mock.method(console, 'warn', () => undefined)
   const d = desk('surfaces/worn_c.webp')
-  const slabs = createSlabs(d.renderer, true, d.picture, d.picture)
+  const slabs = createSlabs(d.renderer, d.exchange, d.picture, d.picture)
   const slot = await slabs.lay(wall)
   const small: unknown = slot.value
   const end = slabs.refine()
   for (let i = 0; i < 80; i++) {
     await setImmediate()
-    slabs.step(FRAME)
+    d.exchange.step(FRAME)
   }
   await end
   assert.equal(slot.value, small)
@@ -185,14 +185,14 @@ test('a texture is given up only after the pictures under way for it are through
     if (path.includes('worn')) for (let i = 0; i < 9; i++) await setImmediate()
     return d.picture(path)
   }
-  const slabs = createSlabs(d.renderer, true, d.picture, slowly)
+  const slabs = createSlabs(d.renderer, d.exchange, d.picture, slowly)
   await slabs.lay(stack(['plaster', 'worn', 'brick'], 'c', 2048, 8))
   let over = false
   void slabs.refine().then(() => (over = true))
   for (let i = 0; i < 60; i++) {
     await setImmediate()
     const before = d.copies.length
-    slabs.step(FRAME)
+    d.exchange.step(FRAME)
     for (const { to } of d.copies.slice(before)) assert.ok(gone.calls.every((call) => call.this !== to))
   }
   assert.ok(over)
@@ -202,10 +202,10 @@ test('a texture is given up only after the pictures under way for it are through
 
 test('a full start asks for nothing twice', async () => {
   const d = desk()
-  const slabs = createSlabs(d.renderer, false, d.picture, d.picture)
+  const slabs = createSlabs(d.renderer, null, d.picture, d.picture)
   await slabs.lay({ ...wall, layers: 0, sheets: [sheet('surfaces/dirt_c.webp')] })
   await slabs.refine()
-  slabs.step(FRAME)
+  d.exchange.step(FRAME)
   assert.deepEqual(d.asked, ['surfaces/dirt_c.webp'])
   assert.deepEqual(
     d.copies.map((c) => c.size),
@@ -220,8 +220,9 @@ test('every picture of the town has a copy of half its width and height', () => 
     assert.deepEqual(readdirSync(`${WORLD}/${folder}/half`).sort(), files.sort())
     for (const name of files) {
       const path = `${folder}/${name}`
-      const [w, h] = areaOf(`${WORLD}/${path}`)
-      assert.deepEqual(areaOf(`${WORLD}/${halved(path)}`), [w / 2, h / 2], `${path}: run tools/world/halves.py`)
+      const [w, h] = areaOf(readFileSync(`${WORLD}/${path}`))
+      const how = `${path}: run tools/halves.py ${name.replace(/\.\w+$/, '')}`
+      assert.deepEqual(areaOf(readFileSync(`${WORLD}/${halved(path)}`)), [w / 2, h / 2], how)
     }
   }
 })
@@ -237,7 +238,7 @@ test('the pages of the props are cut inside their picture', () => {
         Array.from({ length: slab.layers }, (_, i) => i),
       )
       for (const { path, cuts } of slab.sheets) {
-        const [w, h] = areaOf(`${WORLD}/${path}`)
+        const [w, h] = areaOf(readFileSync(`${WORLD}/${path}`))
         for (const c of cuts) assert.ok(c.x + slab.size <= w && c.y + slab.size <= h, `${path} ends before ${c.layer}`)
       }
     }

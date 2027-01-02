@@ -94,6 +94,8 @@ bash tools/arms/build.sh            # or name parts: sniper carbine pistol suit
 node tools/arms/bake.ts             # only refit the grips
 ```
 
+`build.sh` ends with `tools/halves.py`, which writes the half-size copies of new pictures for the quick start (`docs/world.md`, Small pictures first). Run it after any other change to a picture in a model.
+
 The order matters for the arms: `suit.py`, then `chrono.py`, then `bake.ts`. `chrono.py` needs the finished sleeve and adds its parts to the file that `suit.py` wrote. It takes an older chronometer out of the file first, so it can be run again on its own.
 
 Sources download into `/tmp/arms-cache`. `ARMS_LOOK=1` writes layout plots to `work/look/`.

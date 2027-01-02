@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { openGlb, padded, sealGlb } from '../glb.ts'
 
 interface Packed {
   byteOffset?: number
@@ -24,10 +25,7 @@ interface Doc {
 }
 
 function inflate(file: string, out: string): void {
-  const bytes = readFileSync(file)
-  const length = bytes.readUInt32LE(12)
-  const doc = JSON.parse(bytes.subarray(20, 20 + length).toString()) as Doc
-  const bin = new Uint8Array(bytes.subarray(28 + length))
+  const { doc, bin } = openGlb<Doc>(readFileSync(file))
   const chunks: Uint8Array[] = []
   let size = 0
   for (const v of doc.bufferViews) {
@@ -49,27 +47,15 @@ function inflate(file: string, out: string): void {
     v.buffer = 0
     v.byteOffset = size
     v.byteLength = data.length
-    const pad = (4 - (data.length % 4)) % 4
-    chunks.push(data, new Uint8Array(pad))
-    size += data.length + pad
+    const chunk = padded(data)
+    chunks.push(chunk)
+    size += chunk.length
   }
   doc.buffers = [{ byteLength: size }]
   const drop = (l?: string[]): string[] | undefined => l?.filter((x) => x !== 'EXT_meshopt_compression')
   doc.extensionsUsed = drop(doc.extensionsUsed)
   doc.extensionsRequired = drop(doc.extensionsRequired)
-  let text = JSON.stringify(doc)
-  text += ' '.repeat((4 - (Buffer.byteLength(text) % 4)) % 4)
-  const json = Buffer.from(text)
-  const head = Buffer.alloc(20)
-  head.write('glTF', 0)
-  head.writeUInt32LE(2, 4)
-  head.writeUInt32LE(28 + json.length + size, 8)
-  head.writeUInt32LE(json.length, 12)
-  head.write('JSON', 16)
-  const mid = Buffer.alloc(8)
-  mid.writeUInt32LE(size, 0)
-  mid.write('BIN\0', 4)
-  writeFileSync(out, Buffer.concat([head, json, mid, ...chunks]))
+  writeFileSync(out, sealGlb(doc, Buffer.concat(chunks)))
 }
 
 const [folder, ...files] = process.argv.slice(2)

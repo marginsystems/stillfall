@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { build, preview } from 'vite'
 import type { Page } from 'playwright-core'
-import type {} from '../../src/lab/bench.ts'
-import { launch, watch } from '../bench.ts'
+import type {} from '../src/lab/bench.ts'
+import { launch, watch } from './bench.ts'
 
 interface Apart {
   most: number
@@ -17,16 +17,21 @@ interface Change {
   worst: string
 }
 
-const [wanted = 'opening,office,perch', size = '960x540'] = process.argv.slice(2)
+const [wanted = 'world:street,arms:sniper-hip,soldiers:lineup-front', size = '960x540'] = process.argv.slice(2)
 const [width, height] = size.split('x').map(Number)
 const out = 'shots/sharpen'
 const outDir = 'work/dist-sharpen'
 
-async function open(page: Page, query: string): Promise<void> {
-  await page.goto(`${address}lab/world.html?hold&mute&noclocks${query}`)
+async function open(page: Page, lab: string, shot: string, query = ''): Promise<void> {
+  await page.goto(`${address}lab/${lab}.html?hold&mute&noclocks${query}`)
   await page.waitForFunction(() => window.bench !== undefined || window.benchError !== undefined)
-  const failed = await page.evaluate(() => window.benchError)
-  if (failed) throw Error(failed)
+  const error = await page.evaluate(() => window.benchError)
+  if (error) throw Error(error)
+  await page.evaluate(async (name) => {
+    performance.now = () => 0
+    await window.bench?.show(name)
+    window.bench?.advance(0)
+  }, shot)
 }
 
 async function exchange(): Promise<Change> {
@@ -95,9 +100,12 @@ async function exchange(): Promise<Change> {
 const told = ({ most, mean, seen }: Apart): string =>
   `${most} of 255, mean ${mean.toFixed(3)}, ${(seen * 100).toFixed(3)}% of the pixels by more than 8`
 
+const shots = wanted.split(',').map((name) => name.split(':'))
+const labs = [...new Set(shots.map(([lab]) => lab))]
+
 mkdirSync(out, { recursive: true })
 process.env.LABS = '1'
-await build({ logLevel: 'error', build: { outDir, rollupOptions: { input: ['lab/world.html'] } } })
+await build({ logLevel: 'error', build: { outDir, rollupOptions: { input: labs.map((lab) => `lab/${lab}.html`) } } })
 const server = await preview({ logLevel: 'error', build: { outDir }, preview: { port: 0, host: '127.0.0.1' } })
 const address = server.resolvedUrls?.local[0] ?? ''
 const browser = await launch()
@@ -106,29 +114,22 @@ try {
   const page = await browser.newPage({ viewport: { width, height } })
   page.setDefaultTimeout(120000)
   const problems = watch(page)
-  const shots = wanted.split(',')
   const take = async (name: string): Promise<Buffer> => {
     const image = await page.screenshot({ type: 'png' })
     writeFileSync(`${out}/${name}.png`, image)
     return image
   }
-  await open(page, '')
-  const full = new Map<string, Buffer>()
-  for (const shot of shots) {
-    await page.evaluate((s) => window.bench?.show(s), shot)
-    full.set(shot, await take(`${shot}-full`))
-  }
-  for (const shot of shots) {
-    await open(page, '&quick')
-    await page.evaluate((s) => window.bench?.show(s), shot)
+  for (const [lab, shot] of shots) {
+    await open(page, lab, shot)
+    const full = await take(`${shot}-full`)
+    await open(page, lab, shot, '&quick')
     await take(`${shot}-first`)
     const change = await page.evaluate(exchange)
     writeFileSync(`${out}/${shot}-worst.png`, Buffer.from(change.worst.split(',')[1], 'base64'))
-    await page.evaluate((s) => window.bench?.show(s), shot)
-    const same = (await take(`${shot}-last`)).equals(full.get(shot) ?? Buffer.alloc(0))
+    const same = (await take(`${shot}-last`)).equals(full)
     failed ||= !same
     console.log(
-      `${shot}: ${same ? 'ends on the full pictures, to the bit' : 'DOES NOT END ON THE FULL PICTURES'}, ${change.frames} frames`,
+      `${lab} ${shot}: ${same ? 'ends on the full pictures, to the bit' : 'DOES NOT END ON THE FULL PICTURES'}, ${change.frames} frames`,
     )
     console.log(`   largest step   ${told(change.step)}`)
     console.log(`   first to last  ${told(change.whole)}`)

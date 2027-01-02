@@ -12,7 +12,7 @@ bash tools/world/make.sh --draft           # quick bake, about a minute
 bash tools/world/make.sh --budget 400 --samples 128
 node tools/world/early.ts                  # level.json and placement checks only
 node tools/world/credits.ts                # docs/credits-world.md
-python3 tools/world/halves.py [names]      # the small copies, after any change to a picture in surfaces/ or props/
+python3 tools/halves.py <names>            # the small copies, after any change to a picture in surfaces/ or props/
 bash tools/world/shoot.sh opening+lab 960x540
 node tools/world/tour.ts shots/tour 'inside=0.4,dorm,admin'   # after npm run build, through the real game
 ```
@@ -47,10 +47,10 @@ The canteen's main sign hangs on the tall wall under the high side of its shed r
 ## Files (`public/world`)
 
 - `level.json`: the `Level`.
-- `scene.json`, `scene.bin`: merged static geometry (zlib deflate). Positions and UVs are float32, normals int8, tint and info uint8, lightmap UVs uint16.
+- `scene.json`, `scene.bin`: merged static geometry (zlib deflate). Positions and UVs are float32, normals int8, tint and info uint8, lightmap UVs uint16. A build sorts the same bytes for a smaller download, see below.
 - `props.json`, `props.bin`, `props/`: prop library with uint16 positions, merged per building at load. Textures are 1024 px for large props and 512 px for small ones.
 - `surfaces.json`, `surfaces/`: `_c.webp` colour and `_d.jpg` (normal x, normal y, roughness). 2048 px for hero surfaces, 1024 px otherwise.
-- `surfaces/half/`, `props/half/`: every one of those pictures at half its width and height, written by `halves.py` (11.5 MB next to 50 MB).
+- `surfaces/half/`, `props/half/`: every one of those pictures at half its width and height, written by `tools/halves.py` (11.5 MB next to 50 MB).
 - `ground.bin`: 1024 x 1024 mask over 160 m (road, paving, puddle, track).
 - `light.webp`, `groundlight.webp`, `probes.bin`, `light.json`: baked light.
 - `sky.webp` (8192 x 2048), `sky.hdr`, `sky.json`, `decals.webp`, `leaves.webp`.
@@ -59,33 +59,41 @@ The canteen's main sign hangs on the tall wall under the high side of its shed r
 
 ## Small pictures first
 
-The pictures of walls, ground and props are 50 MB, more than all other files the title waits for. A start therefore loads the copies in `half/`, and the full pictures follow once the Deploy button is there. Nobody should see the change, and the end is the same picture to the bit.
+The pictures of walls, ground, props, weapons, tools and soldiers are 76 MB, far more than all other files the title waits for. A start therefore loads copies of half their width and height, and the full pictures follow once the Deploy button is there. Nobody should see the change, and the end is the same picture to the bit.
 
-- `slabs.ts` owns this. `lay` returns a uniform with the small picture. `refine` loads the full ones, two files at a time and at low priority, and fills a second texture with them in tiles of 512 x 512. `step` runs in `prepare` and sends at most two tiles a frame, one while frames come later than 50 a second.
+- `exchange.ts` owns the change for everything that is drawn. `replace` takes the pages of a texture and where to put the full one. It loads two files at a time and at low priority and fills a second texture with them in tiles of 512 x 512. `step` runs in the `prepare` of the town and sends at most two tiles a frame, one while frames come later than 50 a second.
+- `slabs.ts` keeps the layered textures of the town: `lay` returns a uniform with the small picture, `refine` asks for the full one.
+- `models.ts` does the same for models. The files in `public/` hold their full pictures. A build puts the copies from `assets/half/` into the models and writes the full pictures to `full/`, each under the hash of its content (`tools/models.ts`). Nothing else in a model changes. Textures that look alike share one full picture. The weapons and hands come first.
 - A small picture stands in for the second detail level of the full one (a mean over two by two pixels, colour in linear light) and differs from it only by its compression. The full texture takes its place when all tiles and levels are on the card, held to that second level by `TEXTURE_MIN_LOD`. The limit then falls from 1 to 0 over 1.2 s (`levels.ts`).
 - A shader that reads a fixed detail level has to take it from `textureSize`, or it would read a blurrier level from the small picture. The one exception is the level of 2 x 2 pixels read in its middle: that is the mean of the whole picture, as is the last level.
 - If a full picture does not arrive, the small copy stays, the pictures already under way for the same texture finish, and only then is that texture given back. The console says so.
-- Benches, staged takes and anything with `debug` or `film` in the address load the full pictures from the start.
+- Benches, staged takes and anything with `debug` or `film` in the address wait for the full pictures. `?quick` makes a bench start like the game.
+- After a change to a model with pictures, `python3 tools/halves.py` writes the missing copies and names those no model uses any more. The build stops when a copy is missing.
 
-`node tools/world/sharpen.ts street,plaza,office 1920x1080` proves it with a still camera. It compares each frame with the one before, from the last one with small pictures to the end of the exchange. The last frame of every view was the same as in a start with full pictures, to the bit. On the way there:
+`node tools/sharpen.ts world:street,arms:sniper-hip 1920x1080` proves it with a still camera: names of benches in `lab/` and of their shots. It compares each frame with the one before, from the last one with small pictures to the end of the exchange. The last frame of every view was the same as in a start with full pictures, to the bit. On the way there:
 
-| 1920 x 1080, pixels changed by more than 8 of 255 | from one frame to the next, at most | between the first and the last frame |
+| Pixels changed by more than 8 of 255 | from one frame to the next, at most | between the first and the last frame |
 | --- | --- | --- |
-| street | 0.09% | 0.15% |
-| plaza | 0.02% | 0.04% |
-| office | 0.05% | 0.86% |
+| street, 1920 x 1080 | 0.09% | 0.15% |
+| plaza, 1920 x 1080 | 0.02% | 0.04% |
+| office, 1920 x 1080 | 0.05% | 0.86% |
+| sniper, 1280 x 720 | 0.17% | 0.71% |
+| carbine, 1280 x 720 | 0.05% | 0.31% |
+| pistol, 1280 x 720 | 0.31% | 0.87% |
+| saw launcher, 1280 x 720 | 0.03% | 0.16% |
 
-The worst frame of each view, the one before it and their difference (eight times enlarged) are in `shots/sharpen/`. What is left in it comes from the compression of the small copies.
+The first and the last frame of each view, the worst one with the one before it and their difference (eight times enlarged) are in `shots/sharpen/`. What is left in it comes from the compression of the small copies.
+
+The geometry of the town is the largest single file. Deflate finds little in rows of floating-point numbers, so a build writes `scene.bin` with the same bytes in another order: for each list of points all first bytes, then all second bytes and so on, each as the difference to the one before (`tools/lanes.ts`). `lanes.ts` puts them back while the town loads. That makes 4.7 MB of 8.5 MB and not a bit of difference. A file without the mark at its start is taken as it is, so `npm run dev` and the tests read the one in `public/`.
 
 `node tools/start.ts dist,other 50 100` measures a start over a line of 50 Mbit/s and 100 ms: when each part arrives, when shaders are asked for and ready, decoding, uploads and long pauses. `FRESH=1` gives every shader a new constant, so the driver starts without a cache like a first visitor's.
 
-| M4 Max, 1280 x 720 | before | after |
-| --- | --- | --- |
-| Deploy button at 100 Mbit/s | 12.4 to 13.4 s | 8.9 to 9.5 s |
-| Deploy button at 50 Mbit/s | 21.0 s | 14.0 s |
-| Files before it | 111 MB | 72 MB |
+| | files before the title | a line of 50 Mbit/s needs | of 100 Mbit/s |
+| --- | --- | --- | --- |
+| full pictures | 73.0 MB | 11.7 s | 5.8 s |
+| small pictures first | 41.5 MB | 6.6 s | 3.3 s |
 
-While the full pictures arrived behind the title at 1920 x 1080, 95% of the frames took at most 19.2 ms and the longest 22.6 ms. All of them were in place 11 s after the title at 100 Mbit/s.
+That is the line alone. In a start at 50 Mbit/s and 100 ms the last file was there after 10.4 s instead of 16.8 s. The machine for this has no graphics card, so its title came after 51.4 s instead of 55.4 s, 40 s of both for the shaders. At 100 Mbit/s it is too busy with other work to take the files as they come, and its times jump about.
 
 ## Sky and sun
 

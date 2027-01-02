@@ -44,3 +44,4 @@ private() {
 
 [ $# -gt 0 ] || set -- bodies guns
 for step in "$@"; do "$step"; done
+$PY tools/halves.py

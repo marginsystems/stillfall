@@ -17,7 +17,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `node tools/duel.ts local ws://127.0.0.1:8834/v1/stillfall` | after `npm run build`, lets two browsers play in one live match on a match server of your own |
 | `node tools/bench.ts <lab>` | captures a test bench from `lab/` |
 | `node tools/start.ts dist 50 100` | times a start of the build over a slow line (Mbit/s, latency in ms) |
-| `node tools/world/sharpen.ts` | proves that the change from small to full pictures cannot be seen |
+| `node tools/sharpen.ts world:street,arms:sniper-hip` | proves that the change from small to full pictures cannot be seen |
 | `node tools/film.ts open:0.3:5,close:0.4:4:card` and `node tools/cut.ts out.mp4 open:0:5,snipe:1:6` | record takes with sound and join them. Times given to `cut.ts` count from the start of each recorded clip. A fourth argument lays music under the sound |
 
 ## Where things are
@@ -36,6 +36,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `src/input.ts`, `src/loop.ts`, `src/main.ts` | keys, the clock, menus and start-up |
 | `test` | one test file per part, named after it |
 | `tools` | the checks, asset makers and measurements |
+| `assets/half` | the pictures of the models at half size, for a quick start. `python3 tools/halves.py` writes them after a change to a model. See `docs/world.md` |
 
 ## Code
 

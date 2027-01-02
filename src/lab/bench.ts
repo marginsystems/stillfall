@@ -1,4 +1,9 @@
+import type { WebGLRenderer } from 'three'
+import { createExchange } from '../view/exchange.ts'
+import { sharpen, sharpenAtOnce } from '../view/models.ts'
+
 export interface Bench {
+  renderer?: WebGLRenderer
   shots: string[]
   show(name: string): void | Promise<void>
   advance(seconds: number): void
@@ -13,16 +18,34 @@ declare global {
   }
 }
 
+function sharpening(bench: Bench, renderer: WebGLRenderer): Bench {
+  const exchange = createExchange(renderer)
+  return {
+    ...bench,
+    sharpen: () => sharpen(exchange),
+    advance(seconds) {
+      exchange.step(1 / 60)
+      bench.advance(seconds)
+    },
+  }
+}
+
 export function runBench(make: (canvas: HTMLCanvasElement) => Promise<Bench>): void {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;display:block'
   document.body.style.margin = '0'
   document.body.style.background = '#000'
   document.body.append(canvas)
-  make(canvas).then(
+  const params = new URLSearchParams(location.search)
+  const ready = async (): Promise<Bench> => {
+    const bench = await make(canvas)
+    if (params.has('quick')) return bench.renderer ? sharpening(bench, bench.renderer) : bench
+    await sharpenAtOnce()
+    return bench
+  }
+  ready().then(
     (bench) => {
       window.bench = bench
-      const params = new URLSearchParams(location.search)
       if (params.has('hold')) return
       void bench.show(params.get('shot') ?? bench.shots[0])
       let last = performance.now()

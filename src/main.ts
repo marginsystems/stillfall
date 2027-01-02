@@ -18,10 +18,12 @@ import type { Ground } from './sim/world.ts'
 import { loadArms } from './view/arms/index.ts'
 import { carveEmblems } from './view/badge/emblems.ts'
 import type { WorldView } from './view/contract.ts'
+import { createExchange } from './view/exchange.ts'
 import { loadGadgets } from './view/gadgets/index.ts'
 import { loadEffects } from './view/fx/index.ts'
 import { LAMPS } from './view/fx/light.ts'
 import { createHud } from './view/hud/hud.ts'
+import { sharpen, sharpenAtOnce } from './view/models.ts'
 import { createStage } from './view/render/index.ts'
 import { loadSoldiers } from './view/soldiers/index.ts'
 import { loadWorld } from './view/world/index.ts'
@@ -107,8 +109,9 @@ async function boot(): Promise<void> {
   }
   let letOthers = (): void => undefined
   const arrived = new Promise<void>((done) => (letOthers = done))
+  const exchange = debug ? undefined : createExchange(stage.renderer)
   const town = loadWorld(stage.renderer, stage.scene, {
-    quick: !debug,
+    exchange,
     arrived: () => {
       turn('Loading soldiers and weapons')
       letOthers()
@@ -140,6 +143,7 @@ async function boot(): Promise<void> {
     fonts,
     faces,
   ])
+  if (!exchange) await sharpenAtOnce()
   progress(0.9, 0.92, 'Drawing the first frame')
   await nextFrame()
   stage.attach(world, bothHands(arms, gadgets))
@@ -533,7 +537,11 @@ async function boot(): Promise<void> {
   if (state === 'title') go('title', SETTLE_MS + 300)
   setTimeout(() => dial.open(), state === 'title' ? SETTLE_MS : 0)
   ready()
-  void world.refine()
+  if (exchange) {
+    void sharpen(exchange, 'arms/')
+    void world.refine()
+    void sharpen(exchange)
+  }
   if (visits) {
     autopilot(game, seed)
     begin()

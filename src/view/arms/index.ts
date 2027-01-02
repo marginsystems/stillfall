@@ -1,6 +1,7 @@
 import { Color } from 'three'
-import { ARMS_LAYER, loadJson, loadModel, setLayer } from '../assets.ts'
+import { ARMS_LAYER, loadJson, setLayer } from '../assets.ts'
 import type { LoadArms } from '../contract.ts'
+import { loadModel } from '../models.ts'
 import { MOVEMENT } from './chrono.ts'
 import { handShadows } from './contact.ts'
 import { FEEL, HELD } from './feel.ts'

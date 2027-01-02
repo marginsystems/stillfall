@@ -17,4 +17,5 @@ grep -q FAILED work/gadgets-look/*.log && exit 1
 "$PY" -B tools/gadgets/repaint.py $parts || exit 1
 "$PY" -B tools/gadgets/ripper.py || exit 1
 node tools/gadgets/bake.ts || exit 1
+"$PY" -B tools/halves.py || exit 1
 du -sh public/gadgets
