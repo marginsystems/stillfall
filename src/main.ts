@@ -1,6 +1,6 @@
 import { loadSound } from './audio/index.ts'
 import { firstKey } from './binds.ts'
-import { ready, report, session, trialSession } from './game/arcade.ts'
+import { account, ready, report, session, trialSession } from './game/arcade.ts'
 import { expose } from './game/debug.ts'
 import { bothHands } from './game/carry.ts'
 import { autopilot, createGame, SILENT } from './game/game.ts'
@@ -8,11 +8,15 @@ import type { Game } from './game/game.ts'
 import { hostSeed, tell } from './game/host.ts'
 import { createKeyMenu } from './game/keymenu.ts'
 import { createLock } from './game/lock.ts'
+import { createOffer, wordsOf } from './game/offer.ts'
 import { createOnline, dialSocket } from './game/online.ts'
 import { createPace } from './game/pace.ts'
+import { levelNow, progress as career } from './game/progress.ts'
 import { loadSettings, saveSettings } from './game/settings.ts'
 import { createTrim, reined } from './game/trim.ts'
 import { createClock } from './loop.ts'
+import type { Told } from './net/messages.ts'
+import { worth } from './sim/ladder.ts'
 import { prepare } from './sim/world.ts'
 import type { Ground } from './sim/world.ts'
 import { loadArms } from './view/arms/index.ts'
@@ -33,7 +37,9 @@ import { createSlider, createSwitch } from './ui/fields.ts'
 import { createBoard } from './ui/flaps.ts'
 import { createLabel } from './ui/label.ts'
 import { createLiveSign } from './ui/live.ts'
+import { createRanks } from './ui/ranks.ts'
 import { createResult } from './ui/result.ts'
+import { createRise } from './ui/rise.ts'
 import { createScreens, springy } from './ui/screens.ts'
 import { standby, touchOnly } from './ui/standby.ts'
 import { createTips } from './ui/tips.ts'
@@ -63,7 +69,7 @@ const progress = (share: number, next: number, text?: string): void => {
   if (text) say(text)
 }
 
-const handlers = { change: (): void => undefined, rested: (): void => undefined }
+const handlers = { change: (): void => undefined, heard: (_told: Told): void => undefined }
 const online = createOnline({
   session,
   dial: dialSocket,
@@ -73,7 +79,8 @@ const online = createOnline({
   },
   now: () => performance.now() / 1000,
   change: () => handlers.change(),
-  rested: () => handlers.rested(),
+  heard: (told) => handlers.heard(told),
+  wishes: () => ({ solo: career.solo }),
 })
 if (!unable) online.start()
 
@@ -159,6 +166,7 @@ async function boot(): Promise<void> {
   const result = createResult()
   for (const id of ['go', 'resume', 'again', 'binddone']) springy(find(id, HTMLButtonElement))
 
+  const offer = createOffer({ account: account(), now: () => performance.now() / 1000 })
   const trim = createTrim()
   let leastShare = 1
   const resizeStage = (w: number, h: number): void => {
@@ -219,6 +227,7 @@ async function boot(): Promise<void> {
   })
   const go = (next: typeof state, delay = 0): void => {
     state = next
+    showCareer()
     if (next !== 'play') online.rest()
     find('goeson', HTMLElement).hidden = !live
     screen(next)
@@ -257,6 +266,7 @@ async function boot(): Promise<void> {
     })
   }
   const deployed = (use: number): void => {
+    hud.climb.start(career.points)
     tell({ type: 'start', seed: use })
     game.input.sensitivity = settings.sens
     go('play')
@@ -310,10 +320,53 @@ async function boot(): Promise<void> {
       go('title')
       handlers.change()
     })
-  handlers.rested = () => {
-    if (!live || state !== 'play') return
+  const halt = (): void => {
     lock.drop()
     go('pause')
+  }
+  const sheet = (on: 'controls' | 'ranking' | null): void => screens.show(on ?? (state === 'play' ? null : state))
+  const ranks = createRanks((on) => sheet(on ? 'ranking' : null))
+  const rankings = (): void => {
+    ranks.show(online.open)
+    online.ask()
+  }
+  const keep = (): void => {
+    lock.drop()
+    offer.take(() => hud.hint('The browser blocked the new tab. Try the link on the pause screen.'))
+  }
+  const rise = createRise(keep)
+  const showCareer = (): void => rise.show(career.points, online.open, offer.guest)
+  career.rose = (level) => {
+    offer.rose()
+    hud.climb.points = career.points
+    hud.rise(level, live)
+    game.parts.sound.play({ type: 'ui', name: 'streak' })
+  }
+  handlers.heard = (told) => {
+    if (told.t === 'rest' && live && state === 'play') halt()
+    if (told.t === 'progress' && live) career.take(told.points)
+    if (told.t === 'ranking') ranks.fill(told, offer.guest)
+    if (told.t !== 'me') return
+    career.greet(told.points)
+    offer.learn(told.guest)
+    if (state !== 'play') showCareer()
+  }
+  if (online.me) handlers.heard(online.me)
+  const arcade = account()
+  if (arcade) {
+    arcade.onchange = ({ name: who }) => {
+      offer.learn(false)
+      showCareer()
+      hud.hint(`Signed in as ${who ?? 'yourself'}. Your level stays with you.`)
+      void online.sign()
+    }
+    arcade.status().then(
+      ({ ask }) => {
+        if (ask) offer.learn(true)
+        if (state !== 'play') showCareer()
+      },
+      (e: unknown) => console.warn('The account is unknown', e),
+    )
   }
   handlers.change = () => {
     const { open, people, code, standing } = online
@@ -344,6 +397,13 @@ async function boot(): Promise<void> {
       }, 2500)
     }
     if (e.type === 'kill' && e.kill.by === game.world.player.id) score(game.world.points, false)
+    if (!live && !debug) career.gain(worth(e, game.world.player.id))
+    if (e.type === 'death' && e.id === game.world.player.id) {
+      offer.died()
+      hud.climb.offer = offer.on
+        ? { key: 'ENTER', words: wordsOf(levelNow(), career.points), call: 'Make a free account and keep them' }
+        : null
+    }
     if (e.type === 'chain') chain = Math.max(chain, e.count)
     if (e.type === 'slow' && e.on) taught = true
     if (e.type === 'throw') shown = true
@@ -360,7 +420,11 @@ async function boot(): Promise<void> {
   }
   find('go', HTMLButtonElement).onclick = () => choose(false)
   find('solo', HTMLButtonElement).onclick = () => choose(true)
-  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-live]')) button.onclick = () => choose(false)
+  const each = (mark: string, work: () => void): void => {
+    for (const button of document.querySelectorAll<HTMLButtonElement>(`[${mark}]`)) button.onclick = work
+  }
+  each('data-live', () => choose(false))
+  each('data-ranking', rankings)
   find('again', HTMLButtonElement).onclick = begin
   find('resume', HTMLButtonElement).onclick = () => {
     if (leaving || joining) return
@@ -437,11 +501,15 @@ async function boot(): Promise<void> {
       applyKeys()
       saveSettings(settings)
     },
-    (on) => screens.show(on ? 'controls' : state === 'play' ? null : state),
+    (on) => sheet(on ? 'controls' : null),
   )
 
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.altKey || menu.open) return
+    if (ranks.open) {
+      if (e.code === 'Escape') ranks.close()
+      return
+    }
     const other = e.target instanceof HTMLButtonElement && e.target.id !== 'go'
     if (state === 'title' && !other && (e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
       e.preventDefault()
@@ -450,8 +518,17 @@ async function boot(): Promise<void> {
     }
     if (state !== 'play') return
     if (e.code === 'Escape' || e.code === 'KeyP') {
-      lock.drop()
-      go('pause')
+      halt()
+      return
+    }
+    if (e.code === 'Enter' && hud.climb.offer) {
+      hud.climb.offer = null
+      keep()
+      return
+    }
+    if (e.code === 'KeyL' && live && game.world.over) {
+      halt()
+      rankings()
       return
     }
     if (e.code === 'KeyM' && !e.repeat) {
@@ -494,10 +571,7 @@ async function boot(): Promise<void> {
   )
   addEventListener('contextmenu', (e) => e.preventDefault())
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && state === 'play' && !game.auto && !debug) {
-      lock.drop()
-      go('pause')
-    }
+    if (document.hidden && state === 'play' && !game.auto && !debug) halt()
   })
 
   const teach = (g: Game): void => {
@@ -578,8 +652,14 @@ async function boot(): Promise<void> {
     if (!debug && !reined(window, navigator) && trim.step(passed, leastShare))
       resizeStage(Math.max(1, innerWidth), Math.max(1, innerHeight))
     game.frame(dt)
+    hud.climb.points = career.points
     if (state === 'play') {
       teach(game)
+      if (!live && !debug && game.world.player.alive && !game.world.over) career.gain(dt)
+      if (game.world.player.alive && offer.on) {
+        offer.back()
+        hud.climb.offer = null
+      }
       if (!game.auto && trim.spent && settings.scale > 0.5 && game.world.clock > 14 && crawls(dt))
         hud.hint('Running slowly? Press Esc and lower the render scale.')
       const w = game.world
@@ -590,6 +670,7 @@ async function boot(): Promise<void> {
       d.slow = w.slowing ? '1' : '0'
       d.live = live ? '1' : '0'
       d.alive = p.alive ? '1' : '0'
+      d.level = String(levelNow())
       d.over = w.over ? '1' : '0'
       d.aim = p.aim > 0.5 ? '1' : '0'
       d.at = `${p.pos[0].toFixed(1)},${p.pos[2].toFixed(1)}`

@@ -15,7 +15,8 @@ interface Wait {
 
 interface OnlineParts extends Pick<LinkParts, 'session' | 'dial' | 'after' | 'now'> {
   change: () => void
-  rested: () => void
+  heard: (told: Told) => void
+  wishes: () => object
 }
 
 export interface Online {
@@ -24,11 +25,14 @@ export interface Online {
   readonly people: number
   readonly open: boolean
   readonly mirror: Mirror | null
+  readonly me: Told | null
   start(): void
   settle(ground: Ground): void
   enter(done: (there: boolean) => void): void
   join(): void
   rest(): void
+  ask(): void
+  sign(): Promise<void>
   watch(): void
   coast: () => void
 }
@@ -50,15 +54,17 @@ export function dialSocket(address: string, ears: Ears): ReturnType<LinkParts['d
   }
 }
 
-export function createOnline({ session, dial, after, now, change, rested }: OnlineParts): Online {
+export function createOnline({ session, dial, after, now, change, heard, wishes }: OnlineParts): Online {
   let people = 0
   let mirror: Mirror | null = null
+  let me: Told | null = null
   let wait: Wait | null = null
 
   const hear = (told: Told): void => {
     if (told.t === 'welcome') mirror?.restart()
     if (told.t === 'who') mirror?.who(told.list)
-    if (told.t === 'rest') rested()
+    if (told.t === 'me') me = told
+    heard(told)
     if (told.t !== 'welcome' && told.t !== 'people') return
     people = told.people
     change()
@@ -71,6 +77,7 @@ export function createOnline({ session, dial, after, now, change, rested }: Onli
     bytes: (bytes) => mirror?.take(bytes),
     text: hear,
     change,
+    wishes,
   })
   const standing = (): boolean => !!mirror?.ready && (mirror.world.player.alive || mirror.world.over)
   const answer = (there: boolean): void => {
@@ -96,6 +103,9 @@ export function createOnline({ session, dial, after, now, change, rested }: Onli
     get mirror() {
       return mirror
     },
+    get me() {
+      return me
+    },
     start: () => link.start(),
     settle(ground) {
       mirror = createMirror(ground, now, (bytes) => link.send(bytes))
@@ -105,6 +115,11 @@ export function createOnline({ session, dial, after, now, change, rested }: Onli
       link.join()
     },
     join: () => link.join(),
+    ask: () => link.ask(),
+    async sign() {
+      const fresh = await session().catch(() => null)
+      if (fresh) link.account(fresh.ticket)
+    },
     rest() {
       wait = null
       link.rest()

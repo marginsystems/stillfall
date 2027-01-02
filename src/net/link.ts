@@ -28,6 +28,7 @@ export interface LinkParts {
   bytes(bytes: Uint8Array): void
   text(told: Told): void
   change(): void
+  wishes(): object
 }
 
 export interface Link {
@@ -38,6 +39,7 @@ export interface Link {
   stop(): void
   join(): void
   rest(): void
+  ask(): void
   send(bytes: Uint8Array<ArrayBuffer>): void
   account(ticket: string): void
 }
@@ -74,6 +76,8 @@ export function createLink(parts: LinkParts): Link {
     if (standing === 'open') call?.line?.send(JSON.stringify(message))
   }
 
+  const enter = (): void => say({ t: 'join', ...parts.wishes() })
+
   function drop(c: Call): void {
     if (c.over) return
     c.over = true
@@ -108,7 +112,7 @@ export function createLink(parts: LinkParts): Link {
       c.welcome = true
       tries = 0
       set('open')
-      if (wanted) say({ t: 'join' })
+      if (wanted) enter()
     }
     parts.text(told)
   }
@@ -164,12 +168,13 @@ export function createLink(parts: LinkParts): Link {
     },
     join() {
       wanted = true
-      say({ t: 'join' })
+      enter()
     },
     rest() {
       wanted = false
       say({ t: 'rest' })
     },
+    ask: () => say({ t: 'ranking' }),
     send(bytes) {
       if (standing === 'open') call?.line?.send(bytes)
     },

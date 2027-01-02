@@ -9,6 +9,21 @@ export interface Entry {
   kills: number
   deaths: number
   points: number
+  level: number
+}
+
+export interface Ranked {
+  place: number
+  name: string
+  points: number
+  kills: number
+  deaths: number
+}
+
+export interface Ranking {
+  list: Ranked[]
+  mine: Ranked | null
+  of: number
 }
 
 export type Told =
@@ -18,12 +33,19 @@ export type Told =
   | { t: 'who'; list: Entry[] }
   | { t: 'pong'; at: number }
   | { t: 'rest' }
+  | { t: 'me'; points: number; guest: boolean }
+  | { t: 'progress'; points: number }
+  | ({ t: 'ranking' } & Ranking)
 
-type Row = [id: number, name: string, flags: number, kills: number, deaths: number, points: number]
+type Row = [id: number, name: string, flags: number, kills: number, deaths: number, points: number, level: number]
+type RankedRow = [name: string, points: number, kills: number, deaths: number, place: number]
 type Fields = Partial<Record<string, unknown>>
 
 const isFields = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v)
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+const pointsOf = (v: unknown): number => Math.max(0, count(v))
+const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+const there = <T>(v: T | null): v is T => v !== null
 
 export const hello = (ticket: string): string =>
   JSON.stringify({ t: 'hello', v: 1, ticket, world: WORLD, profile: { protocol: PROTOCOL } })
@@ -35,11 +57,26 @@ export const rowOf = (e: Entry): Row => [
   e.kills,
   e.deaths,
   e.points,
+  e.level,
 ]
+
+export const rankedRow = (e: Ranked): RankedRow => [e.name, e.points, e.kills, e.deaths, e.place]
+
+function rankedOf(row: unknown): Ranked | null {
+  const [name, points, kills, deaths, place] = listOf(row)
+  if (typeof name !== 'string') return null
+  return {
+    place: count(place),
+    name: name.slice(0, 32),
+    points: count(points),
+    kills: count(kills),
+    deaths: count(deaths),
+  }
+}
 
 function entryOf(row: unknown): Entry | null {
   if (!Array.isArray(row)) return null
-  const [id, name, flags, kills, deaths, points] = row as unknown[]
+  const [id, name, flags, kills, deaths, points, level] = row as unknown[]
   if (typeof id !== 'number' || typeof name !== 'string') return null
   const bits = count(flags)
   return {
@@ -50,6 +87,7 @@ function entryOf(row: unknown): Entry | null {
     kills: count(kills),
     deaths: count(deaths),
     points: count(points),
+    level: count(level),
   }
 }
 
@@ -71,10 +109,18 @@ export function readText(text: string): Told | null {
       return { t: 'pong', at: count(raw.at) }
     case 'rest':
       return { t: 'rest' }
+    case 'me':
+      return { t: 'me', points: pointsOf(raw.points), guest: raw.guest === true }
+    case 'progress':
+      return { t: 'progress', points: pointsOf(raw.points) }
     case 'who':
+      return { t: 'who', list: listOf(raw.list).map(entryOf).filter(there) }
+    case 'ranking':
       return {
-        t: 'who',
-        list: (Array.isArray(raw.list) ? raw.list : []).map(entryOf).filter((e): e is Entry => e !== null),
+        t: 'ranking',
+        list: listOf(raw.list).map(rankedOf).filter(there),
+        mine: rankedOf(raw.mine),
+        of: count(raw.of),
       }
     default:
       return null

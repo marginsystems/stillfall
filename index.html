@@ -23,6 +23,7 @@
           <button id="go" class="primary">Deploy <kbd aria-hidden="true">Enter</kbd></button>
           <p id="sign" class="sign" role="status"><b id="signhead"></b><span id="signline"></span></p>
         </div>
+        <div class="rise" data-rise hidden></div>
         <p class="needs">
           <svg viewBox="0 0 46 22" aria-hidden="true">
             <path
@@ -34,6 +35,7 @@
         <dl class="keys" id="keys"></dl>
         <div class="row">
           <button class="plain" data-controls>Change controls</button>
+          <button class="plain" data-ranking>Ranking</button>
           <button id="solo" class="plain" data-when="live" inert>Play against bots</button>
         </div>
       </div>
@@ -47,6 +49,7 @@
           The match goes on. You are out of the town until you resume, and your score stays.
         </p>
         <div class="act"><button id="resume" class="primary">Resume</button></div>
+        <div class="rise" data-rise hidden></div>
         <div class="fields">
           <div class="field">
             <span id="sens-name">Mouse sensitivity</span>
@@ -67,6 +70,7 @@
         </div>
         <div class="row">
           <button class="plain" data-controls>Change controls</button>
+          <button class="plain" data-ranking>Ranking</button>
           <button id="quit" class="plain">Leave match</button>
           <button class="plain" data-when="live" data-live inert>Join the live match</button>
         </div>
@@ -80,8 +84,10 @@
         <p id="verdict" class="score"></p>
         <dl id="stats" class="stats"></dl>
         <p class="sum"><b id="points">0</b> points <span id="rest"></span></p>
+        <div class="rise" data-rise hidden></div>
         <div class="act">
           <button id="again" class="primary">Deploy again</button>
+          <button class="plain" data-ranking>Ranking</button>
           <button class="plain" data-when="live" data-live inert>Join the live match</button>
         </div>
       </div>
@@ -108,6 +114,17 @@
           <button id="binddone" class="primary small">Done</button>
           <button id="bindreset" class="plain">Reset to defaults</button>
         </div>
+      </div>
+    </section>
+
+    <section id="ranking" class="screen" role="dialog" aria-label="Ranking" hidden>
+      <div class="shade"></div>
+      <div class="panel" tabindex="-1">
+        <h2 class="head">Ranking</h2>
+        <p id="ranknote" class="note" role="status"></p>
+        <ol id="ranks"></ol>
+        <ol id="ownrank"></ol>
+        <div class="row"><button id="rankdone" class="primary small">Back</button></div>
       </div>
     </section>
 

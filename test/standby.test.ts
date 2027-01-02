@@ -28,6 +28,7 @@ test('the light start offers no way into the game, which takes three times the m
   assert.deepEqual(buttons, [
     '<button id="go" class="primary">',
     '<button class="plain" data-controls>',
+    '<button class="plain" data-ranking>',
     '<button id="solo" class="plain" data-when="live" inert>',
   ])
 })

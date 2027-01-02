@@ -1,7 +1,9 @@
 import { createArena, enter, leave, people, PLACES, setAway, stepArena } from '../sim/arena.ts'
 import type { Arena } from '../sim/arena.ts'
+import { levelOf, worth } from '../sim/ladder.ts'
 import { personOf } from '../sim/person.ts'
 import type { Actor, SimEvent } from '../sim/types.ts'
+import { STEP } from '../sim/world.ts'
 import type { Ground } from '../sim/world.ts'
 import type { Entry } from './messages.ts'
 import { isNews, ownerOf } from './news.ts'
@@ -18,13 +20,14 @@ export interface Seat {
   queue: Queue
   send: Send | null
   own: Fresh[]
+  points: number
 }
 
 export interface Host {
   readonly arena: Arena
   readonly seats: ReadonlySet<Seat>
   readonly full: boolean
-  enter(name: string, seed: number, send: Send): Seat
+  enter(name: string, seed: number, send: Send, points?: number): Seat
   resume(seat: Seat, send: Send | null): void
   rest(seat: Seat, away: boolean): void
   leave(seat: Seat): void
@@ -63,9 +66,9 @@ export function createHost(ground: Ground, seed: number): Host {
     get full() {
       return people(w).length >= PLACES
     },
-    enter(name, own, send) {
+    enter(name, own, send, points = 0) {
       const actor = enter(w, name, own)
-      const seat: Seat = { actor, queue: createQueue(), send, own: [] }
+      const seat: Seat = { actor, queue: createQueue(), send, own: [], points }
       seats.add(seat)
       byActor.set(actor, seat)
       return seat
@@ -94,10 +97,15 @@ export function createHost(ground: Ground, seed: number): Host {
         kills: a.kills,
         deaths: a.deaths,
         points: a.human ? personOf(w, a).points : 0,
+        level: levelOf(byActor.get(a)?.points ?? 0),
       })),
     step() {
       const events = stepArena(w, (a) => byActor.get(a)?.queue.take() ?? [])
       for (const e of events) file(e)
+      for (const s of seats) {
+        if (s.actor.alive && !w.over) s.points += STEP
+        for (const e of events) s.points += worth(e, s.actor.id)
+      }
       if (w.tick % EVERY === 0) tell()
       return events
     },

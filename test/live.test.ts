@@ -20,6 +20,7 @@ const breathe = (): Promise<void> => new Promise((done) => setImmediate(done))
 
 interface Table {
   online: Online
+  session: () => Promise<Session | null>
   said: string[]
   ears: Ears | null
   changes: number
@@ -33,13 +34,14 @@ function table(session: Session | null): Table {
   let now = 0
   let jobs: { at: number; run: () => void }[] = []
   const t: Table = {
+    session: () => Promise.resolve(session),
     said: [],
     ears: null,
     changes: 0,
     rested: 0,
     answers: [],
     online: createOnline({
-      session: () => Promise.resolve(session),
+      session: () => t.session(),
       dial(_address, ears) {
         t.ears = ears
         return {
@@ -54,7 +56,8 @@ function table(session: Session | null): Table {
       },
       now: () => now,
       change: () => void t.changes++,
-      rested: () => void t.rested++,
+      heard: (told) => void (told.t === 'rest' && t.rested++),
+      wishes: () => ({}),
     }),
     tell: (message) => t.ears?.text(JSON.stringify(message)),
     async pass(seconds, each) {
@@ -139,6 +142,26 @@ test('without a server the main button starts the match against bots at once', a
   join(t)
   await t.pass(0.1)
   assert.deepEqual(t.answers, [false])
+})
+
+test('a sign-in hands over the new ticket, and a failed one leaves the match alone', async () => {
+  const t = await reached()
+  t.tell({ t: 'welcome', people: 0 })
+  t.session = () => Promise.reject(Error('offline'))
+  await t.online.sign()
+  assert.deepEqual(t.said, ['hello'])
+  t.session = () => Promise.resolve({ server: 'wss://rt.test/v1/stillfall', ticket: 'dev:Ana' })
+  await t.online.sign()
+  assert.deepEqual(t.said, ['hello', 'account'])
+  assert.equal(t.online.open, true)
+})
+
+test('what the server says about the own career is kept until the page is ready to show it', async () => {
+  const t = await reached()
+  assert.equal(t.online.me, null)
+  t.tell({ t: 'welcome', people: 0 })
+  t.tell({ t: 'me', points: 812, guest: false })
+  assert.deepEqual(t.online.me, { t: 'me', points: 812, guest: false })
 })
 
 test('the server can send a quiet person to rest', async () => {
