@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three'
-import { cast, floorAt } from '../src/sim/collide.ts'
+import { floorAt } from '../src/sim/collide.ts'
 import { loadGround } from '../tools/net-rig.ts'
 import type { SoldierPose } from '../src/view/contract.ts'
 import { animate, jointOf, kill, makeAnimator, muzzleOf, shoot, strike } from '../src/view/soldiers/animator.ts'
@@ -16,7 +16,8 @@ import { clipOf, makePose, parseMotion, sample } from '../src/view/soldiers/moti
 import { BLAST_TURN, chooseDeath, DEATHS } from '../src/view/soldiers/react.ts'
 import type { DeathName } from '../src/view/soldiers/react.ts'
 import { restsNow } from '../src/view/soldiers/remains.ts'
-import { roomAlong, slopeAt } from '../src/view/soldiers/lie.ts'
+import { floorUnder, roomAlong, roomIn, slopeAt } from '../src/view/soldiers/lie.ts'
+import type { Ground } from '../src/view/soldiers/lie.ts'
 import { refine } from '../src/view/soldiers/refine.ts'
 import { B, BONES, COUNT } from '../src/view/soldiers/skeleton.ts'
 import { thin } from '../src/view/soldiers/thin.ts'
@@ -260,18 +261,13 @@ test('somebody killed in the middle of a slide goes down without a jump and ends
       }
 })
 
-test('a shot from behind on the stairs hardly ever throws a body back against the shot', () => {
+test('a shot from behind on the stairs lays nearly every body on the steps and hardly ever against the shot', () => {
   const { field } = loadGround()
-  const room: Room = (at, dx, dz, max) =>
-    roomAlong(
-      (x, z, y) => floorAt(field, x, z, y),
-      (o, n) => cast(field, [o.x, o.y + 0.5, o.z], [dx, 0, dz], n)?.t ?? n,
-      at,
-      [dx, dz],
-      max,
-    )
+  const room: Room = (at, dx, dz, max) => roomIn(field, at, dx, dz, max)
+  const ground: Ground = (x, z, y) => floorUnder(field, x, z, y)
   let all = 0
   let against = 0
+  let hanging = 0
   for (const lib of libs)
     for (let step = 0; step < 17; step++)
       for (const z of [4.2, 4.5, 4.8])
@@ -281,13 +277,16 @@ test('a shot from behind on the stairs hardly ever throws a body back against th
           p.pos = [x, floorAt(field, x, z, 3), z]
           p.yaw = -Math.PI / 2
           const a = soldier(lib, p)
-          kill(a, 'chest', [1, 0, 0], 1, undefined, room)
+          kill(a, 'chest', [1, 0, 0], 1, undefined, room, false, ground)
           p.alive = false
           run(a, p, 2.5)
           all++
+          const hips = a.rig.wp[B.hips].clone().applyMatrix4(a.world)
+          if (hips.y - floorUnder(field, hips.x, hips.z, p.pos[1] + (x - hips.x) * 0.65) > 0.8) hanging++
           if (a.rig.wp[B.head].clone().applyMatrix4(a.world).x < x - 0.3) against++
         }
-  assert.ok(against / all < 0.03, `${against} of ${all}`)
+  assert.ok(against / all < 0.03, `${against} of ${all} against the shot`)
+  assert.ok(hanging / all < 0.005, `${hanging} of ${all} in the air`)
 })
 
 test('a heavy tool lets the weapon drop, only a blast throws it', () => {

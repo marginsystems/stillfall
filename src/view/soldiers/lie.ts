@@ -1,4 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from 'three'
+import { cast, floorAt } from '../../sim/collide.ts'
+import type { Field } from '../../sim/collide.ts'
 import type { Pose } from './motion.ts'
 import { turnBone } from './rig.ts'
 import type { Rig } from './rig.ts'
@@ -41,7 +43,7 @@ export function armsOnFloor(rig: Rig, pose: Pose, under: (at: Vector3) => number
   }
 }
 
-export type Ground = (x: number, z: number, y: number, rise: number) => number
+export type Ground = (x: number, z: number, y: number) => number
 
 export interface Slope {
   ground: Ground
@@ -53,14 +55,17 @@ export interface Slope {
 const AROUND = 1.7
 const FLAT = 0.03
 const STEEP = 0.75
-const CLIMB = 0.7
-const HIGHEST = 0.9
+const STRIDE = 0.3
 const head = new Vector3()
 const feet = new Vector3()
 const back = new Matrix4()
 
-const floorNear = ({ ground, x, y, z }: Slope, toX: number, toZ: number): number =>
-  ground(toX, toZ, y, Math.min(HIGHEST, CLIMB * Math.hypot(toX - x, toZ - z)))
+function floorNear({ ground, x, y, z }: Slope, toX: number, toZ: number): number {
+  const steps = Math.ceil(Math.hypot(toX - x, toZ - z) / STRIDE)
+  let under = y
+  for (let i = 1; i <= steps; i++) under = ground(x + ((toX - x) * i) / steps, z + ((toZ - z) * i) / steps, under)
+  return under
+}
 
 export function slopeAt(ground: Ground, { x, y, z }: Vector3): Slope | null {
   const s = { ground, x, y, z }
@@ -104,8 +109,8 @@ export function layAlong(rig: Rig, pose: Pose, s: Slope, world: Matrix4, share: 
   turnBone(rig, pose, B.hips, turn.setFromAxisAngle(axis, rise * share), COUNT)
 }
 
-const STRIDE = 0.3
 const EDGE = 0.5
+const RAIL = 0.5
 const EVEN = 0.1
 
 export function roomAlong(
@@ -121,7 +126,8 @@ export function roomAlong(
   for (let s = STRIDE; s < max; s += STRIDE) {
     const last = feet[feet.length - 1]
     const y = floor(at.x + dx * s, at.z + dz * s, last.y)
-    if (y < last.y - EDGE) {
+    const rail = floor(at.x + dx * s, at.z + dz * s, last.y + RAIL) > y + RAIL
+    if (rail || y < last.y - EDGE) {
       end = s
       break
     }
@@ -136,3 +142,20 @@ export function roomAlong(
   }
   return end
 }
+
+const DEEPEST = 1.4
+const UNDER = 0.03
+
+export function floorUnder(field: Field, x: number, z: number, y: number): number {
+  const under = floorAt(field, x, z, y, UNDER)
+  return y - under > DEEPEST ? y : under
+}
+
+export const roomIn = (field: Field, at: Vector3, dx: number, dz: number, max: number): number =>
+  roomAlong(
+    (x, z, y) => floorAt(field, x, z, y),
+    (from, length) => cast(field, [from.x, from.y + 0.5, from.z], [dx, 0, dz], length)?.t ?? length,
+    at,
+    [dx, dz],
+    max,
+  )

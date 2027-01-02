@@ -519,21 +519,21 @@ export function kill(
     if (best < 1 && !forced) {
       const options: DeathName[] = [name, 'die_head', 'die_front', 'die_front2', 'die_left', 'die_right', 'die_back']
       const most = cause === 'blast' ? BLAST_TURN : Math.PI
-      search: for (const o of options) {
-        const e = fresh(entries(a, o, from, start), recent, chance)
-        for (const way of [0, 0.6, -0.6, 1.1, -1.1]) {
-          const by = clamp(way, -most, most)
-          const k = Math.min(1, free(e, by) / extent(a, e))
-          const against = Math.cos(by + e.fall - travel) < 0
-          if (k > best + (against ? 0.45 : 0.15)) {
-            best = k
-            chosen = o
-            entry = e
-            turn = by
-            if (k >= 1) break search
+      const found = options.map((o) => ({ o, e: fresh(entries(a, o, from, start), recent, chance) }))
+      search: for (const against of [false, true])
+        for (const { o, e } of found)
+          for (const way of [0, 0.6, -0.6, 1.1, -1.1]) {
+            const by = clamp(way, -most, most)
+            if (Math.cos(by + e.fall - travel) < 0 !== against) continue
+            const k = Math.min(1, free(e, by) / extent(a, e))
+            if (k > best + (against ? 0.45 : 0.15)) {
+              best = k
+              chosen = o
+              entry = e
+              turn = by
+              if (k >= 1) break search
+            }
           }
-        }
-      }
     }
     reach = clamp(best, 0.25, 1)
     if (toss.reach > 0) {
