@@ -24,6 +24,8 @@ import type { Deck } from './flaps.ts'
 import { FullStop } from './fullstop.ts'
 import { icon } from './icons.ts'
 import { Names } from './names.ts'
+import { PouchMark } from './pouch.ts'
+import type { PouchKeys } from './pouch.ts'
 import { Plate } from './plate.ts'
 import { leadOf, redeploy, secondsLeft, sidesOf } from './race.ts'
 import { FREE, Standings, TEAMS } from './standings.ts'
@@ -75,6 +77,7 @@ export interface Hud {
   spot(): Spot
   visible: boolean
   keys: Keys
+  pouch: PouchKeys
 }
 
 const MAP = 1024
@@ -147,6 +150,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   const names = new Names()
   const fullstop = new FullStop()
   const bubble = new TimeBubble()
+  const pouch = new PouchMark()
   const sides = [new Caption(), new Caption()] as const
   const climb = new Climb()
   const ready = new Caption()
@@ -754,6 +758,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     climb,
     visible: true,
     keys: { slow: 'Q', stop: 'T', reload: 'R', breath: 'SHIFT' },
+    pouch: { frag: 'G', second: 'E', change: 'B', chosen: () => 'flash' },
     resize(width, height, ratio) {
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
@@ -769,7 +774,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     minute: (w) => say('ONE MINUTE', leadOf(w), INK),
     reset() {
       for (const p of [...Object.values(teams), ...Object.values(free), ...plates]) p.reset()
-      for (const c of [...sides, ready, notice, names, fullstop, bubble]) c.reset()
+      for (const c of [...sides, ready, notice, names, fullstop, bubble, pouch]) c.reset()
       noted = ''
       honour = null
       pops = []
@@ -915,12 +920,13 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       climb.step(dt)
       fullstop.step(w, dt)
       bubble.step(w, dt)
+      pouch.step(w, hud.pouch, dt)
       const lesson = fullstop.lesson(w, hud.keys.stop)
       if (lesson) hud.hint(lesson)
       g.setTransform(1, 0, 0, 1, 0, 0)
       g.clearRect(0, 0, canvas.width, canvas.height)
-      if (!hud.visible) return
       g.setTransform(S, 0, 0, S, 0, 0)
+      if (!hud.visible) return pouch.white(g, W, H)
       g.shadowColor = 'rgba(0,0,0,0.5)'
       g.shadowBlur = 4 * S
       g.shadowOffsetY = 1 * S
@@ -928,7 +934,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       if (w.cinema) {
         cinema(w)
         praise(w)
-        return
+        return pouch.white(g, W, H)
       }
       const p = w.player
       if (p.alive) tags(w, cam)
@@ -940,13 +946,19 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
         minimap(w)
         vitals(w)
         ammo(w)
+        if (p.pouch) pouch.draw(brush, p.pouch, hud.pouch, W - 232, H - 40)
+        pouch.warn(brush, H / 2)
         rewards()
         bubble.draw(brush, H - 130, hud.keys.slow)
-      } else if (p.life > 0 && !w.over) death(w)
+      } else {
+        pouch.white(g, W, H)
+        if (p.life > 0 && !w.over) death(w)
+      }
       praise(w)
       announce()
       standings.step(w, dt, board)
       flat(() => standings.draw(g, w, W / 2, H / 2, write))
+      if (p.alive) pouch.white(g, W, H)
     },
   }
   return hud

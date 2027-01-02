@@ -111,7 +111,7 @@ test('bullet time lowers pitch and cutoff', () => {
 
 test('bad ear values are cleaned', () => {
   const e = cleanEar({ pos: [NaN, 2, 0], yaw: Infinity, slow: 4, shelter: -1, health: NaN }, ear)
-  assert.deepEqual(e, { pos: [0, 2, 0], yaw: 0, slow: 1, shelter: 0, health: 1 })
+  assert.deepEqual(e, { pos: [0, 2, 0], yaw: 0, slow: 1, shelter: 0, health: 1, deaf: 0 })
 })
 
 test('every sound in the mix is in the bank', () => {

@@ -17,7 +17,7 @@ import {
 import type { LobId } from '../src/sim/kinds.ts'
 import type { Vec3 } from '../src/sim/level.ts'
 import { idle } from '../src/sim/player.ts'
-import { CLOUD_LIFE, cloudAt, haze, veiled } from '../src/sim/smoke.ts'
+import { addCloud, CLOUD_LIFE, CLOUD_ROOM, cloudAt, haze, veiled } from '../src/sim/smoke.ts'
 import { sees } from '../src/sim/bots.ts'
 import type { Actor, Controls, Lob, SimEvent, World } from '../src/sim/types.ts'
 import { dist, norm, pitchOf, sub, yawOf } from '../src/sim/vec.ts'
@@ -316,4 +316,12 @@ test('a smoke thrown stands where it lands', () => {
   assert.equal(w.clouds.length, 1)
   assert.ok(dist(w.clouds[0].at, end.at) < 1.5)
   assert.ok(partAt(w.player, 'chest')[2] - end.at[2] > 8)
+})
+
+test('never more clouds hide people than the view has room to draw, and the newest stay', () => {
+  const w = createWorld(prepare(yard()), 3)
+  for (let id = 1; id <= CLOUD_ROOM + 4; id++) addCloud(w, cloudAt(w.field, id, [-28, 0.1, 10]))
+  assert.equal(w.clouds.length, CLOUD_ROOM)
+  assert.equal(w.clouds.at(-1)?.id, CLOUD_ROOM + 4)
+  assert.equal(w.clouds.at(-1)?.age, 0)
 })

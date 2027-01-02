@@ -1,4 +1,4 @@
-import type { Blow, GadgetId, WeaponId } from '../sim/kinds.ts'
+import type { Blow, GadgetId, LobId, WeaponId } from '../sim/kinds.ts'
 import type { Surface, Vec3 } from '../sim/level.ts'
 
 export type Callout =
@@ -45,6 +45,10 @@ export type Cue =
   | { type: 'clank'; kind: GadgetId; variant: number; at: Vec3; surface: Surface; power: number }
   | { type: 'knife'; what: 'draw' | 'swing'; blow: Blow; own: boolean; at?: Vec3 }
   | { type: 'cut'; at: Vec3; surface: Surface; blow: Blow; own: boolean }
+  | { type: 'lob'; what: 'ready'; kind: LobId; own: true }
+  | { type: 'lob'; what: 'throw'; kind: LobId; own: boolean; at: Vec3 }
+  | { type: 'lob'; what: 'bounce'; kind: LobId; at: Vec3; surface: Surface; power: number }
+  | { type: 'lob'; what: 'burst'; kind: LobId; at: Vec3 }
   | { type: 'ui'; name: 'start' | 'click' | 'win' | 'lose' | 'streak' | 'minute' | 'flap' }
 
 export interface Ear {
@@ -53,6 +57,7 @@ export interface Ear {
   slow: number
   shelter: number
   health: number
+  deaf?: number
 }
 
 export interface Sound {

@@ -601,6 +601,8 @@ async function boot(): Promise<void> {
     hud.keys.stop = firstKey(settings.binds, 'stop')
     hud.keys.reload = firstKey(settings.binds, 'reload')
     hud.keys.breath = firstKey(settings.binds, 'sprint').toUpperCase()
+    for (const k of ['frag', 'second', 'change'] as const) hud.pouch[k] = firstKey(settings.binds, k)
+    hud.pouch.chosen = () => game.input.second
     update.key(!isBound(settings.binds, UPDATE_KEY))
   }
   applyKeys()

@@ -14,9 +14,9 @@ import { add, clamp, copy, dist, dot, ease, heading, len, mix, norm, scale, sub,
 
 export const FRAGS = 1
 export const SECONDS = 2
-const PULL = 0.34
-const RELEASE = 0.13
-const RECOVER = 0.46
+export const PULL = 0.34
+export const RELEASE = 0.13
+export const RECOVER = 0.46
 export const FUSE: Record<LobId, number> = { frag: 3, flash: 1.5, smoke: 1.8 }
 const THROW = 17
 const LIFT = 0.15
@@ -191,7 +191,7 @@ export function dazzle(w: World, a: Actor, at: Vec3): number {
 export const blastAt = (d: number): number =>
   d <= DEADLY ? MOST_HURT : d >= HURTS ? 0 : mix(EDGE_HURT, LEAST_HURT, (d - DEADLY) / (HURTS - DEADLY))
 
-function reaches(w: World, a: Actor, at: Vec3): number {
+export function reaches(w: World, a: Actor, at: Vec3): number {
   const open = (to: Vec3): boolean => clear(w.field, at, to)
   const chest = partAt(a, 'chest')
   const d = dist(chest, at)
