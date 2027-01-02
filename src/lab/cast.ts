@@ -129,8 +129,9 @@ runBench(async (canvas) => {
       aside += offCentre() * 0.8
     }
   }
-  const reel = (look: LookId) => async (): Promise<void> => {
+  const reel = (look: LookId, from: number) => async (): Promise<void> => {
     await arrive(look)
+    if (from) step(from)
     const parts = 12
     for (let i = 0; i < parts; i++) {
       step(i ? 0.5 : 0.05)
@@ -173,7 +174,8 @@ runBench(async (canvas) => {
     shots[`full-${id}`] = show(id, 6, false)
     shots[`face-${id}`] = show(id, 6, true)
     shots[`portrait-${id}`] = portrait(id)
-    shots[`reel-${id}`] = reel(id)
+    shots[`reel-${id}`] = reel(id, 0)
+    shots[`more-${id}`] = reel(id, 12.6)
   }
   return {
     renderer,

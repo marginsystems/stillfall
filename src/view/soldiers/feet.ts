@@ -117,7 +117,7 @@ export function plantFeet(
 
 const kept = [new Vector3(), new Vector3()]
 
-function reachFoot(rig: Rig, pose: Pose, k: number, to: Vector3): void {
+export function reachFoot(rig: Rig, pose: Pose, k: number, to: Vector3): void {
   const limb = LEGS[k]
   bendOf(rig, limb, pole)
   knee.set(0, 0, 1).applyQuaternion(rig.wq[limb.root])
