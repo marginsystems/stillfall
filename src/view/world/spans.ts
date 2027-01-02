@@ -4,11 +4,13 @@ const LEAST = 128
 const MOST = 1024
 const REACH = { least: 6, share: 0.12 }
 const BRIDGE = 96
+const BLOCK = 16
 export const SWAY = 0.04
 const MARGIN = SWAY + 0.01
 
 interface Spans {
   boxes: Float32Array
+  blocks: Float32Array
   starts: Uint32Array
   counts: Uint32Array
 }
@@ -55,7 +57,45 @@ export function spansOf(pos: Numbers, index: Numbers, sink = 0): Spans {
     for (let a = 0; a < 6; a++) box[a] = grown[a]
   }
   if (from < index.length) close(index.length)
-  return { boxes: new Float32Array(boxes), starts: new Uint32Array(starts), counts: new Uint32Array(counts) }
+  return {
+    boxes: new Float32Array(boxes),
+    blocks: around(boxes),
+    starts: new Uint32Array(starts),
+    counts: new Uint32Array(counts),
+  }
+}
+
+function around(boxes: readonly number[]): Float32Array {
+  const size = BLOCK * 6
+  const out = new Float32Array(Math.ceil(boxes.length / size) * 6)
+  for (let o = 0; o < out.length; o += 6)
+    for (let a = 0; a < 6; a++) {
+      let most = a < 3 ? Infinity : -Infinity
+      for (let i = o * BLOCK + a; i < Math.min(boxes.length, o * BLOCK + size); i += 6)
+        most = a < 3 ? Math.min(most, boxes[i]) : Math.max(most, boxes[i])
+      out[o + a] = most
+    }
+  return out
+}
+
+function reaches(boxes: Float32Array, o: number, planes: readonly Plane[]): boolean {
+  for (const { normal: p, constant } of planes) {
+    const x = boxes[p.x > 0 ? o + 3 : o]
+    const y = boxes[p.y > 0 ? o + 4 : o + 1]
+    const z = boxes[p.z > 0 ? o + 5 : o + 2]
+    if (p.x * x + p.y * y + p.z * z + constant < 0) return false
+  }
+  return true
+}
+
+function within(boxes: Float32Array, o: number, planes: readonly Plane[]): boolean {
+  for (const { normal: p, constant } of planes) {
+    const x = boxes[p.x > 0 ? o : o + 3]
+    const y = boxes[p.y > 0 ? o + 1 : o + 4]
+    const z = boxes[p.z > 0 ? o + 2 : o + 5]
+    if (p.x * x + p.y * y + p.z * z + constant < 0) return false
+  }
+  return true
 }
 
 export const rangesFor = (s: Spans): Ranges => ({
@@ -64,22 +104,10 @@ export const rangesFor = (s: Spans): Ranges => ({
   size: 0,
 })
 
-export function inView({ boxes, starts, counts }: Spans, planes: readonly Plane[], out: Ranges): Ranges {
+export function inView({ boxes, blocks, starts, counts }: Spans, planes: readonly Plane[], out: Ranges): Ranges {
   let n = 0
   let end = -Infinity
-  for (let i = 0; i < starts.length; i++) {
-    const o = i * 6
-    let seen = true
-    for (const { normal: p, constant } of planes) {
-      const x = boxes[p.x > 0 ? o + 3 : o]
-      const y = boxes[p.y > 0 ? o + 4 : o + 1]
-      const z = boxes[p.z > 0 ? o + 5 : o + 2]
-      if (p.x * x + p.y * y + p.z * z + constant < 0) {
-        seen = false
-        break
-      }
-    }
-    if (!seen) continue
+  const take = (i: number): void => {
     if (n > 0 && starts[i] - end <= BRIDGE * 3) out.counts[n - 1] = starts[i] + counts[i] - out.starts[n - 1]
     else {
       out.starts[n] = starts[i]
@@ -87,6 +115,12 @@ export function inView({ boxes, starts, counts }: Spans, planes: readonly Plane[
       n++
     }
     end = starts[i] + counts[i]
+  }
+  for (let b = 0; b * BLOCK < starts.length; b++) {
+    if (!reaches(blocks, b * 6, planes)) continue
+    const whole = within(blocks, b * 6, planes)
+    const last = Math.min(starts.length, (b + 1) * BLOCK)
+    for (let i = b * BLOCK; i < last; i++) if (whole || reaches(boxes, i * 6, planes)) take(i)
   }
   out.size = n
   return out

@@ -323,7 +323,11 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
       }
       clocks.update(frame.real, frame.slow)
       dress.update(eye.z, reach)
+      scene.updateMatrixWorld()
+      const auto = scene.matrixWorldAutoUpdate
+      scene.matrixWorldAutoUpdate = false
       mirror.render(r, scene, frame.camera)
+      scene.matrixWorldAutoUpdate = auto
     },
     toggle(layer, on) {
       if (layer === 'baked') switches.x = on ? 1 : 0

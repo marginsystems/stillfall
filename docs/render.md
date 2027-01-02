@@ -4,7 +4,7 @@
 
 ## Frame order
 
-1. `world.prepare` with `autoClear` on and the canvas bound.
+1. `world.prepare` with `autoClear` on and the canvas bound. It works out where everything in the scene is, once for all passes.
 2. Opaque pass into one RGBA16F target with 4x MSAA and a 24 bit depth texture. Layers 0 and `UNMIRRORED_LAYER`. The shadow map is rendered here and only here.
 3. Half resolution pass: GTAO and ray marched sun shafts, packed as (occlusion, outdoor light, indoor light, depth). Then a separable bilateral blur and a temporal resolve with reprojection.
 4. The atmosphere is blended into the same multisampled target as `light + scene * transmittance`. Because it is blended in place, multisampled edges survive.

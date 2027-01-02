@@ -5,8 +5,10 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
+  MeshDepthMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  RGBADepthPacking,
   Skeleton,
   SkinnedMesh,
   Sphere,
@@ -216,6 +218,22 @@ function own(asset: BodyAsset, piece: Piece, team: Team): MeshStandardMaterial {
   return mat
 }
 
+const SHADE = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
+
+export function onceMoved(skeleton: Skeleton, root: Bone): void {
+  const move = root.updateMatrixWorld.bind(root)
+  const send = skeleton.update.bind(skeleton)
+  let moved = true
+  root.updateMatrixWorld = (force) => {
+    moved = true
+    move(force)
+  }
+  skeleton.update = () => {
+    if (moved) send()
+    moved = false
+  }
+}
+
 export function makeFigure(asset: BodyAsset, team: Team): Figure {
   const root = new Group()
   const bones: Bone[] = []
@@ -241,6 +259,8 @@ export function makeFigure(asset: BodyAsset, team: Team): Figure {
     return b
   })
   const skeleton = new Skeleton(all, asset.inverses)
+  onceMoved(skeleton, bones[0])
+  bones[0].visible = false
   const glow: MeshStandardMaterial[] = []
   const swaps: Swap[] = []
   const meshes = asset.pieces.map((piece) => {
@@ -253,6 +273,7 @@ export function makeFigure(asset: BodyAsset, team: Team): Figure {
     mesh.bind(skeleton, mesh.matrixWorld)
     mesh.boundingSphere = new Sphere(new Vector3(0, 1, 0), 2.5)
     mesh.castShadow = mesh.receiveShadow = true
+    mesh.customDepthMaterial = SHADE
     root.add(mesh)
     return mesh
   })

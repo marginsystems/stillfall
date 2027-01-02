@@ -199,6 +199,10 @@ Old and new soldiers in the same world, 1920 x 1080, M4 Max, 90 frames with a fu
 
 Repeats differ by up to 1.3 ms, so `open` is a tie. This has not been measured on an NVIDIA card.
 
+## Work of the processor
+
+A soldier has 52 bones with the fingers, and a match up to 13 skeletons: about 700 of the 1,000 objects in the scene. three.js walks through the whole scene for the reflection, the picture, the transparent things and the weapon, so the root of each skeleton is not `visible`: bones draw nothing, and their places are still worked out. `onceMoved` sends the bones to the graphics card once after they moved, not once for every pass. Bodies have a shadow material of their own, because one that bodies and rifles take turns with makes three.js look for its program again each time.
+
 ## Traps
 
 - Three's `skinMatrix` already contains `bindMatrixInverse` and `bindMatrix`. The eye in rest space is `inverse(modelMatrix * skinMatrix) * cameraPosition`. Applying them again turns the glow inside the glass with the soldier. The lab hides it, because nobody is turned there.
