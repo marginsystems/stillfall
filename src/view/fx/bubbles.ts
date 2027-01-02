@@ -7,6 +7,7 @@ import { overlay, Pool } from './pool.ts'
 
 const MOST = 12
 const SPREAD = 0.55
+const LEAVES = 9
 
 const VERT = `
 attribute vec4 iA, iB;
@@ -49,13 +50,15 @@ void main() {
 }`
 
 interface Skin {
+  last: Bubble
+  open: number
   size: number
   burst: number
 }
 
 export class Bubbles {
   private readonly pool: Pool
-  private skins = new Map<number, Skin>()
+  private readonly skins = new Map<number, Skin>()
 
   constructor(air: Air, group: Group) {
     this.pool = new Pool(MOST, 2, new SphereGeometry(1, 64, 32), overlay(air.u, VERT, FRAG), {
@@ -66,17 +69,27 @@ export class Bubbles {
   }
 
   set(list: readonly Bubble[], dt: number): void {
-    const shown = list.slice(0, MOST)
-    this.skins = new Map(shown.map(({ id }) => [id, this.skins.get(id) ?? { size: 0, burst: 0 }]))
-    shown.forEach(({ id, at, floor, open, reach, holds }, i) => {
-      const skin = this.skins.get(id)
-      if (!skin) return
+    const here = new Set<number>()
+    for (const last of list) {
+      here.add(last.id)
+      this.skins.set(last.id, { open: 0, size: 0, burst: 0, ...this.skins.get(last.id), last })
+    }
+    let shown = 0
+    for (const [id, skin] of this.skins) {
+      const stays = here.has(id)
+      const { at, floor, reach } = skin.last
+      const holds = stays && skin.last.holds
+      skin.open = stays ? skin.last.open : damp(skin.open, 0, LEAVES, dt)
       skin.size = holds ? damp(skin.size, 1, 12, dt) : skin.size + dt * SPREAD
       skin.burst = damp(skin.burst, holds ? 0 : 1, 26, dt)
-      this.pool.put(i * 8, at[0], at[1], at[2], reach * skin.size)
-      this.pool.put(i * 8 + 4, floor, open, skin.burst, 0)
-    })
-    this.pool.show(shown.length)
+      if (!stays && skin.open < 0.02) this.skins.delete(id)
+      else if (shown < MOST) {
+        this.pool.put(shown * 8, at[0], at[1], at[2], reach * skin.size)
+        this.pool.put(shown * 8 + 4, floor, skin.open, skin.burst, 0)
+        shown++
+      }
+    }
+    this.pool.show(shown)
   }
 
   clear(): void {
