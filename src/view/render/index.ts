@@ -75,6 +75,16 @@ function rendererName(gl: WebGL2RenderingContext): string {
   return String(name)
 }
 
+interface Corners {
+  readonly FIRST_VERTEX_CONVENTION_WEBGL: number
+  provokingVertexWEBGL(convention: number): void
+}
+
+function takeFirstCorner(gl: WebGL2RenderingContext): void {
+  const corners = gl.getExtension('WEBGL_provoking_vertex') as Corners | null
+  corners?.provokingVertexWEBGL(corners.FIRST_VERTEX_CONVENTION_WEBGL)
+}
+
 const isLight = (o: Object3D): o is Light => (o as Partial<Light>).isLight === true
 
 export const createStage: CreateStage = (canvas) => {
@@ -95,6 +105,7 @@ export const createStage: CreateStage = (canvas) => {
 
   const gl = renderer.getContext() as WebGL2RenderingContext
   const name = rendererName(gl)
+  takeFirstCorner(gl)
   const samples = pickSamples(sampleCounts(gl, gl.RGBA16F), sampleCounts(gl, gl.DEPTH_COMPONENT24))
   const oversample = samples >= 4 ? 1 : samples >= 2 ? 1.25 : 1.5
   const separate = samples > 0 && !renderer.extensions.has('WEBGL_multisampled_render_to_texture')

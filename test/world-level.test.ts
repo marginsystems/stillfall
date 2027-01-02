@@ -138,3 +138,18 @@ test('every room has valid directional probes, lamps and lightmap coverage', () 
   })
   assert.ok(light.stats.indoorContrast > 2.5)
 })
+
+test('the three corners of every triangle in scene.bin carry the same layer, zone and foot', () => {
+  const info = read<SceneInfo>('scene.json')
+  const packed = inflateSync(readFileSync('public/world/scene.bin'))
+  const data = packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength)
+  for (const m of info.meshes) {
+    const flat = new Uint8Array(data, m.info, m.vertices * 4)
+    const index = m.vertices < 65536 ? new Uint16Array(data, m.idx, m.count) : new Uint32Array(data, m.idx, m.count)
+    for (let t = 0; t < index.length; t += 3)
+      for (let k = 0; k < 3; k++) {
+        const [a, b, c] = [0, 1, 2].map((v) => flat[index[t + v] * 4 + k])
+        if (a !== b || b !== c) assert.fail(`${m.kind} ${m.group}, triangle ${t / 3}`)
+      }
+  }
+})
