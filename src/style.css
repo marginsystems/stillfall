@@ -842,7 +842,7 @@ button {
   white-space: nowrap;
 }
 
-.now {
+.meant {
   display: grid;
   flex: 1;
   margin-left: -8px;

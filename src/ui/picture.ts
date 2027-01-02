@@ -16,7 +16,7 @@ export function createPicture(
   changed: () => void,
 ): Picture {
   let ease = 0
-  const now = el('span', 'now', qualityLabel(settings.graphics, ease))
+  const now = el('span', 'meant', qualityLabel(settings.graphics, ease))
   const row = (id: string, label: string, kind: 'segments' | 'slider'): HTMLElement => {
     const name = el('span', '', label)
     const field = el('div', kind)
