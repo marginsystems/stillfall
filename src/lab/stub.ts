@@ -86,6 +86,7 @@ export function stubWorld(scene: Scene, renderer: WebGLRenderer): WorldView {
       STUB_LEVEL.rooms.some((r) => at.x > r.min[0] && at.x < r.max[0] && at.z > r.min[2] && at.z < r.max[2]) ? 1 : 0,
     setPane() {},
     setHazard() {},
+    refine: () => Promise.resolve(),
     prepare() {},
     toggle() {},
   }

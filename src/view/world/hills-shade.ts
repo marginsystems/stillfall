@@ -78,7 +78,7 @@ vec3 hClose(vec3 N,vec3 bt,vec3 near,float broad){
     return wFar(wPos,normalize(mix(N,face,.3)+vec3(chip.x,0.,chip.y)*.35),alb);
   }
   float g1=wLum(texture2D(g_steppe_c,wPos.xz/6.1).rgb)/max(wLum(textureLod(g_steppe_c,vec2(.5),9.).rgb),.01);
-  float g2=wLum(texture2D(g_dirt_c,wPos.zx/1.9).rgb)/max(wLum(textureLod(g_dirt_c,vec2(.5),9.).rgb),.01);
+  float g2=wLum(texture2D(g_dirt_c,wPos.zx/1.9).rgb)/max(wLum(textureLod(g_dirt_c,vec2(.5),log2(float(textureSize(g_dirt_c,0).x))-2.).rgb),.01);
   float gravel=smoothstep(.46,.66,wFbm(q*.17+4.)*.75+wFbm(q*.9+2.)*.25+(g3-1.)*.12);
   float grain=clamp(pow(g1,1.4)*pow(g2,1.2),.4,1.9);
   vec3 alb=near*mix(1.,grain,nigh);

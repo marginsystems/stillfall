@@ -205,6 +205,7 @@ test('pooled flyers follow, hide and clear', async () => {
     shelter: () => 0,
     setPane() {},
     setHazard() {},
+    refine: () => Promise.resolve(),
     prepare() {},
     toggle() {},
   }

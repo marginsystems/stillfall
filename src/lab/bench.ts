@@ -2,6 +2,7 @@ export interface Bench {
   shots: string[]
   show(name: string): void | Promise<void>
   advance(seconds: number): void
+  sharpen?(): Promise<void>
   info(): Record<string, unknown>
 }
 

@@ -62,8 +62,9 @@ runBench(async (canvas) => {
   camera.layers.enable(UNMIRRORED_LAYER)
   const frame: Frame = { dt: 0.016, real: 0.016, time: 12, slow: 0, camera }
   const start = performance.now()
-  const world = await loadWorld(renderer, scene, () => {})
+  const world = await loadWorld(renderer, scene, { progress: () => {}, quick: params.has('quick') })
   const loadMs = Math.round(performance.now() - start)
+  if (params.has('noclocks')) scene.getObjectByName('clocks')?.removeFromParent()
   const info = await createLoader(() => {}).json<SceneInfo>('scene.json')
 
   const target = new WebGLRenderTarget(innerWidth, innerHeight, {
@@ -165,6 +166,7 @@ runBench(async (canvas) => {
       renderer.getDrawingBufferSize(size)
       draw()
     },
+    sharpen: () => world.refine(),
     info: () => ({ loadMs, shadowMap: world.sun.shadow.map?.width ?? 0, ...stats }),
   }
 })

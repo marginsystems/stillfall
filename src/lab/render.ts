@@ -621,6 +621,7 @@ function labWorld(scene: Scene, renderer: WebGLRenderer): WorldView {
     shelter: (p) => (inside(p) ? 1 : 0),
     setPane() {},
     setHazard() {},
+    refine: () => Promise.resolve(),
     prepare(_r, frame) {
       frame.camera.getWorldDirection(centre)
       centre.y = 0
@@ -741,7 +742,7 @@ runBench(async (canvas) => {
   const loader = params.has('world') ? Object.values(loaders)[0] : undefined
   if (loader) document.head.append(Object.assign(document.createElement('base'), { href: '../' }))
   const world = loader
-    ? await (await loader()).loadWorld(stage.renderer, stage.scene, () => {})
+    ? await (await loader()).loadWorld(stage.renderer, stage.scene, { progress: () => {} })
     : labWorld(stage.scene, stage.renderer)
   const arms = fakeArms()
   stage.scene.add(arms.root)

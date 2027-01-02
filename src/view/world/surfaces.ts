@@ -1,10 +1,10 @@
 import { Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, Vector2, Vector3 } from 'three'
-import type { IUniform, Texture, WebGLRenderer } from 'three'
+import type { IUniform, Texture } from 'three'
 import type { SurfaceInfo } from './format.ts'
-import { stack } from './load.ts'
-import type { Loader } from './load.ts'
 import { PROBE_GLSL } from './probes.ts'
 import { APPLY, FRAME, NORMAL_W, patch } from './shade.ts'
+import { stack } from './slabs.ts'
+import type { Slabs } from './slabs.ts'
 import { SWAY } from './spans.ts'
 
 interface SurfaceSet {
@@ -13,8 +13,7 @@ interface SurfaceSet {
 }
 
 export async function loadSurfaces(
-  load: Loader,
-  renderer: WebGLRenderer,
+  slabs: Slabs,
   names: string[],
   info: Record<string, SurfaceInfo>,
   aniso: number,
@@ -24,11 +23,11 @@ export async function loadSurfaces(
   const remap = new Uint8Array(256)
   big.forEach((n, i) => (remap[names.indexOf(n)] = i))
   small.forEach((n, i) => (remap[names.indexOf(n)] = 128 + i))
-  const [bc, bd, sc, sd] = await Promise.all([
-    stack(load, renderer, big, 'c', 2048, aniso),
-    stack(load, renderer, big, 'd', 2048, aniso),
-    stack(load, renderer, small, 'c', 1024, aniso),
-    stack(load, renderer, small, 'd', 1024, aniso),
+  const [wBigC, wBigD, wSmallC, wSmallD] = await Promise.all([
+    slabs.lay(stack(big, 'c', 2048, aniso)),
+    slabs.lay(stack(big, 'd', 2048, aniso)),
+    slabs.lay(stack(small, 'c', 1024, aniso)),
+    slabs.lay(stack(small, 'd', 1024, aniso)),
   ])
   const metal = new Array<number>(32).fill(0)
   small.forEach((n, i) => (metal[i] = info[n].metal))
@@ -36,10 +35,10 @@ export async function loadSurfaces(
   return {
     remap,
     uniforms: {
-      wBigC: { value: bc },
-      wBigD: { value: bd },
-      wSmallC: { value: sc },
-      wSmallD: { value: sd },
+      wBigC,
+      wBigD,
+      wSmallC,
+      wSmallD,
       wMetal: { value: metal },
       wKnown: { value: known },
       wWall: { value: new Vector2(big.indexOf('plaster'), big.indexOf('worn')) },

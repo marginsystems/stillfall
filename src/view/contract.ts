@@ -31,11 +31,20 @@ export interface WorldView {
   shelter(at: Vector3): number
   setPane(index: number, whole: boolean): void
   setHazard(index: number, whole: boolean): void
+  refine(): Promise<void>
   prepare(renderer: WebGLRenderer, frame: Frame): void
   toggle(layer: 'baked' | 'probes' | 'shadows' | 'mirror', on: boolean): void
 }
 
-export type LoadWorld = (renderer: WebGLRenderer, scene: Scene, progress: (share: number) => void) => Promise<WorldView>
+export interface WorldLoad {
+  progress: (share: number) => void
+  arrived?: () => void
+  quick?: boolean
+}
+
+export type LoadWorld = (renderer: WebGLRenderer, scene: Scene, how: WorldLoad) => Promise<WorldView>
+
+export type WorldSoon = WorldView | Promise<WorldView>
 
 export interface SoldierPose {
   id: number
@@ -75,7 +84,7 @@ export interface Soldiers {
   clear(): void
 }
 
-export type LoadSoldiers = (scene: Scene, world: WorldView) => Promise<Soldiers>
+export type LoadSoldiers = (scene: Scene, coming: WorldSoon) => Promise<Soldiers>
 
 export interface ArmsState {
   weapon: HeldId
@@ -105,7 +114,7 @@ export interface Arms {
   eject(out: Vector3): Vector3
 }
 
-export type LoadArms = (scene: Scene, world: WorldView) => Promise<Arms>
+export type LoadArms = (scene: Scene, coming: WorldSoon) => Promise<Arms>
 
 export interface GadgetState extends Omit<ArmsState, 'weapon'> {
   weapon: GadgetId | null
@@ -135,7 +144,7 @@ export interface Gadgets {
   clear(): void
 }
 
-export type LoadGadgets = (scene: Scene, world: WorldView) => Promise<Gadgets>
+export type LoadGadgets = (scene: Scene, coming: WorldSoon) => Promise<Gadgets>
 
 export interface Round {
   id: number
@@ -164,7 +173,7 @@ export interface Effects {
   clear(): void
 }
 
-export type LoadEffects = (renderer: WebGLRenderer, scene: Scene, world: WorldView) => Promise<Effects>
+export type LoadEffects = (renderer: WebGLRenderer, scene: Scene, coming: WorldSoon) => Promise<Effects>
 
 export interface Look {
   slow: number

@@ -122,6 +122,7 @@ const world: WorldView = {
   shelter: () => 0,
   setPane: () => undefined,
   setHazard: () => undefined,
+  refine: () => Promise.resolve(),
   prepare: () => undefined,
   toggle: () => undefined,
 }

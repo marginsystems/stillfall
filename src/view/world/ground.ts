@@ -6,42 +6,46 @@ import {
   LinearMipmapLinearFilter,
   Mesh,
   MeshStandardMaterial,
-  RepeatWrapping,
   RGBAFormat,
   Vector3,
 } from 'three'
-import type { IUniform, Texture, WebGLRenderer } from 'three'
+import type { IUniform, Texture } from 'three'
 import { UNMIRRORED_LAYER } from '../assets.ts'
 import type { Box, SurfaceInfo } from './format.ts'
 import { HEAPS } from './dress-stone.ts'
-import { stack } from './load.ts'
-import type { Loader } from './load.ts'
 import { APPLY, patch } from './shade.ts'
+import { fileOf, sheet, stack } from './slabs.ts'
+import type { Slabs } from './slabs.ts'
 import { BLOCKS } from './surfaces.ts'
 
-export async function nearGround(
-  load: Loader,
-  renderer: WebGLRenderer,
-  aniso: number,
-): Promise<Record<string, IUniform>> {
+export async function nearGround(slabs: Slabs, aniso: number): Promise<Record<string, IUniform>> {
   const names = ['trail', 'grit', 'broken']
-  const [c, d] = await Promise.all((['c', 'd'] as const).map((k) => stack(load, renderer, names, k, 1024, aniso)))
-  return { gNearC: { value: c }, gNearD: { value: d } }
+  const [gNearC, gNearD] = await Promise.all([
+    slabs.lay(stack(names, 'c', 1024, aniso)),
+    slabs.lay(stack(names, 'd', 1024, aniso)),
+  ])
+  return { gNearC, gNearD }
 }
 
-export async function groundMaps(load: Loader, names: string[], aniso: number): Promise<Record<string, IUniform>> {
-  const out: Record<string, IUniform> = {}
-  await Promise.all(
-    names.flatMap((n) =>
-      ['c', 'd'].map(async (k) => {
-        const t = await load.texture(`surfaces/${n}_${k}.${k === 'c' ? 'webp' : 'jpg'}`, k === 'c')
-        t.wrapS = t.wrapT = RepeatWrapping
-        t.anisotropy = aniso
-        out[`g_${n}_${k}`] = { value: t }
+export async function groundMaps(
+  slabs: Slabs,
+  names: readonly string[],
+  info: Record<string, SurfaceInfo>,
+  aniso: number,
+): Promise<Record<string, IUniform>> {
+  const all = names.flatMap((name) => ['c', 'd'].map((kind) => ({ name, kind })))
+  const laid = await Promise.all(
+    all.map(({ name, kind }) =>
+      slabs.lay({
+        size: info[name].size,
+        layers: 0,
+        srgb: kind === 'c',
+        aniso,
+        sheets: [sheet(`surfaces/${fileOf(name, kind)}`)],
       }),
     ),
   )
-  return out
+  return Object.fromEntries(all.map(({ name, kind }, i) => [`g_${name}_${kind}`, laid[i]]))
 }
 
 const RIPPLES = `
@@ -113,7 +117,7 @@ if(close>0.){
   if(soil>.004){
     vec3 V0=normalize(cameraPosition-wPos);
     vec2 slant=V0.xz/max(V0.y,.4)*.018*(1.-smoothstep(4.,9.,dist));
-    float rough=.5*log2(max(dot(ndx,ndx),dot(ndy,ndy)))+9.;
+    float rough=.5*log2(max(dot(ndx,ndx),dot(ndy,ndy)))+log2(float(textureSize(gNearC,0).x))-1.;
     vec2 ut=un+slant*(textureLod(gNearC,vec3(un,0.),rough).a-.45);
     ut=un+slant*(textureLod(gNearC,vec3(ut,0.),rough).a-.45);
     vec4 tr=textureGrad(gNearC,vec3(ut,0.),ndx,ndy);

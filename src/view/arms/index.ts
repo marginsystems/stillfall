@@ -13,7 +13,7 @@ import { clamp, ease } from './spring.ts'
 const rooted = (path: string): string =>
   import.meta.env.BASE_URL.startsWith('./') && /\/lab\/[^/]*$/.test(location.pathname) ? `../${path}` : path
 
-export const loadArms: LoadArms = async (scene, world) => {
+export const loadArms: LoadArms = async (scene, coming) => {
   const saved = loadJson(rooted('arms/grips.json')).then(
     (b) => b as Baked,
     () => ({}),
@@ -21,6 +21,7 @@ export const loadArms: LoadArms = async (scene, world) => {
   const room = loadRoom(rooted('arms/room.webp'))
   const [skin, ...guns] = await Promise.all(['arms', ...HELD].map((n) => loadModel(rooted(`arms/${n}.glb`))))
   await room
+  const world = await coming
   const rig = createRig(
     skin.scene,
     guns.map((g) => g.scene),

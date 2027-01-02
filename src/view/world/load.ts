@@ -1,17 +1,6 @@
-import {
-  Box2,
-  DataArrayTexture,
-  Vector3,
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  NoColorSpace,
-  RepeatWrapping,
-  RGBAFormat,
-  SRGBColorSpace,
-  Texture,
-} from 'three'
+import { NoColorSpace, SRGBColorSpace, Texture } from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
-import type { DataTexture, WebGLRenderer } from 'three'
+import type { DataTexture } from 'three'
 import { asset } from '../assets.ts'
 
 export interface Loader {
@@ -20,15 +9,15 @@ export interface Loader {
   bitmap(path: string): Promise<ImageBitmap>
   texture(path: string, srgb: boolean, flip?: boolean): Promise<Texture>
   hdr(path: string): Promise<DataTexture>
-  expect(n: number): void
+  listed(): void
 }
 
 const here = new URL('.', location.href)
 const root = here.pathname.endsWith('/lab/') ? new URL('../', here) : here
 const url = (path: string): string => new URL(asset(`world/${path}`), root).href
 
-async function bytes(path: string): Promise<ArrayBuffer> {
-  const r = await fetch(url(path))
+async function bytes(path: string, priority: RequestPriority = 'auto'): Promise<ArrayBuffer> {
+  const r = await fetch(url(path), { priority })
   if (!r.ok) throw Error(`world/${path} answered ${r.status}`)
   return r.arrayBuffer()
 }
@@ -38,101 +27,53 @@ async function inflate(data: ArrayBuffer): Promise<ArrayBuffer> {
   return new Response(stream).arrayBuffer()
 }
 
-export function createLoader(progress: (share: number) => void): Loader {
-  let total = 8
+const decode = (data: ArrayBuffer, flip = false): Promise<ImageBitmap> =>
+  createImageBitmap(new Blob([data]), {
+    premultiplyAlpha: 'none',
+    colorSpaceConversion: 'none',
+    imageOrientation: flip ? 'flipY' : 'from-image',
+  })
+
+export const pictureLater = (path: string): Promise<ImageBitmap> => bytes(path, 'low').then((data) => decode(data))
+
+export function createLoader(progress: (share: number) => void, arrived?: () => void): Loader {
+  let asked = 0
+  let here = 0
   let done = 0
-  let shown = 0
-  const track = <T>(p: Promise<T>): Promise<T> =>
-    p.then((v) => {
+  let all = false
+  const landed = <T>(data: T): T => {
+    here++
+    if (all && here === asked) arrived?.()
+    return data
+  }
+  const track = <T>(work: Promise<T>): Promise<T> => {
+    asked++
+    return work.then((v) => {
       done++
-      shown = Math.max(shown, Math.min(0.95, done / total))
-      progress(shown)
+      if (all) progress(done / asked)
       return v
     })
-  const bitmap = async (path: string, flip = false): Promise<ImageBitmap> =>
-    createImageBitmap(new Blob([await bytes(path)]), {
-      premultiplyAlpha: 'none',
-      colorSpaceConversion: 'none',
-      imageOrientation: flip ? 'flipY' : 'from-image',
-    })
+  }
+  const get = (path: string): Promise<ArrayBuffer> => bytes(path).then(landed)
   return {
-    json: <T>(path: string) => track(bytes(path).then((b) => JSON.parse(new TextDecoder().decode(b)) as T)),
-    packed: (path) => track(bytes(path).then(inflate)),
-    bitmap: (path) => track(bitmap(path)),
+    json: <T>(path: string) => track(get(path).then((b) => JSON.parse(new TextDecoder().decode(b)) as T)),
+    packed: (path) => track(get(path).then(inflate)),
+    bitmap: (path) => track(get(path).then((data) => decode(data))),
     texture: (path, srgb, flip = false) =>
       track(
-        bitmap(path, flip).then((b) => {
-          const t = new Texture(b)
-          t.flipY = false
-          t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace
-          t.needsUpdate = true
-          return t
-        }),
+        get(path)
+          .then((data) => decode(data, flip))
+          .then((b) => {
+            const t = new Texture(b)
+            t.flipY = false
+            t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace
+            t.needsUpdate = true
+            return t
+          }),
       ),
-    hdr: (path) => track(new HDRLoader().loadAsync(url(path))),
-    expect(n) {
-      total = done + n
+    hdr: (path) => track(new HDRLoader().loadAsync(url(path)).then(landed)),
+    listed() {
+      all = true
     },
   }
-}
-
-export interface Slice {
-  image: ImageBitmap
-  x: number
-  y: number
-}
-
-export async function stack(
-  load: Loader,
-  renderer: WebGLRenderer,
-  names: readonly string[],
-  kind: 'c' | 'd',
-  size: number,
-  anisotropy: number,
-): Promise<DataArrayTexture> {
-  const images = await Promise.all(
-    names.map((n) => load.bitmap(`surfaces/${n}_${kind}.${kind === 'c' ? 'webp' : 'jpg'}`)),
-  )
-  const t = layers(
-    renderer,
-    size,
-    images.map((image) => ({ image, x: 0, y: 0 })),
-    kind === 'c',
-    anisotropy,
-  )
-  images.forEach((i) => i.close())
-  return t
-}
-
-export function layers(
-  renderer: WebGLRenderer,
-  size: number,
-  slices: Slice[],
-  srgb: boolean,
-  anisotropy: number,
-): DataArrayTexture {
-  const t = new DataArrayTexture(null, size, size, Math.max(1, slices.length))
-  t.format = RGBAFormat
-  t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace
-  t.wrapS = t.wrapT = RepeatWrapping
-  t.magFilter = LinearFilter
-  t.minFilter = LinearMipmapLinearFilter
-  t.generateMipmaps = true
-  t.anisotropy = anisotropy
-  t.source.dataReady = false
-  t.needsUpdate = true
-  renderer.initTexture(t)
-  const src = new Texture()
-  const region = new Box2()
-  const at = new Vector3()
-  slices.forEach((s, i) => {
-    src.image = s.image
-    region.min.set(s.x, s.y)
-    region.max.set(s.x + size, s.y + size)
-    at.set(0, 0, i)
-    t.generateMipmaps = i === slices.length - 1
-    renderer.copyTextureToTexture(src, t, region, at)
-  })
-  t.generateMipmaps = true
-  return t
 }

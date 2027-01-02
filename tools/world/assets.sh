@@ -14,6 +14,7 @@ what=${*:-sky surfaces props}
 for step in $what; do
   $PY tools/world/$step.py
 done
+$PY tools/world/halves.py
 cp "$WORLD_CACHE"/*-preview.jpg work/ 2>/dev/null || true
 cp "$WORLD_CACHE"/credits.json work/credits.json
 du -sh public/world public/world/*

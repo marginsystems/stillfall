@@ -4,7 +4,7 @@ import { cast, createField, floorAt } from '../../sim/collide.ts'
 import type { Field } from '../../sim/collide.ts'
 import type { SoldierKind, WeaponId } from '../../sim/kinds.ts'
 import { hasLocal, loadBytes, loadModel, asset, UNMIRRORED_LAYER } from '../assets.ts'
-import type { LoadSoldiers, SoldierPose, Soldiers, WorldView } from '../contract.ts'
+import type { LoadSoldiers, SoldierPose, Soldiers, WorldSoon } from '../contract.ts'
 import { texturesOf } from '../render/pictures.ts'
 import { clockwork } from './armour-shade.ts'
 import { animate, jointOf, kill, makeAnimator, muzzleOf, shoot, strike } from './animator.ts'
@@ -89,12 +89,13 @@ async function loadBody(kind: SoldierKind): Promise<BodyAsset> {
   return readBody(kind, gltf.scene, other)
 }
 
-export async function createSoldiers(scene: Scene, world: WorldView, local: boolean): Promise<SoldierView> {
+export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boolean): Promise<SoldierView> {
   const [bytes, guns, ...bodies] = await Promise.all([
     loadMotion(local),
     loadModel(file('guns.glb')),
     ...KINDS.map(loadBody),
   ])
+  const world = await coming
   const motion = parseMotion(bytes)
   const lib: Library = { motion, gaits: makeGaits(motion) }
   const bodyOf = new Map(bodies.map((b) => [b.kind, b]))
@@ -351,4 +352,4 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
   }
 }
 
-export const loadSoldiers: LoadSoldiers = (scene, world) => createSoldiers(scene, world, hasLocal())
+export const loadSoldiers: LoadSoldiers = (scene, coming) => createSoldiers(scene, coming, hasLocal())

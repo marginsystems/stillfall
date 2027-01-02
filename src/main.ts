@@ -11,8 +11,10 @@ import { createPace } from './game/pace.ts'
 import { loadSettings, saveSettings } from './game/settings.ts'
 import { createTrim, reined } from './game/trim.ts'
 import { prepare } from './sim/world.ts'
+import type { Ground } from './sim/world.ts'
 import { loadArms } from './view/arms/index.ts'
 import { carveEmblems } from './view/badge/emblems.ts'
+import type { WorldView } from './view/contract.ts'
 import { loadGadgets } from './view/gadgets/index.ts'
 import { loadEffects } from './view/fx/index.ts'
 import { LAMPS } from './view/fx/light.ts'
@@ -102,23 +104,44 @@ async function boot(): Promise<void> {
     document.fonts.load('700 semi-condensed 40px Archivo', 'STILLFALL'),
   ]).catch(() => undefined)
   progress(0.04, 0.08)
-  const world = await loadWorld(stage.renderer, stage.scene, (s) => progress(0.05 + s * 0.6, 0.1 + s * 0.57))
-  stage.prime(LAMPS)
-  progress(0.68, 0.72, 'Loading soldiers and weapons')
-  const ground = prepare(world.level)
+  let share = 0
   let parts = 0
-  const part = async <T>(load: Promise<T>): Promise<T> => {
-    const done = await load
+  const turn = (text?: string): void => {
+    const now = 0.05 + share * 0.5 + parts * 0.085
+    progress(now, now + 0.04, text)
+  }
+  let letOthers = (): void => undefined
+  const arrived = new Promise<void>((done) => (letOthers = done))
+  const town = loadWorld(stage.renderer, stage.scene, {
+    quick: !debug,
+    arrived: () => {
+      turn('Loading soldiers and weapons')
+      letOthers()
+    },
+    progress: (s) => {
+      share = s
+      turn()
+    },
+  })
+  const part = async <T>(load: () => Promise<T>): Promise<T> => {
+    await arrived
+    const done = await load()
     stage.prime(LAMPS)
     parts++
-    progress(0.68 + parts * 0.055, 0.73 + parts * 0.055)
+    turn()
     return done
   }
-  const [soldiers, arms, gadgets, fx] = await Promise.all([
-    part(loadSoldiers(stage.scene, world)),
-    part(loadArms(stage.scene, world)),
-    part(loadGadgets(stage.scene, world)),
-    part(loadEffects(stage.renderer, stage.scene, world)),
+  const stand = async (): Promise<[WorldView, Ground]> => {
+    const view = await town
+    stage.prime(LAMPS)
+    return [view, prepare(view.level)]
+  }
+  const [[world, ground], soldiers, arms, gadgets, fx] = await Promise.all([
+    stand(),
+    part(() => loadSoldiers(stage.scene, town)),
+    part(() => loadArms(stage.scene, town)),
+    part(() => loadGadgets(stage.scene, town)),
+    part(() => loadEffects(stage.renderer, stage.scene, town)),
     fonts,
     faces,
   ])
@@ -431,6 +454,7 @@ async function boot(): Promise<void> {
   if (state === 'title') go('title', SETTLE_MS + 300)
   setTimeout(() => dial.open(), state === 'title' ? SETTLE_MS : 0)
   ready()
+  void world.refine()
 
   let frozen = false
   if (debug)

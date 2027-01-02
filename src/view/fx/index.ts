@@ -1,6 +1,5 @@
 import { Group, HalfFloatType, PerspectiveCamera, Vector2, WebGLRenderTarget } from 'three'
-import type { Scene, WebGLRenderer } from 'three'
-import type { Effects, Frame, LoadEffects, WorldView } from '../contract.ts'
+import type { Frame, LoadEffects } from '../contract.ts'
 import { Bits } from './bits.ts'
 import { Blasts, clash, footSplash, muzzle, shatter } from './bursts.ts'
 import { Curls } from './curls.ts'
@@ -22,12 +21,9 @@ import { Smoke } from './smoke.ts'
 import { loadBooks } from './textures.ts'
 import { Town } from './town.ts'
 
-export const loadEffects: LoadEffects = async (
-  renderer: WebGLRenderer,
-  scene: Scene,
-  world: WorldView,
-): Promise<Effects> => {
+export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
   const books = await loadBooks(renderer)
+  const world = await coming
   const group = new Group()
   group.name = 'fx'
   scene.add(group)

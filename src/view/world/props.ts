@@ -10,11 +10,12 @@ import {
   Quaternion,
   Vector3,
 } from 'three'
-import type { IUniform, Material, WebGLRenderer } from 'three'
-import type { Placed, PropLibrary } from './format.ts'
-import { layers } from './load.ts'
-import type { Loader, Slice } from './load.ts'
+import type { IUniform, Material } from 'three'
+import type { Placed, PropLibrary, Tier } from './format.ts'
+import type { Loader } from './load.ts'
 import { APPLY, FRAME, NORMAL_W, patch } from './shade.ts'
+import { fileOf } from './slabs.ts'
+import type { Slab, Slabs } from './slabs.ts'
 import { FAR_LIGHT, PROBED, STATIC_FHEAD, STATIC_VERT, STATIC_VHEAD } from './surfaces.ts'
 
 interface Part {
@@ -120,35 +121,24 @@ function decode(lib: PropLibrary, buf: ArrayBuffer): Map<string, Part[]> {
   return out
 }
 
-async function textures(
-  load: Loader,
-  renderer: WebGLRenderer,
-  lib: PropLibrary,
-  aniso: number,
-): Promise<Record<string, IUniform>> {
-  const out: Record<string, IUniform> = {}
-  const jobs: Promise<void>[] = []
-  for (const tier of ['big', 'small'] as const) {
-    const T = lib.tiers[tier]
-    for (const kind of ['c', 'd', 'm']) {
-      const size = kind === 'm' ? T.size / 2 : T.size
-      jobs.push(
-        Promise.all(T.pages.map((p) => load.bitmap(`props/${p.name}_${kind}.${kind === 'c' ? 'webp' : 'jpg'}`))).then(
-          (images) => {
-            const slices: Slice[] = []
-            images.forEach((image, j) => {
-              for (let i = 0; i < T.pages[j].count; i++)
-                slices.push({ image, x: (i % T.cols) * size, y: Math.floor(i / T.cols) * size })
-            })
-            out[`p${tier}${kind}`] = { value: layers(renderer, size, slices, kind === 'c', aniso) }
-            images.forEach((i) => i.close())
-          },
-        ),
-      )
-    }
-  }
-  await Promise.all(jobs)
-  return out
+export function pageSlab({ size: full, cols, pages }: Tier, kind: string, aniso: number): Slab {
+  const size = kind === 'm' ? full / 2 : full
+  let layers = 0
+  const sheets = pages.map(({ name, count }) => ({
+    path: `props/${fileOf(name, kind)}`,
+    cuts: Array.from({ length: count }, (_, i) => ({
+      x: (i % cols) * size,
+      y: Math.floor(i / cols) * size,
+      layer: layers++,
+    })),
+  }))
+  return { size, layers, srgb: kind === 'c', aniso, sheets }
+}
+
+async function textures(slabs: Slabs, lib: PropLibrary, aniso: number): Promise<Record<string, IUniform>> {
+  const all = (['big', 'small'] as const).flatMap((tier) => ['c', 'd', 'm'].map((kind) => ({ tier, kind })))
+  const laid = await Promise.all(all.map(({ tier, kind }) => slabs.lay(pageSlab(lib.tiers[tier], kind, aniso))))
+  return Object.fromEntries(all.map(({ tier, kind }, i) => [`p${tier}${kind}`, laid[i]]))
 }
 
 const HEAD = `${STATIC_FHEAD}${FRAME}
@@ -177,13 +167,13 @@ interface PropSet {
 
 export async function loadProps(
   load: Loader,
-  renderer: WebGLRenderer,
+  slabs: Slabs,
   lib: PropLibrary,
   placed: Placed[],
   shared: Record<string, IUniform>,
   aniso: number,
 ): Promise<PropSet> {
-  const [buf, tex] = await Promise.all([load.packed('props.bin'), textures(load, renderer, lib, aniso)])
+  const [buf, tex] = await Promise.all([load.packed('props.bin'), textures(slabs, lib, aniso)])
   const parts = decode(lib, buf)
   const solid = new MeshStandardMaterial({ roughness: 1, side: DoubleSide })
   patch(solid, shared, {

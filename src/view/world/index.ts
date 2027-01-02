@@ -23,13 +23,14 @@ import { sweep } from './dress-stone.ts'
 import { createGround, groundMaps, nearGround } from './ground.ts'
 import { createHorizon, loadStorm } from './horizon.ts'
 import { drawAllInView } from './in-view.ts'
-import { createLoader } from './load.ts'
+import { createLoader, pictureLater } from './load.ts'
 import { createMirror } from './mirror.ts'
 import { createPanes } from './panes.ts'
 import { createProbes } from './probes.ts'
 import { loadProps } from './props.ts'
 import { patch } from './shade.ts'
 import { createSky } from './sky.ts'
+import { createSlabs } from './slabs.ts'
 import {
   BLOCKS,
   decalMaterial,
@@ -89,8 +90,9 @@ const flat = (t: Texture): Texture => {
   return t
 }
 
-export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
-  const load = createLoader(progress)
+export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived, quick = false }) => {
+  const load = createLoader(progress, arrived)
+  const slabs = createSlabs(renderer, quick, (path) => load.bitmap(path), pictureLater)
   progress(0)
   const [level, info, skyInfo, lightInfo, surfaces, library] = await Promise.all([
     load.json<unknown>('level.json').then(parseLevel),
@@ -103,7 +105,6 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
   if (lightInfo.stamp !== info.stamp)
     console.warn(`world light ${lightInfo.stamp} was baked for another scene than ${info.stamp}`)
   const skins = [...info.layers, ...CLOCKWORK]
-  load.expect(skins.length * 2 + 37)
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy())
 
   const shared: Record<string, IUniform> = {}
@@ -143,24 +144,27 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
     load.hdr('sky.hdr'),
     load.texture('decals.webp', true),
     load.texture('leaves.webp', true),
-    loadSurfaces(load, renderer, skins, surfaces, aniso),
-    groundMaps(load, ['asphalt', 'dirt', 'paving'], aniso),
-    groundMaps(load, ['rock', 'steppe'], 4),
+    Promise.all([
+      nearGround(slabs, aniso),
+      groundMaps(slabs, ['asphalt', 'dirt', 'paving'], surfaces, aniso),
+      loadSurfaces(slabs, skins, surfaces, aniso),
+      loadProps(load, slabs, library, info.props, shared, aniso),
+      groundMaps(slabs, ['rock', 'steppe'], surfaces, 4),
+    ]),
     Promise.all([
       load.texture('dial_c.webp', true),
       load.texture('dial_d.jpg', false),
       load.texture('litter.webp', true),
-      nearGround(load, renderer, aniso),
     ]),
     loadStorm(load),
   ])
-  const [buf, mask, probeData, atlas, groundLight, photo, env, decals, leaves, set, gmaps, fmaps, close, storm] =
-    await pending
-  const [face, faceData, litter, near] = close
+  load.listed()
+  const [buf, mask, probeData, atlas, groundLight, photo, env, decals, leaves, laid, close, storm] = await pending
+  const [near, gmaps, set, props, fmaps] = laid
+  const [face, faceData, litter] = close
   const probes = createProbes(lightInfo, probeData, info.zones)
   Object.assign(shared, probes.uniforms, { wLight: { value: flat(atlas) } })
   ;(shared.wGain.value as Vector4).set(LOOK.outdoor, LOOK.indoor, lightInfo.open, LOOK.floor)
-  const props = await loadProps(load, renderer, library, info.props, shared, aniso)
 
   const sky = createSky(renderer, scene, skyInfo, photo, env, shared)
   holder.ready = () => sky.shaded()
@@ -300,7 +304,9 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
       const h = props.hazards.get(i)
       if (h) h.visible = whole
     },
+    refine: () => slabs.refine(),
     prepare(r, frame) {
+      slabs.step(frame.real)
       time.value = frame.time
       frame.camera.updateMatrixWorld()
       eye.setFromMatrixPosition(frame.camera.matrixWorld)

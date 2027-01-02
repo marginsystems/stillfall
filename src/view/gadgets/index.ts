@@ -16,7 +16,7 @@ import { createGadgetRig } from './rig.ts'
 const rooted = (path: string): string =>
   import.meta.env.BASE_URL.startsWith('./') && location.pathname.includes('/lab/') ? `../${path}` : path
 
-export const loadGadgets: LoadGadgets = async (scene, world) => {
+export const loadGadgets: LoadGadgets = async (scene, coming) => {
   const saved = loadJson(rooted('gadgets/grips.json')).then(
     (b) => b as Baked,
     () => undefined,
@@ -25,6 +25,7 @@ export const loadGadgets: LoadGadgets = async (scene, world) => {
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(asset(rooted('arms/arms.glb'))),
     ...FILES.map((f) => loadModel(rooted(`gadgets/${f}.glb`))),
   ])
+  const world = await coming
   const scenes: Scenes = {}
   FILES.forEach((f, i) => (scenes[f] = loaded[i].scene))
   const flyers = createFlyers(world, scenes)
