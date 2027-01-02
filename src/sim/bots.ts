@@ -8,6 +8,7 @@ import { personOf } from './person.ts'
 import { afterShot, canFire, startReload, stepGun } from './player.ts'
 import { between, pick, rand } from './random.ts'
 import type { Actor, Brain, World } from './types.ts'
+import { dazed, veiled } from './smoke.ts'
 import {
   approach,
   clamp,
@@ -53,7 +54,7 @@ export const createBrain = (skill: number): Brain => ({
 
 export function sees(w: World, a: Actor, b: Actor): boolean {
   const e = eyeOf(a)
-  return clear(w.field, e, partAt(b, 'chest')) || clear(w.field, e, partAt(b, 'head'))
+  return [partAt(b, 'chest'), partAt(b, 'head')].some((at) => clear(w.field, e, at) && !veiled(w, e, at))
 }
 
 function go(w: World, a: Actor, to: Vec3): boolean {
@@ -299,7 +300,7 @@ export function stepBot(w: World, a: Actor, dt: number): void {
   br.repath -= dt
   br.strafeFor -= dt
   br.rest -= dt
-  if (br.think <= 0) {
+  if (br.think <= 0 && !dazed(a)) {
     br.think = between(w, 0.15, 0.3)
     look(w, a)
   }

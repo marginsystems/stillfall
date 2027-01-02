@@ -7,6 +7,7 @@ import { PLAIN } from './fittings.ts'
 import type { Kit } from './fittings.ts'
 import { callHalt, earn, haltedBody, haltedTown, keepHalt, passed } from './fullstop.ts'
 import { stepThrown } from './gadgets.ts'
+import { handling, stepLobs } from './grenades.ts'
 import type { Spawn, Vec3 } from './level.ts'
 import { FARTHEST, forget, remember } from './past.ts'
 import { createPerson, dress, personOf } from './person.ts'
@@ -226,7 +227,7 @@ function serve(w: World, a: Actor, orders: readonly Order[]): void {
     const pressed = c.jump || (c.fire && !a.trigger)
     obey(w, a, c)
     if (c.stop) callHalt(w, a)
-    if (me.stats.shots > shots || a.strike >= 0) a.shield = 0
+    if (me.stats.shots > shots || a.strike >= 0 || handling(a)) a.shield = 0
     if (waits && pressed) deploy(w, a)
   }
 }
@@ -254,6 +255,7 @@ function fight(w: World, dt: number): void {
     }
   }
   remember(w)
+  stepLobs(w, dt)
   stepBullets(w, dt)
   stepThrown(w, dt)
   stepHazards(w, dt * haltedTown(w))
@@ -273,6 +275,8 @@ function nextRound(w: Arena): void {
   w.feed = []
   w.bullets = []
   w.thrown = []
+  w.lobs = []
+  w.clouds = []
   w.halt = undefined
   w.lent = false
   w.panes.fill(0)

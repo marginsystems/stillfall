@@ -25,6 +25,7 @@ export type AwardId =
   | 'timeless'
   | 'knife'
   | 'behind'
+  | 'setoff'
 
 interface Award {
   title: string
@@ -56,6 +57,7 @@ export const AWARDS: Record<AwardId, Award> = {
   boss: { title: 'Warden down', rank: 100 },
   knife: { title: 'Short hand', rank: 48 },
   behind: { title: 'Behind time', rank: 64 },
+  setoff: { title: 'On the dot', rank: 66 },
 }
 
 const LADDER: readonly AwardId[] = ['double', 'triple', 'quad', 'final', 'midnight', 'beyond']
@@ -77,6 +79,7 @@ export function awardsFor(e: Chained): AwardId[] {
   if (e.first) out.push('first')
   if (e.bank) out.push('bank')
   if (k.cause === 'saw' || k.cause === 'tools' || k.cause === 'blast') out.push(k.cause)
+  if (k.cause === 'frag') out.push('blast')
   if (k.cause === 'knife') out.push(k.behind ? 'behind' : 'knife')
   if (k.head) out.push('head')
   if (k.distance >= FAR) out.push('long')

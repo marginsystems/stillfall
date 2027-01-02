@@ -731,7 +731,8 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     flat(() => tomb.draw(g, W / 2, H * 0.4 + 14))
     if (killer) {
       font(least(16, 11), 500)
-      const how = killer.cause === 'blast' ? 'Explosion' : WEAPONS[killer.cause].name
+      const { cause } = killer
+      const how = cause === 'blast' ? 'Explosion' : cause === 'frag' ? 'Grenade' : WEAPONS[cause].name
       text(`${how}  ·  ${killer.distance} m`, W / 2, H * 0.4 + 82, INK, 'center', 1)
     }
     const wait = w.rules.free ? redeploy(w) : `REDEPLOYING IN ${Math.max(1, Math.ceil(RESPAWN - p.deadFor))}`
