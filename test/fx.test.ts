@@ -19,7 +19,7 @@ import {
 } from 'three'
 import type { BufferGeometry, WebGLRenderer, WebGLRenderTarget } from 'three'
 import type { Level } from '../src/sim/level.ts'
-import type { Frame, Round, WorldView } from '../src/view/contract.ts'
+import type { Bubble, Frame, Round, WorldView } from '../src/view/contract.ts'
 import { Bits } from '../src/view/fx/bits.ts'
 import { Bodies } from '../src/view/fx/bodies.ts'
 import { balance, bezel, bridge, hand, jewel, mainspring, pinion, screw, wheel } from '../src/view/fx/clockwork.ts'
@@ -31,6 +31,7 @@ import { fracture } from '../src/view/fx/fracture.ts'
 import { Glass } from '../src/view/fx/glass.ts'
 import { impact } from '../src/view/fx/impacts.ts'
 import type { Kit } from '../src/view/fx/kit.ts'
+import { Bubbles } from '../src/view/fx/bubbles.ts'
 import { Air } from '../src/view/fx/light.ts'
 import { Marks } from '../src/view/fx/marks.ts'
 import { bulletRings } from '../src/view/fx/metal.ts'
@@ -243,6 +244,19 @@ test('red mist is gone after a moment of real time while the clock stands still'
   assert.equal(smoke.live, 2)
   for (let i = 0; i < 20; i++) smoke.flush(1 / 60)
   assert.equal(smoke.live, 1)
+})
+
+test('a dome bursts and fades when its holder is gone, and never goes out at once', () => {
+  const group = new Group()
+  const domes = new Bubbles(new Air(world, group), group)
+  const mesh = group.children.find((o) => o.name === 'fx bubbles')
+  assert.ok(mesh)
+  const dome: Bubble = { id: 3, at: [0, 1, 0], floor: 0, open: 1, reach: 9, holds: true }
+  for (let i = 0; i < 30; i++) domes.set([dome], 1 / 60)
+  assert.equal(mesh.visible, true)
+  let frames = 0
+  for (; mesh.visible && frames < 200; frames++) domes.set([], 1 / 60)
+  assert.ok(frames > 12 && frames < 60, `${frames} frames`)
 })
 
 test('the town is captured without switching off a light', () => {
