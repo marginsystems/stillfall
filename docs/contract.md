@@ -38,7 +38,9 @@ Metres, y up. The outdoor ground of the playable area is flat at y = 0. `level.h
 
 `loadWorld` adds all static geometry, the sky (`scene.background`, `scene.environment`), the sun and any other lights to `scene`. Every light has `layers.enableAll()`.
 
-It takes `progress`, `arrived` (called when its last file is in) and `quick` (small pictures first, see `docs/world.md`). `refine` then brings the full pictures of a quick world. The other loaders take the world or the promise of it, and wait for it themselves once their own files are in.
+It takes `progress`, `arrived` (called when its last file is in) and `quick` (small pictures first, see `docs/world.md`). `refine` then brings the full pictures of a quick world, those of the ground alone with `true`. The other loaders take the world or the promise of it, and wait for it themselves once their own files are in.
+
+Soldiers, arms and gadgets start with what the title shows and the player holds first. Their `bring` (and `scopes` of the arms) fetches the rest and returns an `Arrival`: the new objects, which `Stage.introduce` draws out of sight, and `seen`, to call after that. `whole` as the third argument loads everything at once, for benches and staged takes. See Late parts in `docs/render.md`.
 
 - `light(object)` patches the `MeshStandardMaterial`s below `object` so they take their indirect light from the baked probes and cast and receive sun shadows. It keeps an existing `onBeforeCompile`. Call it once per object after its materials are final.
 - `ambient(at, out)` is the average indirect radiance at a point, linear.

@@ -61,10 +61,10 @@ Canopies, awnings, window hoods, eaves, deep bands, upper balconies, pitched roo
 ## Files (`public/world`)
 
 - `level.json`: the `Level`.
-- `scene.json`, `scene.bin`: merged static geometry (zlib deflate). Positions and UVs are float32, normals int8, tint and info uint8, lightmap UVs uint16. A build sorts the same bytes for a smaller download, see below.
+- `scene.json`, `scene.bin`: merged static geometry (zlib deflate). Positions and UVs are float32, normals int8, tint and info uint8, lightmap UVs uint16. A build packs them smaller, see below.
 - `props.json`, `props.bin`, `props/`: prop library with uint16 positions, merged per building at load. Textures are 1024 px for large props and 512 px for small ones.
 - `surfaces.json`, `surfaces/`: `_c.webp` colour and `_d.jpg` (normal x, normal y, roughness). 2048 px for hero surfaces, 1024 px otherwise.
-- `surfaces/half/`, `props/half/`: every one of those pictures at half its width and height, written by `tools/halves.py` (11.5 MB next to 50 MB).
+- `surfaces/half/`, `props/half/`: every one of those pictures at half its width and height, written by `tools/halves.py`, and `half/` with the same of the decals, the leaves and the dial of the tower clock. The data pictures (`_d`, `_m`) are there twice, as `.avif` and as `.jpg`. A browser loads 8.9 MB of it, or 11.9 MB when it cannot read AVIF, next to 50 MB.
 - `ground.bin`: 1024 x 1024 mask over 160 m (road, paving, puddle, track).
 - `light.webp`, `groundlight.webp`, `probes.bin`, `light.json`: baked light.
 - `sky.webp` (8192 x 2048), `sky.hdr`, `sky.json`, `decals.webp`, `leaves.webp`.
@@ -76,8 +76,10 @@ Canopies, awnings, window hoods, eaves, deep bands, upper balconies, pitched roo
 The pictures of walls, ground, props, weapons, tools and soldiers are 76 MB, far more than all other files the title waits for. A start therefore loads copies of half their width and height, and the full pictures follow once the Deploy button is there. Nobody should see the change, and the end is the same picture to the bit.
 
 - `exchange.ts` owns the change for everything that is drawn. `replace` takes the pages of a texture and where to put the full one. It loads two files at a time and at low priority and fills a second texture with them in tiles of 512 x 512. `step` runs in the `prepare` of the town and sends at most two tiles a frame, one while frames come later than 50 a second.
+- Data pictures come as AVIF (`load.ts`). It is the only format here that keeps the three channels at full size and is smaller than JPEG: 4.1 MB instead of 7.2 MB. `tools/halves.py` picks for each the smallest file that is in no channel further from the exact half than the JPEG, or than one percent, measured as the root of the mean square. The colour pictures stay WebP, because AVIF saved nothing there at the same error. The loader first lets the browser read a picture of 312 bytes. Where that fails, or an `.avif` does not arrive, the `.jpg` is loaded.
 - `slabs.ts` keeps the layered textures of the town: `lay` returns a uniform with the small picture, `refine` asks for the full one.
-- `models.ts` does the same for models. The files in `public/` hold their full pictures. A build puts the copies from `assets/half/` into the models and writes the full pictures to `full/`, each under the hash of its content (`tools/models.ts`). Textures that look alike share one full picture. The weapons and hands come first.
+- `closestFirst` in `src/game/closest.ts` sets the order of the full pictures: the rifle in the hand and the hands, decals and leaves, the ground, the other weapons, walls, props and hills, the soldiers, and the rest. They wait until the late parts are in (`docs/render.md`, Late parts), 8 s at most.
+- `models.ts` does the same for models, and for the single pictures of the town that `small` in `load.ts` brings. The files in `public/` hold their full pictures. A build puts the copies from `assets/half/` into the models and writes the full pictures to `full/`, each under the hash of its content (`tools/models.ts`). Textures that look alike share one full picture. The weapons and hands come first.
 - The same build step packs the geometry of every model (`tools/squeeze.ts`, `EXT_meshopt_compression`, which the loader in `models.ts` unpacks). Faces stay the same. Points keep 17 bits and move by less than 0.04 mm, normals keep 12 bits and turn by less than 0.03 degrees. That takes 6.7 MB off the package. The files in `public/` are never touched.
 - A small picture stands in for the second detail level of the full one (a mean over two by two pixels, colour in linear light) and differs from it only by its compression. The full texture takes its place when all tiles and levels are on the card, held to that second level by `TEXTURE_MIN_LOD`. The limit then falls from 1 to 0 over 1.2 s (`levels.ts`).
 - A shader that reads a fixed detail level has to take it from `textureSize`, or it would read a blurrier level from the small picture. The one exception is the level of 2 x 2 pixels read in its middle: that is the mean of the whole picture, as is the last level.
@@ -99,7 +101,33 @@ The pictures of walls, ground, props, weapons, tools and soldiers are 76 MB, far
 
 The first and the last frame of each view, the worst one with the one before it and their difference (eight times enlarged) are in `shots/sharpen/`. What is left in it comes from the compression of the small copies.
 
-The geometry of the town is the largest single file. Deflate finds little in rows of floating-point numbers, so a build writes `scene.bin` with the same bytes in another order: for each list of points all first bytes, then all second bytes and so on, each as the difference to the one before (`tools/lanes.ts`). `lanes.ts` puts them back while the town loads. That makes 4.7 MB of 8.5 MB and not a bit of difference. A file without the mark at its start is taken as it is, so `npm run dev` and the tests read the one in `public/`.
+The geometry of the town is the largest single file. Deflate finds little in rows of floating-point numbers, so a build writes the large files of the town anew (`tools/lanes.ts`), and `lanes.ts` puts them back while the town loads. A file without the mark at its start is taken as it is, so `npm run dev` and the tests read the ones in `public/`.
+
+| File | in `public/` | in a build | what changes |
+| --- | --- | --- | --- |
+| `scene.bin` | 8.50 MB | 3.05 MB | places and texture coordinates are kept to 1/65536 (of a metre, of a repeat) |
+| `props.bin` | 1.71 MB | 1.16 MB | nothing, but the order of points and triangles |
+| `probes.bin` | 0.91 MB | 0.76 MB | nothing |
+| `sky.hdr` | 0.88 MB | 0.39 MB | nothing |
+| `ground.bin` | 0.31 MB | 0.17 MB | nothing |
+| `soldiers/motion.bin` | 0.45 MB | 0.29 MB | nothing |
+
+- Numbers are stored as the difference to the same number of the point before, all first bytes, then all second bytes and so on. Until January the bytes themselves were sorted like that, which made 4.7 MB of `scene.bin`.
+- A place moves by 0.008 mm at most. That is the step between two neighbouring floating-point numbers 64 m from the middle of the town, so the old file was no more exact at its edge. Points that met still meet, because each place is stored once and the others refer to it.
+- Triangles of props are sorted for `meshoptimizer`, which the loader for models brings along. Glass keeps its order, since it is blended in that order.
+- Motions are compared with the frame before. `soldiers/index.ts` takes the plain file as well.
+- Probes and sky are pictures: each value is guessed from its neighbours to the left and above, and only the error is stored, for green and blue as the difference to the error of the colour before.
+
+`node tools/weight.ts dist` loads the build in a browser that draws nothing and prints, by folder, what the Deploy button waits for, what is fetched beside the work on the first frame, and what comes after. Sizes are as the live host sends them: `.glb`, `.bin`, scripts and data with gzip, pictures as they are. It fails when the start waits for a file that `tools/check-build.ts` counts as later.
+
+`npm run check` keeps the first number under `start` in `tools/build-budget.json`, without a browser: every file of the build counts unless the list `LATER` in `tools/check-build.ts` names it, or a small copy or an `.avif` next to it stands in for it. So a new file counts until somebody makes sure that the start does not wait for it.
+
+| The button waits for | MB | files |
+| --- | --- | --- |
+| all soldiers and weapons, 2 January 2027 | 40.4 | 143 |
+| late parts left out, see Late parts in `docs/render.md` | 34.9 | 129 |
+| geometry, light and motions packed anew | 31.8 | 129 |
+| data pictures as AVIF, small copies of decals, leaves and dial | 27.7 | 129 |
 
 `node tools/start.ts dist,other 50 100` measures a start over a line of 50 Mbit/s and 100 ms: when each part arrives, when shaders are asked for and ready, decoding, uploads and long pauses. `FRESH=1` gives every shader a new constant, so the driver starts without a cache like a first visitor's.
 

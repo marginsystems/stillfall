@@ -43,7 +43,7 @@ runBench(async (canvas) => {
   const cam = frame.camera
   const params = new URLSearchParams(location.search)
   const local = hasLocal() && params.get('set') !== 'b'
-  const view = await createSoldiers(scene, stage.world, local)
+  const view = await createSoldiers(scene, stage.world, local, true)
   const info: Record<string, unknown> = { set: view.lib.motion.set }
 
   const tile = document.createElement('canvas')

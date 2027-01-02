@@ -18,7 +18,7 @@ runBench(async (canvas) => {
   const stage = stubStage(canvas)
   const { renderer, scene, frame } = stage
   const cam = frame.camera
-  const view = await createSoldiers(scene, stage.world, false)
+  const view = await createSoldiers(scene, stage.world, false, true)
   const ids = CAST.map((c) => c.id)
   let poses: SoldierPose[] = []
 

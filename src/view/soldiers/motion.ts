@@ -44,7 +44,7 @@ export interface Pose {
 
 type Raw = Record<string, unknown>
 
-const ROT = (COUNT + 1) * 4
+export const ROT = (COUNT + 1) * 4
 
 export const makePose = (): Pose => {
   const q = new Float32Array(COUNT * 4)
@@ -75,9 +75,12 @@ function widen(src: Int16Array): Float32Array {
   return out
 }
 
+export const isMotion = (bytes: ArrayBuffer): boolean =>
+  bytes.byteLength > 8 && new DataView(bytes).getUint32(0) === 0x53464d31
+
 export function parseMotion(bytes: ArrayBuffer): Motion {
   const view = new DataView(bytes)
-  if (view.getUint32(0, false) !== 0x53464d31) throw Error('not a soldier motion file')
+  if (!isMotion(bytes)) throw Error('not a soldier motion file')
   const size = view.getUint32(4, true)
   const head = rec(JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 8, size))))
   const n = num(head, 'frames')

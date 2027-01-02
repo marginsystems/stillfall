@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { orders } from '../src/game/carry.ts'
+import { createOrders } from '../src/game/carry.ts'
 import { createSkids } from '../src/game/skids.ts'
 import { createInput } from '../src/input.ts'
 import { adopt, differs, keep } from '../src/net/own.ts'
@@ -14,6 +14,7 @@ import { flat } from '../src/sim/vec.ts'
 import { createWorld, deploy, prepare, step, STEP } from '../src/sim/world.ts'
 import { yard } from '../src/sim/yard.ts'
 
+const orders = createOrders()
 const ground = prepare(yard())
 const LANE: Vec3 = [12, 0, 58]
 const RUN = 7

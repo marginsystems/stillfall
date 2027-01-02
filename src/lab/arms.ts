@@ -235,8 +235,7 @@ runBench(async (canvas) => {
   world.ambient = (at, out) => (at.x > 5 ? out.setRGB(0.08, 0.08, 0.09) : out.setRGB(0.3, 0.3, 0.32))
   world.shelter = (at) => (at.x > 5 ? 1 : 0)
 
-  const arms = await loadArms(scene, world)
-  await arms.bring('repeater')
+  const arms = await loadArms(scene, world, true)
   const rig = arms.root.userData.rig as Rig
   const state: ArmsState = {
     weapon: 'carbine',

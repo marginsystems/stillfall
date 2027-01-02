@@ -4,12 +4,14 @@ import { FIRST_LOOK } from '../../sim/cast.ts'
 import type { LookId } from '../../sim/cast.ts'
 import { cast, createField, floorAt } from '../../sim/collide.ts'
 import type { Field } from '../../sim/collide.ts'
+import { ISSUED } from '../../sim/kinds.ts'
 import type { SoldierKind, WeaponId } from '../../sim/kinds.ts'
 import type { Team } from '../../sim/level.ts'
-import { hasLocal, loadBytes, pictureFrom, UNMIRRORED_LAYER } from '../assets.ts'
-import type { LoadSoldiers, SoldierPose, Soldiers, WorldSoon } from '../contract.ts'
+import { hasLocal, inflate, loadBytes, pictureFrom, UNMIRRORED_LAYER } from '../assets.ts'
+import type { Arrival, LoadSoldiers, SoldierPose, Soldiers, WorldSoon } from '../contract.ts'
 import { shapeOf } from '../gadgets/models.ts'
 import { loadModel } from '../models.ts'
+import { straighten } from '../world/lanes.ts'
 import { texturesOf } from '../render/pictures.ts'
 import { clockwork } from './armour-shade.ts'
 import { sway } from './cloth.ts'
@@ -27,7 +29,7 @@ import { gunSpec, makeHands } from './hold.ts'
 import type { GunSpec, Hands } from './hold.ts'
 import { disposeHolder, makeBlob, makeFigure, readBody } from './looks.ts'
 import type { BodyAsset, Figure } from './looks.ts'
-import { parseMotion } from './motion.ts'
+import { parseMotion, isMotion } from './motion.ts'
 import type { Motion } from './motion.ts'
 import { createParade } from './parade.ts'
 import { createRegulators } from './regulators.ts'
@@ -81,7 +83,7 @@ interface SoldierView extends Soldiers {
   has(look: LookId): boolean
 }
 
-const KINDS: SoldierKind[] = ['rifleman', 'marksman', 'warden']
+const KINDS: SoldierKind[] = ['rifleman', 'marksman']
 const GUNS: WeaponId[] = ['carbine', 'repeater', 'sniper', 'pistol', 'heavy']
 const STEPS = [3.4, 14.4]
 const LEFT_HAND = 15
@@ -102,26 +104,64 @@ async function loadMotion(local: boolean): Promise<ArrayBuffer> {
   if (local) {
     try {
       const bytes = await loadBytes(`${up}local/soldiers/motion.bin`)
-      if (bytes.byteLength > 8 && new DataView(bytes).getUint32(0) === 0x53464d31) return bytes
+      if (isMotion(bytes)) return bytes
     } catch (e) {
       console.warn('soldiers: private motion unavailable, using the public set', e)
     }
   }
-  return loadBytes(file('motion.bin'))
+  const bytes = await loadBytes(file('motion.bin'))
+  return isMotion(bytes) ? bytes : straighten(await inflate(bytes))
 }
 
-async function loadSkin(kind: SoldierKind): Promise<Texture> {
-  const texture = new Texture(await pictureFrom(await loadBytes(file(`${kind}1.webp`))))
+const skinFile = (kind: SoldierKind): string => file(`${kind}1.webp`)
+
+export const modelFile = (kind: SoldierKind): string => file(`${kind}.glb`)
+
+const skins = new Map<SoldierKind, Promise<Texture>>()
+
+async function fetchSkin(kind: SoldierKind): Promise<Texture> {
+  const texture = new Texture(await pictureFrom(await loadBytes(skinFile(kind))))
   texture.needsUpdate = true
   return texture
 }
 
+function loadSkin(kind: SoldierKind): Promise<Texture> {
+  const skin = skins.get(kind) ?? fetchSkin(kind)
+  skins.set(kind, skin)
+  skin.catch(() => skins.delete(kind))
+  return skin
+}
+
+export const fetchBody = (kind: SoldierKind): Promise<unknown> =>
+  Promise.all([loadModel(modelFile(kind)), loadSkin(kind)])
+
 async function loadBody(kind: SoldierKind): Promise<BodyAsset> {
-  const [gltf, other] = await Promise.all([loadModel(file(`${kind}.glb`)), loadSkin(kind)])
+  const [gltf, other] = await Promise.all([loadModel(modelFile(kind)), loadSkin(kind)])
   return readBody(kind, gltf.scene, other)
 }
 
-export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boolean): Promise<SoldierView> {
+const standing = (kind: SoldierKind): SoldierPose => ({
+  id: -1,
+  team: 1,
+  kind,
+  weapon: ISSUED[kind],
+  pos: [0, 0, 0],
+  vel: [0, 0, 0],
+  yaw: 0,
+  pitch: 0,
+  crouch: 0,
+  aim: 0,
+  sprint: false,
+  reload: -1,
+  alive: true,
+})
+
+export async function createSoldiers(
+  scene: Scene,
+  coming: WorldSoon,
+  local: boolean,
+  whole = false,
+): Promise<SoldierView> {
   const [bytes, guns, blade, ...bodies] = await Promise.all([
     loadMotion(local),
     loadModel(file('guns.glb')),
@@ -188,7 +228,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     const body = bodyFor(p)
     const gunAsset = gunOf.get(p.weapon)
     if (!gunAsset) throw Error(`unknown weapon ${p.weapon}`)
-    const kitKey = `${body.finish ? p.look : p.kind}/${p.weapon}`
+    const kitKey = `${p.kind}/${body.finish ? p.look : body.kind}/${p.weapon}`
     let kit = kits.get(kitKey)
     if (!kit) {
       const size = p.kind === 'warden' ? 1.25 : 1
@@ -359,6 +399,38 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     },
   })
 
+  const admit = async (kind: SoldierKind): Promise<Arrival> => {
+    const body = await loadBody(kind)
+    bodies.push(body)
+    bodyOf.set(kind, body)
+    const clock = clocks.include({ kind, chest: body.pieces.map((p) => p.geometry) })
+    const aside = new Group()
+    aside.visible = false
+    scene.add(aside)
+    const all = [0, 1, 2].map((level) => {
+      const s = spawn(standing(kind))
+      for (const { mesh, levels } of s.figure.swaps) mesh.geometry = levels[level]
+      aside.add(s.holder, s.blob)
+      return s
+    })
+    return {
+      roots: [aside, ...clock],
+      seen() {
+        scene.remove(aside)
+        for (const s of all) disposeHolder(s.holder, s.figure.skeleton)
+      },
+    }
+  }
+  const admitted = new Map<SoldierKind, Promise<Arrival>>()
+  const bring = (kind: SoldierKind): Promise<Arrival> => {
+    if (KINDS.includes(kind)) return Promise.resolve({ roots: [] })
+    const made = admitted.get(kind) ?? admit(kind)
+    admitted.set(kind, made)
+    made.catch(() => admitted.delete(kind))
+    return made
+  }
+  if (whole) (await bring('warden')).seen?.()
+
   const looks = [
     ...bodies.flatMap((b) => b.pieces.map((p) => p.material)),
     ...[...gunOf.values()].map((g) => g.material),
@@ -367,6 +439,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     lib,
     textures: [...bodies.flatMap((b) => b.skins.filter((t) => t !== null)), ...looks.flatMap((m) => texturesOf(m))],
     parade,
+    bring,
     find: (id) => live.get(id)?.anim,
     has: (look) => look === FIRST_LOOK || wardrobe.get(look) !== null,
     update(poses, frame) {
@@ -479,4 +552,4 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
   }
 }
 
-export const loadSoldiers: LoadSoldiers = (scene, coming) => createSoldiers(scene, coming, hasLocal())
+export const loadSoldiers: LoadSoldiers = (scene, coming, whole) => createSoldiers(scene, coming, hasLocal(), whole)

@@ -17,6 +17,8 @@ interface Warmth {
   reset(): void
   queue(arms: Object3D | null): void
   settled(share: (done: number) => void, later: readonly Texture[]): Promise<void>
+  build(o: Object3D, mask: number): void
+  send(root: Object3D): Promise<void>
   before(arms: Object3D | null): boolean
   after(): void
 }
@@ -120,6 +122,14 @@ export function makeWarmth(renderer: WebGLRenderer, scene: Scene, target: WebGLR
         share(Math.min(done / Math.max(1, all.length), 1 - waiting.length / most))
         if (done === all.length && waiting.length === 0) return
         await new Promise((next) => setTimeout(next, waiting.length > 0 ? 0 : LOOK_MS))
+      }
+    },
+    build: compile,
+    async send(root) {
+      ask(texturesIn(root, built))
+      while (waiting.length > 0) {
+        upload(ASIDE_MS)
+        await new Promise((next) => setTimeout(next, PAUSE_MS))
       }
     },
     before(arms) {

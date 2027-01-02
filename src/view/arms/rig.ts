@@ -68,7 +68,7 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
   guns.forEach((gun, i) => add(HELD[i], gun))
   root.add(reach.root)
 
-  let shown = models.get(motion.weapon)!
+  let shown = models.get(motion.weapon) ?? [...models.values()][0]
   shown.root.visible = true
   let eye = camera
   let stale = true

@@ -2,7 +2,7 @@ import type { Object3D, WebGLRenderer } from 'three'
 import { finishedAt } from '../sim/finishes.ts'
 import type { Finishes } from '../sim/finishes.ts'
 import type { Mount, Outfit } from '../sim/fittings.ts'
-import type { CarryId, HeldId, RifleId } from '../sim/kinds.ts'
+import type { CarryId, RifleId } from '../sim/kinds.ts'
 import type { Armory } from '../ui/armory/index.ts'
 import type { Progress } from '../ui/armory/rank.ts'
 import type { Hanger, Model } from '../view/armory/index.ts'
@@ -15,7 +15,7 @@ import type { GadgetRig } from '../view/gadgets/rig.ts'
 import { calm } from '../ui/dom.ts'
 import { createLabel } from '../ui/label.ts'
 import { loadModel } from '../view/models.ts'
-import { finishesNow, onOutfit, outfitNow, rifleNow, SHELF, welcome } from './outfit.ts'
+import { finishesNow, onOutfit, outfitNow, rifleNow, welcome } from './outfit.ts'
 
 interface Rack {
   mounts: readonly Mount[]
@@ -24,8 +24,9 @@ interface Rack {
 
 interface Plan {
   renderer: WebGLRenderer
-  arms: { readonly root: Object3D; bring(id: HeldId): Promise<void> }
+  arms: { readonly root: Object3D }
   gadgets: Object3D
+  bring(): Promise<unknown>
   buttons: Iterable<HTMLButtonElement>
   wear?: (outfit: Outfit, level: number, rifle: RifleId) => void
   polish?: (finishes: Finishes) => void
@@ -105,7 +106,7 @@ export function createDoor(plan: Plan): Door {
       import('../view/armory/index.ts'),
       import('../ui/armory/index.ts'),
       hangerOf(),
-      ...SHELF.map((id) => plan.arms.bring(id)),
+      plan.bring(),
     ])
     const shop = await openWorkshop({
       renderer: plan.renderer,

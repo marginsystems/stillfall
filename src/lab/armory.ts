@@ -56,11 +56,12 @@ runBench(async (canvas) => {
   const { renderer, scene, world } = stubStage(canvas)
   const params = new URLSearchParams(location.search)
   let level = Number(params.get('level') ?? 4)
-  const [arms, gadgets] = await Promise.all([loadArms(scene, world), loadGadgets(scene, world)])
+  const [arms, gadgets] = await Promise.all([loadArms(scene, world, true), loadGadgets(scene, world, true)])
   const door = createDoor({
     renderer,
     arms,
     gadgets: gadgets.root,
+    bring: () => Promise.resolve(),
     buttons: [],
     wake: () => undefined,
     free: () => true,

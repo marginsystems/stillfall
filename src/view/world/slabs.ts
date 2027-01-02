@@ -28,7 +28,7 @@ export interface Slab {
 
 export interface Slabs {
   lay(slab: Slab): Promise<IUniform>
-  refine(): Promise<void>
+  refine(wanted?: (slab: Slab) => boolean): Promise<void>
 }
 
 interface Laid {
@@ -91,8 +91,10 @@ export function createSlabs(renderer: WebGLRenderer, exchange: Exchange | null, 
       slot.value = t
       return slot
     },
-    async refine() {
-      if (exchange) await Promise.all(coarse.splice(0).map((laid) => exchange.replace(change(laid))))
+    async refine(wanted = () => true) {
+      const now = coarse.filter(({ slab }) => wanted(slab))
+      for (const laid of now) coarse.splice(coarse.indexOf(laid), 1)
+      if (exchange) await Promise.all(now.map((laid) => exchange.replace(change(laid))))
     },
   }
 }

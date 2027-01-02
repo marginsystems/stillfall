@@ -9,6 +9,9 @@ import type { Exchange } from '../src/view/exchange.ts'
 import { finestAt } from '../src/view/levels.ts'
 import type { PropLibrary } from '../src/view/world/format.ts'
 import { pageSlab } from '../src/view/world/props.ts'
+import { groundMaps, isGround, nearGround } from '../src/view/world/ground.ts'
+import type { SurfaceInfo } from '../src/view/world/format.ts'
+import { loadSurfaces } from '../src/view/world/surfaces.ts'
 import { createSlabs, halved, sheet, stack } from '../src/view/world/slabs.ts'
 import type { Slab } from '../src/view/world/slabs.ts'
 import { areaOf } from './pictures.ts'
@@ -146,6 +149,31 @@ test('a quick start draws the small copies and never waits for the large ones', 
   assert.equal(sharp, true)
 })
 
+test('the ground becomes sharp before walls and hills, and nothing is fetched twice', async () => {
+  const d = desk()
+  const slabs = createSlabs(d.renderer, d.exchange, d.picture, d.picture)
+  const info = (size: number): SurfaceInfo => ({ size }) as SurfaceInfo
+  const sizes = { rock: info(1024), asphalt: info(2048), plaster: info(2048), tile: info(1024) }
+  await Promise.all([
+    groundMaps(slabs, ['rock'], sizes, 4),
+    loadSurfaces(slabs, ['asphalt', 'plaster', 'tile'], sizes, 8),
+    nearGround(slabs, 8),
+    groundMaps(slabs, ['asphalt'], sizes, 8),
+  ])
+  const refined = async (ground: boolean): Promise<string[]> => {
+    d.asked.length = 0
+    void slabs.refine(ground ? isGround : undefined)
+    for (let i = 0; i < 400; i++) {
+      await setImmediate()
+      d.exchange.step(FRAME)
+    }
+    return [...new Set(d.asked.map((path) => path.replace(/^.*\/|_.*$/g, '')))].sort()
+  }
+  assert.deepEqual(await refined(true), ['asphalt', 'broken', 'grit', 'trail'])
+  assert.deepEqual(await refined(false), ['asphalt', 'plaster', 'rock', 'tile'])
+  assert.deepEqual(await refined(false), [])
+})
+
 test('a computer that falls behind gets one tile a frame', async () => {
   const d = desk()
   const slabs = createSlabs(d.renderer, d.exchange, d.picture, d.picture)
@@ -214,15 +242,18 @@ test('a full start asks for nothing twice', async () => {
 })
 
 test('every picture of the town has a copy of half its width and height', () => {
-  for (const folder of ['surfaces', 'props']) {
-    const files = readdirSync(`${WORLD}/${folder}`).filter((n) => n.includes('.'))
-    assert.ok(files.length > 8)
-    assert.deepEqual(readdirSync(`${WORLD}/${folder}/half`).sort(), files.sort())
+  for (const folder of ['.', 'surfaces', 'props']) {
+    const all = readdirSync(`${WORLD}/${folder}`).filter((n) => n.includes('.'))
+    const files = folder === '.' ? ['decals.webp', 'leaves.webp', 'dial_c.webp', 'dial_d.jpg'] : all
+    assert.ok(files.length > 3 && files.every((n) => all.includes(n)))
+    const lighter = files.filter((n) => n.endsWith('.jpg')).map((n) => n.replace('.jpg', '.avif'))
+    assert.deepEqual(readdirSync(`${WORLD}/${folder}/half`).sort(), [...files, ...lighter].sort())
     for (const name of files) {
       const path = `${folder}/${name}`
       const [w, h] = areaOf(readFileSync(`${WORLD}/${path}`))
       const how = `${path}: run tools/halves.py ${name.replace(/\.\w+$/, '')}`
-      assert.deepEqual(areaOf(readFileSync(`${WORLD}/${halved(path)}`)), [w / 2, h / 2], how)
+      const copies = [halved(path), halved(path).replace('.jpg', '.avif')]
+      for (const copy of copies) assert.deepEqual(areaOf(readFileSync(`${WORLD}/${copy}`)), [w / 2, h / 2], how)
     }
   }
 })

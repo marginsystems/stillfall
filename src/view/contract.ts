@@ -36,7 +36,7 @@ export interface WorldView {
   shelter(at: Vector3): number
   setPane(index: number, whole: boolean): void
   setHazard(index: number, whole: boolean): void
-  refine(): Promise<void>
+  refine(ground?: boolean): Promise<void>
   prepare(renderer: WebGLRenderer, frame: Frame): void
   toggle(layer: 'baked' | 'probes' | 'shadows' | 'mirror', on: boolean): void
   fit?(shadow: number, mirror: number): void
@@ -87,8 +87,14 @@ export interface Bore {
   dir: Vec3
 }
 
+export interface Arrival {
+  roots: readonly Object3D[]
+  seen?(): void
+}
+
 export interface Soldiers {
   readonly textures: readonly Texture[]
+  bring?(kind: SoldierKind): Promise<Arrival>
   readonly parade?: Parade
   bore?(id: number, part: Part, dir: Vec3, toward?: Vec3): Bore | null
   bored?(id: number, at: Vector3, dir: Vector3): boolean
@@ -102,7 +108,7 @@ export interface Soldiers {
   clear(): void
 }
 
-export type LoadSoldiers = (scene: Scene, coming: WorldSoon) => Promise<Soldiers>
+export type LoadSoldiers = (scene: Scene, coming: WorldSoon, whole?: boolean) => Promise<Soldiers>
 
 export interface ArmsState {
   weapon: HeldId
@@ -127,7 +133,8 @@ export interface ArmsState {
 export interface Arms {
   root: Object3D
   camera: PerspectiveCamera
-  bring(id: HeldId): Promise<void>
+  bring(id: HeldId): Promise<Arrival>
+  scopes?(): Promise<Arrival>
   town?: { value: Texture | null }
   update(state: ArmsState, frame: Frame): void
   fire(weapon: HeldId): void
@@ -139,7 +146,7 @@ export interface Arms {
   rank?(level: number): void
 }
 
-export type LoadArms = (scene: Scene, coming: WorldSoon) => Promise<Arms>
+export type LoadArms = (scene: Scene, coming: WorldSoon, whole?: boolean) => Promise<Arms>
 
 export interface Toss {
   kind: LobId
@@ -169,7 +176,8 @@ export interface Flyer {
 
 export interface Gadgets {
   root: Object3D
-  camera: PerspectiveCamera
+  readonly camera: PerspectiveCamera
+  bring(): Promise<Arrival>
   hold(state: GadgetState, frame: Frame): void
   fire(kind: GadgetId, variant: number, at: Vec3, dir: Vec3): void
   strike(blow: Blow): void
@@ -182,7 +190,7 @@ export interface Gadgets {
   clear(): void
 }
 
-export type LoadGadgets = (scene: Scene, coming: WorldSoon) => Promise<Gadgets>
+export type LoadGadgets = (scene: Scene, coming: WorldSoon, whole?: boolean) => Promise<Gadgets>
 
 export interface Round {
   id: number
@@ -274,6 +282,7 @@ export interface Stage {
   prime(lamps: number): void
   rehearse(): void
   settled(share: (done: number) => void, later: readonly Texture[]): Promise<void>
+  introduce(root: Object3D): Promise<void>
   draw(frame: Frame): void
   counts(): readonly number[]
   adjust(drawing: Drawing): Promise<void>

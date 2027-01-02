@@ -23,6 +23,8 @@ const models = new Map<string, Promise<GLTF>>()
 const files = new Map<string, Promise<ArrayBuffer>>()
 const waiting: Small[] = []
 
+export const standIn = (texture: Texture, full: string): void => void waiting.push({ texture, model: full, full })
+
 const pictureLater = (path: string): Promise<ImageBitmap> => loadBytes(path, 'low').then((data) => pictureFrom(data))
 
 async function unpacked(path: string): Promise<ArrayBuffer> {
