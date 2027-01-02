@@ -47,7 +47,7 @@ const ITSELF = 20
 const ALONE_WITHIN = 360000
 const [
   wanted = MAKES.join(','),
-  passes = 'hand,itself,pictures',
+  passes = 'hand,itself,lost,pictures',
   out = 'shots/browsers',
   size = '640x360',
   outDir = 'dist',
@@ -157,9 +157,12 @@ const stepper =
 
 const data = (page: Page, key: string): Promise<string> => page.evaluate((k) => document.body.dataset[k] ?? '', key)
 
+const wordsOf = (page: Page): Promise<string> =>
+  page.locator('#status [aria-hidden="false"], .lost p').first().innerText()
+
 async function until(page: Page, selector: string): Promise<void> {
   await page.waitForSelector(`${selector}, body[data-error]`, { state: 'attached' })
-  if (await data(page, 'error')) throw Error((await page.textContent('#status')) ?? 'The game did not start')
+  if (await data(page, 'error')) throw Error(await wordsOf(page))
 }
 
 async function byHand(browser: Browser, report: Report, step: Step): Promise<void> {
@@ -266,6 +269,61 @@ async function byItself(browser: Browser, report: Report, step: Step): Promise<v
   await leave(page, report)
 }
 
+const lose = (page: Page, comesBack: boolean, lostAt: number): Promise<void> =>
+  page.evaluate(
+    ([comesBack, lostAt]) => {
+      const gl = document.querySelector<HTMLCanvasElement>('#game')?.getContext('webgl2')
+      const plug = gl?.getExtension('WEBGL_lose_context')
+      if (!plug) throw Error('The picture cannot be taken away here')
+      history.replaceState({ lostAt }, '')
+      Object.assign(window, { unplugged: true })
+      plug.loseContext()
+      if (comesBack) setTimeout(() => plug.restoreContext(), 300)
+    },
+    [comesBack, lostAt] as const,
+  )
+
+const titleAgain = (page: Page): Promise<unknown> =>
+  page.waitForFunction(() => !('unplugged' in window) && document.body?.dataset.screen === 'title')
+
+async function unplugged(browser: Browser, report: Report, step: Step): Promise<void> {
+  const page = await open(browser, report, '')
+  const playAgain = async (): Promise<undefined> => {
+    await titleAgain(page)
+    await page.click('#go')
+    await until(page, 'body[data-screen="play"][data-at]')
+  }
+  const onTitle = await step('lost on the title', async () => {
+    await until(page, 'body[data-screen="title"]')
+    await lose(page, false, 0)
+    await titleAgain(page)
+    return undefined
+  })
+  const inMatch =
+    onTitle &&
+    (await step('in the armory', async () => {
+      await page.click('#title [data-armory]')
+      await page.waitForSelector('.armory[role=dialog]')
+      await page.waitForTimeout(1500)
+      await lose(page, false, 0)
+      return playAgain()
+    }))
+  if (inMatch) {
+    await step('in a match', async () => {
+      await lose(page, true, 0)
+      return playAgain()
+    })
+    await step('twice', async () => {
+      await lose(page, true, await page.evaluate(() => Date.now()))
+      await page.waitForSelector('.lost button')
+      await page.screenshot({ path: `${out}/${report.name}-lost.jpg`, type: 'jpeg', quality: 88 })
+      await page.click('.lost button')
+      return playAgain()
+    })
+  }
+  await leave(page, report)
+}
+
 function take([name, at]: readonly [string, number]): { rgba: string; png: string } {
   const hook = window.stillfall
   if (!hook) throw Error('The debug hook is missing')
@@ -293,7 +351,7 @@ async function inPictures(browser: Browser, report: Report, step: Step): Promise
   const page = await open(browser, report, '&debug')
   await step('pictures', async () => {
     await page.waitForFunction(() => window.stillfall !== undefined || document.body.dataset.error === '1')
-    if (await data(page, 'error')) throw Error((await page.textContent('#status')) ?? 'The game did not start')
+    if (await data(page, 'error')) throw Error(await wordsOf(page))
     await page.evaluate(() => window.stillfall?.hold(true))
     console.log(`${report.name} ready at ${((Date.now() - began) / 1000).toFixed(1)}s`)
     for (const [name, scene, at] of MOMENTS) {
@@ -319,7 +377,7 @@ async function visit(visitor: Visitor): Promise<Report> {
     moments: new Map(),
   }
   const step = stepper(report)
-  const work = { hand: byHand, itself: byItself, pictures: inPictures }
+  const work = { hand: byHand, itself: byItself, lost: unplugged, pictures: inPictures }
   try {
     for (const [name, pass] of Object.entries(work)) if (passes.includes(name)) await pass(browser, report, step)
   } catch (e) {
