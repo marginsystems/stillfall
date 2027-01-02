@@ -1,17 +1,22 @@
-import { PerspectiveCamera } from 'three'
-import type { Object3D, Scene, WebGLRenderer, WebGLRenderTarget } from 'three'
+import { Group, PerspectiveCamera, PointLight } from 'three'
+import type { Material, Object3D, Scene, Texture, WebGLRenderer, WebGLRenderTarget } from 'three'
 import { ARMS_LAYER, UNMIRRORED_LAYER } from '../assets.ts'
+import { texturesIn } from './pictures.ts'
 
 const PINNED = 400
 const LINKED = 0x91b1
 const LOOK_MS = 40
 const PATIENCE_MS = 120000
+const ASIDE_MS = 14
+const PAUSE_MS = 20
+const AHEAD_MS = 40
 const WORLD = 1 | (1 << UNMIRRORED_LAYER)
 
 interface Warmth {
+  prime(lamps: number): void
   reset(): void
   queue(arms: Object3D | null): void
-  settled(share: (done: number) => void): Promise<void>
+  settled(share: (done: number) => void, later: readonly Texture[]): Promise<void>
   before(arms: Object3D | null): boolean
   after(): void
 }
@@ -47,12 +52,56 @@ export function makeWarmth(renderer: WebGLRenderer, scene: Scene, target: WebGLR
     }
   }
 
+  const asked = new WeakSet<Texture>()
+  const waiting: Texture[] = []
+  let timer = 0
+  const ask = (textures: Iterable<Texture>): void => {
+    for (const t of textures) {
+      if (asked.has(t) || t.version === 0 || t.isRenderTargetTexture) continue
+      asked.add(t)
+      waiting.push(t)
+    }
+  }
+  const built = (material: Material): unknown => {
+    const kept = renderer.properties.get(material)
+    return kept instanceof Object && 'uniforms' in kept ? kept.uniforms : null
+  }
+  const upload = (ms: number): void => {
+    const began = performance.now()
+    while (performance.now() - began < ms) {
+      const t = waiting.pop()
+      if (!t) return
+      renderer.initTexture(t)
+    }
+  }
+  const uploadAside = (): void => {
+    upload(ASIDE_MS)
+    timer = waiting.length > 0 ? window.setTimeout(uploadAside, PAUSE_MS) : 0
+  }
+
   const gl = renderer.getContext()
   const parallel = gl.getExtension('KHR_parallel_shader_compile') !== null
   const linked = ({ program }: { program?: unknown }): boolean =>
     !(program instanceof WebGLProgram) || gl.getProgramParameter(program, LINKED) !== false
 
   return {
+    prime(lamps) {
+      let lit = 0
+      scene.traverse((o) => {
+        if (o instanceof PointLight) lit++
+      })
+      const standIns = new Group()
+      for (; lit < lamps; lit++) {
+        const lamp = new PointLight(0xffffff, 0)
+        lamp.layers.enableAll()
+        standIns.add(lamp)
+      }
+      scene.add(standIns)
+      compile(scene, WORLD)
+      scene.remove(standIns)
+      ask(texturesIn(scene, built))
+      if (!timer) timer = window.setTimeout(uploadAside, PAUSE_MS)
+    },
     reset() {
       cold = true
     },
@@ -60,15 +109,19 @@ export function makeWarmth(renderer: WebGLRenderer, scene: Scene, target: WebGLR
       compile(scene, WORLD)
       if (arms) compile(arms, 1 << ARMS_LAYER)
     },
-    async settled(share) {
-      if (!parallel) return
+    async settled(share, later) {
+      window.clearTimeout(timer)
+      ask(texturesIn(scene, built))
+      ask(later)
+      const most = Math.max(1, waiting.length)
       const began = performance.now()
       while (performance.now() - began < PATIENCE_MS) {
+        upload(AHEAD_MS)
         const all = renderer.info.programs ?? []
-        const done = all.filter(linked).length
-        share(done / Math.max(1, all.length))
-        if (done === all.length) return
-        await new Promise((next) => setTimeout(next, LOOK_MS))
+        const done = parallel ? all.filter(linked).length : all.length
+        share(Math.min(done / Math.max(1, all.length), 1 - waiting.length / most))
+        if (done === all.length && waiting.length === 0) return
+        await new Promise((next) => setTimeout(next, waiting.length > 0 ? 0 : LOOK_MS))
       }
     },
     before(arms) {

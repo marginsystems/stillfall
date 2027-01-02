@@ -12,7 +12,7 @@ A first-person shooter in the browser where you can stop time. Meridian is a sea
 
 Press Q and the world nearly stops. Rain hangs in the air, and you can see enemy rounds coming, step around them or shoot them out of the sky. Kills recharge it.
 
-![The Warden's rounds hanging in the air](docs/stillfall.jpg)
+![Enemy rounds hanging in the air while time is held](docs/stillfall.jpg)
 
 Every round is a simulated projectile. A long or precise kill plays a bullet camera that rides the round to its target, and a sniper headshot punches clean through. Line up two or three enemies and one round takes them all. A launcher throws saw blades that ricochet and cut through a line, and a toolbox supplies wrenches, hammers and a frying pan to hurl. Every enemy carries a running clock on the chest, and every kill stops one and earns a badge: Double Kill, Split Second, Time Bomb, Midnight. An announcer calls them out. Windows shatter and gas tanks explode. Partway through the match the Warden walks in, a heavy armoured soldier whose weak point is the pair of coolant tanks on its back. The first team to 40 kills wins.
 

@@ -47,11 +47,11 @@ test('full aim puts the sight line on the view axis', () => {
   }
 })
 
-test('the scoped rifle hides past 0.85 aim', () => {
+test('the scoped rifle hides once the eye is at the scope', () => {
   const m = createMotion()
-  run(m, state('sniper', { aim: 0.8 }), 0.1)
+  run(m, state('sniper', { aim: 0.79 }), 0.1)
   assert.equal(m.scoped, false)
-  run(m, state('sniper', { aim: 0.9 }), 0.1)
+  run(m, state('sniper', { aim: 0.8 }), 0.1)
   assert.equal(m.scoped, true)
   run(m, state('carbine', { aim: 1 }), 0.1)
   assert.equal(m.scoped, false)

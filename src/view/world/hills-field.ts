@@ -4,6 +4,11 @@ import { ease, fbm, finish, landform, noise, terraced } from './hills-land.ts'
 const SIDES = 512
 const TAU = Math.PI * 2
 
+export interface Ground {
+  y: number
+  n: [number, number, number]
+}
+
 export interface Field {
   sides: number
   rings: Float32Array
@@ -13,6 +18,7 @@ export interface Field {
   at(x: number, z: number): number
   sun(x: number, y: number, z: number): number
   slope(x: number, z: number): number
+  foot(x: number, z: number): Ground
 }
 
 function ringRadii(inner: number): Float32Array {
@@ -147,6 +153,27 @@ export function buildField(inner: number, toSun: [number, number, number]): Fiel
     return Math.hypot(at(x + e, z) - at(x - e, z), at(x, z + e) - at(x, z - e)) / (2 * e)
   }
 
+  const foot = (x: number, z: number): Ground => {
+    const d = Math.sqrt(x * x + z * z)
+    const sq = d / Math.max(Math.abs(x), Math.abs(z))
+    const reach = (r: number): number => rings[r] * (sq + (1 - sq) * Math.min(1, r / 16))
+    let r = 0
+    while (r < 24 && reach(r + 1) <= d) r++
+    const turn = ((Math.atan2(z, x) / TAU + 1) % 1) * SIDES
+    const s = Math.floor(turn)
+    const fs = turn - s
+    const fr = Math.min(1, Math.max(0, (d - reach(r)) / (reach(r + 1) - reach(r))))
+    const flip = fs + fr > 1 ? 1 : 0
+    const u = Math.abs(flip - fs)
+    const v = Math.abs(flip - fr)
+    const a = ((r + flip) * SIDES + ((s + flip) & (SIDES - 1))) * 3
+    const b = ((r + flip) * SIDES + ((s + 1 - flip) & (SIDES - 1))) * 3
+    const c = ((r + 1 - flip) * SIDES + ((s + flip) & (SIDES - 1))) * 3
+    const w = 1 - u - v
+    const blend = (from: Float32Array, k: number): number => from[a + k] * w + from[b + k] * u + from[c + k] * v
+    return { y: blend(pos, 1), n: [blend(nor, 0), blend(nor, 1), blend(nor, 2)] }
+  }
+
   const dirs: [number, number][] = []
   for (let k = 0; k < 6; k++) dirs.push([Math.cos((k / 6) * TAU + 0.3), Math.sin((k / 6) * TAU + 0.3)])
   const reaches = [20, 50, 120]
@@ -214,7 +241,7 @@ export function buildField(inner: number, toSun: [number, number, number]): Fiel
         for (let c = 0; c < 4; c++) shade[q + c] = (shade[a + c] + shade[b + c]) / 2
       }
     }
-  return { sides: SIDES, rings, pos, nor, shade, at, sun, slope }
+  return { sides: SIDES, rings, pos, nor, shade, at, sun, slope, foot }
 }
 
 export function fieldGeometry(f: Field): BufferGeometry {

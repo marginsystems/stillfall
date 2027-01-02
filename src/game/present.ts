@@ -29,6 +29,7 @@ import type {
   WorldView,
 } from '../view/contract.ts'
 import type { Hud } from '../view/hud/hud.ts'
+import { scopeMask } from '../view/scope.ts'
 import { callouts, gunFor } from './carry.ts'
 import { createSwap } from './swap.ts'
 
@@ -554,7 +555,7 @@ export function createPresenter(parts: Parts): Presenter {
       L.slow = slowLook
       L.hurt = view.free ? 0 : Math.max(hurt, low)
       L.flash = flash
-      L.scope = !hidden && g?.id === 'sniper' ? clamp((p.aim - 0.8) / 0.15, 0, 1) : 0
+      L.scope = !hidden && g?.id === 'sniper' ? scopeMask(p.aim) : 0
       L.cinema = cine
       L.focus = rig.focus
       L.blur = w.cinema ? (w.cinema.phase === 'fly' ? mix(0.3, 0.2, rig.close) : mix(0.12, 0.16, rig.close)) : 0

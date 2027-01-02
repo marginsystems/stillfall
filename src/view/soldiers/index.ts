@@ -5,6 +5,7 @@ import type { Field } from '../../sim/collide.ts'
 import type { SoldierKind, WeaponId } from '../../sim/kinds.ts'
 import { hasLocal, loadBytes, loadModel, asset, UNMIRRORED_LAYER } from '../assets.ts'
 import type { LoadSoldiers, SoldierPose, Soldiers, WorldView } from '../contract.ts'
+import { texturesOf } from '../render/pictures.ts'
 import { clockwork } from './armour-shade.ts'
 import { animate, jointOf, kill, makeAnimator, muzzleOf, shoot, strike } from './animator.ts'
 import type { Animator, Library, Room } from './animator.ts'
@@ -254,8 +255,13 @@ export async function createSoldiers(scene: Scene, world: WorldView, local: bool
     })
   }
 
+  const looks = [
+    ...bodies.flatMap((b) => b.pieces.map((p) => p.material)),
+    ...[...gunOf.values()].map((g) => g.material),
+  ]
   return {
     lib,
+    textures: [...bodies.flatMap((b) => b.skins.filter((t) => t !== null)), ...looks.flatMap((m) => texturesOf(m))],
     find: (id) => live.get(id)?.anim,
     update(poses, frame) {
       tick++

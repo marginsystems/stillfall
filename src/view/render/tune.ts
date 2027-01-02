@@ -1,5 +1,7 @@
 import type { Look } from '../contract.ts'
 
+export const SCOPE = { from: 4.2, full: 7 }
+
 export type Rgb = [number, number, number]
 
 export const finite = (v: number, fallback = 0): number => (Number.isFinite(v) ? v : fallback)

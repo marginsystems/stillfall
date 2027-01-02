@@ -1,4 +1,13 @@
-import type { Color, DirectionalLight, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
+import type {
+  Color,
+  DirectionalLight,
+  Object3D,
+  PerspectiveCamera,
+  Scene,
+  Texture,
+  Vector3,
+  WebGLRenderer,
+} from 'three'
 import type { GadgetId, HeldId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
 import type { Level, Surface, Team, Vec3 } from '../sim/level.ts'
 
@@ -53,6 +62,7 @@ export interface Bore {
 }
 
 export interface Soldiers {
+  readonly textures: readonly Texture[]
   bore?(id: number, part: Part, dir: Vec3, toward?: Vec3): Bore | null
   bored?(id: number, at: Vector3, dir: Vector3): boolean
   update(poses: readonly SoldierPose[], frame: Frame): void
@@ -175,8 +185,9 @@ export interface Stage {
   camera: PerspectiveCamera
   look: Look
   attach(world: WorldView, arms: Arms | null): void
+  prime(lamps: number): void
   rehearse(): void
-  settled(share: (done: number) => void): Promise<void>
+  settled(share: (done: number) => void, later: readonly Texture[]): Promise<void>
   draw(frame: Frame): void
   resize(width: number, height: number, ratio: number): void
   report(): Record<string, number | string>

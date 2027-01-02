@@ -276,9 +276,7 @@ export const createStage: CreateStage = (canvas) => {
     }
   }
 
-  const rehearse = (): void => {
-    rehearsal = false
-    warmth.queue(arms?.root ?? null)
+  const queueScreen = (): void => {
     const idle = (m: ShaderMaterial): boolean =>
       m === grade || (m === copyDepth && !depthCopy) || 'VARIANCE' in m.defines
     screen.queue(
@@ -286,6 +284,12 @@ export const createStage: CreateStage = (canvas) => {
       target,
     )
     screen.queue([grade], null)
+  }
+
+  const rehearse = (): void => {
+    rehearsal = false
+    warmth.queue(arms?.root ?? null)
+    queueScreen()
   }
 
   const draw = (frame: Frame): void => {
@@ -428,10 +432,14 @@ export const createStage: CreateStage = (canvas) => {
       warmth.reset()
       cut = true
     },
+    prime(lamps) {
+      warmth.prime(lamps)
+      queueScreen()
+    },
     rehearse() {
       rehearsal = true
     },
-    settled: (share) => warmth.settled(share),
+    settled: (share, later) => warmth.settled(share, later),
     draw,
     resize,
     report: () => ({

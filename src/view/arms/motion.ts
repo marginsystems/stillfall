@@ -1,5 +1,6 @@
 import type { HeldId } from '../../sim/kinds.ts'
 import type { ArmsState } from '../contract.ts'
+import { scopeTaken } from '../scope.ts'
 import { clearPose, createPose, perform } from './drill.ts'
 import type { Drill, Pose } from './drill.ts'
 import { CYCLES, RELOADS } from './drills.ts'
@@ -314,7 +315,7 @@ export function createMotion(): Motion {
         aim = eased
         aimSpring.rest(eased)
       }
-      scoped = feel.scoped && s.aim > 0.85
+      scoped = feel.scoped && scopeTaken(s.aim)
       if (!settle && dt > 0) {
         if (wasAim < 0.97 && aim >= 0.97) settleIn.v += 9
         if (wasAim > 0.1 && aim <= 0.1) settleIn.v += 14

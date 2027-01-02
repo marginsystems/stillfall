@@ -7,7 +7,7 @@ import type { Uniforms } from './pool.ts'
 import { coverTexture, noiseTexture } from './textures.ts'
 import { clamp, Dice } from './util.ts'
 
-const LIGHTS = 4
+export const LAMPS = 4
 
 export interface Shared extends Uniforms {
   uNow: IUniform<number>
@@ -87,15 +87,15 @@ export class Air {
       uEarth: v3(),
       uAmb: v3(),
       uWind: { value: new Vector3(0.9, 0, 0.35) },
-      uFlashAt: { value: Array.from({ length: LIGHTS }, () => new Vector4()) },
-      uFlashCol: { value: Array.from({ length: LIGHTS }, () => new Vector3()) },
+      uFlashAt: { value: Array.from({ length: LAMPS }, () => new Vector4()) },
+      uFlashCol: { value: Array.from({ length: LAMPS }, () => new Vector3()) },
       tNoise: { value: noise },
       tCover: { value: coverTexture(this.cover, (v) => DataUtils.toHalfFloat(v)) },
       uCover: { value: new Vector2(this.cover.half, 1 / (this.cover.half * 2)) },
       tScene: { value: noise },
       uGrab: { value: new Vector4(1, 1, 0, 0) },
     }
-    for (let i = 0; i < LIGHTS; i++) {
+    for (let i = 0; i < LAMPS; i++) {
       const light = new PointLight(0xffffff, 0, 12, 2)
       light.name = `fx light ${i}`
       light.layers.enableAll()

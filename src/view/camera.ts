@@ -12,6 +12,7 @@ import { WEAPONS } from '../sim/weapons.ts'
 import { crossShot, ease, groupShot, seat as seatAt } from './crossing.ts'
 import { createJolt } from './jolt.ts'
 import type { Jolt } from './jolt.ts'
+import { scopeZoom } from './scope.ts'
 
 const FOV = 60
 
@@ -48,8 +49,7 @@ const zoomOf = (w: World): number => {
   if (!p.alive || !p.guns.length) return 1
   const g = gunOf(p)
   const z = WEAPONS[g.id].zoom
-  if (g.id === 'sniper') return p.aim < 0.8 ? mix(1, 1.25, p.aim / 0.8) : mix(2.5, z, ease((p.aim - 0.8) / 0.2))
-  return mix(1, z, ease(p.aim))
+  return g.id === 'sniper' ? scopeZoom(p.aim, z) : mix(1, z, ease(p.aim))
 }
 
 function keepClear(w: World, from: Vec3, to: Vec3): Vec3 {

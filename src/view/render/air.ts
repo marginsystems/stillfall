@@ -3,6 +3,7 @@ import {
   CustomBlending,
   DataTexture,
   LinearFilter,
+  MathUtils,
   Matrix4,
   NearestFilter,
   OneFactor,
@@ -25,7 +26,7 @@ import { HAZE_LEVEL } from './calibrate.ts'
 import { blueNoise, cloudNoise } from './noise.ts'
 import { makePass, makeTarget, mapSlot, slot } from './pass.ts'
 import type { MapSlot, Screen, Slots, Slot } from './pass.ts'
-import { lowDivisor } from './tune.ts'
+import { lowDivisor, SCOPE } from './tune.ts'
 import type { Rgb } from './tune.ts'
 
 export interface ViewSlots extends Slots {
@@ -70,7 +71,16 @@ interface Air {
   readonly shadowed: boolean
 }
 
-const AIR_MIX = { fog: 0.38, shaft: 0.014, dust: 0.06, dustTop: 1, occlusion: 1, probe: 1, skyBand: 0.2 }
+const AIR_MIX = {
+  fog: 0.38,
+  shaft: 0.014,
+  dust: 0.06,
+  dustTop: 1,
+  occlusion: 1,
+  probe: 1,
+  skyBand: 0.2,
+  scopeClear: 0.35,
+}
 
 function noiseTexture(size: number, a: Float32Array, b: Float32Array, smooth: boolean): DataTexture {
   const data = new Uint8Array(size * size * 4)
@@ -254,7 +264,9 @@ export function makeAir(screen: Screen, scene: Texture, view: ViewSlots, layView
       g.turn.value = (count * 0.61803398875) % 1
       const size = view.fullSize.value
       g.contact.value.set(1.1, (size.y * 0.5) / view.lens.value.y, on.occlusion ? 45 : 0, 0.27 / anchor)
-      shared.medium.value.set(on.fog ? AIR_MIX.fog : 0, shadowed ? AIR_MIX.shaft : 0, AIR_MIX.dust, AIR_MIX.dustTop)
+      const close = MathUtils.smoothstep(1 / view.lens.value.y, SCOPE.from, SCOPE.full)
+      const fog = AIR_MIX.fog * (1 - AIR_MIX.scopeClear * close)
+      shared.medium.value.set(on.fog ? fog : 0, shadowed ? AIR_MIX.shaft : 0, AIR_MIX.dust, AIR_MIX.dustTop)
       l.mixAir.value.set(on.occlusion ? AIR_MIX.occlusion : 0, probed ? AIR_MIX.probe : 0, AIR_MIX.skyBand, HAZE_LEVEL)
       const vsm = sm.type === VSMShadowMap
       if (shadowed) {

@@ -9,11 +9,13 @@ import { createKeyMenu } from './game/keymenu.ts'
 import { createLock } from './game/lock.ts'
 import { createPace } from './game/pace.ts'
 import { loadSettings, saveSettings } from './game/settings.ts'
+import { createTrim } from './game/trim.ts'
 import { prepare } from './sim/world.ts'
 import { loadArms } from './view/arms/index.ts'
 import { carveEmblems } from './view/badge/emblems.ts'
 import { loadGadgets } from './view/gadgets/index.ts'
 import { loadEffects } from './view/fx/index.ts'
+import { LAMPS } from './view/fx/light.ts'
 import { createHud } from './view/hud/hud.ts'
 import { createStage } from './view/render/index.ts'
 import { loadSoldiers } from './view/soldiers/index.ts'
@@ -39,6 +41,8 @@ declare global {
 }
 
 const SETTLE_MS = 560
+const MOST_PIXELS = 2560 * 1440
+const LEAST_PIXELS = 960 * 540
 const BLINK = 1e-4
 
 const params = new URLSearchParams(location.search)
@@ -80,11 +84,13 @@ async function boot(): Promise<void> {
   ]).catch(() => undefined)
   progress(0.04, 0.08)
   const world = await loadWorld(stage.renderer, stage.scene, (s) => progress(0.05 + s * 0.6, 0.1 + s * 0.57))
+  stage.prime(LAMPS)
   progress(0.68, 0.72, 'Loading soldiers and weapons')
   const ground = prepare(world.level)
   let ready = 0
   const part = async <T>(load: Promise<T>): Promise<T> => {
     const done = await load
+    stage.prime(LAMPS)
     ready++
     progress(0.68 + ready * 0.055, 0.73 + ready * 0.055)
     return done
@@ -110,12 +116,18 @@ async function boot(): Promise<void> {
   const result = createResult()
   for (const id of ['go', 'resume', 'again', 'binddone']) springy(find(id, HTMLButtonElement))
 
+  const trim = createTrim()
+  let leastShare = 1
+  const resizeStage = (w: number, h: number): void => {
+    const most = Math.min(devicePixelRatio, Math.sqrt(MOST_PIXELS / (w * h)))
+    const ratio = debug ? 1 : Math.max(0.5, most) * settings.scale
+    leastShare = Math.min(1, Math.sqrt(LEAST_PIXELS / (w * h)) / ratio)
+    stage.resize(w, h, ratio * Math.max(trim.share, leastShare))
+  }
   const resize = (): void => {
     const w = Math.max(1, innerWidth)
     const h = Math.max(1, innerHeight)
-    const cap = Math.min(devicePixelRatio, Math.sqrt((2560 * 1440) / (w * h)))
-    const ratio = debug ? 1 : Math.max(0.5, cap) * settings.scale
-    stage.resize(w, h, ratio)
+    resizeStage(w, h)
     hud.resize(w, h, Math.min(devicePixelRatio, 2))
     for (const board of [name, held, result]) board.fit()
     if (state === 'pause') game.frame(BLINK)
@@ -385,7 +397,7 @@ async function boot(): Promise<void> {
   }
   stage.rehearse()
   game.frame(BLINK)
-  await stage.settled((done) => progress(0.9 + done * 0.08, 0.92 + done * 0.07))
+  await stage.settled((done) => progress(0.9 + done * 0.08, 0.92 + done * 0.07), soldiers.textures)
   game.frame(1 / 60)
   spread(
     screens.behind('title', () => name.needs('STILLFALL')),
@@ -411,13 +423,15 @@ async function boot(): Promise<void> {
   let last = performance.now()
   const loop = (now: number): void => {
     requestAnimationFrame(loop)
-    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000))
+    const passed = Math.max(0, (now - last) / 1000)
+    const dt = Math.min(0.1, passed)
     last = now
     if (frozen || state === 'pause') return
+    if (!debug && trim.step(passed, leastShare)) resizeStage(Math.max(1, innerWidth), Math.max(1, innerHeight))
     game.frame(dt)
     if (state === 'play') {
       teach(game)
-      if (!game.auto && settings.scale > 0.5 && game.world.clock > 14 && crawls(dt))
+      if (!game.auto && trim.spent && settings.scale > 0.5 && game.world.clock > 14 && crawls(dt))
         hud.hint('Running slowly? Press Esc and lower the render scale.')
       const w = game.world
       const p = w.player

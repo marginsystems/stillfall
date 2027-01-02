@@ -57,7 +57,7 @@ Deferred objects get no fog of their own. Inside the playable area fog is under 
 
 ## Grade
 
-The look leans toward `cover.jpg` while keeping natural colour: steel blue shadows, deep blacks, firmer contrast and warm sunlight. Before this the whole frame carried the orange of the sun (1, 0.66, 0.38) and of the red steppe, AgX plus a compression above 0.9 held highlights near 220, and views with the sun behind the camera had a spread of only 1.1 to 1.5 stops against 1.8 toward the sun. A first pass that left earth tones 18% of their saturation and picked out fire with a narrow mask looked close to monochrome and cut hard edged patches into firelit walls.
+The look leans toward the cover of the first version while keeping natural colour: steel blue shadows, deep blacks, firmer contrast and warm sunlight. Before this the whole frame carried the orange of the sun (1, 0.66, 0.38) and of the red steppe, AgX plus a compression above 0.9 held highlights near 220, and views with the sun behind the camera had a spread of only 1.1 to 1.5 stops against 1.8 toward the sun. A first pass that left earth tones 18% of their saturation and picked out fire with a narrow mask looked close to monochrome and cut hard edged patches into firelit walls.
 
 1. A gentle cool white balance. Earth tones keep 47% of their saturation, 70% in sunlight, and other colours 75%. `CHROMA.makeup` scales warm colours by 1.3 because the new curve is less saturated than the old punchy AgX.
 2. Strongly saturated warm colours such as fire, tracers and red paint fade out of the grade over a wide range (blue/red 0.05 to 0.3, green/red 0.35 to 0.6) and are tone mapped with the earlier AgX path, which keeps fire smooth.
@@ -101,7 +101,22 @@ The switch between normal and stopped time is one front that runs out from the m
 
 ## Warm up
 
+`Stage.prime` starts to build shaders while the rest still loads: once as soon as the town is complete, and again after each of the other parts. Three picks a program by the number of lights, so the call puts as many stand-in point lights into the scene as the effects will bring (`LAMPS` in `fx/light.ts`) and takes them out again. Without them every lit material would be built twice. `renderer.info.programs.length` after the first frame tells: 98 with and without the early start. 42 of them begin with the town, before soldiers and weapons have arrived. This only helps while the rest is still on its way over the network. With all files at hand the shaders and the loading compete for the same processor, and the start takes as long as before.
+
+Pictures need the same care. Three uploads a texture when something first draws with it. The weapons are first drawn on Deploy, which froze the game for 0.5 s and then for another 0.26 s while the graphics process worked through the uploads. `prime` and `settled` now collect every texture in the scene, hidden things and those injected by `onBeforeCompile` included, and send them in small portions: 14 ms at a time while other parts load, 40 ms at a time once everything is there. `Soldiers.textures` adds those of soldiers who have not appeared yet. Loading takes 0.5 s longer on an M4 Max, and the longest frame after Deploy went from 517 ms to 96 ms. The first switch to a weapon and the arrival of the warden no longer upload anything.
+
 On the first frame after `attach`, every material in the scene, hidden ones included, is compiled with the HDR target bound, and the depth of field passes run once. Soldiers spawned later are compiled as soon as they appear, even off screen. Each compiled program is pinned (up to 400), so removing the lobby's soldiers does not discard shaders that deploying needs again. See `warm.ts`.
+
+## Slow computers
+
+A frame costs about 4 ms plus 3 ms per million pixels on an M4 Max. A chip with a seventh of that power would show 11 frames a second at the 2560 x 1440 a Retina laptop gets. `src/game/trim.ts` finds a resolution that runs, already behind the title screen.
+
+- It looks at the time between frames in windows of 0.9 s, without those longer than three times the median. A computer that holds 45 frames a second keeps the full resolution, stutters included.
+- Below that the share of the resolution drops by up to 40% at a time, down to 960 x 540 pixels.
+- If three steps did not make the frames clearly faster, the pixels are not the reason, for example when a battery saver caps the display at 30 Hz. Then the full resolution comes back and stays.
+- After 12 smooth seconds it tries a higher share, so a short slow spell is undone. Two failed tries end that.
+- Only the render target changes, before the frame is drawn. The HUD keeps its full resolution, and the render scale from the settings applies on top.
+- `debug` and `film` keep a fixed resolution.
 
 ## Cost
 

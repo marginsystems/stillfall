@@ -236,7 +236,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, progress) => {
     info.groups,
     near,
   )
-  const horizon = createHorizon(shared, { ...fmaps, g_dirt_c: gmaps.g_dirt_c }, info.ground.half, storm)
+  const horizon = createHorizon(shared, { ...fmaps, g_dirt_c: gmaps.g_dirt_c }, info.ground.half, storm, root)
   const panes = createPanes(level.panes, shared)
   root.add(ground, horizon.group, panes.mesh)
   scene.add(root)
