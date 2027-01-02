@@ -607,6 +607,7 @@ canvas.addEventListener('webglcontextrestored', () => location.reload())
 const start = unable ? wait() : boot()
 start.catch((e: unknown) => {
   console.error(e)
+  canvas.style.visibility = ''
   screen('load')
   dial.fail()
   tips?.close()
