@@ -42,7 +42,7 @@ export interface Game {
   tapeTime: number
   onEvent: (e: SimEvent) => void
   become(look: LookId): void
-  onWear: (kit: Kit) => void
+  onWear: (wanted: Kit, worn: Kit) => void
   wish: Kit
   start(seed: number, rules?: Partial<Rules>, warmup?: number): void
   lobby(seed: number): void
@@ -166,8 +166,8 @@ export function createGame(ground: Ground, parts: Parts): Game {
     },
     wear(outfit, level, wanted = game.wish.rifle) {
       game.wish = { outfit, rifle: wanted }
-      game.onWear(game.wish)
       worn = granted(game.wish, level)
+      game.onWear(game.wish, worn)
       parts.arms.bring(worn.rifle).catch((e: unknown) => console.warn('The rifle did not arrive', e))
       if (!game.attract && !game.live) dress(game.world.player, worn.outfit, worn.rifle)
     },

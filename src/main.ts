@@ -190,7 +190,10 @@ async function boot(): Promise<void> {
   const game = createGame(ground, { stage, world, soldiers, arms, gadgets, fx, hud, badge, sound: SILENT })
   online.settle(ground)
   handlers.kit = () => game.wish
-  game.onWear = (kit) => online.wear(kit)
+  game.onWear = (wanted, worn) => {
+    online.wear(wanted)
+    visit.wear(worn.outfit)
+  }
   const sign = createLiveSign()
   const update = offerUpdate(window.OWA?.update, () => saveSettings(settings))
 
