@@ -136,6 +136,7 @@ test('a lost connection picks the same person up again', () => {
   play(600, () => before.step())
   before.seat.actor.kills = 7
   before.cut = true
+  host.arena.bullets = []
   host.resume(before.seat, null)
   host.rest(before.seat, true)
   for (let i = 0; i < 20 && before.seat.actor.alive; i++) play(60, () => undefined)

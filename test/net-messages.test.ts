@@ -179,6 +179,7 @@ test('tools that shoot and guns that fly are left out, and numbers that are none
 test('a page reads the pictures of a newer server and leaves out what it does not know', () => {
   const w = createArena(ground, 2)
   const a = enter(w, 'Ana', 9)
+  a.pouch = undefined
   const shot: SimEvent = { type: 'shot', id: 1, weapon: 'heavy', bullet: 1, at: [0, 0, 0], dir: [0, 0, 1] }
   const news = [
     { tick: 0, event: shot },

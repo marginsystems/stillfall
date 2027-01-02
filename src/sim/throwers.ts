@@ -94,7 +94,7 @@ function plan(w: World, a: Actor, t: Actor, kind: LobId): Throw | null {
 export function stepThrow(w: World, a: Actor, dt: number): Throw | null {
   const br = a.brain
   const p = a.pouch
-  if (!p || w.rules.free) return null
+  if (!p) return null
   br.idea = br.idea < 0 ? between(w, ...FIRST_IDEA) : Math.max(0, br.idea - dt)
   if (!br.lob && !p.held && br.idea <= 0) {
     const t = actorById(w, br.target)

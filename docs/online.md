@@ -18,7 +18,8 @@ Everybody against everybody, all the time. A server runs the same rules as the o
 | `src/net/scene.ts`, `news.ts`, `orders.ts`, `wire.ts` | the messages, in bytes |
 | `src/net/messages.ts` | the messages in text: hello, roster, refusals, points, ranking |
 | `src/sim/ladder.ts` | what is worth points and how many a level needs |
-| `src/net/tail.ts` | what stands at the end of a picture: who stops the clock and from when to when |
+| `src/net/tail.ts` | what stands at the end of a picture: who stops the clock and from when to when, the own grenades, and every grenade and smoke in the air |
+| `src/net/lobs.ts` | the grenades on the page: gives the own throw its number, lets the others' catch up, and moves all of them to where the server has them |
 | `src/net/halts.ts` | turns that into the moments the page shows and plays |
 
 `src/net` may not import Three.js or the view. Node runs it as it is.
@@ -178,7 +179,7 @@ A page can be older than the server, because people keep it open. So the server 
 - events of a new kind, more bytes at the end of an event, a cause of death or a weapon the page has never heard of. Every event carries its length, so the page skips what it cannot read. An unknown cause counts as a blast, an unknown gun in somebody's hands looks like the carbine.
 - more bytes at the end of the own state, which carries its length too
 - more bytes behind every living fighter. Their number stands once in front of the list (`LATER` in `scene.ts`).
-- more bytes at the end of the whole picture. They come in parts, each with a kind, its length and its content (`tail.ts`). Kind 1 is the Full Stop; a page skips every kind it does not know.
+- more bytes at the end of the whole picture. They come in parts, each with a kind, its length and its content (`tail.ts`). Kind 1 is the Full Stop, 2 to 4 are the grenades; a page skips every kind it does not know.
 - the upper four bits of a weapon in a shot and in the own weapons, and an explosion at no barrel (255)
 
 The knife came this way, without a new `PROTOCOL`: two events at the end of the list, a cause of death, one byte behind every fighter and six at the end of the own state. A page from before it plays on against people with a knife. It sees them walk up with what looks like a carbine and does not see the swing. An event that names the knife costs such a page that one event, never the picture. Its own player cannot end up with a knife it does not know: it sends no slot 5, and the old wheel (`swap` in an order) goes round the first five slots only. A page with the knife turns its wheel into the slot it wants (`orders` in `src/game/carry.ts`). The other way round does not work: a server from before the knife refuses a batch with slot 5 or a strike. So the server goes first.
@@ -191,6 +192,23 @@ A page can also be newer than the server. It may send texts with another `t` and
 
 The key of the Full Stop is the upper bit of the number of steps in an order. A page sets it only after the server said that a stop is ready, so a server that knows none never sees it.
 
+## Grenades
+
+`src/sim/grenades.ts` runs on the server and on the page, so an own throw leaves the hand at once. The rules are in `docs/grenades.md`.
+
+Up: bit 64 in the number of steps says that one more byte follows every step (0 nothing, 1 frag, 2 flashbang, 3 smoke). A page sets it only while a key is down, and only after the server sent it a pouch. A server from before the grenades would refuse the batch, so the server goes first.
+
+Down:
+
+- An event of kind `lob`, for a throw and for a burst only. The pin and the bounces are played by each page itself. A page from before it skips the event and sees the blast of a frag, which is an ordinary explosion. A kill by a frag counts as a blast there.
+- Kind 2 at the end of the picture, in every picture: the own pouch (3 bytes, 11 with a grenade in the hand) and how long the flash still blinds.
+- Kind 3, ten times a second while something flies: number, kind, owner, place, speed and age of every grenade, 18 bytes each, 14 at most.
+- Kind 4, every 24 steps: number, place and age of every smoke. So somebody who joins late stands in the same smoke. Each page works out the shape from the place.
+
+The own grenade has a number from 1,000,000 up until the throw comes back from the server. If that does not happen within 75 steps, it goes away. Only the server says that something bursts.
+
+The own grenade runs ahead by as much as the line is late. When somebody else holds time, the page hears of it that much later, and its grenade slides back to where it hangs: on a line of 120 ms from up to 2 m, in half a second. After that it hangs at the same place for everybody, to 10 cm.
+
 ## Measured (January 2027, `test/net-online.test.ts` and `tools/net-rig.ts`)
 
 | Line | Corrections a minute | Own position off, 99 of 100 steps | Others shown behind by |
@@ -199,6 +217,8 @@ The key of the Full Stop is the upper bit of the number of steps in an order. A 
 | 120 ms, 20 ms jitter, 2 percent loss | 0 to 2 | under 0.01 m | 11 steps |
 
 9 kB a second down and 0.7 kB up for each player. One step of the match takes 0.03 to 0.06 ms with ten fighters.
+
+With grenades (twelve people who throw 1.5 a second together, five to six clouds of smoke, 150 seconds, a line of 60 ms): 11.6 kB a second down for each player instead of 10.6, and one step of the match takes 0.07 ms instead of 0.06 on an M4 Max. Three pages from before the grenades played in the same match. Nothing of theirs was refused, and they saw every kill.
 
 Loss on a WebSocket never skips a message. It holds back everything behind it, so the rig adds one more round trip and 60 ms to a lost message and keeps the order.
 

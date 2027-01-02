@@ -265,6 +265,7 @@ test('what a page predicts of a stop equals the steps of the server, also on a b
 test('a page or a server that knows no stop reads the same bytes as before', () => {
   const { w, who } = meet('Ana', 'Ben')
   const [ana, ben] = who
+  ben.pouch = undefined
   const bytes = (): Uint8Array => writeSnapshot(w, writeScene(w, []), ben, 1, [])
   const plain = bytes()
   w.halt = { by: ana.side, begin: w.tick + 20, end: w.tick + 200 }

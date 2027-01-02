@@ -14,6 +14,7 @@ import type { Vec3 } from '../src/sim/level.ts'
 import { BLOWS, swing } from '../src/sim/melee.ts'
 import { idle } from '../src/sim/player.ts'
 import type { Actor, SimEvent } from '../src/sim/types.ts'
+import { dist } from '../src/sim/vec.ts'
 import { prepare } from '../src/sim/world.ts'
 import { yard } from '../src/sim/yard.ts'
 
@@ -165,8 +166,8 @@ test('the page shows its own strike at once and the wound when the server tells 
   const own = mirror.world.player.id
   assert.ok(seen.some((e) => e.type === 'strike' && e.id === own))
   play(40)
-  assert.equal(seen.filter((e) => e.type === 'strike').length, 1)
+  assert.equal(seen.filter((e) => e.type === 'strike' && e.id === own).length, 1)
   assert.equal(seen.filter((e) => e.type === 'cut' && e.surface === 'flesh').length, 1)
   assert.ok(seen.some((e) => e.type === 'hit' && e.by === own))
-  assert.ok(!seen.some((e) => e.type === 'impact'))
+  assert.ok(!seen.some((e) => e.type === 'impact' && dist(e.at, OPEN) < 8))
 })
