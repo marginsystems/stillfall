@@ -30,9 +30,18 @@ Spread is the half-width of the cone a round leaves in, in radians. `spreadOf` a
 | C-16 Metronome | close and on the move: fastest fire, fastest to draw of the two | five hits up to 26 m, then six or seven |
 | K-62 Longwatch | far away: one hit on head, body or arm at any distance | slow to raise, useless in the air, a second between shots |
 | H-50 Maul | in the hand first, hardly minds movement | loses force beyond 20 m |
-| D-9 Ripper | corners: one hit, and it bounces | six blades, follows people only within 24 m |
+| D-9 Ripper | corners: one hit, and it bounces | six blades, and people can step out of their way |
 | Toolbox | over walls | slow in the air |
 | Second Hand | within arm's reach: a stab, a strike from behind | everything else |
+
+In the live match the blade of the Ripper flies at 32 m/s (`LIVE_SAW`), does not bend towards people and has to sink 13 cm into them. Towards bots it still bends within 24 m. In the single match it keeps its 62 m/s. `node tools/balance/dodge.ts` prints the latest moment after the throw at which a step aside still works, with an exact throw at somebody who stands still:
+
+| Blade | 8 m | 12 m | 15 m | 25 m | 40 m |
+| --- | --- | --- | --- | --- | --- |
+| 62 m/s, before | 0.00 s | 0.07 s | 0.12 s | 0.27 s | 0.52 s |
+| 32 m/s | 0.12 s | 0.23 s | 0.33 s | 0.65 s | 1.12 s |
+
+People need about 0.25 s to react, and the line adds 0.1 to 0.2 s. So 25 m is enough to get away, 15 m only for somebody quick, 8 m for nobody. An enemy's blade is drawn larger far away and glows (`looming`, `warning` in `flight.ts`), and it whines louder and higher as it comes (`src/audio/whine.ts`).
 
 Every part for a rifle gives something and costs something (`test/fittings.test.ts`). A rifle with four parts wins 49 to 50 percent against a bare one, so a new player brings the same rifle to a fight as somebody at level 10.
 

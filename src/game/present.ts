@@ -649,7 +649,18 @@ export function createPresenter(parts: Parts): Presenter {
           let pos = lerp3(t.prev, t.pos, alpha)
           const off = offsets.get(t.id)
           if (off && t.live && t.bounces === 0) pos = add(pos, off, clamp(1 - t.age / 0.18, 0, 1))
-          return { id: t.id, kind: t.kind, variant: t.variant, pos, vel: t.vel, age: t.age, live: t.live, rest: t.rest }
+          const { id, kind, variant, vel, age, live, rest } = t
+          return {
+            id,
+            kind,
+            variant,
+            pos,
+            vel,
+            age,
+            live,
+            rest,
+            hostile: w.rules.free && kind === 'saw' && t.side !== p.side,
+          }
         })
         gadgets.fly(flyers, air)
       }
@@ -691,6 +702,7 @@ export function createPresenter(parts: Parts): Presenter {
         shelter: world.shelter(cam.position),
         health: p.alive ? p.health / p.maxHealth : 1,
         deaf: whiteOf(p),
+        blades: w.rules.free ? w.thrown.filter((t) => t.live && t.kind === 'saw' && t.side !== p.side) : [],
       }
       parts.sound.listen(ear, dt)
       if (!rehearsal) hud.draw(w, cam, dt, view.board)

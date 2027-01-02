@@ -9,6 +9,7 @@ import {
   createTumble,
   grown,
   heatOf,
+  looming,
   restFrame,
   seedOf,
   spinRate,
@@ -17,6 +18,8 @@ import {
   Trail,
   trailSpan,
   tumbleFrame,
+  WARN_TRAIL,
+  warning,
 } from './flight.ts'
 import type { Tumble } from './flight.ts'
 import { TRAIL } from './impacts.ts'
@@ -138,6 +141,7 @@ export function createFlyers(world: WorldView, scenes: Scenes): Flyers {
   }
 
   let far = 1
+  let away = 0
 
   function saw(s: Slot, t: Tumble, f: Flyer, dt: number, slow: number): void {
     const m = s.mesh
@@ -161,11 +165,16 @@ export function createFlyers(world: WorldView, scenes: Scenes): Flyers {
     ax.set(1, 0, 0).applyQuaternion(q)
     az.set(0, 0, 1).applyQuaternion(q)
     if (heat > 0.03) fx.halo(m.position, ax, az, R / 0.62, heat * 0.22, -s.spin * 0.35, 1 - slow * 0.7, false)
+    const warn = f.hostile ? warning(f.age, t.dead) * lerp(0.3, 1, clamp(away / 20, 0, 1)) : 0
+    if (warn > 0.004) {
+      fx.halo(m.position, ax, az, R * 3.4, warn * 2.2, 0, 0, true)
+      fx.halo(m.position, ax, az, R * 1.5, warn * 7, 0, 0, true)
+    }
     if (!f.live) return
     fx.halo(m.position, ax, az, R * 2.6, 0.03, 0, 0, true)
-    const span = trailSpan(slow, true)
+    const span = f.hostile ? WARN_TRAIL : trailSpan(slow, true)
     s.trail.push(pos, fx.now, span)
-    streak(s, span, R * 1.05, lerp(0.7, 0.55, slow), 0)
+    streak(s, span, R * 1.05, f.hostile ? 1 : lerp(0.7, 0.55, slow), 0)
     const moved = s.last.distanceTo(pos)
     s.owed += Math.min(moved, 6) * lerp(7, 12, slow)
     if (s.owed >= 1) {
@@ -215,7 +224,9 @@ export function createFlyers(world: WorldView, scenes: Scenes): Flyers {
         pos.fromArray(f.pos)
         vel.fromArray(f.vel)
         stepTumble(t, vel, f.live, f.rest, dt)
-        far = 1 + 0.6 * clamp((pos.distanceTo(frame.camera.position) - 3) / 15, 0, 1) * (1 - smooth(t.settle))
+        away = pos.distanceTo(frame.camera.position)
+        const grow = f.hostile ? looming(away) - 1 : 0.6 * clamp((away - 3) / 15, 0, 1)
+        far = 1 + grow * (1 - smooth(t.settle))
         const gone = sunk(f.rest, f.age)
         s.mesh.position.copy(pos)
         s.mesh.position.y += (s.thick - 0.04) * smooth(t.settle) - gone * (s.thick * 2 + 0.08)

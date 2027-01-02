@@ -47,13 +47,13 @@ const plain = (): Level => ({
 
 let flat: Ground | undefined
 let town: Ground | undefined
-const field = (): Ground => (flat ??= prepare(plain()))
+export const field = (): Ground => (flat ??= prepare(plain()))
 export const streets = (): Ground =>
   (town ??= prepare(parseLevel(JSON.parse(readFileSync('public/world/level.json', 'utf8')))))
 
-const RULES = { allies: 0, foes: 0, goal: 999, length: 999, bossAt: 999, cinema: false, free: true }
+export const RULES = { allies: 0, foes: 0, goal: 999, length: 999, bossAt: 999, cinema: false, free: true }
 
-function stand(w: World, side: Side, seed: number, z: number): { a: Actor; s: Shooter } {
+export function stand(w: World, side: Side, seed: number, z: number): { a: Actor; s: Shooter } {
   const a = actor(w, side.arm.id, 1, 'rifleman', true)
   a.side = a.id
   a.person = createPerson(seed)

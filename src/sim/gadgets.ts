@@ -16,6 +16,10 @@ const LOFT = 0.5
 const BOUNCES = 3
 const LINGER = 6
 const SCENT = 24
+export const LIVE_SAW = 32
+const BITE = 0.06
+
+const dodges = (w: World, t: Thrown, a: Actor): boolean => t.kind === 'saw' && !!w.rules.free && a.human
 
 export const nextTool = (me: Person): number => me.tosses % TOOLS
 
@@ -24,7 +28,7 @@ export function toss(w: World, a: Actor, kind: GadgetId, dir: Vec3, spread: numb
   const me = personOf(w, a)
   const d = scatter(me, dir, spread)
   const eye = eyeOf(a)
-  const vel = scale(d, spec.speed)
+  const vel = scale(d, kind === 'saw' && w.rules.free ? LIVE_SAW : spec.speed)
   if (kind === 'tools') {
     const wall = cast(w.field, eye, d, 40)
     let reach = Math.min(30, Math.max(8, wall?.t ?? 20))
@@ -87,7 +91,7 @@ function steer(w: World, t: Thrown, dt: number): void {
   let best: Vec3 | null = null
   let top = t.bounces > 0 ? 0.8 : t.kind === 'tools' ? 0.97 : 0.985
   for (const a of w.actors) {
-    if (!a.alive || a.side === t.side || t.struck.includes(a.id)) continue
+    if (!a.alive || a.side === t.side || t.struck.includes(a.id) || dodges(w, t, a)) continue
     const c = partAt(asSeen(w, a, late), 'chest')
     const gap = dist(c, t.pos)
     if (gap > (t.kind === 'saw' ? SCENT : 45) || gap < 0.5) continue
@@ -153,7 +157,10 @@ function fly(w: World, t: Thrown, dt: number): void {
   if (t.live)
     for (const a of w.actors) {
       if (!a.alive || a.side === t.side || t.struck.includes(a.id)) continue
-      const h = rayBody(asSeen(w, a, late), t.pos, d, l, t.kind === 'saw' ? 1.7 : 1.6)
+      const body = asSeen(w, a, late)
+      const h = dodges(w, t, a)
+        ? rayBody(body, t.pos, d, l, 1, BITE)
+        : rayBody(body, t.pos, d, l, t.kind === 'saw' ? 1.7 : 1.6)
       if (h) {
         l = h.t
         victim = a

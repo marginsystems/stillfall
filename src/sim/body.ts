@@ -90,13 +90,13 @@ function rayCapsule(c: Vec3, r: number, tall: number, o: Vec3, d: Vec3, max: num
   return Math.max(0, t)
 }
 
-export function rayBody(a: Stance, o: Vec3, d: Vec3, max: number, slack = 1): BodyHit | null {
+export function rayBody(a: Stance, o: Vec3, d: Vec3, max: number, slack = 1, more = 0): BodyHit | null {
   const s = sizeOf(a)
   const cx = a.pos[0] - o[0]
   const cy = a.pos[1] + 0.9 * s - o[1]
   const cz = a.pos[2] - o[2]
   const along = cx * d[0] + cy * d[1] + cz * d[2]
-  const reach = 1.4 * s * slack
+  const reach = 1.4 * s * slack + more
   if (along < -reach || along > max + reach) return null
   if (cx * cx + cy * cy + cz * cz - along * along > reach * reach) return null
   let best: BodyHit | null = null
@@ -105,7 +105,7 @@ export function rayBody(a: Stance, o: Vec3, d: Vec3, max: number, slack = 1): Bo
   for (let i = 0; i < count; i++) {
     const z = i < ZONES.length ? ZONES[i] : PACK
     const tall = z.part === 'leg' ? z.tall * mix(mix(1, 0.6, a.crouch), 0.1, a.low ?? 0) : z.tall
-    const t = rayCapsule(zoneAt(a, z), z.r * s * slack, tall * s, o, d, max)
+    const t = rayCapsule(zoneAt(a, z), z.r * s * slack + more, tall * s, o, d, max)
     if (t < 0) continue
     const score = t - (z.part === 'head' || z.part === 'pack' ? 0.12 : z.part === 'arm' ? -0.15 : 0)
     if (score < rank) {
