@@ -107,8 +107,7 @@ float hc=wLum(cd)*hd;
 vec2 un=gp*.5;
 vec2 ndx=dFdx(un),ndy=dFdy(un);
 float soil=(1.-road)*(1.-pave);
-float crumble=road*(1.-pave)*max(lined*gBell(min(off+.1,0.),.62),4.*mask.r*(1.-mask.r)*.9)*smoothstep(.34,.6,wNoise(gp*.62+3.)*.6+n2*.4+.1);
-crumble=max(crumble,road*(1.-pave)*smoothstep(.62,.74,wNoise(gp*.27+71.)*.75+n2*.25));
+float crumble=road*(1.-pave);if(crumble>0.)crumble*=max(max(lined*gBell(min(off+.1,0.),.62),4.*mask.r*(1.-mask.r)*.9)*smoothstep(.34,.6,wNoise(gp*.62+3.)*.6+n2*.4+.1),smoothstep(.62,.74,wNoise(gp*.27+71.)*.75+n2*.25));
 float gk=0.;float hg=.5;vec3 cg=vec3(0.),dg=vec3(.5,.5,.9);
 if(close>0.){
   if(soil>.004){
@@ -137,13 +136,13 @@ if(close>0.){
 }
 cd=mix(cd,cd*vec3(.8,.82,.86)+vec3(.01),mask.a*.7);
 cd*=mix(.75,1.2,n1);
-float rut=mask.a*smoothstep(.55,.75,wNoise(vec2(gp.x*.8,gp.y*.8)));
+float rut=mask.a>0.?mask.a*smoothstep(.55,.75,wNoise(vec2(gp.x*.8,gp.y*.8))):0.;
 vec3 alb=mix(cd,ca*mix(.7,1.05,n2),road);
 vec3 dat=mix(dd,da,road);
 alb=mix(alb,cp*mix(.8,1.1,n1),pave);
 dat=mix(dat,dp,pave);
 float lane=(1.-smoothstep(.06,.09,abs(gp.x)))*step(.5,fract(gp.y/6.))*road*step(abs(gp.y),80.);
-lane*=smoothstep(.35,.6,wFbm(gp*1.5))*(1.-pave);
+if(lane>0.)lane*=smoothstep(.35,.6,wFbm(gp*1.5))*(1.-pave);
 alb=mix(alb,vec3(.36,.31,.22),lane*.5);
 float hard=max(road,pave);
 alb=mix(alb,vec3(.096,.092,.089)*mix(.7,1.05,n2),.2*road*(1.-pave));
@@ -166,7 +165,7 @@ gh=mix(gh,hg,gk);
 alb*=1.-lined*.42*gBell(max(abs(off)-.1,0.),.045)*close;
 float low=.5-gh;
 float fade=1.-smoothstep(5.,24.,dist);
-float level=mask.b+(gLobe(gp*.55+11.)-.5)*.42*smoothstep(.05,.4,mask.b)+(wNoise(gp*2.7+3.)-.5)*.12*smoothstep(.15,.5,mask.b);
+float level=mask.b;if(mask.b>.05)level+=(gLobe(gp*.55+11.)-.5)*.42*smoothstep(.05,.4,mask.b);if(mask.b>.15)level+=(wNoise(gp*2.7+3.)-.5)*.12*smoothstep(.15,.5,mask.b);
 float edge=clamp(fwidth(level)*1.8,.055,.15);
 float pool=smoothstep(-edge,edge,level-.65+low*.17*fade);
 float shore=smoothstep(.16,.62,level);
@@ -176,7 +175,7 @@ float gap=(1. - smoothstep(.2, .55, mix(ha*.5,hp*.5,pave)));
 float spread=gWave(gp*.21+40.)*.7+n2*.3;
 float film=clamp(.04+.5*track+.4*gap+.75*smoothstep(.38,.66,spread)+rut*.25,0.,1.)*mix(.4,1.,hard);
 film=max(film,shore*mix(.75,1.,low+.5));
-float grit=gBell(level-.57,.07)*smoothstep(.42,.7,wNoise(gp*7.3)*.6+wNoise(gp*23.)*.4)*fade;
+float grit=gBell(level-.57,.07)*fade;grit=grit>.0005?grit*smoothstep(.42,.7,wNoise(gp*7.3)*.6+wNoise(gp*23.)*.4):0.;
 alb*=mix(.8,1.16,smoothstep(.2,.8,gh));
 alb*=mix(1.,mix(.66,.5,hard),film);
 alb=mix(alb,cd*vec3(.62,.56,.48),grit*.75);
@@ -196,10 +195,10 @@ if(dist<5.)tn+=(textureGrad(g_asphalt_d,ua*4.1+.31,uax,uay).rg*2.-1.)*.75*(1.-sm
 tn*=mix(1.,.6,shore);
 vec2 slope=-tn*vec2(1.,-1.);
 float near=1.-smoothstep(5.,18.,dist);
-vec2 rain=near>0.&&pool+film>.3?wRain(gp,wTime)*near*max(pool,film*.5):vec2(0.);
+if(pool>0.){vec2 rain=near>0.&&pool+film>.3?wRain(gp,wTime)*near*max(pool,film*.5):vec2(0.);
 vec2 calm=vec2(wNoise(gp*2.+wTime*.3),wNoise(gp*2.6-wTime*.25))-.5;
 vec2 water=rain*.16+calm*.02;
-slope=mix(slope,water,smoothstep(0.,.55,pool));
+slope=mix(slope,water,smoothstep(0.,.55,pool));}
 vec3 wN=normalize(vec3(-slope.x,1.,-slope.y));
 normal=normalize((viewMatrix*vec4(wN,0.)).xyz);`
 

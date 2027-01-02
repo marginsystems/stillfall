@@ -173,8 +173,8 @@ float grime=vTint.a;
 float up=wPos.y-vInfo.z;
 float wall=1.-smoothstep(.5,.8,abs(gN.y));
 float damp=(1.-smoothstep(.0,1.1+macro*.8,up+(fine-.5)*.6))*wall*grime;
-float streak=wFbm(vec2((wPos.x+wPos.z)*2.3,wPos.y*.25));
 float outside=1.-vInfo.y;
+float streak=outside*wall*grime>0.?wFbm(vec2((wPos.x+wPos.z)*2.3,wPos.y*.25)):0.;
 alb=mix(alb,alb*vec3(.55,.47,.4),damp*.75);
 alb*=mix(1.,.72+.4*streak,wall*grime*outside*.8);
 if(outside*wall*grime>.01){
