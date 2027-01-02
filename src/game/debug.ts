@@ -2,7 +2,9 @@ import { renderTape } from '../audio/index.ts'
 import { createHost } from '../net/host.ts'
 import type { Host } from '../net/host.ts'
 import { createMirror } from '../net/mirror.ts'
+import { createPilot, pilot } from '../sim/pilot.ts'
 import { STEP } from '../sim/world.ts'
+import type { Ground } from '../sim/world.ts'
 import type { Drawing } from '../view/contract.ts'
 import { inspect } from '../view/render/index.ts'
 import { autopilot } from './game.ts'
@@ -23,7 +25,7 @@ interface Hook {
   hold(on: boolean): void
   start(seed: number, auto?: boolean): void
   take(name: string, seed?: number): number
-  live(seed: number, auto?: boolean): Host
+  live(seed: number, auto?: boolean, rivals?: number): Host
   advance(seconds: number): void
   adjust(drawing: Drawing): Promise<void>
   settle(frames?: number): void
@@ -59,6 +61,13 @@ function title(g: CanvasRenderingContext2D, w: number, h: number, a: number): vo
   g.fillText('STOP TIME. WALK BETWEEN THE BULLETS.', w / 2, h * 0.6)
   g.letterSpacing = '0px'
   g.globalAlpha = 1
+}
+
+function rival(host: Host, ground: Ground, seed: number, now: () => number): () => void {
+  const flyer = createPilot(seed)
+  const seat = host.enter(`Guest ${seed}`, seed, (bytes) => mirror.take(bytes))
+  const mirror = createMirror(ground, now, (bytes) => host.obey(seat, bytes))
+  return () => void mirror.step(pilot(mirror.world, flyer, STEP))
 }
 
 export function expose(game: Game, canvas: HTMLCanvasElement, shell: Shell): void {
@@ -106,7 +115,7 @@ export function expose(game: Game, canvas: HTMLCanvasElement, shell: Shell): voi
       game.show.reveal()
       return take.seconds
     },
-    live(seed, auto = true) {
+    live(seed, auto = true, rivals = 0) {
       reset()
       const { level, field, nav } = game.world
       const host = createHost({ level, field, nav }, seed)
@@ -117,10 +126,14 @@ export function expose(game: Game, canvas: HTMLCanvasElement, shell: Shell): voi
         (bytes) => host.obey(seat, bytes),
       )
       for (let i = 0; i < 4; i++) host.step()
+      const others = Array.from({ length: rivals }, (_, i) => rival(host, { level, field, nav }, seed + i + 1, () => t))
       mirror.who(host.roster())
       if (auto) autopilot(game, seed)
       game.join(mirror)
-      run = () => host.step()
+      run = () => {
+        host.step()
+        for (const step of others) step()
+      }
       return host
     },
     advance: (s) => stepFor(s, true),
@@ -154,7 +167,7 @@ export function expose(game: Game, canvas: HTMLCanvasElement, shell: Shell): voi
       const g = out.getContext('2d')
       if (!g) return ''
       g.drawImage(canvas, 0, 0)
-      if (!game.view.free) g.drawImage(game.parts.hud.canvas, 0, 0, out.width, out.height)
+      if (!game.view.free || game.view.film) g.drawImage(game.parts.hud.canvas, 0, 0, out.width, out.height)
       if (card > 0) title(g, out.width, out.height, card)
       return out.toDataURL('image/jpeg', quality)
     },

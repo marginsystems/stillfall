@@ -164,7 +164,7 @@ export class Air {
   update(frame: Frame, dt: number, height: number): void {
     this.now += dt
     this.slow = clamp(frame.slow)
-    if (frame.real > 0) this.pace = clamp(dt / frame.real, 0.01, 1)
+    if (frame.real > 0) this.pace = clamp(Math.abs(dt) / frame.real, 0.01, 1)
     const cam = frame.camera
     cam.updateMatrixWorld()
     this.eye.setFromMatrixPosition(cam.matrixWorld)
@@ -177,10 +177,11 @@ export class Air {
     u.uPix.value = 2 / (cam.projectionMatrix.elements[5] * Math.max(height, 1))
     const a = this.ambient(this.eye.x, this.eye.y, this.eye.z)
     u.uAmb.value.set(a.r, a.g, a.b)
+    const gone = Math.abs(dt)
     this.lamps.forEach((l, i) => {
       if (l.level > 0) {
-        if (l.hold > 0) l.hold -= dt
-        else l.level *= Math.exp(-l.fade * dt)
+        if (l.hold > 0) l.hold -= gone
+        else l.level *= Math.exp(-l.fade * gone)
         if (l.level < l.power * 0.01) l.level = 0
       }
       const wobble = 1 - l.flick * (0.5 + 0.5 * Math.sin(this.now * 37 + i * 2.1) * Math.sin(this.now * 23.3 + i))

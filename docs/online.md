@@ -14,6 +14,7 @@ Everybody against everybody, all the time. A server runs the same rules as the o
 | `src/net/host.ts` | one match with its seats: takes orders, steps the match, writes snapshots. A server wraps it |
 | `src/net/mirror.ts` | the match as one browser sees it. It looks like a `World`, so view and sound read it unchanged |
 | `src/net/timeline.ts` | how far behind the others are shown |
+| `src/net/tape.ts` | the last seconds as the server sent them, for the kill cam. See `docs/killcam.md` |
 | `src/net/link.ts` | the connection: ticket, join, rest, tries again after a loss |
 | `src/net/scene.ts`, `news.ts`, `orders.ts`, `wire.ts` | the messages, in bytes |
 | `src/net/messages.ts` | the messages in text: hello, roster, refusals, points, ranking |

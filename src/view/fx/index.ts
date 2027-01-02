@@ -137,20 +137,24 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
       sync(frame, 0, 0)
     },
     update(frame: Frame) {
-      const dt = Math.min(Math.max(frame.dt, 0), 0.1)
+      const way = Math.min(Math.max(frame.dt, -0.1), 0.1)
+      const dt = Math.max(way, 0)
       rehearsal.end()
       renderer.getDrawingBufferSize(size)
       town.look(renderer, scene, group)
-      air.update(frame, dt, size.y)
+      air.update(frame, way, size.y)
       blasts.update(dt)
       regulators.update(dt, Math.min(Math.max(frame.real, 0), 0.1))
       wave.update(Math.min(Math.max(frame.real, 0), 0.1))
-      kit.debris.update(dt, rounds.heroOn || rounds.hush > 0 ? dt : Math.max(dt, Math.min(frame.real, 0.1) * 0.55))
+      kit.debris.update(
+        dt,
+        rounds.heroOn || rounds.hush > 0 || way < 0 ? dt : Math.max(dt, Math.min(frame.real, 0.1) * 0.55),
+      )
       kit.glass.update(dt)
-      kit.smoke.flush(Math.max(0, Math.min(frame.real, 0.1) - dt))
+      kit.smoke.flush(Math.max(0, Math.min(frame.real, 0.1) - Math.abs(way)))
       kit.blast.flush()
       for (const p of pools) p.flush(air.now)
-      sync(frame, dt, frame.real)
+      sync(frame, way, frame.real)
       if (rehearsal.begin()) grab.wanted = true
     },
     clear() {

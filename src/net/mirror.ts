@@ -20,6 +20,8 @@ import { adopt, differs, keep } from './own.ts'
 import type { Own } from './own.ts'
 import { EVERY, readSnapshot } from './scene.ts'
 import type { Fighter, Scene, Self } from './scene.ts'
+import { bodyOf, createTape } from './tape.ts'
+import type { Tape } from './tape.ts'
 import { createTimeline } from './timeline.ts'
 
 const OWN_IDS = 1e6
@@ -51,6 +53,8 @@ export interface Mirror {
   readonly ready: boolean
   readonly delay: number
   readonly mended: number
+  readonly tape: Tape
+  readonly shown: number
   round: number
   take(bytes: Uint8Array): void
   restart(): void
@@ -58,8 +62,6 @@ export interface Mirror {
   wear(kit: Kit): void
   step(c: Controls): SimEvent[]
 }
-
-const idOf = (f: Fighter): number => f.id + (f.life + 1) * 256
 
 export function createMirror(
   ground: Ground,
@@ -72,6 +74,7 @@ export function createMirror(
   w.slip = [0, 0, 0]
   const time = createTimeline(now)
   const halts = createHalts()
+  const tape = createTape()
   const shown = new Map<number, Shown>()
   const roster = new Map<number, Entry>()
   const behind = new Map<number, number>()
@@ -87,11 +90,12 @@ export function createMirror(
   let life = -1
   let sentAt = 0
   let mended = 0
+  let seenAt = 0
 
   function local(id: number): number {
     if (id === me) return p.id
     const coming = scenes.at(-1)?.fighters.find((f) => f.id === id)
-    return shown.get(id)?.actor.id ?? (coming ? idOf(coming) : -1)
+    return shown.get(id)?.actor.id ?? (coming ? bodyOf(coming) : -1)
   }
   const nameOf = (id: number): string => roster.get(id)?.name ?? (id === me ? p.name : 'Custodian')
 
@@ -382,6 +386,7 @@ export function createMirror(
       p.side = self.id
       p.name = nameOf(me)
     }
+    tape.keep(scene, me)
     if (last && last.round !== scene.round) {
       w.feed = []
       w.bullets = []
@@ -432,7 +437,7 @@ export function createMirror(
     if (fresh) {
       s.life = f.life
       s.fell = -1
-      a.id = idOf(f)
+      a.id = bodyOf(f)
       a.life++
       a.alive = false
     }
@@ -567,6 +572,10 @@ export function createMirror(
     get mended() {
       return mended
     },
+    tape,
+    get shown() {
+      return seenAt
+    },
     take,
     restart() {
       w.halt = undefined
@@ -578,6 +587,7 @@ export function createMirror(
       life = -1
       behind.clear()
       mine.clear()
+      tape.clear()
       dress(p, {})
       time.restart()
     },
@@ -611,6 +621,7 @@ export function createMirror(
       if (w.over) w.overFor += STEP
       if (scenes.length) {
         const at = time.step()
+        seenAt = at
         const due = later.filter((n) => n.tick <= at)
         later = later.filter((n) => n.tick > at)
         for (const n of due) if (n.event.type === 'death') happen(n)

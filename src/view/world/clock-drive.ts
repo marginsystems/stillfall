@@ -1,6 +1,7 @@
 const STEP = 1 / 240
 const LONGEST = 0.2
 const SWEEP = 75
+const REWIND = -420
 const PULL = 30
 const DRAG = 7.5
 const MAGNET = (2 * Math.PI * 7) ** 2
@@ -72,10 +73,11 @@ export function createDrive(count: number): Drive {
       const span = Math.min(LONGEST, real)
       const steps = Math.ceil(span / STEP)
       const dt = span / Math.max(1, steps)
-      const going = slow > 0.5
+      const sweep = slow < -0.5 ? REWIND : SWEEP
+      const going = Math.abs(slow) > 0.5
       for (let n = 0; n < steps; n++) {
         drive.run += ((going ? 1 : 0) - drive.run) * dt * (going ? 5 : 9)
-        speed += (going ? (SWEEP - speed) * 3.2 : -PULL * drive.turned - DRAG * speed) * dt
+        speed += (going ? (sweep - speed) * 3.2 : -PULL * drive.turned - DRAG * speed) * dt
         drive.turned += speed * dt
         const busy = going || Math.abs(drive.turned) > 1.5
         list.forEach((t, i) => {

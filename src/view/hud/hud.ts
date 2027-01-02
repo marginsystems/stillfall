@@ -13,6 +13,8 @@ import { RESPAWN } from '../../sim/world.ts'
 import { createRaised } from '../scope.ts'
 import { DIM, FOE, FRIEND, GOLD, INK, TIME } from './brush.ts'
 import type { Brush } from './brush.ts'
+import { Credits } from './credits.ts'
+import type { Credit } from './credits.ts'
 import type { Spot } from '../badge/index.ts'
 import { Caption } from './caption.ts'
 import { Climb, wayOf } from './climb.ts'
@@ -74,11 +76,13 @@ export interface Hud {
   climb: Climb
   spot(): Spot
   visible: boolean
+  credit: Credit | null
   keys: Keys
   pouch: PouchKeys
 }
 
 const MAP = 1024
+const CROSSING = 0.3
 
 function paintMap(level: Level): HTMLCanvasElement {
   const c = document.createElement('canvas')
@@ -156,6 +160,19 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   const title = new Plate(24, 35, 27)
   const news = new Plate(28, 40, 31)
   const tomb = new Plate(28, 40, 31)
+  const credits = new Credits()
+  let rolling = 0
+  let rolled: Credit | null = null
+  const dim = (share: number): void => {
+    if (share >= 1) return
+    g.save()
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.shadowColor = 'transparent'
+    g.globalCompositeOperation = 'destination-in'
+    g.globalAlpha = clamp(share, 0, 1)
+    g.fillRect(0, 0, canvas.width, canvas.height)
+    g.restore()
+  }
   const plates = [title, news, tomb]
   const digits: Record<string, Deck> = {
     time: letters(15, 23, 18, INK),
@@ -753,6 +770,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     canvas,
     climb,
     visible: true,
+    credit: null,
     keys: { slow: 'Q', stop: 'T', reload: 'R', breath: 'SHIFT' },
     pouch: { frag: 'G', second: 'E', change: 'B', chosen: () => 'flash' },
     resize(width, height, ratio) {
@@ -777,7 +795,8 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       marks = []
       banner = null
       risen = null
-      fight = cover = total = shown.load = shown.low = 0
+      hud.credit = rolled = null
+      fight = rolling = cover = total = shown.load = shown.low = 0
       totalT = marker = tipT = swapT = 9
       killer = null
       pings.clear()
@@ -930,6 +949,14 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
         praise(w)
         return pouch.white(g, W, H)
       }
+      rolled = hud.credit ?? rolled
+      rolling = clamp(rolling + (hud.credit ? dt : -dt) / CROSSING, 0, 1)
+      if (rolling > 0.5 && rolled) {
+        credits.draw(brush, rolled, W, H, dt)
+        dim(rolling * 2 - 1)
+        return
+      }
+      credits.reset()
       const p = w.player
       if (p.alive) tags(w, cam)
       if (w.rules.free) names.draw(brush, w, cam, H, now, dt)
@@ -951,6 +978,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       announce()
       standings.step(w, dt, board)
       flat(() => standings.draw(g, w, W / 2, H / 2, write))
+      dim(1 - rolling * 2)
       if (p.alive) pouch.white(g, W, H)
     },
   }

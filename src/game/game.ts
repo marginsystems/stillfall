@@ -24,6 +24,7 @@ import { createMuster } from './muster.ts'
 import type { Muster } from './muster.ts'
 import { createPresenter } from './present.ts'
 import type { Parts, Presenter, View } from './present.ts'
+import { createReplay } from './replay.ts'
 import { LOBBY } from './standin.ts'
 
 export type Driver = (w: World, c: Controls) => Controls
@@ -37,6 +38,7 @@ export interface Game {
   auto: Pilot | null
   driver: Driver | null
   attract: boolean
+  killcam: boolean
   readonly muster: Muster
   live: Mirror | null
   tape: Taped[] | null
@@ -77,6 +79,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
   const input = createInput()
   const clock = createClock()
   const muster = createMuster(parts.soldiers.parade, ground.level)
+  const replay = createReplay(ground)
   const view: View = {
     yaw: 0,
     pitch: 0,
@@ -86,6 +89,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
     board: false,
     asked: false,
     free: null,
+    film: null,
     look: FIRST_LOOK,
     stand: null,
   }
@@ -96,6 +100,9 @@ export function createGame(ground: Ground, parts: Parts): Game {
 
   const settle = (w: World): void => {
     game.world = w
+    replay.drop()
+    if (view.film) show.cutBack(w)
+    view.film = null
     show.reset(w)
     clock.reset()
     input.clear()
@@ -117,7 +124,20 @@ export function createGame(ground: Ground, parts: Parts): Game {
   }
   const wish = (w: World, c: Controls): void => {
     if (w.player.alive) view.asked = false
-    else if (w.player.deadFor > REDEPLOY && (c.jump || c.fire)) view.asked = true
+    else if (w.player.deadFor > REDEPLOY && (c.jump || (c.fire && !w.player.trigger))) view.asked = true
+  }
+
+  const cutBack = (w: World): void => {
+    replay.drop()
+    if (!view.film) return
+    view.film = null
+    show.cutBack(w)
+  }
+  const tell = (mirror: Mirror, events: SimEvent[]): void => {
+    const w = mirror.world
+    if (replay.hear(events, mirror, view.look) || !game.killcam) cutBack(w)
+    if (view.film) show.behind(events, w)
+    else show.handle(events, w)
   }
 
   const game: Game = {
@@ -129,6 +149,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
     auto: null,
     driver: null,
     attract: false,
+    killcam: true,
     live: null,
     tape: null,
     tapeTime: 0,
@@ -192,13 +213,18 @@ export function createGame(ground: Ground, parts: Parts): Game {
         view.yaw = c.yaw
         view.pitch = c.pitch
       }
-      if (game.live) wish(w, c)
+      if (game.live) {
+        c = replay.order(c, w)
+        wish(w, c)
+        view.asked ||= replay.hurried(w)
+      }
       const events = game.live ? game.live.step(c) : step(w, c)
       for (const e of events) {
         if (e.type === 'spawn' && e.id === w.player.id) look(w.player.yaw)
         game.onEvent(e)
       }
-      show.handle(events, w)
+      if (game.live) tell(game.live, events)
+      else show.handle(events, w)
     },
     frame(dt) {
       const flow = muster.flow(dt)
@@ -253,7 +279,13 @@ export function createGame(ground: Ground, parts: Parts): Game {
     lastYaw = view.yaw
     lastPitch = view.pitch
     view.board = input.held('board')
-    still(w, flow, () => show.draw(w, alpha, dt, view, render))
+    if (muster.open) cutBack(w)
+    view.film = replay.step(dt, show.joints)
+    parts.hud.credit = replay.credit
+    if (view.film) {
+      show.roll(view.film)
+      show.draw(view.film.world, 1, dt, view, render)
+    } else still(w, flow, () => show.draw(w, alpha, dt, view, render))
   }
   return game
 }
