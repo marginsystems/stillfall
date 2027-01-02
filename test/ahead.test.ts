@@ -13,6 +13,14 @@ import {
 } from 'three'
 import { ARMS_LAYER } from '../src/view/assets.ts'
 import { firstOfEach, makeRecord, showing } from '../src/view/render/ahead.ts'
+import { patternOf } from '../src/view/soldiers/worn.ts'
+
+test('the hidden pattern of the characters can be drawn as well', () => {
+  const pattern = patternOf()
+  assert.equal(pattern.visible, false)
+  assert.equal(pattern.skeleton.bones.length, 1)
+  assert.doesNotThrow(() => pattern.skeleton.update())
+})
 
 test('one thing stands for each material, and one more where it is drawn in numbers', () => {
   const shape = new BoxGeometry()

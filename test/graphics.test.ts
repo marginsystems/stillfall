@@ -8,6 +8,7 @@ import {
   graphicsRows,
   qualityLabel,
   readGraphics,
+  shownIn,
   withGraphics,
 } from '../src/game/graphics.ts'
 import type { Graphics, GraphicsRow } from '../src/game/graphics.ts'
@@ -69,6 +70,25 @@ test('only the player changes the anti-aliasing, never the automatic steps of a 
   const g = defaultGraphics()
   for (const ease of [0, 1, 2]) assert.equal(drawingOf(g, ease, FOUR).samples, 4)
   assert.equal(drawingOf(withGraphics(g, 'quality', 'low'), 0, FOUR).samples, 2)
+})
+
+test('a choice saved on another computer shows as what the card draws', () => {
+  for (const samples of [[], FOUR, EIGHT])
+    for (const edges of ['auto', 'off', '2', '4', '8']) {
+      const g = withGraphics(defaultGraphics(), 'edges', edges)
+      for (const row of graphicsRows(samples)) {
+        if (row.kind !== 'pick') continue
+        const offered = row.choices.map(({ value }) => value)
+        assert.ok(offered.includes(shownIn(row, g)), `${row.id} ${edges}`)
+        if (row.id !== 'edges') continue
+        const shown = withGraphics(g, 'edges', shownIn(row, g))
+        for (const quality of ['auto', 'high', 'low'])
+          assert.deepEqual(
+            drawingOf(withGraphics(shown, 'quality', quality), 0, samples),
+            drawingOf(withGraphics(g, 'quality', quality), 0, samples),
+          )
+      }
+    }
 })
 
 test('a card without the chosen number of samples takes the nearest', () => {

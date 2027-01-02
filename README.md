@@ -25,7 +25,7 @@ You start as the Surveyor of 1974. Six more people from other years are caught i
 | Left button        | Fire. With the knife in hand: slash                                       |
 | Right button or Z  | Aim. Z toggles, the right button holds. With the knife in hand: stab      |
 | V or F             | Strike with the knife, whatever you hold                                  |
-| Q                  | Stop time                                                                 |
+| Q                  | Time bubble: time stops around you, in single player everywhere           |
 | T                  | Full Stop: five kills in one life stop the whole map's clock (live match) |
 | Shift              | Sprint, or hold your breath while scoped                                  |
 | 1 to 6 or wheel    | Sniper rifle, automatic rifle, hand cannon, saw launcher, tools, knife    |
