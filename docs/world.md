@@ -47,7 +47,7 @@ The canteen's main sign hangs on the tall wall under the high side of its shed r
 ## Files (`public/world`)
 
 - `level.json`: the `Level`.
-- `scene.json`, `scene.bin`: merged static geometry (zlib deflate). Positions and UVs are float32, normals int8, tint and info uint8, lightmap UVs uint16. A build sorts the same bytes for a smaller download, see below.
+- `scene.json`, `scene.bin`: merged static geometry (zlib deflate). Positions and UVs are float32, normals int8, tint and info uint8, lightmap UVs uint16. A build packs them smaller, see below.
 - `props.json`, `props.bin`, `props/`: prop library with uint16 positions, merged per building at load. Textures are 1024 px for large props and 512 px for small ones.
 - `surfaces.json`, `surfaces/`: `_c.webp` colour and `_d.jpg` (normal x, normal y, roughness). 2048 px for hero surfaces, 1024 px otherwise.
 - `surfaces/half/`, `props/half/`: every one of those pictures at half its width and height, written by `tools/halves.py` (11.5 MB next to 50 MB).
@@ -85,7 +85,19 @@ The pictures of walls, ground, props, weapons, tools and soldiers are 76 MB, far
 
 The first and the last frame of each view, the worst one with the one before it and their difference (eight times enlarged) are in `shots/sharpen/`. What is left in it comes from the compression of the small copies.
 
-The geometry of the town is the largest single file. Deflate finds little in rows of floating-point numbers, so a build writes `scene.bin` with the same bytes in another order: for each list of points all first bytes, then all second bytes and so on, each as the difference to the one before (`tools/lanes.ts`). `lanes.ts` puts them back while the town loads. That makes 4.7 MB of 8.5 MB and not a bit of difference. A file without the mark at its start is taken as it is, so `npm run dev` and the tests read the one in `public/`.
+The geometry of the town is the largest single file. Deflate finds little in rows of floating-point numbers, so a build writes the large files of the town anew (`tools/lanes.ts`), and `lanes.ts` puts them back while the town loads. A file without the mark at its start is taken as it is, so `npm run dev` and the tests read the ones in `public/`.
+
+| File | in `public/` | in a build | what changes |
+| --- | --- | --- | --- |
+| `scene.bin` | 8.50 MB | 3.05 MB | places and texture coordinates are kept to 1/65536 (of a metre, of a repeat) |
+| `props.bin` | 1.71 MB | 1.16 MB | nothing, but the order of points and triangles |
+| `probes.bin` | 0.91 MB | 0.76 MB | nothing |
+| `sky.hdr` | 0.88 MB | 0.39 MB | nothing |
+
+- Numbers are stored as the difference to the same number of the point before, all first bytes, then all second bytes and so on. Until January the bytes themselves were sorted like that, which made 4.7 MB of `scene.bin`.
+- A place moves by 0.008 mm at most. That is the step between two neighbouring floating-point numbers 64 m from the middle of the town, so the old file was no more exact at its edge. Points that met still meet, because each place is stored once and the others refer to it.
+- Triangles of props are sorted for `meshoptimizer`, which the loader for models brings along. Glass keeps its order, since it is blended in that order.
+- Probes and sky are pictures: each value is guessed from its neighbours to the left and above, and only the error is stored, for green and blue as the difference to the error of the colour before.
 
 `node tools/start.ts dist,other 50 100` measures a start over a line of 50 Mbit/s and 100 ms: when each part arrives, when shaders are asked for and ready, decoding, uploads and long pauses. `FRESH=1` gives every shader a new constant, so the driver starts without a cache like a first visitor's.
 

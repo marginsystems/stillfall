@@ -12,6 +12,7 @@ import {
 } from 'three'
 import type { IUniform, Material } from 'three'
 import type { Placed, PropLibrary, Tier } from './format.ts'
+import { straighten } from './lanes.ts'
 import type { Loader } from './load.ts'
 import { APPLY, FRAME, NORMAL_W, patch } from './shade.ts'
 import { fileOf } from './slabs.ts'
@@ -173,7 +174,7 @@ export async function loadProps(
   shared: Record<string, IUniform>,
   aniso: number,
 ): Promise<PropSet> {
-  const [buf, tex] = await Promise.all([load.packed('props.bin'), textures(slabs, lib, aniso)])
+  const [buf, tex] = await Promise.all([load.packed('props.bin').then(straighten), textures(slabs, lib, aniso)])
   const parts = decode(lib, buf)
   const solid = new MeshStandardMaterial({ roughness: 1, side: DoubleSide })
   patch(solid, shared, {

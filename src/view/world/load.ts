@@ -1,7 +1,28 @@
-import { NoColorSpace, SRGBColorSpace, Texture } from 'three'
+import {
+  DataTexture,
+  LinearFilter,
+  LinearSRGBColorSpace,
+  NoColorSpace,
+  RGBAFormat,
+  SRGBColorSpace,
+  Texture,
+} from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
-import type { DataTexture } from 'three'
 import { asset, inflate, pictureFrom } from '../assets.ts'
+import { straighten } from './lanes.ts'
+
+const PLAIN = 0x3f23
+
+async function skyFrom(data: ArrayBuffer): Promise<DataTexture> {
+  const plain = new DataView(data).getUint16(0, true) === PLAIN
+  const sky = new HDRLoader().parse(plain ? data : await straighten(await inflate(data)))
+  const texture = new DataTexture(sky.data, sky.width, sky.height, RGBAFormat, sky.type)
+  texture.colorSpace = LinearSRGBColorSpace
+  texture.minFilter = texture.magFilter = LinearFilter
+  texture.flipY = true
+  texture.needsUpdate = true
+  return texture
+}
 
 export interface Loader {
   json<T>(path: string): Promise<T>
@@ -59,7 +80,7 @@ export function createLoader(progress: (share: number) => void, arrived?: () => 
             return t
           }),
       ),
-    hdr: (path) => track(new HDRLoader().loadAsync(url(path)).then(landed)),
+    hdr: (path) => track(get(path).then(skyFrom)),
     listed() {
       all = true
     },

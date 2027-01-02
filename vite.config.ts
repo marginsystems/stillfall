@@ -30,7 +30,7 @@ const lightFiles: Plugin = {
   name: 'light-files',
   async writeBundle({ dir = 'dist' }) {
     await lightenAll('public', dir)
-    packTown('public/world', join(dir, 'world'))
+    await packTown('public/world', join(dir, 'world'))
   },
 }
 
