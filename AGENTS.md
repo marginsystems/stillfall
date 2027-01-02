@@ -20,6 +20,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `node tools/start.ts dist 50 100` | times a start of the build over a slow line (Mbit/s, latency in ms) |
 | `node tools/sharpen.ts world:street,arms:sniper-hip` | proves that the change from small to full pictures cannot be seen |
 | `node tools/arrival.ts` | after `npm run build`, prints frame times and uploads around the arrival of the Warden |
+| `node tools/lag.ts 2560x1440` | after `npm run build`, plays by itself and prints the time from the start of a frame, when the mouse position is taken, to the finished picture. `DIST` names another build to compare with. With `20 15 free` at the end the screen does not hold the rate back, like a fast screen |
 | `node tools/film.ts open:0.3:5,close:0.4:4:card` and `node tools/cut.ts out.mp4 open:0:5,snipe:1:6` | record takes with sound and join them. Times given to `cut.ts` count from the start of each recorded clip. A fourth argument lays music under the sound |
 
 ## Where things are
@@ -35,6 +36,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `src/ui` | the menus: clock, split flaps, controls, springs. See `docs/menus.md` |
 | `src/view/armory`, `src/ui/armory`, `src/game/outfit.ts` | the armory: a weapon in 3D, its parts and the saved choice. See `docs/armory.md` |
 | `src/view/badge` | the kill badges: one medal, one emblem for each award |
+| `src/sim/slide.ts`, `src/view/soldiers/skid.ts` | the slide: its rules, its numbers and how it looks. See `docs/slide.md` |
 | `src/sim/grenades.ts`, `src/sim/smoke.ts`, `src/game/lobs.ts` | grenades: their rules, and what brings their pictures together. See `docs/grenades.md` |
 | `src/sim/melee.ts`, `src/view/gadgets/cuts.ts` | the knife: its rules and its movement. See `docs/knife.md` |
 | `src/audio` | sound, live and offline for recordings |

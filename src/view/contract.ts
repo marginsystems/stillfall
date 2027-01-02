@@ -62,6 +62,7 @@ export interface SoldierPose {
   yaw: number
   pitch: number
   crouch: number
+  low?: number
   aim: number
   sprint: boolean
   reload: number
@@ -109,6 +110,7 @@ export interface ArmsState {
   speed: number
   sprint: number
   crouch: number
+  low?: number
   grounded: boolean
   turnX: number
   turnY: number
@@ -223,6 +225,7 @@ export interface Effects {
   explode(at: Vec3, radius: number): void
   casing(weapon: WeaponId, at: Vec3, vel: Vec3, floor: number): void
   splash(at: Vec3, power: number): void
+  skid?(at: Vec3, way: Vec3, surface: Surface, power: number, near: boolean): void
   clash(at: Vec3): void
   regulator?(at: Vec3, facing: Vec3, dir: Vec3, boss: boolean): void
   rounds(list: readonly Round[], frame: Frame): void

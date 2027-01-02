@@ -1,13 +1,13 @@
 import { cast, clear, indoors } from '../sim/collide.ts'
 import type { Vec3 } from '../sim/level.ts'
 import { swing } from '../sim/melee.ts'
-import { setSlow } from '../sim/player.ts'
-import type { Actor, World } from '../sim/types.ts'
-import { add, flat, heading, norm, sub, up, yawOf } from '../sim/vec.ts'
+import { idle, setSlow, stepPlayer } from '../sim/player.ts'
+import type { Actor, Controls, World } from '../sim/types.ts'
+import { add, copy, flat, heading, norm, sub, up, yawOf } from '../sim/vec.ts'
 import { STEP } from '../sim/world.ts'
 import { drive, enter, L, quiet } from './direct.ts'
 import type { Take } from './direct.ts'
-import { aimLead, banish, foes, ground, lane, mark, open, stand } from './staging.ts'
+import { aimLead, banish, foes, friends, ground, lane, mark, open, put, stand } from './staging.ts'
 import type { Lane } from './staging.ts'
 
 const KNIFE = 5
@@ -79,7 +79,72 @@ function sunny(w: World): Vec3 {
   return w.level.opening.at
 }
 
+const ROUND = 2
+
+function slides(c: Controls, t: number, n: number): void {
+  const at = t % ROUND
+  c.forward = 1
+  c.sprint = at < 0.75 || at > 1.2
+  c.crouch = at > 0.7 && (n % 3 === 1 ? at < 1.1 : at < 1.9)
+  c.jump = n % 3 === 2 && at > 1.15 && at < 1.25
+}
+
+function slideRun(slots: readonly number[]): Take {
+  return {
+    seconds: slots.length * ROUND,
+    setup(game, w) {
+      quiet(w, false)
+      banish(w, [])
+      const l = lane(w, 22, L(-0.8, 36, -2, 14))
+      enter(w, l, slots[0])
+      const a = drive(game, w)
+      let last = 0
+      return (t) => {
+        const n = Math.min(slots.length - 1, Math.floor(t / ROUND))
+        if (n !== last) enter(w, l, slots[(last = n)])
+        slides(a.c, t, n)
+        a.c.aim = slots[n] < 3 && n % 2 === 1 && t % ROUND > 0.9
+        a.c.fire = slots[n] === 1 && n > 0 && t % ROUND > 1 && t % ROUND < 1.4
+      }
+    },
+  }
+}
+
+function slidePast(side: number, ahead: number, far: number, want = L(-0.8, 36, -2, 14)): Take {
+  return {
+    seconds: 3 * ROUND,
+    setup(game, w) {
+      quiet(w, false)
+      const l = lane(w, 22, want)
+      const [runner] = friends(w)
+      banish(w, [runner])
+      runner.human = true
+      const yaw = yawOf(sub(l.to, l.from))
+      const c = idle(yaw)
+      let last = -1
+      enter(w, { from: add(l.from, heading(yaw), -4), to: l.to }, 1)
+      return (t) => {
+        const n = Math.floor(t / ROUND)
+        if (n !== last) put(w, runner, l.from, yaw)
+        last = n
+        slides(c, t, n)
+        runner.prev = copy(runner.pos)
+        stepPlayer(w, runner, c, STEP)
+        const at = up(runner.pos, 0.6)
+        const aside = heading(yaw - side * (Math.PI / 2))
+        if (game.view)
+          game.view.free = { pos: up(add(add(runner.pos, aside, far), heading(yaw), ahead), 0.55), at, fov: 42 }
+      }
+    },
+  }
+}
+
 export const SHOWCASE: Record<string, Take> = {
+  slide: slideRun([1, 1, 1]),
+  slidegear: slideRun([0, 2, 3, 4, 5]),
+  slidepast: slidePast(1, 0.6, 3.2),
+  slidefront: slidePast(-0.5, 3, 2),
+  slideroom: slidePast(1, 0.6, 2.6, L(-26, -16, -26, -1)),
   saw: hurl(3, 14, false),
   sawslow: hurl(3, 16, true),
   tools: hurl(4, 9, false),

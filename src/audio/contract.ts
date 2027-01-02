@@ -31,6 +31,8 @@ export type Cue =
   | { type: 'explode'; at: Vec3 }
   | { type: 'step'; at: Vec3; surface: Surface; own: boolean; loud: number }
   | { type: 'land'; loud: number }
+  | { type: 'skid'; id: number; on: true; at: Vec3; own: boolean; wet: boolean; loud: number }
+  | { type: 'skid'; id: number; on: false }
   | { type: 'marker'; kill: boolean; head: boolean }
   | { type: 'hurt'; amount: number }
   | { type: 'death'; at: Vec3; own: boolean }

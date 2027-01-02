@@ -12,6 +12,7 @@ const stanceOf = (a: Actor): Stance => ({
   vel: copy(a.vel),
   yaw: a.yaw,
   crouch: a.crouch,
+  low: a.low,
 })
 
 export function remember(w: World): void {
@@ -46,5 +47,6 @@ export function asSeen(w: World, a: Actor, late: number): Stance {
     vel: lerp3(near.vel, far.vel, u),
     yaw: near.yaw + wrap(far.yaw - near.yaw) * u,
     crouch: mix(near.crouch, far.crouch, u),
+    low: mix(near.low ?? 0, far.low ?? 0, u),
   }
 }
