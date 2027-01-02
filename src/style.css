@@ -1282,10 +1282,8 @@ body[data-screen='play'] #fresh {
 }
 
 #binds {
-  display: grid;
-  grid-template: repeat(11, auto) / 1fr 1fr;
-  grid-auto-flow: column;
-  gap: 2px 12px;
+  columns: 2;
+  column-gap: 12px;
   width: 100%;
   margin-top: 12px;
 }
@@ -1296,6 +1294,8 @@ body[data-screen='play'] #fresh {
   gap: 4px;
   align-items: center;
   height: 30px;
+  margin-bottom: 2px;
+  break-inside: avoid;
   padding: 0 4px 0 12px;
   background: rgba(14, 14, 13, 0.5);
   font-size: 15px;
@@ -1694,10 +1694,13 @@ body[data-screen='play'] #fresh {
   }
 
   #ranks,
-  #ownrank,
-  #binds {
+  #ownrank {
     grid-template: none / 1fr;
     grid-auto-flow: row;
+  }
+
+  #binds {
+    columns: 1;
   }
 
   .field {
