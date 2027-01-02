@@ -3,6 +3,7 @@ import type { DataTexture, IUniform, Scene, Texture, WebGLRenderer } from 'three
 import type { SkyInfo } from './format.ts'
 import { skyDome } from './storm-sky.ts'
 import { stormUniforms } from './storm.ts'
+import { sunMap } from './sun-map.ts'
 
 const SHADOW_SPAN = 40
 const SHADOW_SIZE = 4096
@@ -10,6 +11,7 @@ const SHADOW_SIZE = 4096
 interface Sky {
   sun: DirectionalLight
   toSun: Vector3
+  shaded(): boolean
   follow(eye: Vector3, ahead: Vector3): void
 }
 
@@ -36,6 +38,9 @@ export function createSky(
   sun.castShadow = true
   sun.layers.enableAll()
   sun.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE)
+  const { map, depth } = sunMap(SHADOW_SIZE)
+  sun.shadow.map = map
+  shared.wSunMap = { value: depth }
   const cam = sun.shadow.camera
   cam.left = cam.bottom = -SHADOW_SPAN
   cam.right = cam.top = SHADOW_SPAN
@@ -65,5 +70,5 @@ export function createSky(
     sun.updateMatrixWorld()
   }
   follow(new Vector3(), new Vector3(0, 0, -1))
-  return { sun, toSun, follow }
+  return { sun, toSun, follow, shaded: () => renderer.properties.has(map) }
 }
