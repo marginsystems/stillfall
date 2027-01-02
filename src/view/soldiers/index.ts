@@ -263,9 +263,9 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     passing.add(s)
   }
 
-  function part(s: Soldier, id: number): void {
+  function part(s: Soldier, id: number, rises: boolean): void {
     live.delete(id)
-    if (s.ghost || id < 0 || !s.holder.visible) remove(s)
+    if (rises || s.ghost || id < 0 || !s.holder.visible) remove(s)
     else turnToDust(s)
   }
 
@@ -408,17 +408,18 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
           freeze(s.holder)
         }
       }
-      for (const [id, s] of live) if (s.seen !== tick) part(s, id)
+      for (const [id, s] of live) if (s.seen !== tick) part(s, id, frame.dt < 0)
+      const onward = Math.max(0, frame.dt)
       for (const s of passing) {
         if (!s.dust) continue
-        const over = wither(s.dust, frame.dt)
-        s.blob.scale.multiplyScalar(1 - frame.dt / TAKES)
+        const over = wither(s.dust, onward)
+        s.blob.scale.multiplyScalar(1 - onward / TAKES)
         if (!over) continue
         passing.delete(s)
         remove(s)
       }
       if (poses.some((p) => p.id < 0)) dust.warm()
-      dust.step(frame.dt)
+      dust.step(onward)
       steam.end()
     },
     fire(id) {

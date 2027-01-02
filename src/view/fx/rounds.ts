@@ -207,7 +207,7 @@ export class Rounds {
       const c = CALIBER[t.weapon]
       const slow = t.hero ? 1 : slowAll
       t.far = t.head.distanceTo(air.eye)
-      t.probe -= dt
+      t.probe -= Math.abs(dt)
       if (t.probe < 0) {
         t.probe = 0.05
         t.lit = air.sunlit(t.head.x, t.head.y, t.head.z)

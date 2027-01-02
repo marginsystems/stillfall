@@ -35,6 +35,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `src/sim/cast.ts`, `src/game/muster.ts`, `src/ui/muster.ts` | the characters a player chooses from and the screen that shows them. See `docs/cast.md` |
 | `src/ui` | the menus: clock, split flaps, controls, springs. See `docs/menus.md` |
 | `src/view/armory`, `src/ui/armory`, `src/game/outfit.ts` | the armory: a weapon in 3D, its parts and the saved choice. See `docs/armory.md` |
+| `src/game/replay.ts`, `killcam.ts`, `deed.ts`, `src/view/flight.ts`, `handover.ts` | the kill cam of the live match. See `docs/killcam.md` |
 | `src/view/badge` | the kill badges: one medal, one emblem for each award |
 | `src/sim/slide.ts`, `src/view/soldiers/skid.ts` | the slide: its rules, its numbers and how it looks. See `docs/slide.md` |
 | `src/sim/grenades.ts`, `src/sim/smoke.ts`, `src/game/lobs.ts` | grenades: their rules, and what brings their pictures together. See `docs/grenades.md` |

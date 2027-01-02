@@ -20,6 +20,7 @@ import { lastMinute } from '../sim/world.ts'
 import type { Badge } from '../view/badge/index.ts'
 import { createRig } from '../view/camera.ts'
 import type { Rig } from '../view/camera.ts'
+import { createHandover } from '../view/handover.ts'
 import type {
   Arms,
   ArmsState,
@@ -38,7 +39,10 @@ import type { Hud } from '../view/hud/hud.ts'
 import { whiteOf } from '../view/hud/pouch.ts'
 import { scopeMask } from '../view/scope.ts'
 import { callouts, gunFor, swingOf } from './carry.ts'
+import { AGAIN } from './killcam.ts'
+import type { Joints } from './killcam.ts'
 import { createLobView, tossOf } from './lobs.ts'
+import type { Film } from './replay.ts'
 import { standIns } from './standin.ts'
 import { createSkids } from './skids.ts'
 import { createSwap } from './swap.ts'
@@ -64,6 +68,7 @@ export interface View {
   board: boolean
   asked: boolean
   free: FreeCam | null
+  film: Film | null
   look: LookId
   stand: Vec3 | null
 }
@@ -77,7 +82,11 @@ export interface FreeCam {
 export interface Presenter {
   rig: Rig
   frame: Frame
+  joints: Joints
   handle(events: SimEvent[], w: World): void
+  behind(events: SimEvent[], w: World): void
+  roll(film: Film): void
+  cutBack(w: World): void
   draw(w: World, alpha: number, dt: number, view: View, render?: boolean): void
   reset(w: World): void
   reveal(): void
@@ -103,6 +112,8 @@ const SHUT = 0.3
 const ALONE = 3.2
 const LIES = 10
 const MOST_BODIES = 8
+const HEARD = 0.75
+const BLURRED = 0.12
 const SHARP = { blur: 0.2, sway: 0.5, exposure: 1.14 } as const
 const held = (id: WeaponId): HeldId => (id === 'heavy' ? 'carbine' : id)
 const KEEPS: ReadonlySet<SimEvent['type']> = new Set(['impact', 'cut', 'death', 'kill', 'score', 'chain'])
@@ -166,6 +177,14 @@ export function createPresenter(parts: Parts): Presenter {
   rig.joint = (id: number, part: Part): Vec3 | null => (soldiers.joint(id, part, bone) ? arr(bone) : null)
   const aim = new Vector3()
   rig.bore = (id) => (soldiers.bored?.(id, bone, aim) ? { at: arr(bone), dir: arr(aim) } : null)
+  const handover = createHandover()
+  const joints: Joints = {
+    joint: rig.joint,
+    muzzle: (id) => (soldiers.muzzle(id, bone) ? arr(bone) : null),
+  }
+  let panes: boolean[] = []
+  let hazards: boolean[] = []
+  let pain = 0
   let exit: Exit | null = null
   let stopped = false
   let pierced = false
@@ -212,7 +231,6 @@ export function createPresenter(parts: Parts): Presenter {
   function one(e: SimEvent, w: World): void {
     const p = w.player
     const cam = arr(stage.camera.position)
-    hud.handle(e, w)
     if (!KEEPS.has(e.type)) struck = null
     switch (e.type) {
       case 'shot': {
@@ -460,11 +478,53 @@ export function createPresenter(parts: Parts): Presenter {
     }
   }
 
+  function town(w: World): void {
+    w.panes.forEach((s, i) => {
+      if ((s === 0) !== panes[i]) world.setPane(i, (panes[i] = s === 0))
+    })
+    w.hazards.forEach((s, i) => {
+      if (s.health > 0 !== hazards[i]) world.setHazard(i, (hazards[i] = s.health > 0))
+    })
+  }
+
   return {
     rig,
     frame,
+    joints,
     handle(events, w) {
-      for (const e of events) one(e, w)
+      for (const e of events) {
+        hud.handle(e, w)
+        one(e, w)
+      }
+    },
+    behind(events, w) {
+      for (const e of events) {
+        hud.handle(e, w)
+        if (e.type === 'over') one(e, w)
+        if (e.type !== 'halt') continue
+        cue({ type: 'halt', what: e.what, seconds: e.seconds })
+        stopped = e.what === 'begun'
+      }
+    },
+    roll(film) {
+      if (film.first) {
+        panes = film.live.panes.map((s) => s === 0)
+        hazards = film.live.hazards.map((s) => s.health > 0)
+        later = []
+        cue({ type: 'slow', on: true })
+      }
+      if (film.risen.length) fallen = fallen.filter((f) => !film.risen.includes(f.pose.id))
+      for (const e of film.events) if (e.type !== 'chain') one(e, film.world)
+      town(film.world)
+    },
+    cutBack(w) {
+      fallen = fallen.filter((f) => f.pose.id < AGAIN)
+      town(w)
+      fx.clear()
+      handover.rest()
+      rig.snap()
+      rig.trauma = flash = 0
+      cue({ type: 'slow', on: false })
     },
     reveal() {
       fade = 0
@@ -490,17 +550,21 @@ export function createPresenter(parts: Parts): Presenter {
       w.panes.forEach((s, i) => world.setPane(i, s === 0))
       w.hazards.forEach((s, i) => world.setHazard(i, s.health > 0))
       rig.snap()
-      hurt = flash = cine = slowLook = 0
+      handover.rest()
+      hurt = flash = cine = slowLook = pain = 0
       fade = 1
       warned = lastMinute(w)
     },
     draw(w, alpha, dt, view, render = true) {
       const p = w.player
       const cam = stage.camera
-      if (!warned && lastMinute(w)) {
+      const { film: replay } = view
+      const live = replay?.live ?? w
+      const shutting = closing(live, view.asked)
+      if (!warned && lastMinute(live)) {
         warned = true
         cue({ type: 'ui', name: 'minute' })
-        hud.minute(w)
+        hud.minute(live)
       }
       const drag = w.rules.free ? (w.caught ?? 0) : 0
       const hush = w.hush ?? 0
@@ -531,7 +595,8 @@ export function createPresenter(parts: Parts): Presenter {
         if (a === p || a.life === 0 || !a.alive) continue
         const pose = poseOf(a, alpha)
         pose.hidden = inTheWay(pose.pos, view)
-        if (w.rules.free) pose.pace = bodyRate(w, a) / Math.max(0.02, w.scale)
+        if (replay) pose.pace = replay.back ? -1 : 1
+        else if (w.rules.free) pose.pace = bodyRate(w, a) / Math.max(0.02, w.scale)
         poses.push(pose)
       }
       if (p.alive && p.life > 0 && p.guns.length) {
@@ -548,7 +613,7 @@ export function createPresenter(parts: Parts): Presenter {
         if (film?.passed?.some((s) => s.id === f.pose.id)) {
           const waits = film.phase === 'fly' || film.t < lingerOf(film) * 0.8
           f.pose.pace = waits ? 0.15 : 1
-        } else f.pose.pace = 1
+        } else f.pose.pace = replay?.back ? 0 : 1
         f.pose.hidden = inTheWay(f.pose.pos, view)
         poses.push(f.pose)
       }
@@ -566,6 +631,8 @@ export function createPresenter(parts: Parts): Presenter {
         cam.updateProjectionMatrix()
         cam.updateMatrixWorld()
       }
+      if (replay) handover.lead(cam, replay.showing, replay.showing.settled, dt)
+      else handover.watch(cam, dt)
 
       const g = p.guns.length ? gunOf(p) : null
       const hidden = !g || !p.alive || !!w.cinema || !!view.free
@@ -659,18 +726,19 @@ export function createPresenter(parts: Parts): Presenter {
 
       hurt = damp(hurt, 0, 2.2, dt)
       flash = damp(flash, 0, 6, dt)
-      fade = closing(w, view.asked) ? damp(fade, 1, 15, dt) : damp(fade, 0, 5, dt)
-      cine = w.cinema ? damp(cine, 1, 14, dt) : damp(cine, 0, 10, dt)
-      slowLook = damp(slowLook, w.cinema || view.stand ? 0.35 : Math.max(w.slow, drag * 0.7, hush), 8, dt)
+      fade = shutting ? damp(fade, 1, 15, dt) : damp(fade, 0, 5, dt)
+      cine = replay ? damp(cine, shutting ? 0 : 1, 5, dt) : w.cinema ? damp(cine, 1, 14, dt) : damp(cine, 0, 10, dt)
+      slowLook = damp(slowLook, w.cinema || view.stand || replay ? 0.35 : Math.max(w.slow, drag * 0.7, hush), 8, dt)
       const L = stage.look
       const low = p.alive ? clamp(1 - p.health / 60, 0, 1) * 0.7 : p.life > 0 ? 1 : 0
       L.slow = slowLook
-      L.hurt = view.free ? 0 : Math.max(hurt, low)
+      pain = replay ? damp(pain, 0, 5, dt) : Math.max(hurt, low)
+      L.hurt = view.free ? 0 : pain
       L.flash = flash
       L.scope = !hidden && rig.raised === 'sniper' ? scopeMask(p.aim) : 0
       L.starry = p.outfit?.sniper?.optic === 'observatory' ? 1 : 0
       L.cinema = cine
-      L.focus = rig.focus
+      L.focus = replay ? replay.showing.focus : rig.focus
       if (view.stand && view.free) L.focus = dist(view.free.pos, up(view.stand, SHARP.sway))
       L.blur = view.stand
         ? SHARP.blur
@@ -678,7 +746,9 @@ export function createPresenter(parts: Parts): Presenter {
           ? w.cinema.phase === 'fly'
             ? mix(0.3, 0.2, rig.close)
             : mix(0.12, 0.16, rig.close)
-          : 0
+          : replay && !replay.back
+            ? BLURRED * clamp(w.slow, 0, 1)
+            : 0
       L.shake = rig.trauma * rig.trauma
       L.fade = fade < 0.01 ? 0 : fade
       L.exposure = view.stand ? SHARP.exposure : 1
@@ -687,15 +757,16 @@ export function createPresenter(parts: Parts): Presenter {
       const ear: Ear = {
         pos: arr(cam.position),
         yaw: yawOf(arr(cam.getWorldDirection(v))),
-        slow: frame.slow,
+        slow: replay ? HEARD : frame.slow,
         shelter: world.shelter(cam.position),
         health: p.alive ? p.health / p.maxHealth : 1,
         deaf: whiteOf(p),
       }
       parts.sound.listen(ear, dt)
-      if (!rehearsal) hud.draw(w, cam, dt, view.board)
+      if (!rehearsal) hud.draw(live, cam, dt, view.board)
       badge.step(dt, frame.slow)
       if (!render) return
+      if (replay?.back) frame.slow = -1
       stage.draw(frame)
       if (hud.visible && !view.free) badge.draw(hud.spot(), hud.canvas.width, hud.canvas.height)
     },

@@ -540,10 +540,10 @@ export class Rain {
   update(dt: number, real: number): void {
     if (real > 0) this.stop(Math.min(real, 0.1))
     if (this.blow.x > 0.001) {
-      this.puff.w += dt * 26
-      this.blow.x *= Math.exp(-dt * 2.4)
+      this.puff.w += Math.abs(dt) * 26
+      this.blow.x *= Math.exp(-Math.abs(dt) * 2.4)
     }
-    this.fall.value = (this.fall.value + dt) % 3600
+    this.fall.value = (this.fall.value + dt + 3600) % 3600
     const slow = this.air.slow > 0.02
     this.rain.geometry.instanceCount = !slow
       ? MID + FAR
