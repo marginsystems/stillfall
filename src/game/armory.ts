@@ -1,10 +1,11 @@
 import type { Object3D, WebGLRenderer } from 'three'
 import type { Mount, Outfit } from '../sim/fittings.ts'
-import type { CarryId } from '../sim/kinds.ts'
+import type { CarryId, HeldId, RifleId } from '../sim/kinds.ts'
 import type { Armory } from '../ui/armory/index.ts'
 import type { Progress } from '../ui/armory/rank.ts'
 import type { Hanger, Model } from '../view/armory/index.ts'
 import { FEEL, HELD } from '../view/arms/feel.ts'
+import { foldSights } from '../view/arms/fittings.ts'
 import { rooted } from '../view/arms/index.ts'
 import { createOptics } from '../view/arms/optics.ts'
 import type { Rig } from '../view/arms/rig.ts'
@@ -12,7 +13,7 @@ import type { GadgetRig } from '../view/gadgets/rig.ts'
 import { calm } from '../ui/dom.ts'
 import { createLabel } from '../ui/label.ts'
 import { loadModel } from '../view/models.ts'
-import { onOutfit, outfitNow, welcome } from './outfit.ts'
+import { onOutfit, outfitNow, rifleNow, SHELF, welcome } from './outfit.ts'
 
 interface Rack {
   mounts: readonly Mount[]
@@ -21,11 +22,11 @@ interface Rack {
 
 interface Plan {
   renderer: WebGLRenderer
-  arms: Object3D
+  arms: { readonly root: Object3D; bring(id: HeldId): Promise<void> }
   gadgets: Object3D
   buttons: Iterable<HTMLButtonElement>
   racks?: readonly Rack[]
-  wear?: (outfit: Outfit, level: number) => void
+  wear?: (outfit: Outfit, level: number, rifle: RifleId) => void
   progress?: () => Progress
   wake(): void
   free(): boolean
@@ -47,6 +48,7 @@ const SAW_GRAIN = 8
 const FIRST: Progress = { level: 1, points: 0, from: 0, to: 0 }
 const RACKS: readonly Rack[] = [
   { mounts: ['optic'], load: async () => createOptics((await loadModel(rooted('arms/optics.glb'))).scene) },
+  { mounts: [], load: () => Promise.resolve(foldSights) },
 ]
 
 async function hangerOf(racks: readonly Rack[]): Promise<Hanger> {
@@ -98,10 +100,11 @@ export function createDoor(plan: Plan): Door {
       import('../view/armory/index.ts'),
       import('../ui/armory/index.ts'),
       hangerOf(racks),
+      ...SHELF.map((id) => plan.arms.bring(id)),
     ])
     const shop = await openWorkshop({
       renderer: plan.renderer,
-      models: modelsOf(plan.arms, plan.gadgets),
+      models: modelsOf(plan.arms.root, plan.gadgets),
       hanger,
       still: calm(),
     })
@@ -151,10 +154,10 @@ export function createDoor(plan: Plan): Door {
   let worn = ''
   const dress = (): void => {
     const { level } = progress()
-    const next = JSON.stringify([level, outfitNow()])
+    const next = JSON.stringify([level, outfitNow(), rifleNow()])
     if (next === worn) return
     worn = next
-    plan.wear?.(outfitNow(), level)
+    plan.wear?.(outfitNow(), level, rifleNow())
   }
   onOutfit(dress)
   dress()

@@ -54,7 +54,7 @@ const boxes: Hanger = {
 }
 
 const SHOTS = new Map<string, Shot>()
-const ARMS = LOADOUT.filter((id) => id !== 'tools')
+const ARMS = [...LOADOUT.filter((id) => id !== 'tools'), 'repeater' as const]
 for (const arm of ARMS) {
   SHOTS.set(arm, { arm, level: 4 })
   for (const mount of MOUNTS) {
@@ -86,7 +86,7 @@ runBench(async (canvas) => {
   const [arms, gadgets] = await Promise.all([loadArms(scene, world), loadGadgets(scene, world)])
   const door = createDoor({
     renderer,
-    arms: arms.root,
+    arms,
     gadgets: gadgets.root,
     buttons: [],
     wake: () => undefined,

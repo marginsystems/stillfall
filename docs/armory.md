@@ -2,18 +2,18 @@
 
 A menu of its own where players turn their weapons in 3D and choose the parts they have earned. It opens from the title, the pause screen and the match over screen. Escape and Back close it.
 
-| File | What it holds |
-| --- | --- |
-| `src/game/outfit.ts` | The choice: which parts on which weapon, and which rifle is carried. Saved under `stillfall.outfit` beside the settings |
-| `src/game/armory.ts` | The door: loads the armory when it is opened first, hands the canvas over and back |
-| `src/view/armory/turn.ts` | Turning, momentum, closeness and the swing to a mount. No Three.js, tested |
-| `src/view/armory/gun.ts`, `slide.ts` | The weapon on show, and how parts slide on and off |
-| `src/view/armory/bench.ts` | The second scene: light, picture of the workshop, the last pass to the screen |
-| `src/ui/armory/` | The menu: weapons, mounts, parts, numbers, level |
-| `src/lab/armory.ts` | The test bench. `?level=7` sets the level |
-| `tools/armory/backdrop.py` | The workshop picture |
-| `tools/armory/film.ts` | Films turning, choosing and swapping at an even rate |
-| `tools/armory/visit.ts` | Opens and closes the armory in the built game, by keyboard and by mouse. The third word gives the player points |
+| File                                 | What it holds                                                                                                           |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `src/game/outfit.ts`                 | The choice: which parts on which weapon, and which rifle is carried. Saved under `stillfall.outfit` beside the settings |
+| `src/game/armory.ts`                 | The door: loads the armory when it is opened first, hands the canvas over and back                                      |
+| `src/view/armory/turn.ts`            | Turning, momentum, closeness and the swing to a mount. No Three.js, tested                                              |
+| `src/view/armory/gun.ts`, `slide.ts` | The weapon on show, and how parts slide on and off                                                                      |
+| `src/view/armory/bench.ts`           | The second scene: light, picture of the workshop, the last pass to the screen                                           |
+| `src/ui/armory/`                     | The menu: weapons, mounts, parts, numbers, level                                                                        |
+| `src/lab/armory.ts`                  | The test bench. `?level=7` sets the level                                                                               |
+| `tools/armory/backdrop.py`           | The workshop picture                                                                                                    |
+| `tools/armory/film.ts`               | Films turning, choosing and swapping at an even rate                                                                    |
+| `tools/armory/visit.ts`              | Opens and closes the armory in the built game, by keyboard and by mouse. The third word gives the player points         |
 
 ## Plugging parts and levels in
 
@@ -22,7 +22,9 @@ A menu of its own where players turn their weapons in 3D and choose the parts th
 
 `hang` works on a clone of the weapon. It is called many times with any fit, `{}` brings the plain weapon back, and it must ignore parts of other mounts. It may not set up the light of the town on the materials, because the armory puts its own light on.
 
-A second rifle needs its id in `RIFLES` in `outfit.ts`. Then both stand in the row, and a button says which one is carried.
+The rifles and their levels stand in `RIFLES` in `src/sim/fittings.ts`. They share slot 2: all of them stand in the row, and a button says which one is carried. The models that are not loaded with the game come with `arms.bring(id)` when the armory is opened first.
+
+Iron sights fold by `foldSights`. The bench compares the pose of every node before and after `hang` and lets the difference glide, so a hanger may simply set the new pose.
 
 ## The choice
 

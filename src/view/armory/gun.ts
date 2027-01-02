@@ -1,5 +1,5 @@
 import { Box3, Group, Mesh, Vector3 } from 'three'
-import type { Material, Matrix4, MeshStandardMaterial, Object3D } from 'three'
+import type { Material, Matrix4, MeshStandardMaterial, Object3D, Quaternion } from 'three'
 import type { Fit, Mount } from '../../sim/fittings.ts'
 import type { CarryId } from '../../sim/kinds.ts'
 import { Spring } from '../arms/spring.ts'
@@ -44,6 +44,13 @@ interface Slide {
   travel: Spring
   coming: boolean
   clicked: boolean
+}
+
+interface Fold {
+  node: Object3D
+  from: Quaternion
+  to: Quaternion
+  travel: Spring
 }
 
 const WAYS: Readonly<Record<Mount, readonly [number, number, number]>> = {
@@ -122,6 +129,7 @@ export function createGun(source: Source, hanger: Hanger): Gun {
 
   let worn: Fit = {}
   let slides: Slide[] = []
+  let folds: Fold[] = []
   let now = shapes()
   const box = new Box3()
   for (const s of now) {
@@ -137,6 +145,21 @@ export function createGun(source: Source, hanger: Hanger): Gun {
   const changed = (fit: Fit): Mount | null => {
     const mounts = Object.keys(WAYS) as Mount[]
     return mounts.find((m) => fit[m] !== worn[m]) ?? null
+  }
+  const poses = (): Map<Object3D, Quaternion> => {
+    const out = new Map<Object3D, Quaternion>()
+    body.traverse((o) => out.set(o, o.quaternion.clone()))
+    return out
+  }
+  const fold = (before: ReadonlyMap<Object3D, Quaternion>): void => {
+    folds = []
+    for (const [node, from] of before) {
+      if (node.quaternion.angleTo(from) < 0.001) continue
+      const travel = new Spring(SLIDE_HZ, 1)
+      travel.rest(1)
+      folds.push({ node, from, to: node.quaternion.clone(), travel })
+      node.quaternion.copy(from)
+    }
   }
   const place = (s: Slide): void => {
     s.mesh.position.copy(s.home).addScaledVector(s.way, s.travel.x)
@@ -181,6 +204,7 @@ export function createGun(source: Source, hanger: Hanger): Gun {
       const before = now
       const moving = slides
       for (const s of moving) if (s.coming) s.mesh.position.copy(s.home)
+      const stood = poses()
       hanger.hang(arm, body, fit)
       worn = { ...fit }
       now = shapes()
@@ -197,9 +221,11 @@ export function createGun(source: Source, hanger: Hanger): Gun {
       }
       if (jump) {
         slides = []
+        folds = []
         moving.forEach(finish)
         return
       }
+      fold(stood)
       const way = new Vector3(...WAYS[mount])
       const arriving = new Map(moving.filter((s) => s.coming).map((s) => [s.key, s]))
       const had = new Set(before.map((s) => s.key))
@@ -228,6 +254,11 @@ export function createGun(source: Source, hanger: Hanger): Gun {
         place(s)
         if (s.coming && !s.clicked && s.travel.x < 0.05) click = s.clicked = true
       }
+      for (const f of folds) {
+        f.travel.step(dt, 0)
+        f.node.quaternion.slerpQuaternions(f.to, f.from, f.travel.x)
+      }
+      folds = folds.filter((f) => f.travel.x > 0.0005)
       const over = (s: Slide): boolean => Math.abs(s.travel.x - (s.coming ? 0 : 1)) < 0.0015
       for (const s of slides) if (over(s)) finish(s)
       slides = slides.filter((s) => !over(s))

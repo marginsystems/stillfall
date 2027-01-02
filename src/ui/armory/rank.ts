@@ -1,5 +1,6 @@
-import { FITTINGS } from '../../sim/fittings.ts'
+import { FITTINGS, RIFLES } from '../../sim/fittings.ts'
 import type { FittingId, Mount } from '../../sim/fittings.ts'
+import type { RifleId } from '../../sim/kinds.ts'
 import { WEAPONS } from '../../sim/weapons.ts'
 import { el } from '../dom.ts'
 import { createLabel } from '../label.ts'
@@ -20,12 +21,16 @@ interface Rank {
 
 function nextToOpen(level: number, offered: readonly Mount[]): { level: number; name: string } | null {
   const ids = Object.keys(FITTINGS) as FittingId[]
-  const coming = ids
-    .filter((id) => FITTINGS[id].level > level && offered.includes(FITTINGS[id].mount))
-    .sort((a, b) => FITTINGS[a].level - FITTINGS[b].level)
-  if (!coming.length) return null
-  const f = FITTINGS[coming[0]]
-  return { level: f.level, name: `${f.name} for the ${WEAPONS[f.fits[0]].name}` }
+  const parts = ids
+    .map((id) => FITTINGS[id])
+    .filter((f) => offered.includes(f.mount))
+    .map((f) => ({
+      level: f.level,
+      name: `${f.name} for ${f.fits.length > 1 ? 'the rifles' : `the ${WEAPONS[f.fits[0]].name}`}`,
+    }))
+  const rifles = (Object.keys(RIFLES) as RifleId[]).map((id) => ({ level: RIFLES[id], name: WEAPONS[id].name }))
+  const coming = [...rifles, ...parts].filter((c) => c.level > level).sort((a, b) => a.level - b.level)
+  return coming.at(0) ?? null
 }
 
 export function createRank(offered: readonly Mount[]): Rank {

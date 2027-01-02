@@ -46,17 +46,26 @@ test('listeners hear a change once, and nothing after they left', () => {
   assert.equal(heard, 1)
 })
 
-test('only a rifle can take the second slot', () => {
-  carry('pistol')
+test('the chosen rifle is kept, heard of, and read back', () => {
+  let heard = 0
+  const leave = onOutfit(() => heard++)
+  carry('repeater')
+  carry('repeater')
+  assert.equal(heard, 1)
+  assert.equal(rifleNow(), 'repeater')
+  assert.equal(readChoice('{"rifle":"repeater"}').rifle, 'repeater')
+  assert.equal(readChoice('{"rifle":"pistol"}').rifle, 'carbine')
+  carry('carbine')
+  leave()
   assert.equal(rifleNow(), 'carbine')
 })
 
 test('the first scope goes on by itself, once, and never over a choice', () => {
   assert.deepEqual(welcome(1), [])
   assert.deepEqual(welcome(2), ['Meridian 1x'])
-  assert.deepEqual(outfitNow(), { carbine: { optic: 'meridian' } })
+  assert.deepEqual(outfitNow(), { carbine: { optic: 'meridian' }, repeater: { optic: 'meridian' } })
   choose('carbine', 'optic', undefined)
-  restore(JSON.stringify(readChoice(JSON.stringify({ met: ['carbine', 'saw'] }))))
+  restore(JSON.stringify(readChoice(JSON.stringify({ met: ['carbine', 'repeater', 'saw'] }))))
   assert.deepEqual(welcome(2), [])
   assert.deepEqual(welcome(20), ['Small Second 1x'])
   assert.deepEqual(outfitNow(), { pistol: { optic: 'second' } })

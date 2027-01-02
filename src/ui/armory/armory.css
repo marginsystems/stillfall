@@ -209,6 +209,12 @@
   color: var(--brass);
 }
 
+.armory .carry:disabled {
+  background: none;
+  color: var(--dim);
+  cursor: default;
+}
+
 .armory .carry:focus-visible {
   background: rgba(214, 176, 106, 0.34);
 }
@@ -309,6 +315,13 @@
 
   .picker .option {
     height: 28px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  .armory .carry {
+    height: 28px;
+    margin-bottom: 8px;
     padding: 0 8px;
     font-size: 13px;
   }

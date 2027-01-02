@@ -1,18 +1,18 @@
-import { FITTINGS, fittingsFor, permitted } from '../sim/fittings.ts'
+import { FITTINGS, fittingsFor, permitted, RIFLES } from '../sim/fittings.ts'
 import type { Fit, FittingId, Mount, Outfit } from '../sim/fittings.ts'
-import type { CarryId } from '../sim/kinds.ts'
+import type { CarryId, RifleId } from '../sim/kinds.ts'
 import { keep, recall } from './settings.ts'
 
 interface Choice {
   outfit: Outfit
-  rifle: CarryId
+  rifle: RifleId
   met: readonly CarryId[]
 }
 
 const KEY = 'stillfall.outfit'
-export const RIFLES: readonly CarryId[] = ['carbine']
+export const SHELF = Object.keys(RIFLES) as RifleId[]
 
-const greeted = (): CarryId[] => [...RIFLES, 'pistol']
+const greeted = (): CarryId[] => [...SHELF, 'pistol']
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 function outfitIn(v: unknown): Outfit {
@@ -22,7 +22,7 @@ function outfitIn(v: unknown): Outfit {
 }
 
 export function readChoice(text: string | null): Choice {
-  const plain: Choice = { outfit: {}, rifle: RIFLES[0], met: [] }
+  const plain: Choice = { outfit: {}, rifle: 'carbine', met: [] }
   if (!text) return plain
   try {
     const v: unknown = JSON.parse(text)
@@ -30,7 +30,7 @@ export function readChoice(text: string | null): Choice {
     const { met } = v
     return {
       outfit: outfitIn(v.outfit),
-      rifle: RIFLES.find((id) => id === v.rifle) ?? plain.rifle,
+      rifle: SHELF.find((id) => id === v.rifle) ?? plain.rifle,
       met: Array.isArray(met) ? greeted().filter((id) => met.includes(id)) : [],
     }
   } catch {
@@ -48,7 +48,7 @@ function settle(next: Choice): void {
 }
 
 export const outfitNow = (): Outfit => choice.outfit
-export const rifleNow = (): CarryId => choice.rifle
+export const rifleNow = (): RifleId => choice.rifle
 
 export function choose(arm: CarryId, mount: Mount, id: FittingId | undefined): void {
   const fit: Fit = { ...choice.outfit[arm] }
@@ -60,18 +60,18 @@ export function choose(arm: CarryId, mount: Mount, id: FittingId | undefined): v
 }
 
 export function welcome(level: number): string[] {
-  const names: string[] = []
+  const names = new Set<string>()
   for (const arm of greeted()) {
     const first = fittingsFor(arm, 'optic').at(0)
     if (!first || FITTINGS[first].level > level || choice.met.includes(arm) || choice.outfit[arm]?.optic) continue
     choose(arm, 'optic', first)
-    names.push(FITTINGS[first].name)
+    names.add(FITTINGS[first].name)
   }
-  return names
+  return [...names]
 }
 
-export function carry(rifle: CarryId): void {
-  if (rifle !== choice.rifle && RIFLES.includes(rifle)) settle({ ...choice, rifle })
+export function carry(rifle: RifleId): void {
+  if (rifle !== choice.rifle) settle({ ...choice, rifle })
 }
 
 export function onOutfit(listener: () => void): () => void {
