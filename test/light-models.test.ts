@@ -2,9 +2,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { HALVES, lighten, MODELS, readModel, viewOf } from '../tools/models/light.ts'
-
-const RUN = 'run python3 tools/models/halves.py'
+import { halfOf, HALVES, lighten, MODELS, readModel, RUN, viewOf } from '../tools/models/light.ts'
 
 function sideOf(b: Buffer): [number, number] {
   const kind = b.toString('latin1', 12, 16)
@@ -20,7 +18,6 @@ const models = MODELS.flatMap((folder) =>
     .map((f) => `${folder}/${f.slice(0, -4)}`),
 )
 const skins = readdirSync('public/soldiers').filter((f) => f.endsWith('1.webp'))
-const halfOf = (name: string): Buffer => readFileSync(join(HALVES, `${name}.webp`))
 
 test('a light model keeps its geometry and the full pictures leave it, both byte for byte', () => {
   for (const name of models) {
@@ -63,4 +60,8 @@ test('every picture of the models has a copy of exactly half its size, and no co
   for (const file of skins) check(`soldiers/${file.slice(0, -5)}`, readFileSync(`public/soldiers/${file}`))
   const there = MODELS.flatMap((folder) => readdirSync(join(HALVES, folder)).map((f) => `${folder}/${f}`))
   assert.deepEqual(new Set(there), wanted, RUN)
+})
+
+test('a model without its small pictures says what to run', () => {
+  assert.throws(() => halfOf('arms/no-such-gun-0'), /halves\/arms\/no-such-gun-0\.webp is missing\. Run python3 tools/)
 })

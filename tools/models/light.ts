@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Plugin } from 'vite'
 
@@ -35,6 +35,13 @@ const MAGIC = 0x46546c67
 const JSON_PART = 0x4e4f534a
 const BODY_PART = 0x004e4942
 const SKIN = /1\.webp$/
+export const RUN = 'Run python3 tools/models/halves.py.'
+
+export function halfOf(name: string): Buffer {
+  const file = join(HALVES, `${name}.webp`)
+  if (!existsSync(file)) throw Error(`${file} is missing. ${RUN}`)
+  return readFileSync(file)
+}
 
 export function readModel(glb: Buffer): Model {
   const size = glb.readUInt32LE(12)
@@ -102,11 +109,11 @@ export function lightModels(): Plugin {
       }
       for (const folder of MODELS)
         for (const file of readdirSync(join('public', folder))) {
-          if (SKIN.test(file)) write(`first/${folder}/${file}`, readFileSync(join(HALVES, folder, file)))
+          if (SKIN.test(file)) write(`first/${folder}/${file}`, halfOf(`${folder}/${file.slice(0, -5)}`))
           if (!file.endsWith('.glb')) continue
           const name = `${folder}/${file.slice(0, -4)}`
-          const half = (i: number): Buffer => readFileSync(join(HALVES, `${name}-${i}.webp`))
-          const { glb, full } = lighten(readFileSync(join('public', folder, file)), name, half)
+          const whole = readFileSync(join('public', folder, file))
+          const { glb, full } = lighten(whole, name, (i) => halfOf(`${name}-${i}`))
           write(`first/${name}.glb`, glb)
           for (const [path, data] of full) write(path, data)
         }
