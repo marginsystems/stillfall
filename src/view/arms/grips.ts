@@ -60,10 +60,11 @@ export const GRIPS: Record<HeldId, Takes> = {
     right: {
       gun: {
         pose: 'stock',
-        at: [0.005, -0.004, 0.012],
-        turn: [-30, 10, -8],
+        at: [-0.004, 0.012, 0.028],
+        turn: [0, 5, -5],
         trigger: [0, -0.02, -0.044],
-        around: [1, 2],
+        around: [1, 2, 4],
+        thumb: [-0.026, 0.062, 0.02],
       },
       bolt: knob(0, 0.35),
     },

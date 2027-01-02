@@ -11,11 +11,20 @@ export interface Bend {
   slope: number
 }
 
-const HUMAN: Readonly<Record<keyof Bend, readonly [number, number]>> = {
+type Limits = Readonly<Record<keyof Bend, readonly [number, number]>>
+
+export const SUPPORTING: Limits = {
   back: [-15, 40],
   thumbward: [-30, 25],
   turned: [60, 160],
   slope: [40, 110],
+}
+
+export const TRIGGER: Limits = {
+  back: [-26, 32],
+  thumbward: [-30, 25],
+  turned: [15, 95],
+  slope: [115, 150],
 }
 
 const at = (o: Object3D): Vector3 => o.getWorldPosition(new Vector3())
@@ -59,9 +68,9 @@ export function bendOf(arm: Arm, camera: PerspectiveCamera): Bend {
   }
 }
 
-export function strained(bend: Bend): string[] {
-  const parts = Object.keys(HUMAN) as (keyof Bend)[]
+export function strained(bend: Bend, limits: Limits): string[] {
+  const parts = Object.keys(limits) as (keyof Bend)[]
   return parts
-    .filter((k) => !Number.isFinite(bend[k]) || bend[k] < HUMAN[k][0] || bend[k] > HUMAN[k][1])
+    .filter((k) => !Number.isFinite(bend[k]) || bend[k] < limits[k][0] || bend[k] > limits[k][1])
     .map((k) => `${k} ${Math.round(bend[k])}`)
 }

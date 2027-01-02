@@ -31,7 +31,7 @@ interface Carry extends Pair {
 }
 const LONG_GUN: Carry = { ...SHOULDERS.hip, out: { left: 0.35, right: 0.35 } }
 const CARRY: Record<HeldId, Carry> = {
-  sniper: LONG_GUN,
+  sniper: { ...LONG_GUN, right: [0.28, -0.22, 0.08] },
   carbine: LONG_GUN,
   pistol: { left: [-0.16, -0.36, -0.08], right: [0.2, -0.4, 0.02], out: { left: 0.5, right: 0.5 } },
 }

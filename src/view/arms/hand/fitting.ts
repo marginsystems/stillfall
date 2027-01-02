@@ -109,12 +109,12 @@ export function createClose(cupAtRest: THREE.Quaternion, skin: Skin, finger: Fin
     return free(1) >= 0 ? until(free, 1, BEYOND, speed) : back(free, 1, 0)
   }
 
-  function lay(c: Curl, whole: number, wraps: boolean): boolean {
+  function lay(c: Curl, whole: number, wraps: boolean, aimed = false): boolean {
     const { f, pose } = c,
       speed = speedOf(c, whole),
       t = [1, 1, 1]
-    let bone = 0,
-      s = 0,
+    let bone = aimed ? 1 : 0,
+      s = bone,
       found = false
     while (bone < 3) {
       const from = bone,
@@ -197,7 +197,8 @@ export function createClose(cupAtRest: THREE.Quaternion, skin: Skin, finger: Fin
         curl: Curl = { f, first, more, open, pose, slant: 0, off: f === 4, least: 0 }
       clearance.pick(rests[first], whole + 0.012)
       if (f === 4 && thumb) {
-        for (let i = 0; i < 3; i++) put(curl, i, 1)
+        if (wraps.includes(4)) lay(curl, whole, true, true)
+        else for (let i = 0; i < 3; i++) put(curl, i, 1)
         const gap = clearance.ofFinger(f, pose.q, 1) - PRESS
         told.touches.push(gap < 0.006)
         told.gaps.push(gap)

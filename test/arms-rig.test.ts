@@ -4,7 +4,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import type { SkinnedMesh } from 'three'
 import { HELD } from '../src/view/arms/feel.ts'
 import { hold, holding, loadRig, poses } from '../tools/arms/rig.ts'
-import { bendOf, strained } from '../tools/arms/wrist.ts'
+import { SUPPORTING, TRIGGER, bendOf, strained } from '../tools/arms/wrist.ts'
 
 const rig = await loadRig()
 
@@ -87,11 +87,41 @@ test('the supporting arm of a long gun bends like a human arm', () => {
       if (/reload|cycle/.test(name)) continue
       hold(rig, state)
       count++
-      const over = strained(bendOf(rig.reach.left, rig.camera))
+      const over = strained(bendOf(rig.reach.left, rig.camera), SUPPORTING)
       if (over.length) wrong.push(`${id} ${name}: ${over.join(', ')}`)
     }
   assert.ok(count > 15, `only ${count} poses`)
   assert.deepEqual(wrong, [])
+})
+
+test('the trigger arm of every weapon bends like a human arm', () => {
+  const wrong: string[] = []
+  let count = 0
+  for (const id of HELD)
+    for (const [name, state] of poses(id)) {
+      if (/reload|cycle|aim/.test(name)) continue
+      hold(rig, state)
+      count++
+      const over = strained(bendOf(rig.reach.right, rig.camera), TRIGGER)
+      if (over.length) wrong.push(`${id} ${name}: ${over.join(', ')}`)
+    }
+  assert.ok(count > 20, `only ${count} poses`)
+  assert.deepEqual(wrong, [])
+})
+
+test('the thumb closes over the stock of the sniper', () => {
+  hold(rig, holding('sniper'))
+  const thumb = rig.reach.right.bones.get('thumb3')!,
+    tip = rig.shown.root.worldToLocal(thumb.localToWorld(new Vector3(0, 0.022, 0))),
+    gap = rig.fitted.sniper!['right gun'].gaps[4]
+  assert.ok(
+    tip.x < -0.014 && tip.y < 0.03,
+    `the tip is at ${tip
+      .toArray()
+      .map((x) => x.toFixed(3))
+      .join()}`,
+  )
+  assert.ok(Math.abs(gap) < 0.0015, `${gap} between thumb and wood`)
 })
 
 test('hidden and scoped states hide the root', () => {

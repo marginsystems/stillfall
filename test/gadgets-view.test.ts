@@ -27,7 +27,7 @@ import { shapeOf, sizeOf } from '../src/view/gadgets/models.ts'
 import { createGadgetMotion } from '../src/view/gadgets/motion.ts'
 import type { GadgetMotion } from '../src/view/gadgets/motion.ts'
 import { loadOf, SAW_HIP, SWAP_AT, THROW_TIME, TOOL_HIP } from '../src/view/gadgets/moves.ts'
-import { bendOf, strained } from '../tools/arms/wrist.ts'
+import { SUPPORTING, bendOf, strained } from '../tools/arms/wrist.ts'
 import { carrying, loadGadgetRig, loadScenes } from '../tools/gadgets/rig.ts'
 
 const DT = 1 / 60
@@ -287,7 +287,7 @@ test('the arm under the launcher bends like a human arm', async () => {
   for (const [name, state] of poses) {
     rig.reset()
     rig.update(carrying('saw', state), DT, eye)
-    const over = strained(bendOf(rig.reach.left, rig.camera))
+    const over = strained(bendOf(rig.reach.left, rig.camera), SUPPORTING)
     if (over.length) wrong.push(`${name}: ${over.join(', ')}`)
   }
   assert.deepEqual(wrong, [])
