@@ -28,11 +28,13 @@ export function swingOf(a: Actor): number {
   return Math.min(1, LANDS + ((1 - LANDS) * (a.strike - lands)) / (time - lands))
 }
 
-export function orders(input: Pick<Input, 'read' | 'lower'>, p: Actor): Controls {
+export function orders(input: Pick<Input, 'read' | 'lower' | 'rise'>, p: Actor): Controls {
   const c = input.read()
   const n = p.guns.length
   if (!n) return c
   if (isBlade(gunOf(p).id)) input.lower()
+  const running = c.sprint && c.forward > 0.3 && !c.fire && p.grounded && p.sprint > 0.5
+  if (running && p.ducked && p.slide === 0) input.rise()
   if (!c.swap) return c
   return { ...c, slot: c.slot < 0 ? (p.slot + c.swap + n) % n : c.slot, swap: 0 }
 }

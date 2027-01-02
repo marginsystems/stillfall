@@ -15,6 +15,7 @@
 | `hold.ts`, `drop.ts`                                                         | Where the gun sits, both hands on it, and the gun falling on death.                                              |
 | `react.ts`                                                                   | Hit flinches and the choice of death.                                                                            |
 | `feet.ts`                                                                    | Holds feet still while standing and settling, steps them back under the body, keeps soles above the floor.       |
+| `skid.ts`                                                                    | The pose of a slide, laid over the cycle. See `docs/slide.md`.                                                   |
 | `inertia.ts`                                                                 | Carries the difference across a sudden change of state and eases it out.                                         |
 | `poise.ts`                                                                   | Lean into acceleration and turns, breathing, idle glances, the head leading turns.                               |
 | `fall.ts`                                                                    | What killed him, the locked moment, how long a clip stands before it gives way, start points and mirrored falls. |
