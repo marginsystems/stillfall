@@ -18,6 +18,7 @@ The loading screen, the title, pause, match over and controls. The theme is the 
 | `src/ui/caps.ts` | The key caps and their table |
 | `src/ui/tips.ts` | The lines below the clock that say how to play |
 | `src/ui/result.ts` | The numbers of the match |
+| `src/ui/live.ts` | The two lines beside Deploy about the live match, and the buttons that need it. See `docs/online.md` |
 
 `document.body.dataset.screen` stays the one source of truth (`load`, `title`, `play`, `pause`, `over`) and changes at once. The pictures follow it. Tools and the playtest wait on it, so never delay it until an animation is over.
 
@@ -58,6 +59,8 @@ With `prefers-reduced-motion` nothing travels: elements fade, boards show the wo
 ## Controls
 
 No element is drawn by the browser. Everything is 28 to 36 px high except Deploy on the title, which is 56 px so that nobody misses it. Slider: `role="slider"`, arrows, Page Up and Down, Home and End; the mouse drags on the rail only, a click on the number changes nothing. Switch: `role="switch"` on a button. Aim mode: a radio group with arrow keys. Focus is a flat brass plate behind the control, not a ring. Settings are stored as before in `stillfall.settings`.
+
+Deploy joins the live match when there is one and starts a match against bots when there is none, so there is only one thing to press. The lines beside it say which. Both lines and the buttons marked `data-when="live"` are always in the page and fade with a spring; while they are out they are `inert`, so the keyboard skips them.
 
 The render scale is applied when the slider is let go, because every step builds new render targets.
 

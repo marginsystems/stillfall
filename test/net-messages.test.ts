@@ -137,20 +137,63 @@ test('a snapshot whose own weapons make no sense is refused', () => {
   assert.ok(read())
 })
 
-test('numbers that are none, tools that shoot and guns that fly are refused', () => {
+test('tools that shoot and guns that fly are left out, and numbers that are none refuse the picture', () => {
   const w = createArena(ground, 2)
   const a = enter(w, 'Ana', 9)
-  const read = (news: Fresh[] = []): unknown => readSnapshot(writeSnapshot(w, writeScene(w, news), a, 1, []))
+  const read = (event?: SimEvent): string[] | undefined =>
+    readSnapshot(writeSnapshot(w, writeScene(w, event ? [{ tick: 0, event }] : []), a, 1, []))?.scene.news.map(
+      (n) => n.event.type,
+    )
   const shot: SimEvent = { type: 'shot', id: 1, weapon: 'heavy', bullet: 1, at: [0, 0, 0], dir: [0, 0, 1] }
-  assert.ok(read([{ tick: 0, event: shot }]))
+  assert.deepEqual(read(shot), ['shot'])
   const thrown = { id: 1, variant: 0, thrown: 3, at: shot.at, dir: shot.dir }
-  assert.ok(read([{ tick: 0, event: { type: 'throw', kind: 'saw', ...thrown } }]))
-  const tool = { ...shot, weapon: 'saw' } as unknown as SimEvent
-  assert.equal(read([{ tick: 0, event: tool }]), null)
-  const gun = { type: 'throw', kind: 'heavy', ...thrown } as unknown as SimEvent
-  assert.equal(read([{ tick: 0, event: gun }]), null)
+  assert.deepEqual(read({ type: 'throw', kind: 'saw', ...thrown }), ['throw'])
+  assert.deepEqual(read({ ...shot, weapon: 'saw' } as unknown as SimEvent), [])
+  assert.deepEqual(read({ type: 'throw', kind: 'heavy', ...thrown } as unknown as SimEvent), [])
+  assert.deepEqual(read({ type: 'spawn', id: 3 }), [])
   a.pos[1] = NaN
-  assert.equal(read(), null)
+  assert.equal(read(), undefined)
+})
+
+test('a page reads the pictures of a newer server and leaves out what it does not know', () => {
+  const w = createArena(ground, 2)
+  const a = enter(w, 'Ana', 9)
+  const shot: SimEvent = { type: 'shot', id: 1, weapon: 'heavy', bullet: 1, at: [0, 0, 0], dir: [0, 0, 1] }
+  const news = [
+    { tick: 0, event: shot },
+    { tick: 0, event: shot },
+  ]
+  const today = writeSnapshot(w, writeScene(w, news), a, 1, [])
+  const own = (today[2] << 8) | today[3]
+  const scene = today.slice(4 + own)
+  const masks = [w.panes.length, w.hazards.length].map((n) => 1 + Math.ceil(n / 8))
+  const count = 8 + masks[0] + masks[1]
+  const POSE = 15
+  const people: number[] = []
+  let at = count + 2
+  for (let i = 0; i < scene[count]; i++) {
+    const alive = (scene[at + 2] & 1) !== 0
+    const end = at + 3 + (alive ? POSE : 0)
+    people.push(...scene.slice(at, end), ...(alive ? [7, 7] : []))
+    at = end
+  }
+  const event = [...scene.slice(at + 1, at + 3 + scene[at + 2])]
+  const tomorrow = Uint8Array.from([
+    ...today.slice(0, 2),
+    (own + 5) >> 8,
+    (own + 5) & 255,
+    ...today.slice(4, 4 + own),
+    ...[1, 2, 3, 4, 5],
+    ...scene.slice(0, count + 1),
+    2,
+    ...people,
+    ...[3, 14, 3, 9, 9, 9, event[0], event[1] + 1, ...event.slice(2), 9, ...event],
+    ...[8, 8, 8],
+  ])
+  const before = readSnapshot(today)
+  const after = readSnapshot(tomorrow)
+  assert.ok(before)
+  assert.deepEqual(after, before)
 })
 
 test('the copy ignores pictures of another town', () => {
@@ -173,7 +216,7 @@ test('the copy ignores pictures of another town', () => {
   w.hazards.push(barrel)
   assert.equal(show(), false)
   w.hazards.pop()
-  assert.equal(show(), true)
+  assert.equal(show([{ tick: w.tick, event: { type: 'explode', hazard: 255, at: a.pos, radius: 5 } }]), true)
 })
 
 test('a hit from somebody who only just appeared names them', () => {

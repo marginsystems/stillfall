@@ -21,15 +21,21 @@
         <p class="lede">The storm over Meridian stopped at 7:42. <b>Stop time. Walk between the bullets.</b></p>
         <div class="act">
           <button id="go" class="primary">Deploy <kbd aria-hidden="true">Enter</kbd></button>
+          <p id="sign" class="sign" role="status"><b id="signhead"></b><span id="signline"></span></p>
         </div>
         <p class="needs">
           <svg viewBox="0 0 46 22" aria-hidden="true">
-            <path d="M2 4h26v14H2zM6 8h2m3 0h2m3 0h2m3 0h2M9 14h12M38 1a5 5 0 0 1 5 5v10a5 5 0 0 1-10 0V6a5 5 0 0 1 5-5zm0 4v4" />
+            <path
+              d="M2 4h26v14H2zM6 8h2m3 0h2m3 0h2m3 0h2M9 14h12M38 1a5 5 0 0 1 5 5v10a5 5 0 0 1-10 0V6a5 5 0 0 1 5-5zm0 4v4"
+            />
           </svg>
           Stillfall needs a keyboard and a mouse. Open it on a computer to play.
         </p>
         <dl class="keys" id="keys"></dl>
-        <button class="plain" data-controls>Change controls</button>
+        <div class="row">
+          <button class="plain" data-controls>Change controls</button>
+          <button id="solo" class="plain" data-when="live" inert>Play against bots</button>
+        </div>
       </div>
     </section>
 
@@ -37,6 +43,9 @@
       <div class="shade"></div>
       <div class="panel" tabindex="-1">
         <h2 id="held" class="board"><span class="sr">Paused</span></h2>
+        <p id="goeson" class="lede" hidden>
+          The match goes on. You are out of the town until you resume, and your score stays.
+        </p>
         <div class="act"><button id="resume" class="primary">Resume</button></div>
         <div class="fields">
           <div class="field">
@@ -59,6 +68,7 @@
         <div class="row">
           <button class="plain" data-controls>Change controls</button>
           <button id="quit" class="plain">Leave match</button>
+          <button class="plain" data-when="live" data-live inert>Join the live match</button>
         </div>
       </div>
     </section>
@@ -70,7 +80,10 @@
         <p id="verdict" class="score"></p>
         <dl id="stats" class="stats"></dl>
         <p class="sum"><b id="points">0</b> points <span id="rest"></span></p>
-        <div class="act"><button id="again" class="primary">Deploy again</button></div>
+        <div class="act">
+          <button id="again" class="primary">Deploy again</button>
+          <button class="plain" data-when="live" data-live inert>Join the live match</button>
+        </div>
       </div>
     </section>
 
@@ -100,7 +113,14 @@
 
     <section id="load">
       <div class="night"></div>
-      <div id="clock" role="progressbar" aria-label="Loading Stillfall" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div
+        id="clock"
+        role="progressbar"
+        aria-label="Loading Stillfall"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+      >
         <div id="inner">
           <i class="face"></i>
           <i class="wheel" id="balance"></i>

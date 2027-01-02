@@ -2,6 +2,8 @@ import type { Cue, Ear, Sound, Taped } from '../audio/contract.ts'
 import { createInput } from '../input.ts'
 import type { Input } from '../input.ts'
 import { createClock } from '../loop.ts'
+import type { Mirror } from '../net/mirror.ts'
+import { REDEPLOY } from '../sim/arena.ts'
 import type { Vec3 } from '../sim/level.ts'
 import { createPilot, pilot } from '../sim/pilot.ts'
 import type { Pilot } from '../sim/pilot.ts'
@@ -24,11 +26,13 @@ export interface Game {
   auto: Pilot | null
   driver: Driver | null
   attract: boolean
+  live: Mirror | null
   tape: Taped[] | null
   tapeTime: number
   onEvent: (e: SimEvent) => void
   start(seed: number, rules?: Partial<Rules>, warmup?: number): void
   lobby(seed: number): void
+  join(mirror: Mirror): void
   tick(): void
   frame(dt: number): void
   advance(seconds: number, render?: boolean): void
@@ -54,17 +58,35 @@ export function createGame(ground: Ground, parts: Parts): Game {
   const show = createPresenter({ ...parts, sound: bus })
   const input = createInput()
   const clock = createClock()
-  const view: View = { yaw: 0, pitch: 0, turnX: 0, turnY: 0, steady: false, board: false, free: null }
+  const view: View = { yaw: 0, pitch: 0, turnX: 0, turnY: 0, steady: false, board: false, asked: false, free: null }
   let drift = 0
   let lastYaw = 0
   let lastPitch = 0
 
-  const fresh = (seed: number, rules: Partial<Rules>, warmup: number): void => {
-    game.world = createWorld(ground, seed, rules)
-    warm(game.world, warmup)
-    show.reset(game.world)
+  const settle = (w: World): void => {
+    game.world = w
+    show.reset(w)
     clock.reset()
     input.clear()
+    view.asked = false
+  }
+  const fresh = (seed: number, rules: Partial<Rules>, warmup: number): void => {
+    const w = createWorld(ground, seed, rules)
+    warm(w, warmup)
+    game.live = null
+    settle(w)
+  }
+  const look = (yaw: number): void => {
+    input.face(yaw, 0)
+    view.yaw = lastYaw = yaw
+    view.pitch = lastPitch = 0
+    if (!game.auto) return
+    game.auto.c.yaw = yaw
+    game.auto.c.pitch = 0
+  }
+  const wish = (w: World, c: Controls): void => {
+    if (w.player.alive) view.asked = false
+    else if (w.player.deadFor > REDEPLOY && (c.jump || c.fire)) view.asked = true
   }
 
   const game: Game = {
@@ -76,6 +98,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
     auto: null,
     driver: null,
     attract: false,
+    live: null,
     tape: null,
     tapeTime: 0,
     onEvent() {},
@@ -89,6 +112,21 @@ export function createGame(ground: Ground, parts: Parts): Game {
       fresh(seed, { allies: 5, foes: 6 }, 14)
       game.attract = true
       drift = 0
+    },
+    join(mirror) {
+      const w = mirror.world
+      game.live = mirror
+      game.attract = false
+      view.free = null
+      settle(w)
+      look(w.player.yaw)
+      show.handle(
+        [
+          { type: 'spawn', id: w.player.id },
+          { type: 'round', number: mirror.round },
+        ],
+        w,
+      )
     },
     tick() {
       const w = game.world
@@ -106,17 +144,10 @@ export function createGame(ground: Ground, parts: Parts): Game {
         view.yaw = c.yaw
         view.pitch = c.pitch
       }
-      const events = step(w, c)
+      if (game.live) wish(w, c)
+      const events = game.live ? game.live.step(c) : step(w, c)
       for (const e of events) {
-        if (e.type === 'spawn' && e.id === w.player.id) {
-          input.face(w.player.yaw, 0)
-          view.yaw = lastYaw = w.player.yaw
-          view.pitch = lastPitch = 0
-          if (game.auto) {
-            game.auto.c.yaw = w.player.yaw
-            game.auto.c.pitch = 0
-          }
-        }
+        if (e.type === 'spawn' && e.id === w.player.id) look(w.player.yaw)
         game.onEvent(e)
       }
       show.handle(events, w)

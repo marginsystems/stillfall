@@ -25,6 +25,7 @@ export interface Writer {
   way(v: Vec3): void
   share(v: number): void
   bytes(v: Uint8Array): void
+  boxed(size: 1 | 2, fill: () => void): void
   done(): Uint8Array<ArrayBuffer>
 }
 
@@ -69,6 +70,13 @@ export function createWriter(size = 1024): Writer {
       const start = take(v.length)
       room.set(v, start)
     },
+    boxed(size, fill) {
+      const start = take(size)
+      fill()
+      const length = at - start - size
+      if (size === 1) view.setUint8(start, length)
+      else view.setUint16(start, length)
+    },
     done: () => room.slice(0, at),
   }
   return w
@@ -85,6 +93,7 @@ export interface Reader {
   place(): Vec3
   way(): Vec3
   share(): number
+  box(length: number): Reader
 }
 
 export function createReader(bytes: Uint8Array): Reader {
@@ -119,6 +128,10 @@ export function createReader(bytes: Uint8Array): Reader {
       return [x / l, y / l, z / l]
     },
     share: () => r.u8() / 255,
+    box(length) {
+      const start = take(length)
+      return createReader(bytes.subarray(start, start + length))
+    },
   }
   return r
 }

@@ -1,6 +1,6 @@
 import type { ArmId, CarryId, Part } from './kinds.ts'
 
-interface Weapon {
+export interface Weapon {
   name: string
   auto: boolean
   damage: number

@@ -82,10 +82,7 @@ async function loadMotion(local: boolean): Promise<ArrayBuffer> {
 }
 
 async function loadBody(kind: SoldierKind): Promise<BodyAsset> {
-  const [gltf, other] = await Promise.all([
-    loadModel(file(`${kind}.glb`)),
-    loadPicture(file(`${kind}1.webp`)),
-  ])
+  const [gltf, other] = await Promise.all([loadModel(file(`${kind}.glb`)), loadPicture(file(`${kind}1.webp`))])
   return readBody(kind, gltf.scene, other)
 }
 

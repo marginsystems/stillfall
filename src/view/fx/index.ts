@@ -1,6 +1,7 @@
 import { Group, HalfFloatType, PerspectiveCamera, Vector2, WebGLRenderTarget } from 'three'
 import type { Frame, LoadEffects } from '../contract.ts'
 import { Bits } from './bits.ts'
+import { Bubbles } from './bubbles.ts'
 import { Blasts, clash, footSplash, muzzle, shatter } from './bursts.ts'
 import { Curls } from './curls.ts'
 import { Debris } from './debris.ts'
@@ -47,6 +48,7 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
   const rounds = new Rounds(air, rain, books, town, group)
   const blasts = new Blasts(kit)
   const regulators = new Regulators(kit, town, group)
+  const bubbles = new Bubbles(air, group)
   const pools = [kit.bits.pool, kit.flashes.pool, kit.flashes.bends, kit.sheets.pool, kit.marks.pool, kit.curls.pool]
   for (const m of [
     kit.flashes.bends.mesh,
@@ -112,6 +114,7 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
       regulators.burst(at, facing, dir, boss)
       rain.gust(at[0], at[1], at[2], boss ? 0.7 : 0.4, boss ? 1.3 : 0.8)
     },
+    bubbles: (list) => bubbles.set(list),
     rounds(list, frame) {
       frame.camera.updateMatrixWorld()
       rounds.set(list, frame)
@@ -138,6 +141,7 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
       blasts.clear()
       rounds.clear()
       regulators.clear()
+      bubbles.clear()
       kit.smoke.clear()
       kit.blast.clear()
       kit.debris.clear()

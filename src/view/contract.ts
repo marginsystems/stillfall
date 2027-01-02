@@ -159,6 +159,13 @@ export interface Round {
   calm?: boolean
 }
 
+export interface Bubble {
+  at: Vec3
+  floor: number
+  open: number
+  reach: number
+}
+
 export interface Effects {
   pierce?(entry: Vec3, exit: Vec3, dir: Vec3, held?: boolean, clear?: boolean): void
   shot(weapon: WeaponId, at: Vec3, dir: Vec3, own: boolean): void
@@ -170,6 +177,7 @@ export interface Effects {
   clash(at: Vec3): void
   regulator?(at: Vec3, facing: Vec3, dir: Vec3, boss: boolean): void
   rounds(list: readonly Round[], frame: Frame): void
+  bubbles?(list: readonly Bubble[]): void
   update(frame: Frame): void
   clear(): void
 }

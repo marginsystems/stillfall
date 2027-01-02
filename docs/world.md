@@ -65,7 +65,26 @@ The pictures of walls, ground and props are 50 MB, more than all other files the
 - A small picture stands in for the second detail level of the full one (a mean over two by two pixels, colour in linear light) and differs from it only by its compression. The full texture takes its place when all tiles and levels are on the card, held to that second level by `TEXTURE_MIN_LOD`. The limit then falls from 1 to 0 over 1.2 s (`levels.ts`).
 - A shader that reads a fixed detail level has to take it from `textureSize`, or it would read a blurrier level from the small picture. The one exception is the level of 2 x 2 pixels read in its middle: that is the mean of the whole picture, as is the last level.
 - If a full picture does not arrive, the small copy stays, the pictures already under way for the same texture finish, and only then is that texture given back. The console says so.
-- Benches, staged takes and anything with `debug` or `film` in the address load the full pictures from the start.
+- Benches, staged takes and anything with `debug` or `film` in the address load the full pictures from the start. `debug&quick` starts like a player.
+
+### Models
+
+The 17 models carry 99 pictures, 28.8 MB of their 41 MB. The build puts copies of half the size into them (6.6 MB) and writes the originals beside them as files of their own: `first/` holds the light models, `full/` the pictures (`tools/models/light.ts`). Nothing changes in `public/`, where the scripts of `tools/arms`, `tools/soldiers` and `tools/gadgets` read pictures back. `vite dev` has no light models and loads the complete ones.
+
+- **After any change to a model** run `python3 tools/models/halves.py [names]`. It writes the copies to `halves/`, outside `public/`, because the build cannot encode them. `test/light-models.test.ts` says when one is missing, left over or of the wrong size.
+- `assets.ts` notes which texture stands for which full picture, `finerPictures` hands the list to `refine`. The exchange keeps the texture object, since materials, their copies and uniforms point at it in many places. Only what lies behind it on the graphics card changes (`handOver` in `levels.ts`).
+- The order is: what the player holds, the town, then soldiers and tools. Town and models share one line of tiles.
+- The arms are read twice, for the weapons and for the tools. Both share one set of pictures now (`loadTwin`), 80 MB less on the card.
+- The models are not packed any further. The host sends `.glb` with gzip already, the sniper rifle as 7.7 MB instead of 9.3.
+
+After a start and the whole exchange, all 90 textures of models in the scene were read back from the card: 1,014 detail levels, 1,329 MB, every byte and every setting the same as of the original sent the plain way.
+
+| M2, 8 GB, nothing else watching | before | after |
+| --- | --- | --- |
+| Files before the Deploy button, as the host sends them | 66.3 MB | 44.1 MB |
+| Deploy button, first visit, 50 Mbit/s | 19.1 s | 14.9 s |
+| Deploy button, first visit, 200 Mbit/s | 14.7 s | 12.4 s |
+| Deploy button, later visit, 200 Mbit/s | 8.3 s | 6.1 s |
 
 `node tools/world/sharpen.ts street,plaza,office 1920x1080` proves it with a still camera. It compares each frame with the one before, from the last one with small pictures to the end of the exchange. The last frame of every view was the same as in a start with full pictures, to the bit. On the way there:
 

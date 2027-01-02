@@ -20,7 +20,7 @@ export interface Ears {
 
 export type Standing = 'idle' | 'none' | 'reaching' | 'open' | 'lost' | 'refused'
 
-interface LinkParts {
+export interface LinkParts {
   session(): Promise<Session | null>
   dial(address: string, ears: Ears): Line
   after(seconds: number, run: () => void): () => void

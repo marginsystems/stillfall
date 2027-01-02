@@ -245,8 +245,7 @@ test('the pages of the props are cut inside their picture', () => {
 
 test('pictures of models share the line: what is in the hands, then the town, then the others', async () => {
   const { renderer, copies, asked, picture } = desk()
-  const wide = (path: string): Promise<ImageBitmap> =>
-    picture(path).then((p) => ({ ...p, width: 1024, height: 512 }))
+  const wide = (path: string): Promise<ImageBitmap> => picture(path).then((p) => ({ ...p, width: 1024, height: 512 }))
   const slabs = createSlabs(renderer, true, picture, wide)
   await slabs.lay(wall)
   asked.length = copies.length = 0

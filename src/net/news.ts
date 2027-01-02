@@ -42,6 +42,7 @@ type News = Extract<SimEvent, { type: Told }>
 
 const AWARD_IDS = Object.keys(AWARDS) as AwardId[]
 const FORCE = 20
+const NOTHING = 15
 
 export interface Fresh {
   tick: number
@@ -88,7 +89,7 @@ function readKill(r: Reader): Kill {
     victimName: '',
     byTeam: 1,
     victimTeam: 1,
-    cause: at(CAUSES, flags & 15),
+    cause: CAUSES[flags & 15] ?? 'blast',
     head: (flags & 16) !== 0,
     glass: (flags & 32) !== 0,
     slowed: (flags & 64) !== 0,
@@ -96,9 +97,17 @@ function readKill(r: Reader): Kill {
   }
 }
 
-export function writeNews(out: Writer, now: number, { tick, event: e }: Fresh): void {
-  if (!told(e)) return
-  out.u8(KINDS.indexOf(e.type) | (Math.min(15, now - tick) << 4))
+export function writeNews(out: Writer, now: number, news: readonly Fresh[]): void {
+  const list = news.slice(0, 255)
+  out.u8(list.length)
+  for (const { tick, event } of list) {
+    const known = told(event) ? event : null
+    out.u8((known ? KINDS.indexOf(known.type) : NOTHING) | (Math.min(15, now - tick) << 4))
+    out.boxed(1, () => known && writeEvent(out, known))
+  }
+}
+
+function writeEvent(out: Writer, e: News): void {
   switch (e.type) {
     case 'shot':
       out.u8(e.id)
@@ -168,17 +177,29 @@ export function writeNews(out: Writer, now: number, { tick, event: e }: Fresh): 
   }
 }
 
-export function readNews(r: Reader, now: number): Fresh {
-  const head = r.u8()
-  const type = at(KINDS, head & 15)
-  return { tick: now - (head >> 4), event: readEvent(r, type) }
+export function readNews(r: Reader, now: number): Fresh[] {
+  const out: Fresh[] = []
+  for (let left = r.u8(); left > 0; left--) {
+    const head = r.u8()
+    const event = readKnown(r.box(r.u8()), head & 15)
+    if (event) out.push({ tick: now - (head >> 4), event })
+  }
+  return out
+}
+
+function readKnown(r: Reader, kind: number): News | null {
+  try {
+    return readEvent(r, at(KINDS, kind))
+  } catch {
+    return null
+  }
 }
 
 function readEvent(r: Reader, type: Told): News {
   switch (type) {
     case 'shot': {
       const id = r.u8()
-      const weapon = gunAt(r.u8())
+      const weapon = gunAt(r.u8() & 15)
       return { type, id, weapon, bullet: r.u16(), at: r.place(), dir: r.way() }
     }
     case 'throw': {
@@ -214,7 +235,8 @@ function readEvent(r: Reader, type: Told): News {
       const what = r.u8()
       const force = r.u8() / FORCE
       const part = at(PARTS, what & 15)
-      return { type, id, part, cause: at(CAUSES, what >> 4), force, dir: r.way(), filmed: false, through: false }
+      const cause = CAUSES[what >> 4] ?? 'blast'
+      return { type, id, part, cause, force, dir: r.way(), filmed: false, through: false }
     }
     case 'kill':
       return { type, kill: readKill(r) }

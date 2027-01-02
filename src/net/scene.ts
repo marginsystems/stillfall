@@ -16,6 +16,7 @@ const SNAPSHOT = 2
 export const EVERY = 2
 const PACE = 12
 const CLOCK = 100
+const LATER = 0
 
 export interface Fighter {
   id: number
@@ -158,8 +159,7 @@ function readFighter(r: Reader): Fighter {
   f.crouch = (pose & 15) / 15
   f.aim = (pose >> 4) / 15
   const held = r.u8()
-  if ((held & 15) >= ARMS.length) throw RangeError('The message names an unknown weapon')
-  f.weapon = ARMS[held & 15]
+  f.weapon = ARMS[held & 15] ?? 'carbine'
   f.slow = (held >> 4) / 15
   const reload = r.u8()
   f.reload = reload ? (reload - 1) / 254 : -1
@@ -181,9 +181,9 @@ export function writeScene(w: Arena, news: readonly Fresh[]): Uint8Array<ArrayBu
     w.hazards.map((h) => h.health > 0),
   )
   out.u8(w.actors.length)
+  out.u8(LATER)
   for (const a of w.actors) writeFighter(out, w, a)
-  out.u8(Math.min(255, news.length))
-  for (const n of news.slice(0, 255)) writeNews(out, w.tick, n)
+  writeNews(out, w.tick, news)
   return out.done()
 }
 
@@ -194,9 +194,14 @@ function readScene(r: Reader): Scene {
   const since = r.u16() / CLOCK
   const panes = readMask(r)
   const hazards = readMask(r)
-  const fighters = Array.from({ length: r.u8() }, () => readFighter(r))
-  const news = Array.from({ length: r.u8() }, () => readNews(r, tick))
-  return { tick, round, over, since, panes, hazards, fighters, news }
+  const count = r.u8()
+  const later = r.u8()
+  const fighters = Array.from({ length: count }, () => {
+    const f = readFighter(r)
+    if (f.alive) r.box(later)
+    return f
+  })
+  return { tick, round, over, since, panes, hazards, fighters, news: readNews(r, tick) }
 }
 
 function writeSelf(out: Writer, w: Arena, a: Actor, ack: number, news: readonly Fresh[]): void {
@@ -224,8 +229,7 @@ function writeSelf(out: Writer, w: Arena, a: Actor, ack: number, news: readonly 
   out.u8(nextTool(me))
   out.u32(me.points)
   for (const n of [a.streak, a.kills, a.deaths]) out.u8(Math.min(255, n))
-  out.u8(Math.min(255, news.length))
-  for (const n of news.slice(0, 255)) writeNews(out, w.tick, n)
+  writeNews(out, w.tick, news)
 }
 
 function readSelf(r: Reader): (tick: number) => Self {
@@ -239,11 +243,12 @@ function readSelf(r: Reader): (tick: number) => Self {
   const body = Object.fromEntries(BODY.map((k) => [k, r.f32()])) as Body
   const mind = Object.fromEntries(MIND.map((k) => [k, r.f32()])) as Mind
   const slot = r.u8()
-  const guns = Array.from({ length: r.u8() }, (): Gun => {
-    const held = r.u8()
-    if (held >= ARMS.length) throw RangeError('The message names an unknown weapon')
-    return { id: ARMS[held], ammo: r.u8(), reserve: r.u16() }
-  })
+  const guns: Gun[] = []
+  for (let left = r.u8(); left > 0; left--) {
+    const id: ArmId | undefined = ARMS[r.u8() & 15]
+    const [ammo, reserve] = [r.u8(), r.u16()]
+    if (id) guns.push({ id, ammo, reserve })
+  }
   if (has(flags, 0) ? slot >= guns.length : slot >= Math.max(1, guns.length))
     throw RangeError('The message names a slot outside its weapons')
   const health = r.u8()
@@ -253,7 +258,7 @@ function readSelf(r: Reader): (tick: number) => Self {
   const tosses = r.u8()
   const points = r.u32()
   const [streak, kills, deaths] = [r.u8(), r.u8(), r.u8()]
-  const fresh = Array.from({ length: r.u8() }, () => readNews(r, 0))
+  const fresh = readNews(r, 0)
   return (tick) => ({
     ack,
     id,
@@ -293,7 +298,7 @@ export function writeSnapshot(
   const out = createWriter(256 + scene.length)
   out.u8(SNAPSHOT)
   out.u8(a ? 1 : 0)
-  if (a) writeSelf(out, w, a, ack, own)
+  if (a) out.boxed(2, () => writeSelf(out, w, a, ack, own))
   out.bytes(scene)
   return out.done()
 }
@@ -303,7 +308,7 @@ export function readSnapshot(bytes: Uint8Array): Snapshot | null {
   try {
     const r = createReader(bytes)
     r.u8()
-    const self = r.u8() ? readSelf(r) : null
+    const self = r.u8() ? readSelf(r.box(r.u16())) : null
     const scene = readScene(r)
     return { self: self ? self(scene.tick) : null, scene }
   } catch {

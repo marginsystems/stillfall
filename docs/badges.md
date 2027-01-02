@@ -37,7 +37,7 @@ Traps:
 
 ## Split-flap boards (`src/view/hud`)
 
-`flaps.ts` draws letters on flaps that fall with a short bounce and is used by the score and the clock, the kill feed (`feed.ts`), the titles (`plate.ts`) and the scoreboard (`standings.ts`). A flap always runs through a few other letters before it stops, and neighbours start a little later, so that no text changes in one frame. Names are cut to 9 letters.
+`flaps.ts` draws letters on flaps that fall with a short bounce and is used by the score and the clock, the kill feed (`feed.ts`), the titles (`plate.ts`) and the scoreboard (`standings.ts`). A flap always runs through a few other letters before it stops, and neighbours start a little later, so that no text changes in one frame. Names are cut to 9 letters, in the live match to 12 in the feed and 15 on the scoreboard.
 
 The marker at the crosshair after a kill is a minute track with 12 ticks that turns by one tick.
 

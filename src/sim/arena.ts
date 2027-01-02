@@ -16,8 +16,8 @@ import type { Ground } from './world.ts'
 export const PLACES = 12
 export const CROWD = 10
 export const BOARD = 8
-const REDEPLOY = 1.5
-const PATIENCE = 5
+export const REDEPLOY = 1.5
+export const PATIENCE = 5
 const BOT_BACK = 4
 const CALM = 3
 const STARVED = 15
@@ -80,6 +80,15 @@ function seat(w: Arena): number {
 
 const isAway = (w: World, a: Actor): boolean => a.human && !!personOf(w, a).away
 export const people = (w: World): Actor[] => w.actors.filter((a) => a.human)
+export const ranking = (w: World): Actor[] =>
+  [...w.actors].sort(
+    (a, b) => b.kills - a.kills || a.deaths - b.deaths || Number(b.human) - Number(a.human) || a.side - b.side,
+  )
+export function outcome(w: World): 'won' | 'draw' | 'lost' {
+  const [first, second] = ranking(w)
+  if (second?.kills === first.kills && second.deaths === first.deaths) return 'draw'
+  return first === w.player ? 'won' : 'lost'
+}
 const fighting = (w: World): Actor[] => w.actors.filter((a) => !isAway(w, a))
 
 function quietSpawn(w: World, a: Actor): Spawn {
@@ -121,7 +130,10 @@ export function enter(w: Arena, name: string, seed: number): Actor {
   a.side = a.id
   a.person = createPerson(seed >>> 0)
   w.actors.push(a)
-  if (!w.over) deploy(w, a)
+  if (w.over) {
+    const { at, yaw } = quietSpawn(w, a)
+    Object.assign(a, { pos: copy(at), prev: copy(at), yaw, prevYaw: yaw })
+  } else deploy(w, a)
   return a
 }
 
