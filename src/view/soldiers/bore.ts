@@ -242,6 +242,17 @@ function chain(m: Material, u: Record<string, IUniform>, key: string, swaps: [st
   m.needsUpdate = true
 }
 
+function detach(m: MeshStandardMaterial): MeshStandardMaterial {
+  if (m.userData.shared !== true) return m
+  const copy = m.clone()
+  copy.userData.shared = false
+  const before = m.onBeforeCompile.bind(m)
+  const key = m.customProgramCacheKey.bind(m)
+  copy.onBeforeCompile = (s, r) => before(s, r)
+  copy.customProgramCacheKey = () => key()
+  return copy
+}
+
 const SOLID: [string, string][] = [
   ['#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${CUT}`],
   ['#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SCORCH}`],
@@ -348,13 +359,19 @@ export function drill(figure: Skin, anim: Posed, part: Part, way: Vec3, toward?:
     boreBack: { value: back },
   }
   const shade = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
+  shade.userData.bore = true
   chain(shade, uniforms, 'bore-shade', SHADE)
+  const replaced = new Set<Material>()
   for (const m of figure.meshes) {
     if (!(m.material instanceof MeshStandardMaterial)) continue
     const solid = m === body
-    chain(m.material, uniforms, solid ? 'bore' : 'bore-thin', solid ? SOLID : THIN)
+    const mat = detach(m.material)
+    m.material = mat
+    chain(mat, uniforms, solid ? 'bore' : 'bore-thin', solid ? SOLID : THIN)
+    if (m.customDepthMaterial && m.customDepthMaterial.userData.bore === true) replaced.add(m.customDepthMaterial)
     m.customDepthMaterial = shade
   }
+  for (const old of replaced) old.dispose()
   const at = o
     .clone()
     .addScaledVector(d, (cut.from + cut.to) / 2)

@@ -5,10 +5,13 @@ import {
   DirectionalLight,
   Group,
   InstancedBufferGeometry,
+  InstancedMesh,
   Light,
   Mesh,
   PerspectiveCamera,
   Quaternion,
+  RGBAFormat,
+  RGFormat,
   Scene,
   Texture,
   Vector3,
@@ -20,6 +23,7 @@ import type { Frame, Round, WorldView } from '../src/view/contract.ts'
 import { Bodies } from '../src/view/fx/bodies.ts'
 import { balance, bezel, bridge, hand, jewel, mainspring, pinion, screw, wheel } from '../src/view/fx/clockwork.ts'
 import { buildCover, coverAt, Ground } from '../src/view/fx/cover.ts'
+import { Debris } from '../src/view/fx/debris.ts'
 import { fracture } from '../src/view/fx/fracture.ts'
 import { Air } from '../src/view/fx/light.ts'
 import { bulletRings } from '../src/view/fx/metal.ts'
@@ -28,6 +32,8 @@ import { crackDisc } from '../src/view/fx/regulator.ts'
 import { Rehearsal } from '../src/view/fx/rehearsal.ts'
 import { Rounds } from '../src/view/fx/rounds.ts'
 import { Smoke, WISP } from '../src/view/fx/smoke.ts'
+import { fxPath, loadBooks, noiseTexture } from '../src/view/fx/textures.ts'
+import type { BookIO } from '../src/view/fx/textures.ts'
 import { Town } from '../src/view/fx/town.ts'
 import { Dice } from '../src/view/fx/util.ts'
 
@@ -350,4 +356,119 @@ test('a part that flies at a wall comes back from it', () => {
   assert.equal(b.state[i], 2)
   const axis = new Vector3(0, 0, 1).applyQuaternion(new Quaternion().fromArray(b.rot, 0))
   assert.ok(Math.abs(axis.y) > 0.999, 'a wheel lies flat')
+})
+
+test('fxPath keeps the lab-page prefix only under /lab/ with a relative base', () => {
+  assert.equal(fxPath('fx/smoke.webp', './', '/lab/fx.html'), '../fx/smoke.webp')
+  assert.equal(fxPath('fx/smoke.webp', './', '/games/stillfall/lab/fx.html'), '../fx/smoke.webp')
+  assert.equal(fxPath('fx/smoke.webp', './', '/'), 'fx/smoke.webp')
+  assert.equal(fxPath('fx/smoke.webp', './', '/index.html'), 'fx/smoke.webp')
+  assert.equal(fxPath('fx/smoke.webp', '/', '/lab/fx.html'), 'fx/smoke.webp')
+})
+
+test('loadBooks packs books[0] as RGFormat, decodes smoke books sequentially, and closes every bitmap', async () => {
+  const events: string[] = []
+  const targets: WebGLRenderTarget[] = []
+  let active: WebGLRenderTarget | null = null
+  let asked = false
+  let unbuilt = 2
+  class Built {}
+  Object.assign(globalThis, { WebGLProgram: Built })
+  const renderer = {
+    autoClear: false,
+    initTexture: () => events.push('init:liquid'),
+    getRenderTarget: () => active,
+    setRenderTarget(t: WebGLRenderTarget | null) {
+      active = t
+      if (t && asked) targets.push(t)
+    },
+    compile: () => (asked = active !== null),
+    getContext: () => ({ getExtension: () => ({}), getProgramParameter: () => --unbuilt < 0 }),
+    info: { programs: [{ program: new Built() }] },
+    render: () => events.push(`render:${targets.length}:${unbuilt < 0 ? 'built' : 'not built'}`),
+  } as unknown as WebGLRenderer
+  const labels = new Map<ArrayBuffer, string>()
+  const closed: string[] = []
+  const io: BookIO = {
+    bytes(path) {
+      events.push(`fetch:${path}`)
+      const buf = new ArrayBuffer(4)
+      labels.set(buf, path)
+      return Promise.resolve(buf)
+    },
+    decode(data) {
+      const name = labels.get(data) ?? 'unknown'
+      events.push(`decode:${name}`)
+      const bitmap = {
+        width: 4,
+        height: 4,
+        close() {
+          closed.push(name)
+          events.push(`close:${name}`)
+        },
+      } as unknown as ImageBitmap
+      return Promise.resolve(bitmap)
+    },
+  }
+  const result = await loadBooks(renderer, io)
+  assert.equal(result.solid.format, RGFormat)
+  assert.equal(result.litA.format, RGBAFormat)
+  assert.equal(result.litB.format, RGBAFormat)
+  assert.equal(result.liquid.flipY, false)
+  assert.equal(targets.length, 3)
+  assert.equal(targets[0].width, 4096)
+  assert.equal(targets[0].height, 2048)
+  assert.equal(targets[0].texture.format, RGFormat)
+  assert.equal(targets[1].texture.format, RGBAFormat)
+  assert.equal(targets[2].texture.format, RGBAFormat)
+  assert.equal(active, null)
+  assert.equal(renderer.autoClear, false)
+  assert.deepEqual(closed, ['fx/liquid.webp', 'fx/smoke.webp', 'fx/smoke-light.webp'])
+  assert.deepEqual(events.slice(0, 3), ['fetch:fx/smoke.webp', 'fetch:fx/smoke-light.webp', 'fetch:fx/liquid.webp'])
+  assert.deepEqual(
+    events.filter((e) => e.startsWith('render')),
+    ['render:1:built', 'render:2:built', 'render:3:built'],
+  )
+  assert.ok(events.indexOf('close:fx/liquid.webp') > events.indexOf('init:liquid'))
+  assert.ok(events.indexOf('close:fx/smoke.webp') < events.indexOf('decode:fx/smoke-light.webp'))
+})
+
+test('noiseTexture memoizes by size and ignores premature dispose', () => {
+  const a = noiseTexture(64)
+  const b = noiseTexture(64)
+  const c = noiseTexture(32)
+  assert.equal(a, b)
+  assert.notEqual(a, c)
+  let disposed = 0
+  a.addEventListener('dispose', () => disposed++)
+  a.dispose()
+  assert.equal(disposed, 0)
+  assert.equal(noiseTexture(64), a)
+})
+
+test('debris heaps stay hidden at zero instances and toggle visibility with live chips and splinters', () => {
+  const group = new Group()
+  const air = new Air(world, group)
+  const debris = new Debris(air, new Town(level), group)
+  const chips = group.children.find((o): o is InstancedMesh => o instanceof InstancedMesh && o.name === 'fx chips')
+  const slivers = group.children.find(
+    (o): o is InstancedMesh => o instanceof InstancedMesh && o.name === 'fx splinters',
+  )
+  assert.ok(chips && slivers)
+  assert.equal(chips.visible, false)
+  assert.equal(slivers.visible, false)
+  debris.throw(false, 0, 1, 0, 1, 2, 0, 0.1, [0.5, 0.5, 0.5], 0, 1)
+  debris.update(0.016)
+  assert.equal(chips.visible, true)
+  assert.equal(chips.count, 1)
+  assert.equal(slivers.visible, false)
+  debris.throw(true, 0, 1, 0, 1, 2, 0, 0.1, [0.5, 0.4, 0.3], 0, 1)
+  debris.update(0.016)
+  assert.equal(slivers.visible, true)
+  assert.equal(slivers.count, 1)
+  debris.clear()
+  assert.equal(chips.visible, false)
+  assert.equal(chips.count, 0)
+  assert.equal(slivers.visible, false)
+  assert.equal(slivers.count, 0)
 })

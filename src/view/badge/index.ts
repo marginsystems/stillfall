@@ -108,6 +108,14 @@ export async function mintBadge(renderer: WebGLRenderer): Promise<Badge> {
   return badge
 }
 
+export const badgeTarget = (): WebGLRenderTarget =>
+  new WebGLRenderTarget(4, 4, {
+    type: HalfFloatType,
+    samples: 4,
+    stencilBuffer: false,
+    resolveDepthBuffer: false,
+  })
+
 export function createBadge(renderer: WebGLRenderer): Badge {
   const scene = new Scene()
   const camera = new PerspectiveCamera(24, 1, 0.5, 40)
@@ -228,7 +236,7 @@ export function createBadge(renderer: WebGLRenderer): Badge {
     emblems.set(id, group)
   }
 
-  const target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 })
+  const target = badgeTarget()
   const place = { value: { x: 0, y: 0, z: 1, w: 1 } }
   const fade = { value: 1 }
   const lay = new ShaderMaterial({

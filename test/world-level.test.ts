@@ -153,3 +153,68 @@ test('the three corners of every triangle in scene.bin carry the same layer, zon
       }
   }
 })
+
+test('probes.average matches the reference trilinear formula bit-for-bit across indoor, outdoor, and clamped points', () => {
+  const light = read<LightInfo>('light.json')
+  const scene = read<SceneInfo>('scene.json')
+  const raw = buffer('probes.bin')
+  const probes = createProbes(light, raw, scene.zones)
+  const [nx, ny, nz] = light.volume
+  const voxels = nx * ny * nz
+  const bytes = new Uint8Array(raw)
+  const lut = new Float32Array(256).map((_, i) => Math.pow(i / 255, light.power) * light.scale)
+  const mean = new Float32Array(voxels * 3)
+  for (let i = 0; i < voxels; i++) {
+    let r = 0
+    let g = 0
+    let b = 0
+    for (let f = 0; f < 6; f++) {
+      const s = (f * voxels + i) * 3
+      r += lut[bytes[s]] / 6
+      g += lut[bytes[s + 1]] / 6
+      b += lut[bytes[s + 2]] / 6
+    }
+    mean[i * 3] = r
+    mean[i * 3 + 1] = g
+    mean[i * 3 + 2] = b
+  }
+  const open = { origin: light.origin, spacing: light.spacing, counts: light.counts, at: [0, 0, 0] }
+  const reference = (x: number, y: number, z: number): [number, number, number] => {
+    const zone = scene.zones
+      .slice(0, 32)
+      .findIndex(({ box: b }) => x > b[0] && x < b[3] && y >= b[1] - 0.05 && y < b[4] && z > b[2] && z < b[5])
+    const cell = (zone >= 0 ? light.rooms[zone] : undefined) ?? open
+    const c = [x, y, z].map((v, k) => Math.min(cell.counts[k] - 1, Math.max(0, (v - cell.origin[k]) / cell.spacing[k])))
+    const i0 = c.map((v) => Math.floor(v))
+    const f = c.map((v, k) => v - i0[k])
+    const acc: [number, number, number] = [0, 0, 0]
+    for (let n = 0; n < 8; n++) {
+      const d = [n & 1, (n >> 1) & 1, (n >> 2) & 1]
+      const w = d.reduce((s, e, k) => s * (e ? f[k] : 1 - f[k]), 1)
+      const [a, b, e] = d.map((o, k) => Math.min(cell.counts[k] - 1, i0[k] + o) + cell.at[k])
+      const at = (e * ny + b) * nx + a
+      for (let k = 0; k < 3; k++) acc[k] += mean[at * 3 + k] * w
+    }
+    return acc
+  }
+  const points: [number, number, number][] = [
+    [0, 1.5, 0],
+    [-999, -5, 999],
+    [999, 50, -999],
+    [-72, 0.6, -72],
+    [12.34, 2.71, -18.92],
+    [-25.7, 4.1, 33.8],
+    ...level.rooms.flatMap((r): [number, number, number][] => [
+      [(r.min[0] + r.max[0]) / 2, r.min[1] + 1.2, (r.min[2] + r.max[2]) / 2],
+      [r.min[0] + 0.1, r.min[1] - 0.04, r.max[2] - 0.1],
+    ]),
+  ]
+  const out = new Color()
+  for (const [x, y, z] of points) {
+    probes.average(x, y, z, out)
+    const [rr, rg, rb] = reference(x, y, z)
+    assert.equal(out.r, rr, `r mismatch at ${x},${y},${z}`)
+    assert.equal(out.g, rg, `g mismatch at ${x},${y},${z}`)
+    assert.equal(out.b, rb, `b mismatch at ${x},${y},${z}`)
+  }
+})

@@ -9,13 +9,17 @@ import {
   Object3D,
   PerspectiveCamera,
   Scene,
+  Texture,
+  WebGLRenderTarget,
 } from 'three'
 import type { Material } from 'three'
 import { nearestRooms } from '../src/view/render/air.ts'
 import { balance } from '../src/view/render/calibrate.ts'
 import { blueNoise } from '../src/view/render/noise.ts'
+import { withoutDepthResolve } from '../src/view/render/pass.ts'
 import { drawsLate, makeSplitter } from '../src/view/render/split.ts'
 import type { Placement, Surface } from '../src/view/render/split.ts'
+import { createMirror } from '../src/view/world/mirror.ts'
 import {
   adaptRate,
   anchorLuminance,
@@ -209,4 +213,34 @@ test('ghost objects are hidden from the main camera with and without the split',
   assert.equal(splitter.held, 1)
   splitter.late(camera, null)
   assert.deepEqual(seen, [wall.object, puff.object])
+})
+
+test('withoutDepthResolve disables MSAA depth resolves only when separate and restores on exit or error', () => {
+  const target = new WebGLRenderTarget(4, 4, { samples: 4, depthBuffer: true })
+  assert.equal(target.resolveDepthBuffer, true)
+  let insideSeparate = true
+  withoutDepthResolve(target, true, () => {
+    insideSeparate = target.resolveDepthBuffer
+  })
+  assert.equal(insideSeparate, false)
+  assert.equal(target.resolveDepthBuffer, true)
+  let insideShared = false
+  withoutDepthResolve(target, false, () => {
+    insideShared = target.resolveDepthBuffer
+  })
+  assert.equal(insideShared, true)
+  assert.throws(() =>
+    withoutDepthResolve(target, true, () => {
+      throw Error('boom')
+    }),
+  )
+  assert.equal(target.resolveDepthBuffer, true)
+})
+
+test('mirror target keeps MSAA depth testing without resolving depth or allocating stencil', () => {
+  const mirror = createMirror([], [], new Texture(), () => false)
+  assert.equal(mirror.target.depthBuffer, true)
+  assert.equal(mirror.target.stencilBuffer, false)
+  assert.equal(mirror.target.resolveDepthBuffer, false)
+  assert.equal(mirror.target.samples, 4)
 })

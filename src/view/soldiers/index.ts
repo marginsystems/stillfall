@@ -1,9 +1,9 @@
-import { Group, Mesh, MeshStandardMaterial, Quaternion, TextureLoader, Vector3 } from 'three'
+import { Group, Mesh, MeshStandardMaterial, Quaternion, Texture, Vector3 } from 'three'
 import type { BufferGeometry, PerspectiveCamera, Scene } from 'three'
 import { cast, createField, floorAt } from '../../sim/collide.ts'
 import type { Field } from '../../sim/collide.ts'
 import type { SoldierKind, WeaponId } from '../../sim/kinds.ts'
-import { hasLocal, loadBytes, asset, UNMIRRORED_LAYER } from '../assets.ts'
+import { hasLocal, loadBytes, pictureFrom, UNMIRRORED_LAYER } from '../assets.ts'
 import type { LoadSoldiers, SoldierPose, Soldiers, WorldSoon } from '../contract.ts'
 import { loadModel } from '../models.ts'
 import { texturesOf } from '../render/pictures.ts'
@@ -18,7 +18,7 @@ import { makeGaits } from './gait.ts'
 import { watchMirror } from './ghost.ts'
 import { gunSpec, makeHands } from './hold.ts'
 import type { GunSpec, Hands } from './hold.ts'
-import { makeBlob, makeFigure, readBody } from './looks.ts'
+import { disposeHolder, makeBlob, makeFigure, readBody } from './looks.ts'
 import type { BodyAsset, Figure } from './looks.ts'
 import { parseMotion } from './motion.ts'
 import { createRegulators } from './regulators.ts'
@@ -82,11 +82,14 @@ async function loadMotion(local: boolean): Promise<ArrayBuffer> {
   return loadBytes(file('motion.bin'))
 }
 
+async function loadSkin(kind: SoldierKind): Promise<Texture> {
+  const texture = new Texture(await pictureFrom(await loadBytes(file(`${kind}1.webp`))))
+  texture.needsUpdate = true
+  return texture
+}
+
 async function loadBody(kind: SoldierKind): Promise<BodyAsset> {
-  const [gltf, other] = await Promise.all([
-    loadModel(file(`${kind}.glb`)),
-    new TextureLoader().loadAsync(asset(file(`${kind}1.webp`))),
-  ])
+  const [gltf, other] = await Promise.all([loadModel(file(`${kind}.glb`)), loadSkin(kind)])
   return readBody(kind, gltf.scene, other)
 }
 
@@ -105,10 +108,12 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     const o = guns.scene.getObjectByName(id)
     if (!(o instanceof Mesh) || !(o.material instanceof MeshStandardMaterial)) throw Error(`guns.glb lacks ${id}`)
     const geometry = o.geometry as BufferGeometry
+    const material = o.material.clone()
+    material.userData.shared = true
     gunOf.set(id, {
       geometry,
       levels: [geometry, geometry, thin(geometry, 0.012)],
-      material: o.material,
+      material,
       marks: o.userData as Record<string, number[]>,
     })
   }
@@ -159,7 +164,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     const holder = new Group()
     holder.add(figure.root)
     const gun = new Group()
-    const mesh = new Mesh(gunAsset.geometry, gunAsset.material.clone())
+    const mesh = new Mesh(gunAsset.geometry, gunAsset.material)
     mesh.quaternion.copy(FLIP)
     mesh.scale.setScalar(kit.spec.size)
     mesh.castShadow = mesh.receiveShadow = true
@@ -192,10 +197,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
   function remove(s: Soldier): void {
     if (mirror.holder === s.holder) mirror.holder = null
     layer.remove(s.holder, s.blob)
-    s.figure.skeleton.dispose()
-    s.holder.traverse((o) => {
-      if (o instanceof Mesh && o.material instanceof MeshStandardMaterial) o.material.dispose()
-    })
+    disposeHolder(s.holder, s.figure.skeleton)
   }
 
   function detail(s: Soldier, reach: number): void {

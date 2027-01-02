@@ -3,6 +3,7 @@ import {
   CanvasTexture,
   Color,
   Group,
+  Material,
   Mesh,
   MeshBasicMaterial,
   MeshDepthMaterial,
@@ -188,11 +189,13 @@ function dress(asset: BodyAsset, piece: Piece, team: Team): MeshStandardMaterial
   const key = `${piece.name}${team}`
   const known = asset.looks.get(key)
   if (known) return known
-  const m = piece.material.clone()
+  const warden = asset.kind === 'warden'
+  const m = piece.name === 'tanks' ? plateMaterial() : piece.material.clone()
   for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 8
   if (piece.name === 'body') {
     m.map = asset.skins[team]
     if (m.map) m.map.anisotropy = 8
+    dressBody(m, team === 1, team === 1 && !warden)
   } else if (piece.name === 'band') {
     if (team === 0) {
       m.color.setRGB(0.22, 0.55, 0.58)
@@ -204,6 +207,8 @@ function dress(asset: BodyAsset, piece: Piece, team: Team): MeshStandardMaterial
   } else if (piece.name === 'cape' && asset.cape[team]) {
     m.color.copy(asset.cape[team])
   }
+  m.userData.body = true
+  m.userData.shared = true
   asset.looks.set(key, m)
   return m
 }
@@ -211,14 +216,22 @@ function dress(asset: BodyAsset, piece: Piece, team: Team): MeshStandardMaterial
 function own(asset: BodyAsset, piece: Piece, team: Team): MeshStandardMaterial {
   const warden = asset.kind === 'warden'
   if (piece.name === 'lens') return warden ? visorMaterial() : lensMaterial(team === 1)
-  if (piece.name === 'tanks') return plateMaterial()
   if (piece.name === 'coolant') return tankMaterial()
-  const mat = dress(asset, piece, team).clone()
-  if (piece.name === 'body') dressBody(mat, team === 1, team === 1 && !warden)
-  return mat
+  return dress(asset, piece, team)
 }
 
-const SHADE = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
+export const SHADE = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
+
+export function disposeHolder(holder: Object3D, skeleton: Skeleton): void {
+  skeleton.dispose()
+  const depths = new Set<Material>()
+  holder.traverse((o) => {
+    if (!(o instanceof Mesh)) return
+    if (o.material instanceof MeshStandardMaterial && o.material.userData.shared !== true) o.material.dispose()
+    if (o.customDepthMaterial instanceof Material && o.customDepthMaterial !== SHADE) depths.add(o.customDepthMaterial)
+  })
+  for (const d of depths) d.dispose()
+}
 
 export function onceMoved(skeleton: Skeleton, root: Bone): void {
   const move = root.updateMatrixWorld.bind(root)
