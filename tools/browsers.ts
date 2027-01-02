@@ -110,6 +110,17 @@ function takeAway(name: string): void {
   }
 }
 
+function holdAtOnce(): void {
+  let hook: typeof window.stillfall
+  Object.defineProperty(window, 'stillfall', {
+    get: () => hook,
+    set(given: NonNullable<typeof window.stillfall>) {
+      hook = given
+      queueMicrotask(() => given.hold(true))
+    },
+  })
+}
+
 async function open(browser: Browser, report: Report, query: string): Promise<Page> {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 })
   page.setDefaultTimeout(PATIENCE)
@@ -125,6 +136,7 @@ async function open(browser: Browser, report: Report, query: string): Promise<Pa
     if (r.status() >= 400) report.problems.push(`request: ${r.status()} ${r.url()}`)
   })
   await page.addInitScript(watchPrograms)
+  await page.addInitScript(holdAtOnce)
   if (report.without) await page.addInitScript(takeAway, report.without)
   await page.addInitScript(() => localStorage.setItem('stillfall.settings', '{"sound":false,"scale":0.5}'))
   await page.goto(`${address}?mute&seed=5${query}`)
@@ -353,7 +365,6 @@ async function inPictures(browser: Browser, report: Report, step: Step): Promise
   await step('pictures', async () => {
     await page.waitForFunction(() => window.stillfall !== undefined || document.body.dataset.error === '1')
     if (await data(page, 'error')) throw Error(await wordsOf(page))
-    await page.evaluate(() => window.stillfall?.hold(true))
     console.log(`${report.name} ready at ${((Date.now() - began) / 1000).toFixed(1)}s`)
     for (const [name, scene, at] of MOMENTS) {
       const { rgba, png } = await page.evaluate(take, [scene, at] as const)
