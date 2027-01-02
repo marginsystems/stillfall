@@ -162,6 +162,32 @@ test('a round that meets another counts when the server says so, not before', ()
   assert.ok(w.bullets.length > mine)
 })
 
+test('the others go on along their way while a picture is late', () => {
+  const line = connect()
+  const { arena } = line.host
+  const gaps: number[] = []
+  for (let round = 0; round < 30; round++) {
+    line.run(24)
+    safe(line)
+    const { player } = line.mirror.world
+    const last = arena.tick
+    let there = new Map<number, Vec3>()
+    line.silent = true
+    while ((line.mirror.world.beat ?? last) < last + 6) {
+      line.run(1)
+      if (arena.tick === last + 6) there = new Map(arena.actors.map((a) => [a.side, copy(a.pos)]))
+    }
+    line.silent = false
+    for (const a of line.mirror.world.actors) {
+      const was = there.get(a.side)
+      if (a !== player && a.alive && was && Math.hypot(a.vel[0], a.vel[2]) > 3) gaps.push(dist(was, a.pos))
+    }
+  }
+  const usual = gaps.sort((a, b) => a - b)[Math.floor(gaps.length / 2)]
+  assert.ok(gaps.length > 20, `${gaps.length} on their way`)
+  assert.ok(usual < 0.2, `${usual} m from where they were`)
+})
+
 test('a line that stands still costs the moment, not the rest of the match', () => {
   const still = { from: 8, every: 12, lasts: 1.5 }
   const { visitors } = playOnline({ rtt: 0.04, jitter: 0.006, loss: 0, still }, 2, 40)

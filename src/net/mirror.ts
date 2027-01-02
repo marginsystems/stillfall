@@ -1,6 +1,7 @@
 import { ARENA, obey, stillness } from '../sim/arena.ts'
 import { createBrain } from '../sim/bots.ts'
 import { dragAt, HELD_BODY } from '../sim/bubble.ts'
+import { push, RADIUS } from '../sim/collide.ts'
 import { stepBullets } from '../sim/combat.ts'
 import { PLAIN } from '../sim/fittings.ts'
 import type { Kit } from '../sim/fittings.ts'
@@ -35,6 +36,8 @@ const MENDS = 60
 const MOST_NEWS = 400
 const STALE = 30
 const SILENT = 0.5
+const ONWARD = 8
+const LOW = 1.25
 
 interface Given {
   seq: number
@@ -488,11 +491,28 @@ export function createMirror(
     w.events.push({ type: 'step', id: a.id, at: copy(a.pos), surface: 'stone', loud })
   }
 
+  function onward(s: Scene, last: Scene | undefined): Scene {
+    const before = new Map(last?.fighters.map((f) => [f.id, f]))
+    const share = last ? ONWARD / (s.tick - last.tick) : 0
+    const fighters = s.fighters.map((f) => {
+      const was = before.get(f.id)
+      if (!f.alive || !was?.alive || was.life !== f.life) return f
+      const pos: Vec3 = [
+        f.pos[0] + (f.pos[0] - was.pos[0]) * share,
+        f.pos[1],
+        f.pos[2] + (f.pos[2] - was.pos[2]) * share,
+      ]
+      push(w.field, pos, RADIUS, LOW)
+      return { ...f, pos }
+    })
+    return { ...s, tick: s.tick + ONWARD, fighters }
+  }
+
   function stand(at: number): Scene {
     let i = scenes.length - 1
     while (i > 0 && scenes[i].tick > at) i--
     const from = scenes[i]
-    const to = scenes[Math.min(i + 1, scenes.length - 1)]
+    const to = scenes[i + 1] ?? onward(from, scenes[i - 1])
     const u = to.tick > from.tick ? Math.min(1, Math.max(0, (at - from.tick) / (to.tick - from.tick))) : 0
     const next = new Map(to.fighters.map((f) => [f.id, f]))
     const here = new Set<number>()

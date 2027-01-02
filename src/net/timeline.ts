@@ -6,6 +6,7 @@ const KEPT = 90
 const LEAST = EVERY + 1.5
 const MOST = 11
 const LOST = 24
+const USUAL = 0.82
 
 interface Timeline {
   readonly at: number
@@ -42,7 +43,7 @@ export function createTimeline(now: () => number): Timeline {
       if (seen.offsets.length > KEPT) seen.offsets.shift()
       seen.best = Math.max(...seen.offsets)
       const late = seen.offsets.map((o) => seen.best - o).sort((a, b) => a - b)
-      const want = clamp(LEAST + late[Math.floor(late.length * 0.92)], LEAST, MOST)
+      const want = clamp(LEAST + late[Math.floor(late.length * USUAL)], LEAST, MOST)
       delay += (want - delay) * (want > delay ? 0.25 : 0.015)
     },
     late: (tick) => now() * RATE + seen.best - tick,
