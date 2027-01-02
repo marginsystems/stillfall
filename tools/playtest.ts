@@ -22,6 +22,7 @@ const TYPES: Readonly<Record<string, string>> = {
   '.wasm': 'application/wasm',
 }
 const SANDBOX = 'allow-scripts allow-pointer-lock allow-orientation-lock'
+const UNKNOWN_FLAG = "'allow-orientation-lock' is an invalid sandbox flag"
 const PORT = 4319
 const ORIGIN = `http://127.0.0.1:${PORT}`
 const POLICY = `sandbox ${SANDBOX}; default-src 'self' ${ORIGIN} data: blob:; script-src 'self' ${ORIGIN} 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' ${ORIGIN} 'unsafe-inline'; connect-src 'self' ${ORIGIN} data: blob:`
@@ -97,7 +98,8 @@ try {
   page.on('console', (m) => {
     if (m.type() !== 'error' && m.type() !== 'warning') return
     say(`[${m.type()}] ${m.text().slice(0, 600)}`)
-    if (m.type() === 'error' && (local || ours(m.location().url))) problems.push(m.text())
+    if (m.type() === 'error' && (local || ours(m.location().url)) && !m.text().includes(UNKNOWN_FLAG))
+      problems.push(m.text())
   })
   page.on('pageerror', (e) => {
     say(`[pageerror] ${e.message}`)
