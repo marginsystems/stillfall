@@ -111,7 +111,7 @@ function writeEvent(out: Writer, e: News): void {
   switch (e.type) {
     case 'shot':
       out.u8(e.id)
-      out.u8(ARMS.indexOf(e.weapon))
+      out.u8(ARMS.indexOf(e.weapon) | (Number(!!e.quiet) << 4))
       out.u16(e.bullet & 0xffff)
       out.place(e.at)
       out.way(e.dir)
@@ -199,8 +199,10 @@ function readEvent(r: Reader, type: Told): News {
   switch (type) {
     case 'shot': {
       const id = r.u8()
-      const weapon = gunAt(r.u8() & 15)
-      return { type, id, weapon, bullet: r.u16(), at: r.place(), dir: r.way() }
+      const how = r.u8()
+      const weapon = gunAt(how & 15)
+      const quiet = (how & 16) !== 0
+      return { type, id, weapon, bullet: r.u16(), at: r.place(), dir: r.way(), ...(quiet && { quiet }) }
     }
     case 'throw': {
       const id = r.u8()

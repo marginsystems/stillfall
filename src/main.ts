@@ -16,6 +16,7 @@ import { loadSettings, saveSettings } from './game/settings.ts'
 import { createTrim, reined } from './game/trim.ts'
 import { createClock } from './loop.ts'
 import type { Told } from './net/messages.ts'
+import type { Outfit } from './sim/fittings.ts'
 import { worth } from './sim/ladder.ts'
 import { prepare } from './sim/world.ts'
 import type { Ground } from './sim/world.ts'
@@ -69,7 +70,11 @@ const progress = (share: number, next: number, text?: string): void => {
   if (text) say(text)
 }
 
-const handlers = { change: (): void => undefined, heard: (_told: Told): void => undefined }
+const handlers = {
+  change: (): void => undefined,
+  heard: (_told: Told): void => undefined,
+  outfit: (): Outfit => ({}),
+}
 const online = createOnline({
   session,
   dial: dialSocket,
@@ -80,7 +85,7 @@ const online = createOnline({
   now: () => performance.now() / 1000,
   change: () => handlers.change(),
   heard: (told) => handlers.heard(told),
-  wishes: () => ({ solo: career.solo }),
+  wishes: () => ({ solo: career.solo, outfit: handlers.outfit() }),
 })
 if (!unable) online.start()
 
@@ -157,6 +162,8 @@ async function boot(): Promise<void> {
   const hud = createHud(find('hud', HTMLCanvasElement), world.level)
   const game = createGame(ground, { stage, world, soldiers, arms, gadgets, fx, hud, badge, sound: SILENT })
   online.settle(ground)
+  handlers.outfit = () => game.wish
+  game.onWear = (outfit) => online.wear(outfit)
   const sign = createLiveSign()
 
   const screens = createScreens()

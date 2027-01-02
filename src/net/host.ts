@@ -1,7 +1,9 @@
 import { createArena, enter, leave, people, PLACES, setAway, stepArena } from '../sim/arena.ts'
 import type { Arena } from '../sim/arena.ts'
+import { permitted } from '../sim/fittings.ts'
+import type { Outfit } from '../sim/fittings.ts'
 import { levelOf, worth } from '../sim/ladder.ts'
-import { personOf } from '../sim/person.ts'
+import { dress, personOf } from '../sim/person.ts'
 import type { Actor, SimEvent } from '../sim/types.ts'
 import { STEP } from '../sim/world.ts'
 import type { Ground } from '../sim/world.ts'
@@ -21,13 +23,19 @@ export interface Seat {
   send: Send | null
   own: Fresh[]
   points: number
+  wish: Outfit
+}
+
+interface Arrival {
+  points?: number
+  outfit?: Outfit
 }
 
 export interface Host {
   readonly arena: Arena
   readonly seats: ReadonlySet<Seat>
   readonly full: boolean
-  enter(name: string, seed: number, send: Send, points?: number): Seat
+  enter(name: string, seed: number, send: Send, arrival?: Arrival): Seat
   resume(seat: Seat, send: Send | null): void
   rest(seat: Seat, away: boolean): void
   leave(seat: Seat): void
@@ -36,7 +44,9 @@ export interface Host {
   step(): SimEvent[]
 }
 
-export function createHost(ground: Ground, seed: number): Host {
+const busy = (a: Actor): boolean => a.trigger || a.reload >= 0 || a.cycle >= 0 || a.cool > 0 || a.aim > 0.01
+
+export function createHost(ground: Ground, seed: number, dressed?: (seat: Seat) => void): Host {
   const w = createArena(ground, seed)
   const seats = new Set<Seat>()
   const byActor = new Map<Actor, Seat>()
@@ -60,15 +70,22 @@ export function createHost(ground: Ground, seed: number): Host {
     }
   }
 
+  function clothe(s: Seat): void {
+    const outfit = permitted(s.wish, levelOf(s.points))
+    if (JSON.stringify(outfit) === JSON.stringify(s.actor.outfit)) return
+    dress(s.actor, outfit)
+    dressed?.(s)
+  }
+
   return {
     arena: w,
     seats,
     get full() {
       return people(w).length >= PLACES
     },
-    enter(name, own, send, points = 0) {
-      const actor = enter(w, name, own)
-      const seat: Seat = { actor, queue: createQueue(), send, own: [], points }
+    enter(name, own, send, { points = 0, outfit = {} } = {}) {
+      const actor = enter(w, name, own, permitted(outfit, levelOf(points)))
+      const seat: Seat = { actor, queue: createQueue(), send, own: [], points, wish: outfit }
       seats.add(seat)
       byActor.set(actor, seat)
       return seat
@@ -100,6 +117,7 @@ export function createHost(ground: Ground, seed: number): Host {
         level: levelOf(byActor.get(a)?.points ?? 0),
       })),
     step() {
+      for (const s of seats) if (!s.actor.alive || w.over || !busy(s.actor)) clothe(s)
       const events = stepArena(w, (a) => byActor.get(a)?.queue.take() ?? [])
       for (const e of events) file(e)
       for (const s of seats) {
