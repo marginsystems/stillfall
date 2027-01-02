@@ -3,6 +3,7 @@ import { createHost } from '../net/host.ts'
 import type { Host } from '../net/host.ts'
 import { createMirror } from '../net/mirror.ts'
 import { STEP } from '../sim/world.ts'
+import type { Ground } from '../sim/world.ts'
 import type { Drawing } from '../view/contract.ts'
 import { inspect } from '../view/render/index.ts'
 import { autopilot } from './game.ts'
@@ -12,12 +13,15 @@ import { TAKE_RULES, TAKES } from './takes.ts'
 import { wav } from './tape.ts'
 
 interface Shell {
+  ground: Ground
+  maps(): Promise<void>
   hold(on: boolean): void
   play(): void
 }
 
 interface Hook {
   game: Game
+  maps(): Promise<void>
   staging: typeof staging
   takes: string[]
   hold(on: boolean): void
@@ -86,6 +90,7 @@ export function expose(game: Game, canvas: HTMLCanvasElement, shell: Shell): voi
   }
   window.stillfall = {
     game,
+    maps: () => shell.maps(),
     staging,
     takes: Object.keys(TAKES),
     hold: (on) => shell.hold(on),
@@ -108,11 +113,10 @@ export function expose(game: Game, canvas: HTMLCanvasElement, shell: Shell): voi
     },
     live(seed, auto = true) {
       reset()
-      const { level, field, nav } = game.world
-      const host = createHost({ level, field, nav }, seed)
+      const host = createHost(shell.ground, seed)
       const seat = host.enter('Anna', seed, (bytes) => mirror.take(bytes))
       const mirror = createMirror(
-        { level, field, nav },
+        shell.ground,
         () => t,
         (bytes) => host.obey(seat, bytes),
       )

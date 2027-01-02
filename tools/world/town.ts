@@ -163,13 +163,13 @@ function finish(site: Site, b: Built): Built {
   return b
 }
 
-function guard(site: Site): Built {
+export function guard(site: Site, x = -12.5, z = 41): Built {
   const w = 7
   const d = 6.4
   const b = build(site, {
     name: 'guard post',
-    x: -12.5,
-    z: 41,
+    x,
+    z,
     w,
     d,
     roof: 'flat',
@@ -590,14 +590,14 @@ function canteen(site: Site): Built {
   return finish(site, b)
 }
 
-function works(site: Site): Built {
+export function works(site: Site, x = 18, z = -37): Built {
   const w = 16
   const d = 16
   const [x0, z0, x1, z1] = inner(w, d)
   const b = build(site, {
     name: 'workshop',
-    x: 18,
-    z: -37,
+    x,
+    z,
     w,
     d,
     roof: 'gable',
@@ -651,13 +651,13 @@ function works(site: Site): Built {
   return finish(site, b)
 }
 
-function radio(site: Site): Built {
+export function radio(site: Site, x = 45, z = 14): Built {
   const w = 9
   const d = 8
   const b = build(site, {
     name: 'radio hut',
-    x: 45,
-    z: 14,
+    x,
+    z,
     w,
     d,
     roof: 'gable',

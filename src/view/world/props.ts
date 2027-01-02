@@ -165,16 +165,21 @@ interface PropSet {
   indoor: Map<number, Group>
 }
 
-export async function loadProps(
-  load: Loader,
-  slabs: Slabs,
-  lib: PropLibrary,
-  placed: Placed[],
-  shared: Record<string, IUniform>,
-  aniso: number,
-): Promise<PropSet> {
+type Arrange = (placed: Placed[], shared: Record<string, IUniform>) => PropSet
+
+export async function loadProps(load: Loader, slabs: Slabs, lib: PropLibrary, aniso: number): Promise<Arrange> {
   const [buf, tex] = await Promise.all([load.packed('props.bin'), textures(slabs, lib, aniso)])
   const parts = decode(lib, buf)
+  return (placed, shared) => arrange(lib, parts, tex, placed, shared)
+}
+
+function arrange(
+  lib: PropLibrary,
+  parts: Map<string, Part[]>,
+  tex: Record<string, IUniform>,
+  placed: Placed[],
+  shared: Record<string, IUniform>,
+): PropSet {
   const solid = new MeshStandardMaterial({ roughness: 1, side: DoubleSide })
   patch(solid, shared, {
     key: 'props',

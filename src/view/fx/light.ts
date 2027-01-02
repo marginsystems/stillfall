@@ -52,8 +52,8 @@ function sunScale(colorPeak: number, intensity: number): number {
 export class Air {
   readonly world: WorldView
   readonly dice = new Dice(20270101)
-  readonly ground: Ground
-  readonly cover: Cover
+  ground: Ground
+  cover: Cover
   readonly u: Shared
   readonly eye = new Vector3()
   readonly ahead = new Vector3(0, 0, -1)
@@ -70,7 +70,7 @@ export class Air {
     this.world = world
     const s = world.toSun
     this.ground = new Ground(world.level)
-    this.cover = buildCover(world.level, [s.x, s.y, s.z], world.level.half > 90 ? 1024 : 512)
+    this.cover = this.skylight()
     const noise = noiseTexture()
     const v3 = (): IUniform<Vector3> => ({ value: new Vector3() })
     this.u = {
@@ -103,6 +103,20 @@ export class Air {
       group.add(light)
       this.lamps.push({ light, power: 0, level: 0, fade: 10, hold: 0, flick: 0, tint: new Color() })
     }
+    this.readSun()
+  }
+
+  private skylight(): Cover {
+    const { level, toSun: s } = this.world
+    return buildCover(level, [s.x, s.y, s.z], level.half > 90 ? 1024 : 512)
+  }
+
+  move(): void {
+    this.ground = new Ground(this.world.level)
+    this.cover = this.skylight()
+    this.u.tCover.value.dispose()
+    this.u.tCover.value = coverTexture(this.cover, (v) => DataUtils.toHalfFloat(v))
+    this.u.uCover.value.set(this.cover.half, 1 / (this.cover.half * 2))
     this.readSun()
   }
 

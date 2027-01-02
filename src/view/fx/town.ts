@@ -73,9 +73,17 @@ export class Town {
       depthBuffer: false,
     })
     this.rig = new CubeCamera(0.1, 900, this.target)
+    this.uniforms = { tTown: { value: this.target.texture }, uTown: { value: 0 } }
+    this.move(level)
+  }
+
+  move(level: Level): void {
     const [x, y, z] = level.opening.at
     this.rig.position.set(x, y + EYES, z)
-    this.uniforms = { tTown: { value: this.target.texture }, uTown: { value: 0 } }
+    this.target.texture.generateMipmaps = false
+    this.uniforms.uTown.value = 0
+    this.wait = PATIENCE
+    this.face = 0
   }
 
   with(u: Uniforms): Uniforms {

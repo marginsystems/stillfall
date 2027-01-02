@@ -15,6 +15,7 @@ import type { Seeded } from './random.ts'
 import type { Actor, Bullet, Cause, Cinema, Kill, World } from './types.ts'
 import { add, clamp, copy, dist, dot, len, lerp3, norm, scale, sub, up } from './vec.ts'
 import { carried, PART_SCALE, specOf, WEAPONS } from './weapons.ts'
+import { blastWolves, hitWolf, rayWolf } from './wolves.ts'
 
 export const actorById = (w: World, id: number): Actor | undefined => w.actors.find((a) => a.id === id)
 
@@ -161,7 +162,7 @@ function consider(w: World, b: Bullet): void {
   const d = norm(b.vel)
   const hit = trace(w, b.side, b.pos, d, 250, 1.15)
   const v = hit.victim
-  if (!v) return
+  if (!v || rayWolf(w, b.pos, d, hit.t)) return
   const lethal = damageOf(w, b, w.player, v, hit.part, hit.t) >= v.health
   if (!lethal) return
   const ready = w.cinemaAt < 0 || w.real - w.cinemaAt > w.rules.cinemaGap
@@ -374,6 +375,7 @@ export function explode(w: World, i: number): void {
   const at = up(h.at, h.h * 0.6)
   w.events.push({ type: 'explode', at, radius: BLAST, hazard: i })
   const by = actorById(w, s.by)
+  blastWolves(w, at, s.by, (d) => (d > BLAST ? 0 : 220 * (1 - d / BLAST) + 20))
   for (const a of w.actors) {
     if (!a.alive) continue
     const c = partAt(a, 'chest')
@@ -597,6 +599,8 @@ function fly(w: World, b: Bullet, dt: number): void {
       part = h.part
     }
   }
+  const animal = rayWolf(w, b.pos, d, l, late)
+  if (animal) l = animal.t
   if (by && own && personOf(w, by).slow > 0.3 && !w.rules.noClash && clash(w, b, by, d, l)) return
   for (let i = 0; i < w.panes.length; i++) {
     if (w.panes[i] !== 0) continue
@@ -618,6 +622,12 @@ function fly(w: World, b: Bullet, dt: number): void {
   }
   b.pos = add(b.pos, d, l)
   b.travelled += l
+  if (animal) {
+    hitWolf(w, animal, b.pos, d, spec.damage * carried(spec, b.travelled), b.owner)
+    b.dead = true
+    if (b.hero) land(w, b)
+    return
+  }
   if (victim) {
     const v: Actor = victim
     const c = b.hero ? w.cinema : null

@@ -10,7 +10,8 @@ import { createPerson, dress } from '../sim/person.ts'
 import type { Actor, Bullet, Controls, Kill, SimEvent, Thrown, World } from '../sim/types.ts'
 import { add, clamp, copy, damp, dist, lerp3, mix, scale, sub, up, wrap } from '../sim/vec.ts'
 import { WEAPONS } from '../sim/weapons.ts'
-import { actor, createWorld, STEP } from '../sim/world.ts'
+import { blendWolf, poseOfWolf, spawnWolves } from '../sim/wolves.ts'
+import { actor, createWorld, groundState, STEP } from '../sim/world.ts'
 import type { Ground } from '../sim/world.ts'
 import { createHalts } from './halts.ts'
 import type { Entry } from './messages.ts'
@@ -49,6 +50,7 @@ interface Shown {
 export interface Mirror {
   readonly world: World
   readonly ready: boolean
+  readonly waitingForMap: boolean
   readonly delay: number
   readonly mended: number
   round: number
@@ -71,7 +73,7 @@ export function createMirror(
   w.nextId = OWN_IDS
   w.slip = [0, 0, 0]
   const time = createTimeline(now)
-  const halts = createHalts()
+  let halts = createHalts()
   const shown = new Map<number, Shown>()
   const roster = new Map<number, Entry>()
   const behind = new Map<number, number>()
@@ -87,8 +89,10 @@ export function createMirror(
   let life = -1
   let sentAt = 0
   let mended = 0
+  let waitingForMap = false
 
   function local(id: number): number {
+    if (id === 0) return -1
     if (id === me) return p.id
     const coming = scenes.at(-1)?.fighters.find((f) => f.id === id)
     return shown.get(id)?.actor.id ?? (coming ? idOf(coming) : -1)
@@ -353,23 +357,68 @@ export function createMirror(
     w.slip = gap > SNAP ? [0, 0, 0] : sub(w.slip ?? [0, 0, 0], moved)
   }
 
-  const known = ({ event: e }: Fresh): boolean => {
-    if (e.type === 'shatter') return e.pane < w.panes.length
-    return e.type !== 'explode' || e.hazard < w.hazards.length || e.hazard === NO_BARREL
+  function valid(s: Scene, own: readonly Fresh[], { level }: Ground): boolean {
+    const known = ({ event: e }: Fresh): boolean => {
+      if (e.type === 'shatter') return e.pane < level.panes.length
+      return e.type !== 'explode' || e.hazard < level.hazards.length || e.hazard === NO_BARREL
+    }
+    return (
+      s.blackbriar === !!level.blackbriar &&
+      s.panes.length === level.panes.length &&
+      s.hazards.length === level.hazards.length &&
+      s.news.every(known) &&
+      own.every(known)
+    )
   }
-  const ours = (s: Scene, own: readonly Fresh[]): boolean =>
-    s.panes.length === w.panes.length &&
-    s.hazards.length === w.hazards.length &&
-    s.news.every(known) &&
-    own.every(known)
+
+  function clearRound(): void {
+    w.events = []
+    w.actors = [p]
+    w.feed = []
+    w.bullets = []
+    w.thrown = []
+    w.lobs = []
+    w.clouds = []
+    w.wolves = []
+    w.halt = undefined
+    w.hush = w.left = w.clock = w.overFor = 0
+    halts = createHalts()
+    scenes = []
+    later = []
+    wounds = []
+    given = []
+    seq -= outbox.length
+    outbox = []
+    life = -1
+    waitingForMap = false
+    shown.clear()
+    broken.clear()
+    behind.clear()
+    mine.clear()
+    time.restart()
+  }
 
   function take(bytes: Uint8Array): void {
     const got = readSnapshot(bytes)
-    if (!got || !ours(got.scene, got.self?.news ?? [])) return
+    if (!got) return
     const { scene, self } = got
     const last = scenes.at(-1)
     if (last && scene.tick <= last.tick) return
-    if (!last) begin(scene)
+    const next = scene.blackbriar === !!ground.level.blackbriar ? ground : ground.alternate
+    if (!next) {
+      waitingForMap = true
+      return
+    }
+    if (!valid(scene, self?.news ?? [], next)) return
+    waitingForMap = false
+    const changed = !!last && last.round !== scene.round
+    if (last && !changed && last.blackbriar !== scene.blackbriar) return
+    if (!last || changed) {
+      if (changed) clearRound()
+      Object.assign(w, groundState(next))
+      begin(scene)
+      if (changed) w.events.push({ type: 'round', number: scene.round })
+    }
     time.heard(scene.tick)
     scenes.push(scene)
     if (scenes.length > SCENES) scenes.shift()
@@ -381,13 +430,6 @@ export function createMirror(
       p.id = self.id
       p.side = self.id
       p.name = nameOf(me)
-    }
-    if (last && last.round !== scene.round) {
-      w.feed = []
-      w.bullets = []
-      w.thrown = []
-      mirror.round = scene.round
-      w.events.push({ type: 'round', number: scene.round })
     }
     if (scene.over && !w.over) w.events.push({ type: 'over', won: false })
     w.over = scene.over
@@ -483,6 +525,17 @@ export function createMirror(
     const from = scenes[i]
     const to = scenes[Math.min(i + 1, scenes.length - 1)]
     const u = to.tick > from.tick ? Math.min(1, Math.max(0, (at - from.tick) / (to.tick - from.tick))) : 0
+    if (from.wolves) {
+      const first = !w.wolves.length
+      if (first) w.wolves = spawnWolves(w)
+      from.wolves.forEach((pose, i) => {
+        const wolf = w.wolves[i]
+        if (!wolf) return
+        const state = blendWolf(pose, to.wolves?.[i] ?? pose, u)
+        wolf.prev = poseOfWolf(first ? state : wolf)
+        Object.assign(wolf, state)
+      })
+    } else w.wolves = []
     const next = new Map(to.fighters.map((f) => [f.id, f]))
     const here = new Set<number>()
     for (const f of from.fighters) {
@@ -558,7 +611,10 @@ export function createMirror(
     world: w,
     round: 0,
     get ready() {
-      return life >= 0
+      return life >= 0 && !waitingForMap
+    },
+    get waitingForMap() {
+      return waitingForMap && !ground.alternate
     },
     get delay() {
       return time.delay
@@ -568,17 +624,9 @@ export function createMirror(
     },
     take,
     restart() {
-      w.halt = undefined
-      scenes = []
-      later = []
-      given = []
-      outbox = []
+      clearRound()
       seq = 0
-      life = -1
-      behind.clear()
-      mine.clear()
       dress(p, {})
-      time.restart()
     },
     who(list) {
       roster.clear()

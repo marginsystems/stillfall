@@ -172,7 +172,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
   let field: Field | null = null
   let shown: Promise<Motion> | null = null
   const room: Room = (at, dx, dz, max) => {
-    field ??= createField(world.level)
+    if (field?.level !== world.level) field = createField(world.level)
     const hit = cast(field, [at.x, at.y + 0.5, at.z], [dx, 0, dz], max)
     let free = hit ? hit.t : max
     if (at.y > 0.6)

@@ -74,7 +74,7 @@ interface BodyHit {
   part: Part
 }
 
-function rayCapsule(c: Vec3, r: number, tall: number, o: Vec3, d: Vec3, max: number): number {
+export function rayCapsule(c: Vec3, r: number, tall: number, o: Vec3, d: Vec3, max: number): number {
   const ox = o[0] - c[0]
   const oy = o[1] - c[1]
   const oz = o[2] - c[2]

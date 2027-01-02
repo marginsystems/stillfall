@@ -6,6 +6,8 @@
 
 A first-person shooter in the browser where you can stop time. Meridian is a sealed research town on a dry steppe that once kept the time for a whole country. At 7:42 one evening its reference clock broke, and the storm that was breaking overhead has stood still ever since. Every clock in town shows 7:42. One click drops you into a firefight that is already under way.
 
+Rounds alternate between Meridian and [Blackbriar](docs/blackbriar.md). In the woods, follow the receiver dish for a fast fight, take the high crossing or use the trees to circle behind the other team. Watch for wolves on the trails. Their bites can hurt you, but they cannot finish you off.
+
 ![An explosion frozen in stopped time](cover.jpg)
 
 ## Play

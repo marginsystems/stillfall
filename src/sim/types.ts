@@ -422,6 +422,27 @@ export interface Halt {
 
 export type Past = Map<number, (Stance | undefined)[]>
 
+export interface WolfPose {
+  pos: Vec3
+  yaw: number
+  speed: number
+  stride: number
+  time: number
+  bite: number
+  health: number
+}
+
+export interface Wolf extends WolfPose {
+  prev: WolfPose
+  home: Vec3
+  path: Vec3[]
+  patrol: number
+  refresh: number
+  rest: number
+  target: number
+  past: WolfPose[]
+}
+
 export interface World extends Person {
   tick: number
   time: number
@@ -431,6 +452,7 @@ export interface World extends Person {
   nav: Nav
   rules: Rules
   actors: Actor[]
+  wolves: Wolf[]
   player: Actor
   bullets: Bullet[]
   thrown: Thrown[]

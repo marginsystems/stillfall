@@ -17,6 +17,7 @@ import { upright } from './slide.ts'
 import type { Actor, Controls, Gun, Rules, SimEvent, World } from './types.ts'
 import { add, copy, dist, mix, rightOf, sub, up, yawOf } from './vec.ts'
 import { specOf } from './weapons.ts'
+import { spawnWolves, stepWolves } from './wolves.ts'
 
 export const STEP = 1 / 60
 export const RESPAWN = 4
@@ -45,6 +46,21 @@ export interface Ground {
   level: Level
   field: Field
   nav: Nav
+  alternate?: Ground
+}
+
+export function groundState({
+  level,
+  field,
+  nav,
+}: Ground): Pick<World, 'level' | 'field' | 'nav' | 'panes' | 'hazards'> {
+  return {
+    level,
+    field,
+    nav,
+    panes: level.panes.map(() => 0),
+    hazards: level.hazards.map(() => ({ health: 40, fuse: -1, by: -1, back: 0 })),
+  }
 }
 
 export function prepare(level: Level): Ground {
@@ -182,9 +198,10 @@ export function createWorld(ground: Ground, seed: number, rules: Partial<Rules> 
     tick: 0,
     time: 0,
     real: 0,
-    ...ground,
+    ...groundState(ground),
     rules: { ...RULES, ...rules },
     actors: [player],
+    wolves: rules.mirror ? [] : spawnWolves(ground),
     player,
     bullets: [],
     thrown: [],
@@ -192,8 +209,6 @@ export function createWorld(ground: Ground, seed: number, rules: Partial<Rules> 
     clouds: [],
     events: [],
     nextId: 100,
-    panes: ground.level.panes.map(() => 0),
-    hazards: ground.level.hazards.map(() => ({ health: 40, fuse: -1, by: -1, back: 0 })),
     scale: 1,
     cinema: null,
     cinemaAt: -1,
@@ -306,6 +321,7 @@ function advance(w: World, dt: number): void {
   stepBullets(w, dt)
   stepThrown(w, dt)
   stepHazards(w, dt)
+  stepWolves(w, dt)
 }
 
 export function step(w: World, c: Controls): SimEvent[] {

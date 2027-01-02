@@ -554,6 +554,7 @@ export function createPresenter(parts: Parts): Presenter {
       }
       if (rehearsal) poses.push(...standIns(arr(stage.camera.position), arr(stage.camera.getWorldDirection(v))))
       soldiers.update(poses, frame)
+      world.wolves?.(w.wolves, alpha)
       if (view.stand) soldiers.parade?.update(frame)
 
       arms.kick(kick)

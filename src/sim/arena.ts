@@ -15,8 +15,9 @@ import { setSlow, stepHold, stepPlayer } from './player.ts'
 import { rand } from './random.ts'
 import type { Actor, Controls, Rules, SimEvent, World } from './types.ts'
 import { clamp, copy, dist, heading, sub, up, yawOf } from './vec.ts'
-import { actor, createWorld, place, STEP } from './world.ts'
+import { actor, createWorld, groundState, place, STEP } from './world.ts'
 import type { Ground } from './world.ts'
+import { spawnWolves, stepWolves } from './wolves.ts'
 
 export const PLACES = 12
 export const CROWD = 10
@@ -69,13 +70,20 @@ export interface Order extends Controls {
 }
 
 export interface Arena extends World {
+  first: Ground
   round: number
   cursor: number
   lent: boolean
 }
 
 export function createArena(ground: Ground, seed: number, rules: Partial<Rules> = {}): Arena {
-  const w: Arena = { ...createWorld(ground, seed, { ...ARENA, ...rules }), round: 1, cursor: 0, lent: false }
+  const w: Arena = {
+    ...createWorld(ground, seed, { ...ARENA, ...rules }),
+    first: ground,
+    round: 1,
+    cursor: 0,
+    lent: false,
+  }
   w.actors = []
   w.player.life = 1
   crowd(w)
@@ -261,6 +269,7 @@ function fight(w: World, dt: number): void {
   stepBullets(w, dt)
   stepThrown(w, dt)
   stepHazards(w, dt * haltedTown(w))
+  stepWolves(w, dt)
 }
 
 function lend(w: Arena): void {
@@ -281,8 +290,9 @@ function nextRound(w: Arena): void {
   w.clouds = []
   w.halt = undefined
   w.lent = false
-  w.panes.fill(0)
-  for (const h of w.hazards) Object.assign(h, { health: 40, fuse: -1, by: -1, back: 0 })
+  w.past?.clear()
+  Object.assign(w, groundState(w.round % 2 === 0 && w.first.alternate ? w.first.alternate : w.first))
+  w.wolves = spawnWolves(w)
   for (const a of w.actors) {
     a.kills = a.deaths = a.streak = a.full = 0
     a.alive = false

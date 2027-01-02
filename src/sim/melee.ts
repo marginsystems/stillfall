@@ -5,6 +5,7 @@ import { isBlade } from './kinds.ts'
 import type { Blow, Part } from './kinds.ts'
 import type { Vec3 } from './level.ts'
 import { asSeen } from './past.ts'
+import { hitWolf, rayWolf } from './wolves.ts'
 import { personOf } from './person.ts'
 import type { Actor, Controls, Stance, World } from './types.ts'
 import { add, clamp, dot, flat, heading, norm, pitchOf, rightOf, scale, sub, wrap, yawOf } from './vec.ts'
@@ -171,12 +172,15 @@ function land(w: World, a: Actor, spec: Spec): void {
   const way = m?.way ?? ahead
   const dir = norm(add(way, rightOf(a.yaw), spec.side))
   const wall = m ? null : cast(w.field, o, way, spec.reach)
-  const glass = paneBefore(w, o, way, m?.t ?? wall?.t ?? spec.reach)
+  const reach = m?.t ?? wall?.t ?? spec.reach
+  const animal = rayWolf(w, o, way, reach, lateFor(w, a))
+  const glass = paneBefore(w, o, way, animal?.t ?? reach)
   if (glass) {
     const at = add(o, way, glass.t)
     breakPane(w, glass.pane, at, way)
     w.events.push({ type: 'cut', id: a.id, at, normal: scale(way, -1), dir, surface: 'glass', power: 1 })
-  } else if (m) wound(w, a, m, o, dir, spec.damage)
+  } else if (animal) hitWolf(w, animal, add(o, way, animal.t), dir, spec.damage, a.id)
+  else if (m) wound(w, a, m, o, dir, spec.damage)
   else scrape(w, a, o, ahead, dir, spec.reach)
 }
 

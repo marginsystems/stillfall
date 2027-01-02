@@ -6,6 +6,7 @@ import { AWARDS, awardsFor } from '../../sim/awards.ts'
 import { CHAIN } from '../../sim/combat.ts'
 import { isBlade, isGadget } from '../../sim/kinds.ts'
 import type { Level, Vec3 } from '../../sim/level.ts'
+import { mapName } from '../../sim/maps.ts'
 import type { Actor, Gun, Kill, SimEvent, World } from '../../sim/types.ts'
 import { clamp, damp, dist, mix, sub, wrap, yawOf } from '../../sim/vec.ts'
 import { specOf, WEAPONS } from '../../sim/weapons.ts'
@@ -117,7 +118,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw Error('No 2D canvas')
   const g: CanvasRenderingContext2D = ctx
-  const map = paintMap(level)
+  let map = paintMap(level)
   let W = 1280
   let H = 720
   let S = 1
@@ -275,6 +276,10 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   }
 
   function minimap(w: World): void {
+    if (!!level.blackbriar !== !!w.level.blackbriar) {
+      level = w.level
+      map = paintMap(level)
+    }
     const p = w.player
     const r = 80
     const cx = 40 + r
@@ -854,11 +859,16 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
             swapT = 0
             climb.live()
             if (w.player.life === 1 && !w.rules.free)
-              say('MERIDIAN', `Stop the Custodians. First to ${w.rules.goal}.`, INK, 3.5)
+              say(
+                mapName(!!w.level.blackbriar).toUpperCase(),
+                `Stop the Custodians. First to ${w.rules.goal}.`,
+                INK,
+                3.5,
+              )
           }
           break
         case 'round':
-          say(`ROUND ${e.number}`, `Everybody for themselves. First to ${w.rules.goal}.`, INK, 3)
+          say(mapName(!!w.level.blackbriar).toUpperCase(), `Round ${e.number}  ·  First to ${w.rules.goal}.`, INK, 3)
           break
         case 'halt':
           if (e.what === 'called') {

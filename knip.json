@@ -1,1 +1,1 @@
-{ "entry": ["test/**/*.test.ts", "tools/**/*.ts", "src/lab/*.ts"] }
+{ "entry": ["test/**/*.test.ts", "tools/**/*.ts", "src/lab/*.ts", "public/world/grove/basis/basis_transcoder.js"] }

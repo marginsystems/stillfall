@@ -9,6 +9,7 @@ import { personOf } from './person.ts'
 import type { Actor, Person, Thrown, World } from './types.ts'
 import { add, copy, dist, dot, len, mix, norm, scale, sub } from './vec.ts'
 import { PART_SCALE, WEAPONS } from './weapons.ts'
+import { hitWolf, rayWolf } from './wolves.ts'
 
 const TOOLS = 5
 const FALL: Record<GadgetId, number> = { saw: 0, tools: GRAVITY }
@@ -160,6 +161,8 @@ function fly(w: World, t: Thrown, dt: number): void {
         part = h.part
       }
     }
+  const animal = t.live && rayWolf(w, t.pos, d, l, late)
+  if (animal) l = animal.t
   if (t.live)
     for (let i = 0; i < w.panes.length; i++) {
       if (w.panes[i] !== 0) continue
@@ -171,6 +174,12 @@ function fly(w: World, t: Thrown, dt: number): void {
     }
   t.pos = add(t.pos, d, l)
   const by = actorById(w, t.owner)
+  if (animal) {
+    hitWolf(w, animal, t.pos, d, WEAPONS[t.kind].damage, t.owner)
+    t.live = false
+    t.vel = [0, 1.8, 0]
+    return
+  }
   if (victim) {
     const v: Actor = victim
     t.struck.push(v.id)

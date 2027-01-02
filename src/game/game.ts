@@ -45,7 +45,7 @@ export interface Game {
   become(look: LookId): void
   onWear: (wanted: Kit, worn: Kit) => void
   wish: Kit
-  start(seed: number, rules?: Partial<Rules>, warmup?: number): void
+  start(seed: number, rules?: Partial<Rules>, warmup?: number, map?: Ground): void
   lobby(seed: number): void
   join(mirror: Mirror): void
   wear(outfit: Outfit, level: number, rifle?: RifleId): void
@@ -94,15 +94,19 @@ export function createGame(ground: Ground, parts: Parts): Game {
   let lastPitch = 0
   let worn = PLAIN
 
+  const reset = (w: World): void => {
+    if (!!parts.world.level.blackbriar !== !!w.level.blackbriar) parts.world.select?.(!!w.level.blackbriar)
+    show.reset(w)
+  }
   const settle = (w: World): void => {
     game.world = w
-    show.reset(w)
+    reset(w)
     clock.reset()
     input.clear()
     view.asked = false
   }
-  const fresh = (seed: number, rules: Partial<Rules>, warmup: number): void => {
-    const w = createWorld(ground, seed, rules)
+  const fresh = (seed: number, rules: Partial<Rules>, warmup: number, map = ground): void => {
+    const w = createWorld(map, seed, rules)
     warm(w, warmup)
     game.live = null
     settle(w)
@@ -118,6 +122,12 @@ export function createGame(ground: Ground, parts: Parts): Game {
   const wish = (w: World, c: Controls): void => {
     if (w.player.alive) view.asked = false
     else if (w.player.deadFor > REDEPLOY && (c.jump || c.fire)) view.asked = true
+  }
+  const syncLevel = (): void => {
+    if (game.live && !!parts.world.level.blackbriar !== !!game.world.level.blackbriar) {
+      reset(game.world)
+      look(game.world.player.yaw)
+    }
   }
 
   const game: Game = {
@@ -140,8 +150,8 @@ export function createGame(ground: Ground, parts: Parts): Game {
     },
     onWear() {},
     wish: PLAIN,
-    start(seed, rules = {}, warmup = 14) {
-      fresh(seed, rules, warmup)
+    start(seed, rules = {}, warmup = 14, map = ground) {
+      fresh(seed, rules, warmup, map)
       game.attract = false
       view.free = null
       dress(game.world.player, worn.outfit, worn.rifle)
@@ -201,11 +211,13 @@ export function createGame(ground: Ground, parts: Parts): Game {
       show.handle(events, w)
     },
     frame(dt) {
+      syncLevel()
       const flow = muster.flow(dt)
       const alpha = clock.advance(dt * flow, () => game.tick())
       present(alpha, dt, true, flow)
     },
     advance(seconds, render = true) {
+      syncLevel()
       const n = Math.max(1, Math.round(seconds / STEP))
       for (let i = 0; i < n; i++) {
         game.tick()
@@ -236,7 +248,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
       const o = w.level.opening
       const { aspect } = parts.stage.camera
       const side = TITLE.side * clamp((aspect - 0.8) / 0.9, 0, 1) * Math.tan((TITLE.fov * Math.PI) / 360) * aspect
-      const yaw = TITLE.clock + Math.atan(side) + Math.sin(drift * 0.06) * TITLE.sway
+      const yaw = (w.level.blackbriar ? o.yaw : TITLE.clock) + Math.atan(side) + Math.sin(drift * 0.06) * TITLE.sway
       const f = heading(o.yaw)
       const along = TITLE.push * (1 - Math.cos(drift * 0.04))
       const pos: Vec3 = [o.at[0] + f[0] * along, o.at[1] + 1.9, o.at[2] + f[2] * along]

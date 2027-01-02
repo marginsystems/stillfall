@@ -1,0 +1,20 @@
+Greenery • Game Dev Kits
+https://gamedevkits.com/greenery
+
+Plant models, leaf atlases, impostors, runtime and viewer
+Copyright 2027 Mergestorm, Inc.
+
+The MIT license in MIT.txt covers the source code, the ground textures and
+the models and atlases selected from the free sampler for Blackbriar.
+
+Leaves, bark, ground, rocks and deadwood come from CC0 1.0 photographs and
+scans by Poly Haven and ambientCG. They were cut out, recolored, combined,
+reduced and compressed. CC0 material remains in the public domain.
+https://polyhaven.com/license
+https://docs.ambientcg.com/license/
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Three.js r180 (MIT) https://threejs.org/
+meshoptimizer decoder (MIT) https://github.com/zeux/meshoptimizer
+Basis Universal transcoder, Copyright Binomial LLC (Apache License 2.0)
+https://github.com/BinomialLLC/basis_universal

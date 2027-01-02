@@ -12,7 +12,7 @@ import type { LookId } from '../sim/cast.ts'
 import type { Finishes } from '../sim/finishes.ts'
 import type { Fit } from '../sim/fittings.ts'
 import type { BladeId, Blow, GadgetId, HeldId, LobId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
-import type { Cloud } from '../sim/types.ts'
+import type { Cloud, Wolf } from '../sim/types.ts'
 import type { Level, Surface, Team, Vec3 } from '../sim/level.ts'
 import type { Exchange } from './exchange.ts'
 
@@ -26,6 +26,9 @@ export interface Frame {
 
 export interface WorldView {
   level: Level
+  wolves?(pack: readonly Wolf[], alpha: number): void
+  other?(): Promise<Level>
+  select?(blackbriar: boolean): void
   sun: DirectionalLight
   toSun: Vector3
   sunColor: Color
@@ -43,6 +46,7 @@ export interface WorldView {
 }
 
 export interface WorldLoad {
+  blackbriar?: boolean
   progress: (share: number) => void
   arrived?: () => void
   exchange?: Exchange

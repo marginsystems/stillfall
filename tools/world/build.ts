@@ -6,7 +6,7 @@ import type { MeshInfo, SceneInfo, SurfaceInfo } from '../../src/view/world/form
 import { beyond } from './beyond.ts'
 import { worldProblems } from './checks.ts'
 import { CORE } from '../../src/view/world/land.ts'
-import { compose, OUT, readJson } from './level.ts'
+import { compose, OUT as BASE, readJson } from './level.ts'
 import type { World } from './level.ts'
 import { LAYER_NAMES } from './looks.ts'
 import { clamp, fbm, smooth } from './math.ts'
@@ -14,7 +14,11 @@ import type { Batch } from './mesh.ts'
 import { Blob, decalBatch, leafBatch, lightUv, packAtlas, split, writeMesh } from './pack.ts'
 import { shots } from './shots.ts'
 
-const ATLAS = Number(process.argv[2] ?? 4096)
+const wood = process.argv.includes('--blackbriar')
+const OUT = wood ? BASE + '/blackbriar' : BASE
+const work = wood ? 'work/bake/blackbriar' : 'work/bake'
+mkdirSync(OUT, { recursive: true })
+const ATLAS = Number(process.argv.slice(2).find((arg) => arg !== '--blackbriar') ?? 4096)
 const INDOOR = 36
 const OUTDOOR = 14
 const MASK = 1024
@@ -58,14 +62,15 @@ function groundMask(w: World): Uint8Array {
   return out
 }
 
-const w = compose()
+const w = compose(wood)
 const problems = worldProblems(w)
 for (const p of problems) console.log('problem:', p)
 for (const d of w.dropped) console.log('dropped', d.kind, d.at.join(','))
-shots(w)
+if (!wood) shots(w)
+else if (problems.length) throw Error('Blackbriar placement failed')
 beyond(w.site)
 const { site } = w
-const surfaces = readJson<Record<string, SurfaceInfo>>(`${OUT}/surfaces.json`)
+const surfaces = readJson<Record<string, SurfaceInfo>>(`${BASE}/surfaces.json`)
 const atlas = ATLAS
 const charts = site.g.charts
 const outer = charts.map((c) => c.density)
@@ -114,7 +119,7 @@ emit('leaf', leafBatch(site.leaves), null)
 const geo = blob.bytes()
 const stamp = createHash('sha1')
   .update(geo)
-  .update(JSON.stringify([site.lamps, site.props, w.sky.sun]))
+  .update(JSON.stringify([site.lamps, site.props, w.sky.sun, ...(wood ? [w.level.oaks] : [])]))
   .digest('hex')
   .slice(0, 12)
 const scene: SceneInfo = {
@@ -143,7 +148,7 @@ writeFileSync(
   }),
 )
 
-mkdirSync('work/bake', { recursive: true })
+mkdirSync(work, { recursive: true })
 const bake = new Blob()
 const albedo = (b: Batch): Float32Array => {
   const out = new Float32Array(b.pos.length)
@@ -170,6 +175,7 @@ const head = {
   atlas,
   density,
   slots,
+  oaks: w.level.oaks,
   rooms: charts.map((c) => c.room),
   outdoor: (outside * 0.45 * density) / INDOOR,
   moods: site.moods,
@@ -186,8 +192,8 @@ const head = {
     .filter((s, i) => site.owners[i] < 0 && i < site.ledges && !s.only && s.yaw === 0)
     .map((s) => [s.c[0] - s.h[0], s.c[1] - s.h[1], s.c[2] - s.h[2], s.c[0] + s.h[0], s.c[1] + s.h[1], s.c[2] + s.h[2]]),
 }
-writeFileSync('work/bake/scene.bin', bake.bytes())
-writeFileSync('work/bake/scene.json', JSON.stringify(head))
+writeFileSync(work + '/scene.bin', bake.bytes())
+writeFileSync(work + '/scene.json', JSON.stringify(head))
 const tris: Record<string, number> = {}
 for (const m of meshes) tris[m.kind] = (tris[m.kind] ?? 0) + m.count / 3
 console.log(

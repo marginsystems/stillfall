@@ -27,6 +27,8 @@ function check(v: unknown, name: string, vecs: string[], nums: string[]): void {
 function isLevel(v: unknown): v is Level {
   check(v, 'root', ['sun'], ['half'])
   if (!isBag(v)) return false
+  if (v.blackbriar !== undefined && typeof v.blackbriar !== 'boolean') return false
+  if (v.oaks !== undefined && (!Array.isArray(v.oaks) || !v.oaks.every(isVec))) return false
   for (const [key, [vecs, nums]] of Object.entries(SHAPES)) {
     const list = v[key]
     if (!Array.isArray(list)) throw Error(`level: ${key} is missing`)

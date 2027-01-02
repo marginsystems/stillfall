@@ -2,6 +2,8 @@
 
 Meridian, a 1970s research town on a red steppe. The playable square is 140 x 140 m with flat ground at y = 0. The main street runs along z. Team 0 spawns at +z, team 1 at -z, both behind blast walls. The breached core stands 1.1 km away toward -z.
 
+[Blackbriar](blackbriar.md) uses the same sky, props, surfaces and renderer. Its layout, lighting, glass, plants, cover and wildlife belong to its own scene. Follow the separate rebuild steps there when changing the wood.
+
 ## Rebuild
 
 Run on a Linux machine with 8 cores.

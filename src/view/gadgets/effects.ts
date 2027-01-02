@@ -69,7 +69,7 @@ export function glowGain(sun: Color, intensity: number, sky: Color): number {
 
 export class Effects {
   readonly dice = new Dice(909)
-  readonly ground: Ground
+  ground: Ground
   private readonly trails: Pool
   private readonly halos: Pool
   now = 1
@@ -242,6 +242,7 @@ export class Effects {
   }
 
   clear(): void {
+    if (this.ground.level !== this.world.level) this.ground = new Ground(this.world.level)
     for (const p of [this.sparks, this.puffs, this.trails, this.halos]) p.clear()
     this.bit = -9
     this.trailCount = this.haloCount = 0

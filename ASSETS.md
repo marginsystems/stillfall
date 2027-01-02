@@ -4,7 +4,8 @@ The code of Stillfall is under the MIT license in `LICENSE`. The assets below ke
 
 ## World credits
 
-Every third-party asset in `public/world` comes from [Poly Haven](https://polyhaven.com) and is released under [CC0 1.0](https://polyhaven.com/license).
+Except for the Greenery kit, third-party models and textures in `public/world/` come from [Poly Haven](https://polyhaven.com/license) or [ambientCG](https://docs.ambientcg.com/license/) under CC0 1.0.
+The [Greenery free sampler](https://gamedevkits.com/greenery) by Mergestorm, Inc. supplies the English oak, dogwood, male fern, meadow grass and buttercup meshes and textures in `public/world/grove/`, plus meadow and litter ground layers. The kit uses the MIT license in `grove/MIT.txt`. The original CC0 photo and scan credits ship in `grove/credits.json`. Three.js and meshoptimizer use MIT. The Basis Universal transcoder uses Apache 2.0. Their licenses ship beside the kit.
 All other content in `public/world` (architecture, terrain, the breached core, signs, posters, decals, foliage cards, facade details, baked light and light probes) was generated for this project by the scripts in `tools/world`.
 Lettering in `decals.webp` was rasterised with the DejaVu Sans Bold font (Bitstream Vera licence, which permits use in images). No font file is shipped.
 
@@ -361,3 +362,9 @@ The project setup comes from the strict TypeScript starter of the [Three.js rend
 
 - Textures: `wood_table_worn`, `plastered_wall_04`
 - Models: `mantel_clock_01`, `alarm_clock_01`, `bench_vice_01`, `pocket_watch`, `vintage_pocket_watch`, `magnifying_glass_01`, `small_oil_can_01`, `brass_goblets`, `brass_vase_03`
+
+## Wildlife
+
+[Ultimate Animated Animals](https://quaternius.com/packs/ultimateanimatedanimals.html) by Quaternius supplies the wolf mesh, 51-joint rig and five actions under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The inputs came from [The Lost Storm's wolf](https://github.com/marginsystems/the-lost-storm/blob/2ead84dc5b2a1d4738edce5d62eb29b31c3ac971/public/models/creatures/wolf.glb) and its [animation files](https://github.com/marginsystems/the-lost-storm/tree/2ead84dc5b2a1d4738edce5d62eb29b31c3ac971/public/models/animations/wolf).
+
+For `public/wildlife/wolf.glb`, Stillfall combined the actions on the same skeleton, softened the normals, added amber irises and 4,775 skinned tufts and painted the coat with vertex colour and generated 1024² base colour, tangent-space normal and roughness maps. The finished wolf has 6,961 triangles. The three smaller copies in `assets/half` use the same process as the soldiers.
