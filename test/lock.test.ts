@@ -87,3 +87,16 @@ test('losing the mouse is told once, giving it back is not', () => {
   hold(false)
   assert.equal(lost(), 1)
 })
+
+test('only a browser that reads the wish for raw movement is believed to give it', async () => {
+  const wished = (options: unknown): boolean =>
+    options instanceof Object && 'unadjustedMovement' in options && options.unadjustedMovement === true
+  for (const reads of [true, false]) {
+    const { lock, hold } = desk((options) => Promise.resolve(reads && wished(options)))
+    lock.take()
+    hold(true)
+    await settle()
+    assert.equal(lock.on, true)
+    assert.equal(lock.raw, reads)
+  }
+})
