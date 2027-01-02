@@ -863,8 +863,11 @@ button {
 }
 
 #load {
-  --d: min(66vh, 84vw, 700px);
-  --cy: 45vh;
+  --d: min(56vh, 84vw, 700px);
+  --cy: 38vh;
+  --gap: clamp(14px, 3vh, 28px);
+  --act: 48px;
+  --low: calc(var(--cy) + var(--d) * 0.5 + var(--gap) + var(--act));
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -1006,11 +1009,41 @@ button {
     radial-gradient(circle at 62% 74%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.16) 100%);
 }
 
+#early {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--cy) + var(--d) * 0.5 + var(--gap));
+  display: grid;
+  justify-items: center;
+}
+
+#early[hidden] {
+  display: none;
+}
+
+#early .primary {
+  width: 348px;
+  height: var(--act);
+  font-size: 20px;
+}
+
+#early kbd {
+  position: absolute;
+  right: 12px;
+  width: 50px;
+  text-align: center;
+}
+
+#early [aria-pressed='true']::after {
+  opacity: 1;
+}
+
 #status {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(var(--cy) + var(--d) * 0.5 + 26px);
+  top: calc(var(--low) + var(--gap) * 0.8);
   margin: 0 auto;
   padding: 0 20px;
   max-width: 640px;
@@ -1027,7 +1060,7 @@ button {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(var(--cy) + var(--d) * 0.5 + 64px);
+  top: calc(var(--low) + var(--gap) * 0.8 + 32px);
   display: grid;
   justify-items: center;
   padding: 0 20px;
@@ -1048,6 +1081,20 @@ button {
 @media (pointer: coarse), (max-height: 400px) {
   #tip {
     display: none;
+  }
+}
+
+@media (max-height: 520px) {
+  #load {
+    --act: 40px;
+  }
+}
+
+@media (pointer: coarse) and (not (any-pointer: fine)) {
+  #load {
+    --d: min(66vh, 84vw, 700px);
+    --cy: 45vh;
+    --act: 0px;
   }
 }
 
