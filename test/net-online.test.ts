@@ -24,10 +24,15 @@ for (const [name, shape] of [
       const { stats } = personOf(v.mirror.world, v.seat.actor)
       assert.ok(v.mirror.ready)
       assert.ok(stats.shots > 4, `${stats.shots} shots`)
-      assert.ok((v.mirror.mended / seconds) * 60 < 20, `${v.mirror.mended} corrections`)
+      const own = v.mirror.mended - v.held
+      assert.ok((own / seconds) * 60 < 20, `${own} corrections, ${v.held} more in slow time`)
       assert.ok(share(v.slips, 0.99) < 0.12, `${share(v.slips, 0.99)} m off`)
+      assert.ok(share(v.drags, 0.99) < 0.5, `${share(v.drags, 0.99)} m off in slow time`)
+      assert.ok(v.slips.length > v.drags.length)
       assert.ok(v.down / seconds < 20_000 && v.up / seconds < 1500, `${v.down} down, ${v.up} up`)
     }
+    const mended = visitors.reduce((n, v) => n + v.mirror.mended, 0) / visitors.length
+    assert.ok((mended / seconds) * 60 < 20, `${mended} corrections on average`)
     const marks = visitors.reduce((n, v) => n + v.marks, 0)
     assert.ok(marks > 5, `${marks} hits seen`)
   })

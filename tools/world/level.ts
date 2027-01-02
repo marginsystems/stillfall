@@ -4,6 +4,7 @@ import type { PropLibrary, SkyInfo } from '../../src/view/world/format.ts'
 import type { Built } from './building.ts'
 import { facades } from './facade.ts'
 import { grounds, LANE, MAST } from './grounds.ts'
+import { lookout } from './lookout.ts'
 import { lightRooms } from './lighting.ts'
 import { round, roundV, yawTo } from './math.ts'
 import type { V } from './math.ts'
@@ -69,7 +70,9 @@ export function compose(): World {
   const built = town(site)
   grounds(site)
   facades(site, built)
+  lookout(site)
   lightRooms(site, built, sky.sun)
+  site.settle()
   for (const r of site.rooms) {
     const c: V = [(r.min[0] + r.max[0]) / 2, r.min[1], (r.min[2] + r.max[2]) / 2]
     site.spot('roam', c, [c[0] + 1, c[1], c[2] - 1])

@@ -183,7 +183,7 @@ const head = {
   lamps: site.lamps,
   props: site.props.filter((p) => p.group !== -2 && p.hazard === undefined),
   blockers: site.solids
-    .filter((s, i) => site.owners[i] < 0 && !s.only && s.yaw === 0)
+    .filter((s, i) => site.owners[i] < 0 && i < site.ledges && !s.only && s.yaw === 0)
     .map((s) => [s.c[0] - s.h[0], s.c[1] - s.h[1], s.c[2] - s.h[2], s.c[0] + s.h[0], s.c[1] + s.h[1], s.c[2] + s.h[2]]),
 }
 writeFileSync('work/bake/scene.bin', bake.bytes())

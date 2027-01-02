@@ -139,7 +139,10 @@ export function walk(w: World, a: Actor, wx: number, wz: number, grip: number, d
     a.pos[1] += a.vel[1] * dt
     if (a.vel[1] > 0) {
       const roof = ceilingAt(w.field, a.pos[0], a.pos[1], a.pos[2])
-      if (a.pos[1] + heightOf(a) > roof) a.vel[1] = 0
+      if (a.pos[1] + heightOf(a) > roof) {
+        a.pos[1] = Math.max(floor, roof - heightOf(a))
+        a.vel[1] = 0
+      }
     }
     if (a.pos[1] <= floor) {
       if (a.vel[1] < -4) w.events.push({ type: 'land', id: a.id, loud: Math.min(1, -a.vel[1] / 12) })
