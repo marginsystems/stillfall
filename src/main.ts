@@ -467,6 +467,8 @@ async function boot(): Promise<void> {
   requestAnimationFrame(loop)
 }
 
+canvas.addEventListener('webglcontextrestored', () => location.reload())
+
 const start = unable ? wait() : boot()
 start.catch((e: unknown) => {
   console.error(e)

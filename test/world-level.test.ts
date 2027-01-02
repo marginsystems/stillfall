@@ -139,7 +139,7 @@ test('every room has valid directional probes, lamps and lightmap coverage', () 
   assert.ok(light.stats.indoorContrast > 2.5)
 })
 
-test('the three corners of a triangle of the town agree on everything that is not blended between them', () => {
+test('the three corners of every triangle in scene.bin carry the same layer, zone and foot', () => {
   const info = read<SceneInfo>('scene.json')
   const packed = inflateSync(readFileSync('public/world/scene.bin'))
   const data = packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength)

@@ -21,3 +21,13 @@ export function texturesIn(root: Object3D, built: (material: Material) => unknow
   })
   return found
 }
+
+const closable = (image: unknown): image is { close(): void } =>
+  image instanceof Object && 'close' in image && typeof image.close === 'function'
+
+export function release(sent: Texture, waiting: readonly Texture[]): boolean {
+  const image: unknown = sent.image
+  if (!closable(image) || waiting.some((t) => t.source === sent.source)) return false
+  image.close()
+  return true
+}
