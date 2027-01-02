@@ -1,7 +1,7 @@
 export const ACTIONS = [
   ['aim', 'Aim'],
   ['fire', 'Fire'],
-  ['slow', 'Stop time'],
+  ['slow', 'Time bubble'],
   ['stop', 'Full Stop'],
   ['forward', 'Move forward'],
   ['back', 'Move back'],

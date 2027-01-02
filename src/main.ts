@@ -11,18 +11,20 @@ import { hostSeed, tell } from './game/host.ts'
 import { createLate } from './game/late.ts'
 import type { Piece } from './game/late.ts'
 import { createLock } from './game/lock.ts'
-import { createOffer, wordsOf } from './game/offer.ts'
+import { CALL, createOffer, wordsOf } from './game/offer.ts'
 import { createOnline, dialSocket } from './game/online.ts'
 import { rifleNow, outfitNow, SHELF } from './game/outfit.ts'
 import { createPace } from './game/pace.ts'
 import { piecesOf } from './game/pieces.ts'
 import { levelNow, progress as career } from './game/progress.ts'
 import { createVisit, sendVisit } from './game/report.ts'
+import { applyGraphics, createRate } from './game/graphics.ts'
 import { beenHere, loadSettings, saveSettings } from './game/settings.ts'
 import { byHand } from './game/swing.ts'
 import { createTrim, reined } from './game/trim.ts'
 import { createClock } from './loop.ts'
 import type { Told } from './net/messages.ts'
+import { isCharged } from './sim/bubble.ts'
 import { PLAIN } from './sim/fittings.ts'
 import type { Kit } from './sim/fittings.ts'
 import { needOf, worth } from './sim/ladder.ts'
@@ -262,6 +264,8 @@ async function boot(): Promise<void> {
 
   const offer = createOffer({ account: account(), now: () => performance.now() / 1000 })
   const trim = createTrim()
+  const rate = find('rate', HTMLOutputElement)
+  const counted = createRate()
   const backlog = createBacklog(stage.renderer.getContext() as WebGL2RenderingContext)
   let leastShare = 1
   const resizeStage = (w: number, h: number): void => {
@@ -281,7 +285,14 @@ async function boot(): Promise<void> {
     backlog.hurry()
     hud.resize(w, h, Math.min(devicePixelRatio, 2))
     for (const board of [name, held, result, roster]) board.fit()
+    still()
+  }
+  const still = (): void => {
     if (state === 'pause') picture(BLINK)
+  }
+  const adorn = (): void => {
+    rate.classList.toggle('on', settings.graphics.rate)
+    applyGraphics(settings.graphics, trim.ease, stage, game.show.rig).then(still, console.error)
   }
 
   const rawSeed = params.get('seed')
@@ -297,6 +308,7 @@ async function boot(): Promise<void> {
   let began = 0
   let chain = 0
   resize()
+  adorn()
   addEventListener('resize', resize)
   let soundAsked = false
   let visiting = false
@@ -336,6 +348,7 @@ async function boot(): Promise<void> {
     visit.at(next === 'muster' ? 'title' : next)
     update.fight(next === 'play')
     tell({ type: 'screen', screen: next })
+    hud.climb.release()
     game.input.clear()
     applySound()
     if (was === 'muster') game.muster.leave()
@@ -398,7 +411,8 @@ async function boot(): Promise<void> {
     back: () => picture(BLINK),
   })
   let hints = 0
-  let taught = false
+  const taught = new Set<boolean>()
+  let reminded = 0
   let shown = false
   const leave = (work: () => void): void => {
     if (leaving) return
@@ -594,14 +608,16 @@ async function boot(): Promise<void> {
     if (e.type === 'kill' && e.kill.by === game.world.player.id) score(game.world.points, false)
     if (!live && !debug) career.gain(worth(e, game.world.player.id))
     if (e.type === 'death' && e.id === game.world.player.id) {
+      if (live && !taught.has(live) && reminded < 3 && isCharged(game.world, game.world.player)) {
+        reminded++
+        hud.hint(`Your time bubble was ready. Press ${hud.keys.slow} when shots come in: near you they crawl.`)
+      }
       offer.died()
       if (offer.on) visit.offer(false)
-      hud.climb.offer = offer.on
-        ? { key: 'ENTER', words: wordsOf(levelNow(), career.points), call: 'Make a free account and keep them' }
-        : null
+      hud.climb.offer = offer.on ? { ...CALL, words: wordsOf(levelNow(), career.points) } : null
     }
     if (e.type === 'chain') chain = Math.max(chain, e.count)
-    if (e.type === 'slow' && e.on) taught = true
+    if (e.type === 'slow' && e.on && e.id === game.world.player.id) taught.add(live)
     if (e.type === 'throw') shown = true
     if (e.type === 'cinema' && e.on) game.input.lower()
   }
@@ -669,10 +685,11 @@ async function boot(): Promise<void> {
     update.key(!isBound(settings.binds, UPDATE_KEY))
   }
   applyKeys()
-  const options = createOptions(settings, {
+  const options = createOptions(settings, stage.counts(), {
     play: applySettings,
     picture() {
       applySettings()
+      adorn()
       resize()
     },
     keys() {
@@ -711,8 +728,7 @@ async function boot(): Promise<void> {
       return
     }
     if (e.code === 'Enter' && hud.climb.offer) {
-      hud.climb.offer = null
-      keep()
+      if (!e.repeat) hud.climb.press()
       return
     }
     if (e.code === 'KeyL' && live && game.world.over) {
@@ -732,8 +748,14 @@ async function boot(): Promise<void> {
     else if (e.code === UPDATE_KEY) update.take()
     else if (e.code === 'KeyJ' && !live && online.open) choose(false)
   })
-  addEventListener('keyup', (e) => game.input.release(e.code))
-  addEventListener('blur', () => game.input.clear())
+  addEventListener('keyup', (e) => {
+    if (e.code === 'Enter') hud.climb.release()
+    game.input.release(e.code)
+  })
+  addEventListener('blur', () => {
+    hud.climb.release()
+    game.input.clear()
+  })
   canvas.addEventListener('mousedown', (e) => {
     if (state !== 'play') return
     e.preventDefault()
@@ -772,10 +794,14 @@ async function boot(): Promise<void> {
       const b = settings.binds
       hud.hint(`New: press ${firstKey(b, 'slot4')} for the saw launcher, ${firstKey(b, 'slot5')} to throw tools.`)
     }
-    if (g.auto || taught) return
+    if (g.auto || taught.has(live)) return
     if (hints === 0 && t > 4) {
       hints = 1
-      hud.hint(`Press ${hud.keys.slow} to stop time${live ? ' around you' : ''}. Kills recharge it.`)
+      hud.hint(
+        live
+          ? `Under fire? Press ${hud.keys.slow} for a time bubble. It slows everyone and every bullet near you.`
+          : `Press ${hud.keys.slow} to stop time. Kills recharge it.`,
+      )
     } else if (hints === 1 && t > 30) {
       hints = 2
       hud.hint(
@@ -867,9 +893,14 @@ async function boot(): Promise<void> {
       return
     }
     if (frozen || state === 'pause') return
-    if (!debug && !reined(window, navigator) && trim.step(passed, leastShare))
+    if (!debug && !reined(window, navigator) && trim.step(passed, leastShare)) {
       resizeStage(Math.max(1, innerWidth), Math.max(1, innerHeight))
+      options.eased(trim.ease)
+      adorn()
+    }
     picture(dt)
+    const pictures = counted(passed)
+    if (pictures !== null) rate.textContent = `${pictures} FPS`
     hud.climb.points = career.points
     if (state === 'play') {
       teach(game)
@@ -878,6 +909,7 @@ async function boot(): Promise<void> {
         offer.back()
         hud.climb.offer = null
       }
+      if (hud.climb.hold(passed)) keep()
       if (!game.auto && trim.spent && settings.scale > 0.5 && game.world.clock > 14 && crawls(dt))
         hud.hint('Running slowly? Press Esc and lower the render scale.')
       const w = game.world

@@ -8,7 +8,7 @@ Everybody against everybody, all the time. A server runs the same rules as the o
 | --- | --- |
 | `src/sim/arena.ts` | the shared match: twelve places, bots fill it up to ten fighters or stay away, a round ends at 25 kills or after 240 s, the board stays for 8 s, then the next round begins with everybody in it |
 | `src/sim/person.ts` | what belongs to one person: held time, charge, breath, points, chains. Offline the world itself is that person, so `w.charge` still reads the same |
-| `src/sim/bubble.ts` | time held by one person slows a bubble around them instead of the whole world |
+| `src/sim/bubble.ts` | time held by one person slows a bubble around them instead of the whole world: how far it reaches, who may open one, whose stays when two meet |
 | `src/sim/fullstop.ts` | the Full Stop: counting the streak, calling it, when it begins and ends, and how slow it makes whom |
 | `src/sim/past.ts` | where everybody was in the last quarter of a second, so that a shot counts where the shooter saw the target |
 | `src/net/host.ts` | one match with its seats: takes orders, steps the match, writes snapshots. A server wraps it |
@@ -61,12 +61,18 @@ To try it: run a match server on your computer that accepts test tickets, and op
 ## Rules that differ from the offline match
 
 - `a.side` says who can hurt whom. Offline it is the team, online everybody is their own side.
-- Held time reaches 9 m. Others inside walk, aim and reload at 0.35 of their pace, rounds and thrown things fly at 0.03. Whoever holds time is not slowed by it, and neither are their own rounds. A full charge lasts 4 s instead of 6.
+- Held time reaches 9 m. Others inside walk, aim and reload at 0.35 of their pace, rounds and thrown things fly at 0.03. Whoever holds time is not slowed by it, and neither are their own rounds. A full charge lasts 2.5 s instead of 6, and a bubble opens from two fifths of a charge instead of 0.15.
+- One hit by anybody else, also by a bot, breaks the bubble of the person it hits and takes the rest of the charge, also when it kills. Falls and own shots do not.
+- Whoever opens first owns the place. Nobody opens a bubble within 9 m of a person who holds one, and when two open bubbles come that close, the later one closes and keeps its charge (`firstComeFirstServed`, once a step after all orders). The same step counts as a tie, then the lower id stays.
+- The page predicts its own bubble with the same rules. When the server closed it, `reconcile` in `src/net/mirror.ts` reports that as an event, with `broken` when the charge is gone too. Of others the page only gets how far their bubble is open, and reads from rising or falling whether they still hold it.
 - The bubble goes with its holder. A bubble that stays where it was set was tried in January 2027, 16 rounds against bots each: 915 kills and 7 deaths with the one that follows, 923 and 4 with the one that stays, 930 and 4 without holding time at all. On average 0.04 to 0.11 bots stood inside it, so bots cannot settle the question, people can.
 - No bullet camera, no boss. A living player always keeps their view.
 - Whoever arrives looks towards the nearest opponent if the view there is open for 8 m, otherwise along the open way closest to it (`openView` in `src/sim/arena.ts`). Four of the 77 places have no open way at all. People are not put there, bots are.
 - A person who rests (menu open, tab hidden) leaves the town after 3 s without being hurt, and comes back at a quiet place.
-- At the end of a round everything eases to a standstill behind the board.
+- When a round is over everybody walks on for the eight seconds of the board, and nobody can be hurt: weapons stay down (`unarmed` in `src/sim/arena.ts`), fighters look for nobody, `hurt` does nothing. Until January 3, 2027 the town eased to a standstill instead, and people hung in the air.
+- The fallen lie for about eight seconds. People can come back after 3 s and do so by themselves after 6.5 s. A bot makes room for a person only while it is alive and nobody sees it.
+- Bots carry "Bot" in front of their name. The server sends names, so the page shows them everywhere without knowing about it.
+- The ninth field of a person in the list is their ping in milliseconds, measured by the server on the connection every five seconds. Bots and older servers send none, and the board leaves the place empty.
 - `rules.crowd` is the number of fighters that bots fill a match up to: ten, or none for friends who want to be among themselves. It can change while a match runs. Bots then go when they are down or when nobody sees them, and come back at once.
 - With fewer than two fighters the clock of the round stands still and being alive earns nothing (`waits` in `src/sim/arena.ts`). With bots that never happens.
 
@@ -87,7 +93,7 @@ Online the server alone counts, and it keeps the points under the name in the ti
 | `{"t":"progress","points":498}` | down | at most once a second, at once on a new level |
 | `{"t":"ranking","list":[["Ana",2310,31,12,1]],"mine":null,"of":83}` | down | name, points, kills, deaths, place. Twenty rows at most, and the own row wherever it stands |
 
-The offer to make an account comes up on the death screen after a new level, at most every two and a half minutes, and never holds up the return. `OWA.account.signup()` has to run inside the key press, otherwise the browser blocks the new tab. Pages without `OWA.account` offer nothing.
+The offer to make an account comes up on the death screen after a new level, at most every two and a half minutes, and never holds up the return. Enter has to be held for half a second: as a plain press it opened the page within 1 to 4 s for six of the first eight people, before anybody could have read the offer, and none of them made an account. `OWA.account.signup()` has to run while the press still counts for the browser, otherwise it blocks the new tab. Safari allows one second. Pages without `OWA.account` offer nothing.
 
 ## Fitted weapons
 

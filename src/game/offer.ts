@@ -17,6 +17,8 @@ interface Offer {
   take(blocked: () => void): boolean
 }
 
+export const CALL = { key: 'HOLD ENTER', call: 'Make a free account and keep them' }
+
 export const wordsOf = (level: number, points: number): string =>
   `Level ${level} and ${Math.floor(points).toLocaleString('en-US')} points are only kept for a guest in this browser.`
 

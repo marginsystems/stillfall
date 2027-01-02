@@ -1,7 +1,7 @@
 import { AWARDS, chainAward, FAR } from './awards.ts'
 import type { AwardId } from './awards.ts'
 import { eyeOf, GRAVITY, gunOf, muzzleOf, partAt, rayBody } from './body.ts'
-import { roundRate } from './bubble.ts'
+import { roundRate, setSlow } from './bubble.ts'
 import { STREAK } from './fullstop.ts'
 import { behind, CARRY, crossing, legShare, legTime, lineUp, screened } from './collateral.ts'
 import { cast, clear, rayCylinder, rayPane } from './collide.ts'
@@ -222,7 +222,7 @@ export function hurt(
   cause: Cause,
   b?: Means,
 ): void {
-  if (!v.alive || v.shield > 0 || w.rules.mirror) return
+  if (!v.alive || v.shield > 0 || w.rules.mirror || (w.over && w.rules.free)) return
   if (v.human && (w.rules.god || w.cinema)) dmg = w.rules.god ? Math.min(dmg, Math.max(0, v.health - 35)) : 0
   if (v.human && w.cinema) return
   v.health -= dmg
@@ -241,6 +241,7 @@ export function hurt(
   }
   const blade = cause === 'knife' && { blade: true }
   w.events.push({ type: 'hit', id: v.id, by: by?.id ?? -1, part, at, dir, damage: dmg, killed, ...blade })
+  if (w.rules.free && v.human && by && by !== v && dmg > 0) setSlow(w, false, v, true)
   if (!killed) {
     if (by && !v.human) {
       alert(v, by)
@@ -277,12 +278,8 @@ export function hurt(
     next: c?.ahead?.[0],
   })
   if (v.human) {
-    const me = personOf(w, v)
-    me.chain = 0
-    if (me.slowing) {
-      me.slowing = false
-      w.events.push({ type: 'slow', id: v.id, on: false })
-    }
+    personOf(w, v).chain = 0
+    setSlow(w, false, v)
   }
   const killer = by ?? v
   const kill: Kill = {

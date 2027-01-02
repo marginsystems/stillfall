@@ -16,6 +16,7 @@ export interface Entry {
   points: number
   level: number
   look: LookId | null
+  ping?: number
 }
 
 export interface Ranked {
@@ -67,7 +68,8 @@ type Row = [
   deaths: number,
   points: number,
   level: number,
-  look?: LookId,
+  look?: LookId | null,
+  ping?: number,
 ]
 type RankedRow = [name: string, points: number, kills: number, deaths: number, place: number]
 type Fields = Partial<Record<string, unknown>>
@@ -118,6 +120,10 @@ export const readKit = ({ outfit, rifle }: { outfit?: unknown; rifle?: unknown }
 export function rowOf(e: Entry): Row {
   const row: Row = [e.id, e.name, Number(e.human) | (Number(e.away) << 1), e.kills, e.deaths, e.points, e.level]
   if (e.look && e.look !== FIRST_LOOK) row[7] = e.look
+  if (e.ping) {
+    row[7] ??= null
+    row[8] = e.ping
+  }
   return row
 }
 
@@ -137,7 +143,7 @@ function rankedOf(row: unknown): Ranked | null {
 
 function entryOf(row: unknown): Entry | null {
   if (!Array.isArray(row)) return null
-  const [id, name, flags, kills, deaths, points, level, look] = row as unknown[]
+  const [id, name, flags, kills, deaths, points, level, look, ping] = row as unknown[]
   if (typeof id !== 'number' || typeof name !== 'string') return null
   const bits = count(flags)
   const human = (bits & 1) !== 0
@@ -151,6 +157,7 @@ function entryOf(row: unknown): Entry | null {
     points: count(points),
     level: count(level),
     look: lookOf(look) ?? (human ? FIRST_LOOK : null),
+    ping: count(ping),
   }
 }
 

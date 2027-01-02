@@ -27,6 +27,7 @@ export interface Seat {
   points: number
   wish: Kit
   look: LookId
+  ping: number
 }
 
 interface Arrival {
@@ -94,7 +95,7 @@ export function createHost(
     },
     enter(name, own, send, { points = 0, kit = PLAIN, look = FIRST_LOOK } = {}) {
       const actor = enter(w, name, own, granted(kit, levelOf(points)))
-      const seat: Seat = { actor, queue: createQueue(), send, own: [], points, wish: kit, look }
+      const seat: Seat = { actor, queue: createQueue(), send, own: [], points, wish: kit, look, ping: 0 }
       seats.add(seat)
       byActor.set(actor, seat)
       return seat
@@ -128,6 +129,7 @@ export function createHost(
           points: a.human ? personOf(w, a).points : 0,
           level,
           look: seat ? wornAt(level, seat.look) : null,
+          ping: seat?.ping ?? 0,
         }
       }),
     step() {
