@@ -42,7 +42,7 @@ const MOMENTS = [
   ['inside', 'inside', 1],
   ['warden', 'warden', 2],
 ] as const
-const PATIENCE = 90000
+const PATIENCE = 180000
 const ITSELF = 20
 const ALONE_WITHIN = 360000
 const [
@@ -304,7 +304,8 @@ async function unplugged(browser: Browser, report: Report, step: Step): Promise<
     (await step('in the armory', async () => {
       await page.click('#title [data-armory]')
       await page.waitForSelector('.armory[role=dialog]')
-      await page.waitForTimeout(1500)
+      await page.waitForTimeout(2500)
+      await page.screenshot({ path: `${out}/${report.name}-armory.jpg`, type: 'jpeg', quality: 88 })
       await lose(page, false, 0)
       return playAgain()
     }))
