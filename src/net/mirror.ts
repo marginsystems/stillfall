@@ -22,11 +22,13 @@ import { createTimeline } from './timeline.ts'
 const OWN_IDS = 1e6
 const SCENES = 64
 const THROWS = 32
+const NO_BARREL = 255
 const WAITING = 90
 const SNAP = 1.6
 const CATCH_UP = 2
 const HELD_SCALE = 0.16
 const MENDS = 60
+const MOST_NEWS = 400
 
 interface Given {
   seq: number
@@ -330,7 +332,7 @@ export function createMirror(
 
   const known = ({ event: e }: Fresh): boolean => {
     if (e.type === 'shatter') return e.pane < w.panes.length
-    return e.type !== 'explode' || e.hazard < w.hazards.length
+    return e.type !== 'explode' || e.hazard < w.hazards.length || e.hazard === NO_BARREL
   }
   const ours = (s: Scene, own: readonly Fresh[]): boolean =>
     s.panes.length === w.panes.length &&
@@ -350,6 +352,7 @@ export function createMirror(
     if (scenes.length > SCENES) scenes.shift()
     barrels(scene)
     if (self) {
+      if (self.id !== me) life = -1
       me = self.id
       p.id = self.id
       p.side = self.id
@@ -373,6 +376,7 @@ export function createMirror(
       if (when === 'now') happen(n)
       else if (when === 'later') later.push(n)
     }
+    if (later.length > MOST_NEWS) later = later.slice(-MOST_NEWS)
     bleed()
     if (!self) return
     reconcile(self)

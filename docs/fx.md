@@ -18,6 +18,7 @@
 | `bodies.ts`, `debris.ts`, `glass.ts`, `fracture.ts` | Rigid bodies for clock parts, chips, splinters, casings and glass shards         |
 | `marks.ts`                                          | Decals                                                                           |
 | `grab.ts`                                           | Copy of the scene for refraction                                                 |
+| `bubbles.ts`                                        | The border of held time in the live match                                        |
 | `impacts.ts`, `bursts.ts`, `kit.ts`                 | The recipes for each event                                                       |
 
 ## The kill burst
@@ -34,6 +35,10 @@
 - The cold flash is a spark of 6 to 17 cm that lasts 55 and 80 ms of real time, in stopped time too. The ring of disturbed air runs out to 2.3 m in 0.34 s. Both are small on purpose: nothing may hide the torn clock or the next enemy. The ring also pushes the rain aside.
 - Red mist leaves on the far side only and ages on the real clock. On the entry side it hung in front of the clock for seconds in stopped time.
 - The Warden's parts are 1.75 times as big. Kinds that come in numbers (smaller wheels, pinions, screws, bearings, hands) fly 2.4 times as many, single ones (great wheel, balance, bezel, bridge) and the spring exactly twice.
+
+## The border of held time
+
+In the live match time stops within 9 m of whoever holds it. `bubbles([{ at, floor, open, reach }])` draws that border once a frame for everybody who holds time: a dome that is only bright where the eye looks along it, and a ring on the ground with 60 ticks like a watch dial, every fifth one longer. From inside the dome is almost invisible and the ring shows how far the calm reaches. It opens and closes with `open`, so nothing appears in one frame. One draw call for all of them, none while nobody holds time.
 
 ## Stopping and starting the rain
 

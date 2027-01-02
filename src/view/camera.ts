@@ -315,7 +315,7 @@ export function createRig(): Rig {
         rig.close = 0
         rig.shift = [0, 0, 0]
         rig.carry = null
-        const pos = lerp3(p.prev, p.pos, alpha)
+        const pos = add(lerp3(p.prev, p.pos, alpha), w.slip ?? [0, 0, 0])
         const h = pos[1] + mix(1.64, 1.08, ease(p.crouch))
         if (fresh || Math.abs(h - eyeY) > 1.5) eyeY = h
         eyeY = p.grounded ? damp(eyeY, h, 18, dt) : h

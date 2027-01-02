@@ -1,10 +1,11 @@
 import { Vector3 } from 'three'
 import type { Cue, Ear, Sound } from '../audio/contract.ts'
 import { eyeOf, gunOf, partAt } from '../sim/body.ts'
+import { BOARD, outcome, PATIENCE } from '../sim/arena.ts'
 import { awardsFor } from '../sim/awards.ts'
+import { bodyRate, BUBBLE, HELD_BODY } from '../sim/bubble.ts'
 import { crossing } from '../sim/collateral.ts'
 import { cast } from '../sim/collide.ts'
-import { actorById } from '../sim/combat.ts'
 import { nextTool } from '../sim/gadgets.ts'
 import { isGadget } from '../sim/kinds.ts'
 import type { HeldId, Part, WeaponId } from '../sim/kinds.ts'
@@ -12,7 +13,7 @@ import type { Vec3 } from '../sim/level.ts'
 import { personOf } from '../sim/person.ts'
 import { LINGER, lingerOf, SLOW_SELF } from '../sim/player.ts'
 import type { Actor, SimEvent, World } from '../sim/types.ts'
-import { add, clamp, damp, dist, heading, lerp3, mix, norm, rightOf, sub, wrap, yawOf } from '../sim/vec.ts'
+import { add, clamp, damp, dist, heading, lerp3, mix, norm, rightOf, sub, up, wrap, yawOf } from '../sim/vec.ts'
 import { lastMinute } from '../sim/world.ts'
 import { createBadge } from '../view/badge/index.ts'
 import { createRig } from '../view/camera.ts'
@@ -20,6 +21,7 @@ import type { Rig } from '../view/camera.ts'
 import type {
   Arms,
   ArmsState,
+  Bubble,
   Effects,
   Flyer,
   Frame,
@@ -53,6 +55,7 @@ export interface View {
   turnY: number
   steady: boolean
   board: boolean
+  asked: boolean
   free: FreeCam | null
 }
 
@@ -86,6 +89,7 @@ interface Later {
   run: () => void
 }
 
+const SHUT = 0.3
 const held = (id: WeaponId): HeldId => (id === 'heavy' ? 'carbine' : id)
 const arr = (v: Vector3): Vec3 => [v.x, v.y, v.z]
 
@@ -104,6 +108,22 @@ const poseOf = (a: Actor, alpha: number): SoldierPose => ({
   reload: a.reload,
   alive: a.alive,
 })
+
+const closing = (w: World, asked: boolean): boolean =>
+  !!w.rules.free &&
+  (w.over ? w.overFor > BOARD - SHUT : !w.player.alive && (asked || w.player.deadFor > PATIENCE - SHUT))
+
+function bubblesOf(w: World, alpha: number): Bubble[] {
+  if (!w.rules.free) return []
+  const out: Bubble[] = []
+  for (const a of w.actors) {
+    const open = a.human && a.alive ? personOf(w, a).slow : 0
+    if (open < 0.02) continue
+    const at = lerp3(a.prev, a.pos, alpha)
+    out.push({ at: up(at, 1), floor: at[1], open: open * open * (3 - 2 * open), reach: BUBBLE })
+  }
+  return out
+}
 
 export function createPresenter(parts: Parts): Presenter {
   const { stage, world, soldiers, arms, gadgets, fx, hud } = parts
@@ -337,17 +357,17 @@ export function createPresenter(parts: Parts): Presenter {
       case 'cycle':
         if (e.id === p.id) cue({ type: 'bolt' })
         break
-      case 'draw': {
-        const a = actorById(w, e.id)
+      case 'draw':
+        if (e.id !== p.id) break
         if (isGadget(e.weapon))
-          cue({ type: 'gadget', kind: e.weapon, what: 'draw', variant: a ? nextTool(personOf(w, a)) : 0, seconds: 0 })
+          cue({ type: 'gadget', kind: e.weapon, what: 'draw', variant: nextTool(personOf(w, p)), seconds: 0 })
         else cue({ type: 'draw', weapon: e.weapon })
         break
-      }
       case 'empty':
-        cue({ type: 'empty' })
+        if (e.id === p.id) cue({ type: 'empty' })
         break
       case 'slow':
+        if (e.id !== p.id) break
         cue({ type: 'slow', on: e.on })
         if (e.on) rig.punch = -4
         break
@@ -368,7 +388,11 @@ export function createPresenter(parts: Parts): Presenter {
         break
       }
       case 'over':
-        cue({ type: 'ui', name: e.won ? 'win' : 'lose' })
+        cue({ type: 'ui', name: (w.rules.free ? outcome(w) === 'won' : e.won) ? 'win' : 'lose' })
+        break
+      case 'round':
+        fallen = []
+        warned = false
         break
       case 'kill':
       case 'score':
@@ -413,13 +437,15 @@ export function createPresenter(parts: Parts): Presenter {
         cue({ type: 'ui', name: 'minute' })
         hud.minute(w)
       }
+      const drag = w.rules.free ? (w.caught ?? 0) : 0
+      const still = Math.max(w.slow, drag)
       const wdt = dt * w.scale
       time += wdt
       frame.dt = wdt
       frame.real = dt
       frame.time = time
-      frame.slow = w.cinema ? 1 : w.slow
-      self.dt = w.cinema ? wdt : dt * mix(1, SLOW_SELF, w.slow)
+      frame.slow = w.cinema ? 1 : still
+      self.dt = w.cinema ? wdt : dt * (w.rules.free ? mix(1, HELD_BODY, drag) : mix(1, SLOW_SELF, w.slow))
       self.real = dt
       self.time += self.dt
       self.slow = w.slow
@@ -434,7 +460,12 @@ export function createPresenter(parts: Parts): Presenter {
       for (const f of fallen) f.age += wdt
       if (fallen.length && fallen[0].age > 30) fallen = fallen.filter((f) => f.age <= 30)
       const poses: SoldierPose[] = []
-      for (const a of w.actors) if (!a.human && a.life > 0 && a.alive) poses.push(poseOf(a, alpha))
+      for (const a of w.actors) {
+        if (a === p || a.life === 0 || !a.alive) continue
+        const pose = poseOf(a, alpha)
+        if (w.rules.free) pose.pace = bodyRate(w, a) / Math.max(0.02, w.scale)
+        poses.push(pose)
+      }
       if (p.alive && p.life > 0 && p.guns.length) {
         const body = poseOf(p, alpha)
         body.ghost = true
@@ -547,14 +578,15 @@ export function createPresenter(parts: Parts): Presenter {
         })
         gadgets.fly(flyers, air)
       }
+      fx.bubbles?.(bubblesOf(w, alpha))
       fx.rounds(rounds, air)
       fx.update(air)
 
       hurt = damp(hurt, 0, 2.2, dt)
       flash = damp(flash, 0, 6, dt)
-      fade = damp(fade, 0, 5, dt)
+      fade = closing(w, view.asked) ? damp(fade, 1, 15, dt) : damp(fade, 0, 5, dt)
       cine = w.cinema ? damp(cine, 1, 14, dt) : damp(cine, 0, 10, dt)
-      slowLook = damp(slowLook, w.cinema ? 0.35 : w.slow, 8, dt)
+      slowLook = damp(slowLook, w.cinema ? 0.35 : Math.max(w.slow, drag * 0.7), 8, dt)
       const L = stage.look
       const low = p.alive ? clamp(1 - p.health / 60, 0, 1) * 0.7 : p.life > 0 ? 1 : 0
       L.slow = slowLook

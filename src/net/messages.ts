@@ -1,4 +1,4 @@
-export const PROTOCOL = 1
+export const PROTOCOL = 2
 const WORLD = 'stillfall'
 
 export interface Entry {

@@ -14,6 +14,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `node tools/rehearse.ts` | plays the staged takes without graphics and prints their timing |
 | `node tools/shots.ts shots/game open,snipe=1/2.5` | after `npm run build`, captures frames of the staged takes |
 | `node tools/playtest.ts` | plays the build inside a sandboxed frame like the one on Open Web Arcade |
+| `node tools/duel.ts local ws://127.0.0.1:8834/v1/stillfall` | after `npm run build`, lets two browsers play in one live match on a match server of your own |
 | `node tools/bench.ts <lab>` | captures a test bench from `lab/` |
 | `node tools/start.ts dist 50 100` | times a start of the build over a slow line (Mbit/s, latency in ms) |
 | `node tools/world/sharpen.ts` | proves that the change from small to full pictures cannot be seen |
@@ -30,7 +31,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `src/ui` | the menus: clock, split flaps, controls, springs. See `docs/menus.md` |
 | `src/view/badge` | the kill badges: one medal, one emblem for each award |
 | `src/audio` | sound, live and offline for recordings |
-| `src/game` | ties simulation, view and sound together; staged takes for captures |
+| `src/game` | ties simulation, view and sound together; the way into the live match; staged takes for captures |
 | `src/lab`, `lab` | test benches for single parts |
 | `src/input.ts`, `src/loop.ts`, `src/main.ts` | keys, the clock, menus and start-up |
 | `test` | one test file per part, named after it |

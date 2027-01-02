@@ -1,5 +1,6 @@
 import { loadSound } from './audio/index.ts'
 import { firstKey } from './binds.ts'
+import { ready, report, session, trialSession } from './game/arcade.ts'
 import { expose } from './game/debug.ts'
 import { bothHands } from './game/carry.ts'
 import { autopilot, createGame, SILENT } from './game/game.ts'
@@ -7,9 +8,11 @@ import type { Game } from './game/game.ts'
 import { hostSeed, tell } from './game/host.ts'
 import { createKeyMenu } from './game/keymenu.ts'
 import { createLock } from './game/lock.ts'
+import { createOnline, dialSocket } from './game/online.ts'
 import { createPace } from './game/pace.ts'
 import { loadSettings, saveSettings } from './game/settings.ts'
 import { createTrim, reined } from './game/trim.ts'
+import { createClock } from './loop.ts'
 import { prepare } from './sim/world.ts'
 import type { Ground } from './sim/world.ts'
 import { loadArms } from './view/arms/index.ts'
@@ -27,27 +30,18 @@ import { find, nextFrame, spread } from './ui/dom.ts'
 import { createSlider, createSwitch } from './ui/fields.ts'
 import { createBoard } from './ui/flaps.ts'
 import { createLabel } from './ui/label.ts'
+import { createLiveSign } from './ui/live.ts'
 import { createResult } from './ui/result.ts'
 import { createScreens, springy } from './ui/screens.ts'
 import { standby, touchOnly } from './ui/standby.ts'
 import { createTips } from './ui/tips.ts'
 import { createVeil } from './ui/veil.ts'
 
-interface Arcade {
-  score?(value: number, options: { unit: 'pts'; board: string; checkpoint: boolean }): unknown
-  ready?(): unknown
-}
-
-declare global {
-  interface Window {
-    OWA?: Arcade
-  }
-}
-
 const SETTLE_MS = 560
 const MOST_PIXELS = 2560 * 1440
 const LEAST_PIXELS = 960 * 540
 const BLINK = 1e-4
+const LOST_FOR = 12
 
 const params = new URLSearchParams(location.search)
 const debug = params.has('debug') || params.has('film')
@@ -67,21 +61,22 @@ const progress = (share: number, next: number, text?: string): void => {
   if (text) say(text)
 }
 
-function report(points: number, final: boolean): void {
-  if (debug || points < 1) return
-  try {
-    window.OWA?.score?.(points, { unit: 'pts', board: 'score', checkpoint: !final })
-  } catch (e) {
-    console.warn('The score was not sent', e)
-  }
-}
+const handlers = { change: (): void => undefined, rested: (): void => undefined }
+const online = createOnline({
+  session,
+  dial: dialSocket,
+  after(seconds, run) {
+    const timer = setTimeout(run, seconds * 1000)
+    return () => clearTimeout(timer)
+  },
+  now: () => performance.now() / 1000,
+  change: () => handlers.change(),
+  rested: () => handlers.rested(),
+})
+if (!unable) online.start()
 
-function ready(): void {
-  try {
-    window.OWA?.ready?.()
-  } catch (e) {
-    console.warn(e)
-  }
+const score = (points: number, final: boolean): void => {
+  if (!debug) report(points, final)
 }
 
 async function wait(): Promise<void> {
@@ -150,6 +145,8 @@ async function boot(): Promise<void> {
   stage.attach(world, bothHands(arms, gadgets))
   const hud = createHud(find('hud', HTMLCanvasElement), world.level)
   const game = createGame(ground, { stage, world, soldiers, arms, gadgets, fx, hud, sound: SILENT })
+  online.settle(ground)
+  const sign = createLiveSign()
 
   const screens = createScreens()
   const veil = createVeil()
@@ -180,6 +177,12 @@ async function boot(): Promise<void> {
   let state: 'title' | 'play' | 'pause' | 'over' = 'title'
   let named = false
   let leaving = false
+  let joining = false
+  let live = false
+  let alone = false
+  let offered = false
+  let lost = 0
+  let began = 0
   let chain = 0
   resize()
   addEventListener('resize', resize)
@@ -212,6 +215,8 @@ async function boot(): Promise<void> {
   })
   const go = (next: typeof state, delay = 0): void => {
     state = next
+    if (next !== 'play') online.rest()
+    find('goeson', HTMLElement).hidden = !live
     screen(next)
     tell({ type: 'screen', screen: next })
     game.input.clear()
@@ -247,27 +252,84 @@ async function boot(): Promise<void> {
       work()
     })
   }
-  const begin = (): void => {
-    wake()
-    if (!game.auto) lock.take()
+  const deployed = (use: number): void => {
+    tell({ type: 'start', seed: use })
+    game.input.sensitivity = settings.sens
+    go('play')
+    game.parts.sound.play({ type: 'ui', name: 'start' })
+    began = game.world.real
+    hints = 0
+    chain = 0
+  }
+  const solo = (note = ''): void =>
     leave(() => {
       const use = hostSeed() || seed++
+      live = offered = false
       game.start(use, { cinema: settings.cine })
-      tell({ type: 'start', seed: use })
-      game.input.sensitivity = settings.sens
-      go('play')
-      game.parts.sound.play({ type: 'ui', name: 'start' })
-      hints = 0
-      chain = 0
+      deployed(use)
+      handlers.change()
+      if (note) hud.hint(note)
+    })
+  const stay = (): void => {
+    online.join()
+    go('play')
+    handlers.change()
+  }
+  const enter = (): void => {
+    joining = true
+    screens.show(null)
+    online.enter((there) => {
+      joining = false
+      const { mirror } = online
+      if (!there || !mirror) return live ? stay() : solo('The live match did not answer. These are bots.')
+      leave(() => {
+        live = true
+        lost = 0
+        game.join(mirror)
+        deployed(0)
+        handlers.change()
+      })
     })
   }
+  const begin = (): void => {
+    if (leaving || joining) return
+    wake()
+    if (!game.auto) lock.take()
+    if (!alone && (online.open || online.standing === 'reaching')) enter()
+    else solo(!alone && online.standing === 'lost' ? 'The live match is out of reach. These are bots.' : '')
+  }
+  const home = (): void =>
+    leave(() => {
+      live = false
+      lock.drop()
+      game.lobby(seed++)
+      go('title')
+      handlers.change()
+    })
+  handlers.rested = () => {
+    if (!live || state !== 'play') return
+    lock.drop()
+    go('pause')
+  }
+  handlers.change = () => {
+    const { open, people, code, standing } = online
+    sign.show({ open, people, code, inside: live, reaching: standing === 'reaching', lost: standing === 'lost' })
+    if (live) hud.notice(open ? '' : 'Connection lost. Trying to reach the match again.')
+    if (open && !live && !alone && !offered && state === 'play') {
+      offered = true
+      hud.hint('The live match is open again. Press J to join it.')
+    }
+    if (live && standing === 'refused' && state !== 'title') home()
+  }
+  handlers.change()
 
   game.onEvent = (e) => {
     if (game.attract) return
     if (e.type === 'score') tell({ type: 'score', ...tally() })
     if (e.type === 'over') {
       tell({ type: 'end', ...tally(), won: e.won })
-      report(game.world.points, true)
+      score(game.world.points, true)
+      if (live) return
       result.write(game.world, e.won, chain)
       spread(screens.behind('over', () => result.needs()))
       setTimeout(() => {
@@ -277,17 +339,34 @@ async function boot(): Promise<void> {
         }
       }, 2500)
     }
-    if (e.type === 'kill' && e.kill.by === game.world.player.id) report(game.world.points, false)
+    if (e.type === 'kill' && e.kill.by === game.world.player.id) score(game.world.points, false)
     if (e.type === 'chain') chain = Math.max(chain, e.count)
     if (e.type === 'slow' && e.on) taught = true
     if (e.type === 'throw') shown = true
     if (e.type === 'cinema' && e.on) game.input.lower()
   }
 
-  find('go', HTMLButtonElement).onclick = begin
+  const choose = (byOneself: boolean): void => {
+    alone = byOneself
+    if (joining && byOneself) {
+      joining = false
+      online.rest()
+    }
+    begin()
+  }
+  find('go', HTMLButtonElement).onclick = () => choose(false)
+  find('solo', HTMLButtonElement).onclick = () => choose(true)
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-live]')) button.onclick = () => choose(false)
   find('again', HTMLButtonElement).onclick = begin
   find('resume', HTMLButtonElement).onclick = () => {
+    if (leaving || joining) return
     wake()
+    if (live) {
+      lock.take()
+      if (online.open) enter()
+      else stay()
+      return
+    }
     if (game.world.over) {
       go('over')
       return
@@ -297,14 +376,12 @@ async function boot(): Promise<void> {
   }
   find('quit', HTMLButtonElement).onclick = () => {
     if (!game.world.over) tell({ type: 'end', ...tally(), won: false })
-    leave(() => {
-      game.lobby(seed++)
-      go('title')
-    })
+    if (live) score(game.world.points, true)
+    home()
   }
   const applySettings = (): void => {
     game.input.sensitivity = settings.sens
-    game.world.rules.cinema = settings.cine
+    if (!live) game.world.rules.cinema = settings.cine
     saveSettings(settings)
     wake()
     applySound()
@@ -363,7 +440,7 @@ async function boot(): Promise<void> {
     const other = e.target instanceof HTMLButtonElement && e.target.id !== 'go'
     if (state === 'title' && !other && (e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
       e.preventDefault()
-      begin()
+      choose(false)
       return
     }
     if (state !== 'play') return
@@ -381,6 +458,7 @@ async function boot(): Promise<void> {
       return
     }
     if (game.input.press(e.code)) e.preventDefault()
+    else if (e.code === 'KeyJ' && !live && online.open) choose(false)
   })
   addEventListener('keyup', (e) => game.input.release(e.code))
   addEventListener('blur', () => game.input.clear())
@@ -418,7 +496,7 @@ async function boot(): Promise<void> {
   })
 
   const teach = (g: Game): void => {
-    const t = g.world.clock
+    const t = live ? g.world.real - began : g.world.clock
     if (!g.auto && !shown && t > 11) {
       shown = true
       const b = settings.binds
@@ -427,14 +505,15 @@ async function boot(): Promise<void> {
     if (g.auto || taught) return
     if (hints === 0 && t > 4) {
       hints = 1
-      hud.hint(`Press ${hud.keys.slow} to stop time. Kills recharge it.`)
+      hud.hint(`Press ${hud.keys.slow} to stop time${live ? ' around you' : ''}. Kills recharge it.`)
     } else if (hints === 1 && t > 30) {
       hints = 2
       hud.hint('In stopped time you can dodge rounds, or shoot them out of the air.')
     }
   }
 
-  if (params.has('autoplay')) {
+  const visits = params.has('autoplay') && trialSession(location.search, location.hostname) !== null
+  if (params.has('autoplay') && !visits) {
     autopilot(game, seed)
     game.start(seed, { god: params.has('god') })
     go('play')
@@ -455,6 +534,10 @@ async function boot(): Promise<void> {
   setTimeout(() => dial.open(), state === 'title' ? SETTLE_MS : 0)
   ready()
   void world.refine()
+  if (visits) {
+    autopilot(game, seed)
+    begin()
+  }
 
   let frozen = false
   if (debug)
@@ -463,6 +546,7 @@ async function boot(): Promise<void> {
       play: () => go('play'),
     })
 
+  const resting = createClock()
   const crawls = createPace()
   let last = performance.now()
   const loop = (now: number): void => {
@@ -470,6 +554,10 @@ async function boot(): Promise<void> {
     const passed = Math.max(0, (now - last) / 1000)
     const dt = Math.min(0.1, passed)
     last = now
+    online.watch()
+    if (live && state === 'pause') resting.advance(passed, online.coast)
+    lost = live && !online.open ? lost + passed : 0
+    if (lost > LOST_FOR) home()
     if (frozen || state === 'pause') return
     if (!debug && !reined(window, navigator) && trim.step(passed, leastShare))
       resizeStage(Math.max(1, innerWidth), Math.max(1, innerHeight))
@@ -484,6 +572,9 @@ async function boot(): Promise<void> {
       d.shots = String(w.stats.shots)
       d.slot = String(p.slot)
       d.slow = w.slowing ? '1' : '0'
+      d.live = live ? '1' : '0'
+      d.alive = p.alive ? '1' : '0'
+      d.over = w.over ? '1' : '0'
       d.aim = p.aim > 0.5 ? '1' : '0'
       d.at = `${p.pos[0].toFixed(1)},${p.pos[2].toFixed(1)}`
     }

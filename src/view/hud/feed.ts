@@ -2,15 +2,14 @@ import type { Cause, Kill } from '../../sim/types.ts'
 import { Board, Deck, letters } from './flaps.ts'
 import type { Pen } from './flaps.ts'
 import { icon, skull } from './icons.ts'
+import { shortName } from './race.ts'
 
-const NAME = 9
 const CELL = { w: 12, h: 20, size: 14.5 } as const
 const PITCH = 12.6
 const MARK = 58
 const ROW = 23.5
 const LIFE = 6
 const MOST = 5
-const WIDTH = NAME * PITCH * 2 + MARK + 8
 
 interface Inks {
   friend: string
@@ -31,7 +30,6 @@ interface Row {
   gone: boolean
 }
 
-const shortName = (name: string): string => name.replace(/^The /, '').toUpperCase()
 const codeOf = (k: Kill): string => `${k.cause}|${k.head ? 'h' : ''}${k.slowed ? 's' : ''}`
 
 export class Feed {
@@ -39,8 +37,10 @@ export class Feed {
   private now = 0
   private readonly names: Record<'friend' | 'foe' | 'mine', Deck>
   private readonly marks: Deck
+  private readonly cells: number
 
-  constructor(ink: Inks) {
+  constructor(ink: Inks, cells: number) {
+    this.cells = cells
     const deck = (colour: string): Deck => letters(CELL.w, CELL.h, CELL.size, colour)
     this.names = { friend: deck(ink.friend), foe: deck(ink.foe), mine: deck(ink.mine) }
     this.marks = new Deck(MARK, CELL.h, (g, key, w, h) => {
@@ -59,18 +59,19 @@ export class Feed {
   }
 
   push(kill: Kill, mine: boolean): void {
+    const { cells } = this
     const row: Row = {
       kill,
       mine,
       t: 0,
       y: Math.min(this.rows.length, MOST) * ROW,
-      by: new Board(NAME),
-      victim: new Board(NAME),
+      by: new Board(cells),
+      victim: new Board(cells),
       mark: new Board(1),
       gone: false,
     }
-    row.by.set(shortName(kill.byName).slice(0, NAME).padStart(NAME), this.now, 4)
-    row.victim.set(shortName(kill.victimName).slice(0, NAME), this.now, 4, 0.12)
+    row.by.set(shortName(kill.byName).slice(0, cells).padStart(cells), this.now, 4)
+    row.victim.set(shortName(kill.victimName).slice(0, cells), this.now, 4, 0.12)
     this.rows.push(row)
   }
 
@@ -98,7 +99,8 @@ export class Feed {
   }
 
   draw(g: Pen, right: number, top: number, me: number): void {
-    const x = right - WIDTH
+    const half = this.cells * PITCH
+    const x = right - half * 2 - MARK - 8
     for (const r of this.rows) {
       const k = r.kill
       const y = top + r.y
@@ -107,7 +109,7 @@ export class Feed {
       const deckOf = (id: number, team: number): Deck =>
         id === me ? this.names.mine : team === 0 ? this.names.friend : this.names.foe
       r.by.draw(g, deckOf(k.by, k.byTeam), x, y, this.now, PITCH)
-      const mid = x + NAME * PITCH + 3
+      const mid = x + half + 3
       this.marks.turn(g, ' ', codeOf(k), Math.min(1, (r.t - 0.06) / 0.1), mid, y)
       r.victim.draw(g, deckOf(k.victim, k.victimTeam), mid + MARK + 4, y, this.now, PITCH)
       if (!r.mine) continue

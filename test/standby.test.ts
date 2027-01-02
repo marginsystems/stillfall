@@ -25,5 +25,9 @@ test('the light start offers no way into the game, which takes three times the m
   const page = await readFile(new URL('../index.html', import.meta.url), 'utf8')
   const title = page.slice(page.indexOf('<section id="title"'), page.indexOf('<section id="pause"'))
   const buttons = [...title.matchAll(/<button[^>]*>/g)].map(([tag]) => tag)
-  assert.deepEqual(buttons, ['<button id="go" class="primary">', '<button class="plain" data-controls>'])
+  assert.deepEqual(buttons, [
+    '<button id="go" class="primary">',
+    '<button class="plain" data-controls>',
+    '<button id="solo" class="plain" data-when="live" inert>',
+  ])
 })

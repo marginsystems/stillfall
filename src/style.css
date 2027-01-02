@@ -188,7 +188,26 @@ button {
 .act {
   display: flex;
   align-items: center;
+  gap: 20px;
   margin-top: 22px;
+}
+
+.sign {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+
+.sign b {
+  font-weight: 750;
+}
+
+.sign > span {
+  color: var(--dim);
 }
 
 .primary {
@@ -307,8 +326,17 @@ button {
   margin-top: 16px;
 }
 
-#title .plain {
+#title .row {
   margin-top: 12px;
+}
+
+[data-when][inert] {
+  opacity: 0;
+}
+
+#pause .lede {
+  max-width: 440px;
+  font-size: 15px;
 }
 
 .needs {

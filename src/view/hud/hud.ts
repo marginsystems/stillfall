@@ -10,19 +10,19 @@ import { clamp, damp, dist, mix, sub, wrap, yawOf } from '../../sim/vec.ts'
 import { WEAPONS } from '../../sim/weapons.ts'
 import { RESPAWN } from '../../sim/world.ts'
 import { createRaised } from '../scope.ts'
+import { DIM, FOE, FRIEND, GOLD, INK, TIME } from './brush.ts'
+import type { Brush } from './brush.ts'
+import { Caption } from './caption.ts'
 import { Feed } from './feed.ts'
 import { Board, letters } from './flaps.ts'
+import type { Deck } from './flaps.ts'
 import { icon } from './icons.ts'
+import { Names } from './names.ts'
 import { Plate } from './plate.ts'
-import { Standings } from './standings.ts'
+import { leadOf, redeploy, sidesOf } from './race.ts'
+import { FREE, Standings, TEAMS } from './standings.ts'
 import type { Write } from './standings.ts'
 
-const FRIEND = '#8fd6f5'
-const FOE = '#ff7a60'
-const TIME = '#9eeef7'
-const INK = '#f4f2ec'
-const GOLD = '#f2d48a'
-const DIM = 'rgba(244,242,236,0.88)'
 const BADGE = { y: 0.648, film: { x: 0.8, y: 0.69 }, sizes: [54, 54, 62, 68, 73, 77, 80] } as const
 const STAY = 2.1
 const isLow = (gun: Gun): boolean => gun.ammo <= Math.ceil(WEAPONS[gun.id].mag * 0.25)
@@ -56,6 +56,7 @@ export interface Hud {
   reset(): void
   minute(w: World): void
   hint(text: string): void
+  notice(text: string): void
   spot(): { x: number; y: number; r: number }
   visible: boolean
   keys: { slow: string; reload: string; breath: string }
@@ -104,6 +105,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   let W = 1280
   let H = 720
   let S = 1
+  let density = 1
   let pops: Pop[] = []
   let marks: Mark[] = []
   let banner: Banner | null = null
@@ -121,13 +123,24 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   const medal = { at: { x: 0.5, y: BADGE.y as number, r: 54 }, size: 54 }
   const medalGoal = (w: World): { x: number; y: number; r: number } =>
     w.cinema ? { ...BADGE.film, r: medal.size * 1.3 } : { x: 0.5, y: BADGE.y, r: medal.size }
-  const feed = new Feed({ friend: FRIEND, foe: FOE, mine: GOLD, plain: INK, time: TIME })
-  const standings = new Standings({ friend: FRIEND, foe: FOE, mine: GOLD, plain: INK })
+  const inks = { friend: FRIEND, foe: FOE, mine: GOLD, plain: INK, time: TIME }
+  const teams = { feed: new Feed(inks, 9), standings: new Standings(inks, TEAMS) }
+  const free = { feed: new Feed(inks, 12), standings: new Standings(inks, FREE) }
+  const names = new Names()
+  const sides = [new Caption(), new Caption()] as const
+  const ready = new Caption()
+  const notice = new Caption()
+  let noted = ''
   const title = new Plate(24, 35, 27)
   const news = new Plate(28, 40, 31)
   const tomb = new Plate(28, 40, 31)
   const plates = [title, news, tomb]
-  const digits = { time: letters(15, 23, 18, INK), 0: letters(18, 28, 22, FRIEND), 1: letters(18, 28, 22, FOE) }
+  const digits: Record<string, Deck> = {
+    time: letters(15, 23, 18, INK),
+    [FRIEND]: letters(18, 28, 22, FRIEND),
+    [FOE]: letters(18, 28, 22, FOE),
+    [GOLD]: letters(18, 28, 22, GOLD),
+  }
   const clock = [new Board(2), new Board(2)] as const
   const tally = [new Board(2), new Board(2)] as const
   const pings = new Map<number, number>()
@@ -161,6 +174,8 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     v.y = (-v.y * 0.5 + 0.5) * H
     return true
   }
+  const least = (size: number, pixels: number): number => Math.max(size, (pixels * density) / S)
+  const brush: Brush = { g, v, font, text, project, least, middle: () => W / 2 }
   const veil = (x: number, y: number, rx: number, ry: number, k = 0.4): void => {
     g.save()
     g.shadowColor = 'transparent'
@@ -198,24 +213,26 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     const left = Math.max(0, Math.ceil(w.rules.length - w.clock))
     clock[0].set(two(Math.floor(left / 60)), now, 1)
     clock[1].set(two(left % 60), now, 1)
+    const race = sidesOf(w)
     veil(cx, y + 18, 340, 60, 0.38)
     flat(() => {
       clock[0].draw(g, digits.time, cx - 36, y, now)
       clock[1].draw(g, digits.time, cx + 5, y, now)
       for (const t of [0, 1] as const) {
-        tally[t].set(two(w.score[t]), now, 2)
-        tally[t].draw(g, digits[t], t ? cx + 52 : cx - 89, y - 2, now)
+        tally[t].set(two(race[t].kills), now, 2)
+        tally[t].draw(g, digits[race[t].ink], t ? cx + 52 : cx - 89, y - 2, now)
       }
       g.fillStyle = INK
       for (const h of [7, 14]) g.fillRect(cx - 1.2, y + h, 2.4, 2.4)
     })
     for (const t of [0, 1] as const) {
-      const color = t === 0 ? FRIEND : FOE
+      const { kills, ink, label } = race[t]
       const x0 = cx + (t ? 102 : -102)
       const len = 140
-      bar(t === 0 ? x0 - len : x0, y + 6, len, 3, w.score[t] / w.rules.goal, color, t === 0)
-      font(12, 600)
-      text(t === 0 ? 'SURVEY' : 'CUSTODIANS', x0, y + 25, DIM, t === 0 ? 'right' : 'left', 2)
+      bar(t === 0 ? x0 - len : x0, y + 6, len, 3, kills / w.rules.goal, ink, t === 0)
+      sides[t].set(label, now)
+      const style = { size: least(12, 8.5), color: DIM, spacing: 2 }
+      sides[t].draw(brush, now, x0, y + 25, { ...style, align: t ? 'left' : 'right' })
     }
     const boss = bossOf(w)
     if (boss && fight > 0.01) {
@@ -494,7 +511,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
 
   function tags(w: World, cam: PerspectiveCamera): void {
     const p = w.player
-    for (const a of w.actors) {
+    for (const a of w.rules.free ? [] : w.actors) {
       if (!a.alive || a === p) continue
       const boss = a.kind === 'warden'
       const friend = a.team === p.team
@@ -605,19 +622,27 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       const a = clamp(Math.min(b.t * 4, (b.life - b.t) * 2), 0, 1)
       g.globalAlpha = a
       veil(W / 2, H * 0.24, 360, 74, 0.45)
-      font(15, 500)
+      font(least(15, 11), 500)
       text(b.note, W / 2, H * 0.24 + 40, INK, 'center', 1.5)
       g.globalAlpha = 1
     }
     flat(() => news.draw(g, W / 2, H * 0.24 - 26))
     if (tipT < 5 && tip) {
       g.globalAlpha = clamp(Math.min(tipT * 3, 5 - tipT), 0, 1)
-      font(14, 500)
+      font(least(14, 11.5), 500)
       const tw = g.measureText(tip).width + 60
       veil(W / 2, 150, tw * 0.75, 26, 0.5)
       text(tip, W / 2, 155, INK, 'center', 0.5)
       g.globalAlpha = 1
     }
+    notice.set(noted, now)
+    notice.draw(brush, now, W / 2, 186, {
+      size: least(14, 11.5),
+      weight: 600,
+      color: GOLD,
+      align: 'center',
+      spacing: 1,
+    })
   }
 
   function cinema(w: World): void {
@@ -656,16 +681,17 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   function death(w: World): void {
     const p = w.player
     g.globalAlpha = clamp(p.deadFor * 2, 0, 1)
-    font(14, 600)
+    font(least(14, 9), 600)
     text('KILLED BY', W / 2, H * 0.4, DIM, 'center', 4)
     flat(() => tomb.draw(g, W / 2, H * 0.4 + 14))
     if (killer) {
-      font(16, 500)
+      font(least(16, 11), 500)
       const how = killer.cause === 'blast' ? 'Explosion' : WEAPONS[killer.cause].name
       text(`${how}  ·  ${killer.distance} m`, W / 2, H * 0.4 + 82, INK, 'center', 1)
     }
-    font(14, 600)
-    text(`REDEPLOYING IN ${Math.max(1, Math.ceil(RESPAWN - p.deadFor))}`, W / 2, H * 0.4 + 130, DIM, 'center', 3)
+    const wait = w.rules.free ? redeploy(w) : `REDEPLOYING IN ${Math.max(1, Math.ceil(RESPAWN - p.deadFor))}`
+    ready.set(wait, now)
+    ready.draw(brush, now, W / 2, H * 0.4 + 134, { size: least(15, 12), color: INK, align: 'center', spacing: 2 })
     g.globalAlpha = 1
   }
 
@@ -676,23 +702,20 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     resize(width, height, ratio) {
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
+      density = ratio
       S = (canvas.height / 1080) * 1.2
       if (canvas.width / S < 1100) S = canvas.width / 1100
       W = canvas.width / S
       H = canvas.height / S
-      for (const part of [feed, standings, ...plates, ...Object.values(digits)]) part.fit(S)
+      for (const part of [...Object.values(teams), ...Object.values(free), ...plates, ...Object.values(digits)])
+        part.fit(S)
     },
     spot: () => ({ x: W * medal.at.x * S, y: H * medal.at.y * S, r: medal.at.r * S }),
-    minute(w) {
-      const lead = w.score[0] - w.score[1]
-      say(
-        'ONE MINUTE',
-        lead > 0 ? `You lead by ${lead}.` : lead < 0 ? `You are ${-lead} behind.` : 'The score is level.',
-        INK,
-      )
-    },
+    minute: (w) => say('ONE MINUTE', leadOf(w), INK),
     reset() {
-      for (const p of [feed, standings, ...plates]) p.reset()
+      for (const p of [...Object.values(teams), ...Object.values(free), ...plates]) p.reset()
+      for (const c of [...sides, ready, notice, names]) c.reset()
+      noted = ''
       honour = null
       pops = []
       marks = []
@@ -706,15 +729,18 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       tip = s
       tipT = 0
     },
+    notice(s) {
+      noted = s
+    },
     handle(e, w) {
       const me = w.player.id
       switch (e.type) {
         case 'kill':
-          feed.push(e.kill, e.kill.by === me || e.kill.victim === me)
+          ;(w.rules.free ? free : teams).feed.push(e.kill, e.kill.by === me || e.kill.victim === me)
           if (e.kill.victim === me) {
             killer = e.kill
             tomb.reset()
-            tomb.show(e.kill.byName, FOE, 0.15)
+            tomb.show(e.kill.by === me ? 'Yourself' : e.kill.byName, FOE, 0.15)
           }
           break
         case 'chain': {
@@ -763,8 +789,12 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
           if (e.id === me) {
             marks = []
             swapT = 0
-            if (w.player.life === 1) say('MERIDIAN', `Stop the Custodians. First to ${w.rules.goal}.`, INK, 3.5)
+            if (w.player.life === 1 && !w.rules.free)
+              say('MERIDIAN', `Stop the Custodians. First to ${w.rules.goal}.`, INK, 3.5)
           }
+          break
+        case 'round':
+          say(`ROUND ${e.number}`, `Everybody for themselves. First to ${w.rules.goal}.`, INK, 3)
           break
         case 'boss':
           say('THE WARDEN', 'Heavy armour inbound. Hit the tanks on its back.', FOE, 4.5)
@@ -787,6 +817,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
         honour = null
         title.hide()
       }
+      const { feed, standings } = w.rules.free ? free : teams
       const ease = 1 - Math.exp(-dt * 12)
       fight += ((bossOf(w) && !banner ? 1 : 0) - fight) * (1 - Math.exp(-dt * 7))
       const seat = medalGoal(w)
@@ -813,6 +844,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       }
       const p = w.player
       if (p.alive) tags(w, cam)
+      if (w.rules.free) names.draw(brush, w, cam, H, now, dt)
       score(w)
       flat(() => feed.draw(g, W - 40, 26, p.id))
       if (p.alive) {
@@ -821,10 +853,10 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
         vitals(w)
         ammo(w)
         rewards()
-      } else if (p.life > 0) death(w)
+      } else if (p.life > 0 && !w.over) death(w)
       praise(w)
       announce()
-      standings.step(w, dt, showBoard)
+      standings.step(w, dt, showBoard || (!!w.rules.free && w.over))
       flat(() => standings.draw(g, w, W / 2, H / 2, write))
     },
   }
