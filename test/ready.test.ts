@@ -12,9 +12,9 @@ class Program {
   }
 }
 
-function desk(parallel: boolean, programs: Program[]): WebGLRenderer {
+function desk(programs: Program[]): WebGLRenderer {
   const gl = {
-    getExtension: () => (parallel ? {} : null),
+    getExtension: () => ({}),
     getProgramParameter: (program: Program) => ++program.asked > program.after,
   }
   return {
@@ -26,22 +26,52 @@ function desk(parallel: boolean, programs: Program[]): WebGLRenderer {
 test('the oldest shader is asked until it is there, and a finished one never again', async () => {
   Object.assign(globalThis, { WebGLProgram: Program })
   const programs = [new Program(2), new Program(0), new Program(1)]
-  await builtSoFar(desk(true, programs))
+  await builtSoFar(desk(programs))
   assert.deepEqual(
     programs.map((p) => p.asked),
     [3, 1, 2],
   )
-  const ready = readiness(desk(true, []))
+  const ready = readiness(desk([]))
   const one = new Program(0)
   assert.ok(ready(one) && ready(one))
   assert.equal(one.asked, 1)
 })
 
-test('a browser that cannot say so is not asked', () => {
+test('a browser that cannot say so is not made to wait for it, a mark behind the shaders tells', async () => {
   Object.assign(globalThis, { WebGLProgram: Program })
-  const one = new Program(9)
-  assert.ok(readiness(desk(false, []))(one))
-  assert.equal(one.asked, 0)
+  let passed = false
+  const log: string[] = []
+  const gl = {
+    SYNC_GPU_COMMANDS_COMPLETE: 1,
+    SYNC_STATUS: 2,
+    UNSIGNALED: 3,
+    getExtension: () => null,
+    getProgramParameter: () => assert.fail('this question stops the page until the answer is there'),
+    fenceSync: () => (log.push('mark'), {}),
+    flush: () => undefined,
+    getSyncParameter: () => (passed ? 4 : 3),
+    deleteSync: () => log.push('gone'),
+  }
+  const ready = readiness({ getContext: () => gl } as unknown as WebGLRenderer)
+  const early = [new Program(0), new Program(0)]
+  assert.deepEqual(early.map(ready), [false, false])
+  assert.deepEqual(log, ['mark'], 'one mark is enough for all shaders asked about together')
+  await Promise.resolve()
+  const late = new Program(0)
+  assert.equal(ready(late), false)
+  assert.equal(log.length, 2, 'a shader that came later stands behind a mark of its own')
+  passed = true
+  assert.deepEqual([...early, late].map(ready), [true, true, true])
+  assert.deepEqual(log, ['mark', 'mark', 'gone', 'gone'])
+  assert.deepEqual([...early, late].map(ready), [true, true, true])
+  await builtSoFar({ getContext: () => gl, info: { programs: [] } } as unknown as WebGLRenderer)
+  assert.deepEqual(log.slice(4), ['mark', 'gone'])
+})
+
+test('a browser that makes no mark either goes straight on', () => {
+  Object.assign(globalThis, { WebGLProgram: Program })
+  const gl = { getExtension: () => null, fenceSync: () => null, flush: () => undefined }
+  assert.ok(readiness({ getContext: () => gl } as unknown as WebGLRenderer)(new Program(9)))
 })
 
 test('the title waits until the graphics card has drawn everything asked of it', async () => {

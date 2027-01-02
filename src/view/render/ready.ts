@@ -1,6 +1,7 @@
 import { Mesh } from 'three'
 import type { Object3D, WebGLRenderer } from 'three'
 
+const PARALLEL = 'KHR_parallel_shader_compile'
 const LINKED = 0x91b1
 const LOOK_MS = 20
 const GLANCE_MS = 8
@@ -11,9 +12,37 @@ const PATIENCE_MS = 60000
 
 type Ready = (program: unknown) => boolean
 
+interface Mark {
+  sync: WebGLSync | null
+}
+
+function behindMarks(gl: WebGL2RenderingContext): Ready {
+  const marks = new WeakMap<WebGLProgram, Mark>()
+  let last: Mark | null = null
+  const mark = (): Mark => {
+    if (last) return last
+    const made = { sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }
+    gl.flush()
+    last = made
+    queueMicrotask(() => (last = null))
+    return made
+  }
+  return (program) => {
+    if (!(program instanceof WebGLProgram)) return true
+    const known = marks.get(program)
+    const mine = known ?? mark()
+    if (!known) marks.set(program, mine)
+    if (!mine.sync) return true
+    if (!known || gl.getSyncParameter(mine.sync, gl.SYNC_STATUS) === gl.UNSIGNALED) return false
+    gl.deleteSync(mine.sync)
+    mine.sync = null
+    return true
+  }
+}
+
 export function readiness(renderer: WebGLRenderer): Ready {
-  const gl = renderer.getContext()
-  if (!gl.getExtension('KHR_parallel_shader_compile')) return () => true
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  if (!gl.getExtension(PARALLEL)) return behindMarks(gl)
   const known = new WeakSet<WebGLProgram>()
   return (program) => {
     if (!(program instanceof WebGLProgram) || known.has(program)) return true
@@ -24,6 +53,7 @@ export function readiness(renderer: WebGLRenderer): Ready {
 }
 
 export async function builtSoFar(renderer: WebGLRenderer): Promise<void> {
+  if (!renderer.getContext().getExtension(PARALLEL)) return drawn(renderer, PATIENCE_MS)
   const ready = readiness(renderer)
   const open = [...(renderer.info.programs ?? [])]
   const began = performance.now()
@@ -63,13 +93,13 @@ export async function inGroups(renderer: WebGLRenderer, root: Object3D, draw: ()
   }
 }
 
-export async function drawn(renderer: WebGLRenderer): Promise<void> {
+export async function drawn(renderer: WebGLRenderer, within = DRAWN_WITHIN_MS): Promise<void> {
   const gl = renderer.getContext() as WebGL2RenderingContext
   const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
   if (!mark) return
   gl.flush()
   const began = performance.now()
   do await new Promise((next) => setTimeout(next, GLANCE_MS))
-  while (gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.UNSIGNALED && performance.now() - began < DRAWN_WITHIN_MS)
+  while (gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.UNSIGNALED && performance.now() - began < within)
   gl.deleteSync(mark)
 }
