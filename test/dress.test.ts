@@ -77,9 +77,9 @@ test('a part counts for whoever wears it and for nobody else', () => {
   const foe = w.actors[1]
   const mine = launch(w, w.player, [0, 0, -1], 0)
   launch(w, foe, [0, 0, -1], 0)
-  assert.ok(Math.abs(damageOf(w, mine, w.player, foe, 'chest') - 27 * 0.92) < 1e-9)
+  assert.ok(Math.abs(damageOf(w, mine, w.player, foe, 'chest') - WEAPONS.carbine.damage * 0.92) < 1e-9)
   const bare = armed({})
-  assert.equal(damageOf(bare, mine, bare.player, foe, 'chest'), 27)
+  assert.equal(damageOf(bare, mine, bare.player, foe, 'chest'), WEAPONS.carbine.damage)
   assert.deepEqual(
     w.events.filter((e) => e.type === 'shot').map((e) => e.quiet),
     [true, undefined],
