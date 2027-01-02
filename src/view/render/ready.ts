@@ -1,8 +1,11 @@
-import type { WebGLRenderer } from 'three'
+import { Mesh } from 'three'
+import type { Object3D, WebGLRenderer } from 'three'
 
 const LINKED = 0x91b1
 const LOOK_MS = 20
 const GLANCE_MS = 8
+const A_GROUP = 12
+const AHEAD = 3
 const DRAWN_WITHIN_MS = 8000
 const PATIENCE_MS = 60000
 
@@ -27,6 +30,36 @@ export async function builtSoFar(renderer: WebGLRenderer): Promise<void> {
   while (open.length > 0 && performance.now() - began < PATIENCE_MS) {
     while (open.length > 0 && ready(open[0].program)) open.shift()
     if (open.length > 0) await new Promise((next) => setTimeout(next, LOOK_MS))
+  }
+}
+
+export async function inGroups(renderer: WebGLRenderer, root: Object3D, draw: () => void): Promise<void> {
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  const held: [Object3D, number][] = []
+  root.traverse((o) => {
+    if (o instanceof Mesh) held.push([o as Object3D, o.layers.mask])
+  })
+  const marks: (WebGLSync | null)[] = []
+  const busy = (mark: WebGLSync | null): boolean =>
+    mark !== null && gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.UNSIGNALED
+  const end = performance.now() + DRAWN_WITHIN_MS
+  const late = (): boolean => performance.now() > end
+  for (const [o] of held) o.layers.mask = 0
+  try {
+    for (let i = 0; i < held.length && !late(); i += A_GROUP) {
+      const group = held.slice(i, i + A_GROUP)
+      for (const [o, mask] of group) o.layers.mask = mask
+      draw()
+      for (const [o] of group) o.layers.mask = 0
+      marks.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0))
+      gl.flush()
+      do await new Promise((next) => setTimeout(next, 0))
+      while (marks.length >= AHEAD && busy(marks[0]) && !late())
+      if (marks.length >= AHEAD) gl.deleteSync(marks.shift() ?? null)
+    }
+  } finally {
+    for (const [o, mask] of held) o.layers.mask = mask
+    for (const mark of marks) gl.deleteSync(mark)
   }
 }
 

@@ -25,7 +25,7 @@ import { prepare } from './sim/world.ts'
 import type { Ground } from './sim/world.ts'
 import { loadArms } from './view/arms/index.ts'
 import { mintBadge } from './view/badge/index.ts'
-import { drawn } from './view/render/ready.ts'
+import { drawn, inGroups } from './view/render/ready.ts'
 import type { WorldView } from './view/contract.ts'
 import { createExchange } from './view/exchange.ts'
 import { loadGadgets } from './view/gadgets/index.ts'
@@ -722,6 +722,7 @@ async function boot(): Promise<void> {
   stage.rehearse()
   game.frame(BLINK)
   await stage.settled((done) => progress(0.9 + done * 0.08, 0.92 + done * 0.07), soldiers.textures)
+  await inGroups(stage.renderer, stage.scene, () => game.frame(BLINK))
   game.frame(1 / 20)
   game.show.rehearse(false)
   game.frame(1 / 60)
