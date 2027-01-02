@@ -33,6 +33,7 @@ interface Guest {
   seat: Seat
   c: Controls
   seen: SimEvent[]
+  lines: number
 }
 
 interface Match {
@@ -57,9 +58,12 @@ function match(shape: LinkShape): Match {
       const mirror = createMirror(
         ground,
         () => weather.now,
-        (bytes) => up(() => assert.ok(host.obey(seat, bytes))),
+        (bytes) => {
+          const { lines } = guest
+          up(() => lines !== guest.lines || assert.ok(host.obey(seat, bytes)))
+        },
       )
-      const guest: Guest = { mirror, seat, c: idle(), seen: [] }
+      const guest: Guest = { mirror, seat, c: idle(), seen: [], lines: 0 }
       guests.push(guest)
       m.run(1.5)
       seat.actor.pos = [...at]
@@ -232,6 +236,19 @@ test('a grenade the server never threw goes away again', () => {
   assert.equal(lobs(m.told, 'throw').length, 0)
   assert.equal(ana.mirror.world.lobs.length, 0)
   assert.equal(ana.mirror.world.player.pouch, undefined)
+})
+
+test('a page that gets a new place asks for no grenade before the server hands some out', () => {
+  const m = match(LINES[0])
+  const ana = m.join(SPOTS[0])
+  const frags = (): number | undefined => ana.mirror.world.player.pouch?.frag
+  assert.equal(frags(), 1)
+  ana.lines++
+  ana.mirror.restart()
+  m.host.resume(ana.seat, (bytes) => ana.mirror.take(bytes))
+  assert.equal(frags(), undefined)
+  m.run(0.5)
+  assert.equal(frags(), 1)
 })
 
 test('held time hangs a grenade at the same place for everybody', () => {

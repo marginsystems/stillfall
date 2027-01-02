@@ -218,6 +218,8 @@ The own grenade runs ahead by as much as the line is late. When somebody else ho
 
 9 kB a second down and 0.7 kB up for each player. One step of the match takes 0.03 to 0.06 ms with ten fighters.
 
+With grenades (twelve people who throw 1.5 a second together, five to six clouds of smoke, 150 seconds, a line of 60 ms): 11.6 kB a second down for each player instead of 10.6, and one step of the match takes 0.07 ms instead of 0.06 on an M4 Max. Three pages from before the grenades played in the same match. Nothing of theirs was refused, and they saw every kill.
+
 Loss on a WebSocket never skips a message. It holds back everything behind it, so the rig adds one more round trip and 60 ms to a lost message and keeps the order.
 
 ## Traps
