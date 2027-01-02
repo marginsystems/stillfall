@@ -466,6 +466,7 @@ export function createMirror(
     a.yaw = f.yaw + wrap(to.yaw - f.yaw) * u
     a.pitch = mix(f.pitch, to.pitch, u)
     a.crouch = mix(f.crouch, to.crouch, u)
+    a.low = mix(f.low, to.low, u)
     a.aim = mix(f.aim, to.aim, u)
     a.sprint = f.sprint ? 1 : 0
     a.shield = f.shield ? 1 : 0
@@ -481,7 +482,7 @@ export function createMirror(
   }
 
   function walked(a: Actor, moved: number): void {
-    if (!a.grounded) return
+    if (!a.grounded || a.low > 0.5) return
     a.stride += moved
     const pace = Math.hypot(a.vel[0], a.vel[2])
     if (a.stride <= (pace > 5 ? 2.1 : pace > 3 ? 1.6 : 1.1)) return

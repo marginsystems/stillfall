@@ -2,15 +2,16 @@ import { nextTool } from '../sim/gadgets.ts'
 import type { Blow } from '../sim/kinds.ts'
 import type { Vec3 } from '../sim/level.ts'
 import { personOf } from '../sim/person.ts'
-import type { Actor, Gun, Stall, World } from '../sim/types.ts'
+import type { Actor, Gun, Sliding, Stall, World } from '../sim/types.ts'
 import { copy, dist } from '../sim/vec.ts'
 
 export const BODY = ['crouch', 'aim', 'sprint', 'draw', 'cool', 'reload', 'cycle', 'bloom', 'recoil'] as const
 export const MIND = ['slow', 'charge', 'breath'] as const
+export const SLID = ['slide', 'low', 'tired'] as const
 export type Body = Record<(typeof BODY)[number], number>
 export type Mind = Record<(typeof MIND)[number], number>
 
-export interface Own extends Body, Mind {
+export interface Own extends Body, Mind, Sliding {
   pos: Vec3
   vel: Vec3
   grounded: boolean
@@ -37,6 +38,8 @@ export function keep(w: World, a: Actor): Own {
   const me = personOf(w, a)
   return {
     ...picked(a, BODY),
+    ...picked(a, SLID),
+    ducked: a.ducked,
     ...picked(me, MIND),
     pos: copy(a.pos),
     vel: copy(a.vel),
@@ -55,15 +58,16 @@ export function keep(w: World, a: Actor): Own {
 }
 
 export function adopt(w: World, a: Actor, s: Own): void {
-  const { pos, vel, grounded, trigger, slot, slowing, seed, tosses, stall, strike, blow, queued } = s
+  const { pos, vel, grounded, trigger, slot, slowing, seed, tosses, stall, strike, blow, queued, ducked } = s
   const guns = s.guns.map((g) => ({ ...g }))
-  const move = { grounded, trigger, slot, guns, strike, blow, queued }
-  Object.assign(a, picked(s, BODY), { pos: copy(pos), vel: copy(vel), ...move })
+  const move = { grounded, trigger, slot, guns, strike, blow, queued, ducked }
+  Object.assign(a, picked(s, BODY), picked(s, SLID), { pos: copy(pos), vel: copy(vel), ...move })
   Object.assign(personOf(w, a), picked(s, MIND), { slowing, seed, tosses, stall })
 }
 
 export function differs(a: Own, b: Own): boolean {
   if (dist(a.pos, b.pos) > NEAR || dist(a.vel, b.vel) > CLOSE) return true
+  if (a.ducked !== b.ducked || SLID.some((k) => Math.abs(a[k] - b[k]) > ALIKE)) return true
   if (a.grounded !== b.grounded || a.slowing !== b.slowing || a.slot !== b.slot) return true
   if (Math.abs(a.strike - b.strike) > ALIKE || a.queued !== b.queued) return true
   if (a.seed !== b.seed || a.tosses !== b.tosses || a.guns.length !== b.guns.length) return true

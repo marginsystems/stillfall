@@ -9,6 +9,7 @@ import { personOf } from './person.ts'
 import { isBlade, isGadget } from './kinds.ts'
 import type { CarryId } from './kinds.ts'
 import { DASH_GRIP, drop, lunge, stepMelee, striking } from './melee.ts'
+import { enterSlide, isLeaping, isSliding, leaveSlide, SLIDE, stepSlide } from './slide.ts'
 import type { Actor, Cinema, Controls, World } from './types.ts'
 import { approach, clamp, damp, heading, mix, rightOf } from './vec.ts'
 import { KNIFE, specOf } from './weapons.ts'
@@ -35,6 +36,8 @@ export const idle = (yaw = 0, pitch = 0): Controls => ({
 const HOLD = 6
 const HOLD_SHARED = 4
 const SLOW_SCALE = 0.16
+const RUN = 7
+const GRIP = 11
 const GUNS = KNIFE
 export const SLOW_SELF = 0.62
 export const AFTERMATH = 2.1
@@ -161,6 +164,7 @@ export function stepPlayer(w: World, p: Actor, c: Controls, dt: number): void {
   const me = personOf(w, p)
   if (w.cinema) {
     p.trigger = c.fire
+    leaveSlide(p)
     walk(w, p, 0, 0, 10, dt)
     return
   }
@@ -186,28 +190,43 @@ export function stepPlayer(w: World, p: Actor, c: Controls, dt: number): void {
   if (!handling(p)) stepMelee(w, p, c, dt)
   const busy = striking(p) || handling(p)
 
+  const run = RUN * spec.move
+  enterSlide(p, c, run, !busy)
+  const sliding = stepSlide(w, p, c, run, dt)
   const moving = Math.hypot(c.forward, c.right)
-  const wantsSprint = c.sprint && c.forward > 0.3 && !c.aim && !c.fire && !busy && p.grounded
-  p.sprint = approach(p.sprint, wantsSprint ? 1 : 0, dt * 5)
-  p.crouch = approach(p.crouch, (c.crouch && !wantsSprint) || tight(w, p) ? 1 : 0, dt * 6)
+  const wantsSprint = !sliding && c.sprint && c.forward > 0.3 && !c.aim && !c.fire && !busy && p.grounded
+  p.sprint = approach(p.sprint, wantsSprint ? 1 : 0, dt * 5 * (wantsSprint ? mix(1, SLIDE.winded, p.tired) : 1))
+  const bend = sliding ? SLIDE.drop : p.low > 0 ? SLIDE.rise : 6
+  p.crouch = approach(p.crouch, sliding || (c.crouch && !wantsSprint) || tight(w, p) ? 1 : 0, dt * bend)
   const working = p.cycle > 0.12 && p.cycle < 0.85
   const aiming = c.aim && p.reload < 0 && p.draw > 0.6 && !working && (blade || !busy)
   p.aim = approach(p.aim, aiming ? 1 : 0, dt / spec.aimTime)
 
-  let speed = mix(4.6, 7, p.sprint) * spec.move
+  let speed = mix(4.6, RUN, p.sprint) * spec.move
   speed *= mix(1, 0.5, p.crouch) * mix(1, blade ? 1 : g.id === 'sniper' ? 0.45 : 0.62, p.aim)
   if (c.forward < 0) speed *= 0.85
   const f = heading(p.yaw)
   const r = rightOf(p.yaw)
   const k = speed / Math.max(1, moving)
-  if (c.jump && p.grounded && p.crouch < 0.3) {
+  if (c.jump && p.grounded && (p.crouch < 0.3 || isLeaping(p))) {
     p.vel[1] = 5.6
     p.grounded = false
   }
   const flew = !p.grounded
   const dash = lunge(w, p)
-  if (dash) walk(w, p, dash[0], dash[1], DASH_GRIP, dt)
-  else walk(w, p, (f[0] * c.forward + r[0] * c.right) * k, (f[2] * c.forward + r[2] * c.right) * k, 11, dt)
+  if (dash) {
+    leaveSlide(p)
+    walk(w, p, dash[0], dash[1], DASH_GRIP, dt)
+  } else if (isSliding(p)) walk(w, p, p.vel[0], p.vel[2], GRIP, dt)
+  else
+    walk(
+      w,
+      p,
+      (f[0] * c.forward + r[0] * c.right) * k,
+      (f[2] * c.forward + r[2] * c.right) * k,
+      isLeaping(p) ? SLIDE.flight : GRIP,
+      dt,
+    )
   if (flew && p.grounded) touchDown(p, spec)
 
   if (g.id === 'sniper' && p.aim > 0.9 && c.hold && me.breath > 0) me.breath = Math.max(0, me.breath - dt / 4)

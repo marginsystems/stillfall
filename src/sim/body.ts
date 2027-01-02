@@ -2,13 +2,14 @@ import { BRUSH, ceilingAt, floorAt, floorSurface, push, RADIUS, STEP_UP } from '
 import type { Part } from './kinds.ts'
 import type { Vec3 } from './level.ts'
 import type { Actor, Gun, Stance, World } from './types.ts'
-import { damp, heading, mix, rightOf } from './vec.ts'
+import { damp, heading, lerp3, mix, rightOf, yawOf } from './vec.ts'
 
 export const GRAVITY = 9.81
 export const sizeOf = (a: Stance): number => (a.kind === 'warden' ? 1.22 : 1)
 export const STANDING = 1.8
 const heightOf = (a: Stance): number => mix(STANDING, 1.25, a.crouch) * sizeOf(a)
-export const eyeOf = (a: Stance): Vec3 => [a.pos[0], a.pos[1] + mix(1.64, 1.08, a.crouch) * sizeOf(a), a.pos[2]]
+export const eyeHeight = (crouch: number, low = 0): number => mix(mix(1.64, 1.08, crouch), 0.84, low)
+export const eyeOf = (a: Stance): Vec3 => [a.pos[0], a.pos[1] + eyeHeight(a.crouch, a.low) * sizeOf(a), a.pos[2]]
 export const gunOf = (a: Actor): Gun => a.guns[a.slot]
 
 interface Zone {
@@ -19,18 +20,28 @@ interface Zone {
   fwd: number
   r: number
   tall: number
+  slid: [y: number, side: number, along: number]
 }
 
 const ZONES: Zone[] = [
-  { part: 'head', y: 1.61, low: 1.07, side: 0.04, fwd: 0.08, r: 0.14, tall: 0.03 },
-  { part: 'chest', y: 1.31, low: 0.77, side: 0.02, fwd: 0.03, r: 0.2, tall: 0.1 },
-  { part: 'gut', y: 1.03, low: 0.52, side: 0, fwd: 0.02, r: 0.19, tall: 0.07 },
-  { part: 'arm', y: 1.26, low: 0.74, side: 0.2, fwd: 0, r: 0.075, tall: 0.12 },
-  { part: 'arm', y: 1.26, low: 0.73, side: -0.16, fwd: 0.22, r: 0.075, tall: 0.1 },
-  { part: 'leg', y: 0.48, low: 0.28, side: 0.11, fwd: 0, r: 0.1, tall: 0.36 },
-  { part: 'leg', y: 0.48, low: 0.28, side: -0.1, fwd: 0.1, r: 0.1, tall: 0.36 },
+  { part: 'head', y: 1.61, low: 1.07, side: 0.04, fwd: 0.08, r: 0.14, tall: 0.03, slid: [0.77, -0.05, -0.35] },
+  { part: 'chest', y: 1.31, low: 0.77, side: 0.02, fwd: 0.03, r: 0.2, tall: 0.1, slid: [0.5, -0.09, -0.36] },
+  { part: 'gut', y: 1.03, low: 0.52, side: 0, fwd: 0.02, r: 0.19, tall: 0.07, slid: [0.28, -0.03, -0.2] },
+  { part: 'arm', y: 1.26, low: 0.74, side: 0.2, fwd: 0, r: 0.075, tall: 0.12, slid: [0.5, 0.14, -0.42] },
+  { part: 'arm', y: 1.26, low: 0.73, side: -0.16, fwd: 0.22, r: 0.075, tall: 0.1, slid: [0.53, -0.24, -0.18] },
+  { part: 'leg', y: 0.48, low: 0.28, side: 0.11, fwd: 0, r: 0.1, tall: 0.36, slid: [0.14, 0.24, 0.06] },
+  { part: 'leg', y: 0.48, low: 0.28, side: -0.1, fwd: 0.1, r: 0.1, tall: 0.36, slid: [0.24, -0.09, 0.45] },
 ]
-const PACK: Zone = { part: 'pack', y: 1.34, low: 0.86, side: -0.1, fwd: -0.26, r: 0.25, tall: 0.14 }
+const PACK: Zone = {
+  part: 'pack',
+  y: 1.34,
+  low: 0.86,
+  side: -0.1,
+  fwd: -0.26,
+  r: 0.25,
+  tall: 0.14,
+  slid: [0.5, -0.09, -0.62],
+}
 
 function zoneAt(a: Stance, z: Zone): Vec3 {
   const s = sizeOf(a)
@@ -39,11 +50,20 @@ function zoneAt(a: Stance, z: Zone): Vec3 {
   const upper = z.part !== 'leg'
   const pace = upper ? Math.min(1, Math.hypot(a.vel[0], a.vel[2]) / 4) * (1 - a.crouch) : 0
   const lean = z.fwd + (z.part === 'head' ? a.crouch * 0.09 + pace * 0.05 : z.part === 'chest' ? a.crouch * 0.04 : 0)
-  return [
+  const at: Vec3 = [
     a.pos[0] + (r[0] * z.side + f[0] * lean) * s,
     a.pos[1] + (mix(z.y, z.low, a.crouch) - pace * 0.06) * s,
     a.pos[2] + (r[2] * z.side + f[2] * lean) * s,
   ]
+  return a.low ? lerp3(at, slidAt(a, z), a.low) : at
+}
+
+function slidAt(a: Stance, { slid: [y, side, along] }: Zone): Vec3 {
+  const way = Math.hypot(a.vel[0], a.vel[2]) > 0.5 ? yawOf(a.vel) : a.yaw
+  const f = heading(way)
+  const r = rightOf(way)
+  const s = sizeOf(a)
+  return [a.pos[0] + (r[0] * side + f[0] * along) * s, a.pos[1] + y * s, a.pos[2] + (r[2] * side + f[2] * along) * s]
 }
 
 export function partAt(a: Stance, part: Part): Vec3 {
@@ -85,7 +105,7 @@ export function rayBody(a: Stance, o: Vec3, d: Vec3, max: number, slack = 1): Bo
   const count = ZONES.length + (a.kind === 'warden' ? 1 : 0)
   for (let i = 0; i < count; i++) {
     const z = i < ZONES.length ? ZONES[i] : PACK
-    const tall = z.part === 'leg' ? z.tall * mix(1, 0.6, a.crouch) : z.tall
+    const tall = z.part === 'leg' ? z.tall * mix(mix(1, 0.6, a.crouch), 0.1, a.low ?? 0) : z.tall
     const t = rayCapsule(zoneAt(a, z), z.r * s * slack, tall * s, o, d, max)
     if (t < 0) continue
     const score = t - (z.part === 'head' || z.part === 'pack' ? 0.12 : z.part === 'arm' ? -0.15 : 0)
@@ -166,7 +186,7 @@ export function walk(w: World, a: Actor, wx: number, wz: number, grip: number, d
     a.vel[0] = (a.pos[0] - x0) / dt
     a.vel[2] = (a.pos[2] - z0) / dt
   }
-  if (a.grounded) {
+  if (a.grounded && a.low <= 0.5) {
     a.stride += moved
     const pace = Math.hypot(a.vel[0], a.vel[2])
     const stride = pace > 5 ? 2.1 : pace > 3 ? 1.6 : 1.1

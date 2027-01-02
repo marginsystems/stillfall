@@ -125,6 +125,24 @@ test('a snapshot carries the match, its events and the own state', () => {
   }
 })
 
+test('a snapshot carries how low everybody is and the whole slide of the own player', () => {
+  const w = createArena(ground, 2)
+  const a = enter(w, 'Ana', 9)
+  const b = enter(w, 'Ben', 9)
+  stepArena(w, () => [{ ...idle(), view: 0 }])
+  Object.assign(a, { slide: 0.41, low: 0.7, tired: 0.3, ducked: true })
+  Object.assign(b, { slide: 0.2, low: 1 })
+  const got = readSnapshot(writeSnapshot(w, writeScene(w, []), a, 1, []))
+  const own = got?.self
+  assert.ok(own)
+  assert.ok(Math.abs(own.slide - 0.41) < 1e-5 && Math.abs(own.low - 0.7) < 1e-5 && Math.abs(own.tired - 0.3) < 1e-5)
+  assert.equal(own.ducked, true)
+  const lowOf = (id: number): number => got.scene.fighters.find((f) => f.id === id)?.low ?? -1
+  assert.ok(Math.abs(lowOf(a.id) - 0.7) < 0.01)
+  assert.equal(lowOf(b.id), 1)
+  for (const f of got.scene.fighters) if (f.id !== a.id && f.id !== b.id) assert.equal(f.low, 0)
+})
+
 test('a snapshot whose own weapons make no sense is refused', () => {
   const w = createArena(ground, 2)
   const a = enter(w, 'Ana', 9)

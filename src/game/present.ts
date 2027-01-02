@@ -35,9 +35,12 @@ import type {
   WorldView,
 } from '../view/contract.ts'
 import type { Hud } from '../view/hud/hud.ts'
+import { whiteOf } from '../view/hud/pouch.ts'
 import { scopeMask } from '../view/scope.ts'
 import { callouts, gunFor, swingOf } from './carry.ts'
+import { createLobView, tossOf } from './lobs.ts'
 import { standIns } from './standin.ts'
+import { createSkids } from './skids.ts'
 import { createSwap } from './swap.ts'
 
 export interface Parts {
@@ -115,6 +118,7 @@ const poseOf = (a: Actor, alpha: number): SoldierPose => ({
   yaw: a.prevYaw + wrap(a.yaw - a.prevYaw) * alpha,
   pitch: a.pitch,
   crouch: a.crouch,
+  low: a.low,
   aim: a.aim,
   sprint: a.sprint > 0.5,
   reload: a.reload,
@@ -184,6 +188,8 @@ export function createPresenter(parts: Parts): Presenter {
   let warned = false
   let rehearsal = false
   const cue = (c: Cue): void => parts.sound.play(c)
+  const skids = createSkids(fx, cue)
+  const lobs = createLobView(fx, gadgets, cue)
 
   function casing(w: World, id: WeaponId): void {
     const p = w.player
@@ -244,6 +250,9 @@ export function createPresenter(parts: Parts): Presenter {
           rig.trauma = Math.min(1, rig.trauma + (e.kind === 'saw' ? 0.22 : 0.1))
           cue({ type: 'gadget', kind: e.kind, what: 'fire', variant: e.variant, seconds: 0 })
         }
+        break
+      case 'lob':
+        rig.trauma = Math.min(1, rig.trauma + lobs.handle(e, w, cam, () => arr(gadgets!.muzzle(v))))
         break
       case 'clank':
         if (dist(e.at, cam) < 120) {
@@ -472,9 +481,11 @@ export function createPresenter(parts: Parts): Presenter {
       fx.clear()
       gadgets?.clear()
       swap.reset()
+      skids.clear()
       hud.reset()
       badge.reset()
       offsets.clear()
+      lobs.reset()
       later = []
       w.panes.forEach((s, i) => world.setPane(i, s === 0))
       w.hazards.forEach((s, i) => world.setHazard(i, s.health > 0))
@@ -512,6 +523,7 @@ export function createPresenter(parts: Parts): Presenter {
         for (const l of due) l.run()
       }
 
+      skids.step(w, self.dt, arr(stage.camera.position))
       for (const f of fallen) f.age += wdt
       if (fallen.length && fallen[0].age > LIES) fallen = fallen.filter((f) => f.age <= LIES)
       const poses: SoldierPose[] = []
@@ -559,7 +571,7 @@ export function createPresenter(parts: Parts): Presenter {
       const hidden = !g || !p.alive || !!w.cinema || !!view.free
       const blade = !!g && isBlade(g.id)
       const gadget = g && (isGadget(g.id) || isBlade(g.id)) ? g.id : null
-      const hands = swap.step(gadget, p.draw, hidden, p.blow === 'quick' ? p.strike : -1)
+      const hands = swap.step(gadget, p.draw, hidden, p.blow === 'quick' ? p.strike : -1, tossOf(p))
       if (g && !isGadget(g.id) && !isBlade(g.id)) lastHeld = held(g.id)
       const state: ArmsState = {
         weapon: lastHeld,
@@ -567,6 +579,7 @@ export function createPresenter(parts: Parts): Presenter {
         speed: Math.hypot(p.vel[0], p.vel[2]),
         sprint: p.sprint,
         crouch: p.crouch,
+        low: p.low,
         grounded: p.grounded,
         turnX: view.turnX - rig.jolt.yaw * 0.6,
         turnY: view.turnY + rig.jolt.pitch * 0.6,
@@ -669,6 +682,7 @@ export function createPresenter(parts: Parts): Presenter {
       L.shake = rig.trauma * rig.trauma
       L.fade = fade < 0.01 ? 0 : fade
       L.exposure = view.stand ? SHARP.exposure : 1
+      lobs.draw(w, alpha, dt, air, L)
 
       const ear: Ear = {
         pos: arr(cam.position),
@@ -676,6 +690,7 @@ export function createPresenter(parts: Parts): Presenter {
         slow: frame.slow,
         shelter: world.shelter(cam.position),
         health: p.alive ? p.health / p.maxHealth : 1,
+        deaf: whiteOf(p),
       }
       parts.sound.listen(ear, dt)
       if (!rehearsal) hud.draw(w, cam, dt, view.board)

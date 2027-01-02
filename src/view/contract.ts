@@ -11,7 +11,8 @@ import type {
 import type { LookId } from '../sim/cast.ts'
 import type { Finishes } from '../sim/finishes.ts'
 import type { Fit } from '../sim/fittings.ts'
-import type { BladeId, Blow, GadgetId, HeldId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
+import type { BladeId, Blow, GadgetId, HeldId, LobId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
+import type { Cloud } from '../sim/types.ts'
 import type { Level, Surface, Team, Vec3 } from '../sim/level.ts'
 import type { Exchange } from './exchange.ts'
 
@@ -61,6 +62,7 @@ export interface SoldierPose {
   yaw: number
   pitch: number
   crouch: number
+  low?: number
   aim: number
   sprint: boolean
   reload: number
@@ -108,6 +110,7 @@ export interface ArmsState {
   speed: number
   sprint: number
   crouch: number
+  low?: number
   grounded: boolean
   turnX: number
   turnY: number
@@ -138,8 +141,17 @@ export interface Arms {
 
 export type LoadArms = (scene: Scene, coming: WorldSoon) => Promise<Arms>
 
+export interface Toss {
+  kind: LobId
+  pull: number
+  swing: number
+}
+
+export type Carried = GadgetId | BladeId | 'lob'
+
 export interface GadgetState extends Omit<ArmsState, 'weapon'> {
-  weapon: GadgetId | BladeId | null
+  weapon: Carried | null
+  toss?: Toss | null
   variant: number
   quick?: boolean
 }
@@ -166,6 +178,7 @@ export interface Gadgets {
   muzzle(out: Vector3): Vector3
   clank(kind: GadgetId, variant: number, at: Vec3, normal: Vec3, dir: Vec3, surface: Surface, power: number): void
   fly(list: readonly Flyer[], frame: Frame): void
+  lobs(list: readonly Ball[], frame: Frame): void
   clear(): void
 }
 
@@ -190,6 +203,20 @@ export interface Bubble {
   reach: number
 }
 
+export interface Hung {
+  at: Vec3
+  left: number
+  held: number
+}
+
+export interface Ball {
+  id: number
+  kind: LobId
+  pos: Vec3
+  vel: Vec3
+  age: number
+}
+
 export interface Effects {
   pierce?(entry: Vec3, exit: Vec3, dir: Vec3, held?: boolean, clear?: boolean): void
   shot(weapon: WeaponId, at: Vec3, dir: Vec3, own: boolean): void
@@ -198,11 +225,15 @@ export interface Effects {
   explode(at: Vec3, radius: number): void
   casing(weapon: WeaponId, at: Vec3, vel: Vec3, floor: number): void
   splash(at: Vec3, power: number): void
+  skid?(at: Vec3, way: Vec3, surface: Surface, power: number, near: boolean): void
   clash(at: Vec3): void
   regulator?(at: Vec3, facing: Vec3, dir: Vec3, boss: boolean): void
   rounds(list: readonly Round[], frame: Frame): void
   bubbles?(list: readonly Bubble[]): void
   wave?(at: Vec3, back: boolean): void
+  lob?(kind: LobId, at: Vec3): void
+  clouds?(list: readonly Cloud[]): void
+  lobs?(arc: readonly Vec3[] | null, level: number, hung: readonly Hung[]): void
   update(frame: Frame): void
   clear(): void
 }

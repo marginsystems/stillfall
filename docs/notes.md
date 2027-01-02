@@ -73,6 +73,8 @@ The hole in each body but the last points at the next target and is 20 percent w
 
 `src/binds.ts` holds two keys or mouse buttons per action, saved with the settings. Binding a key that is in use swaps the two. By default an aim key toggles and an aim mouse button holds, so a one-button mouse or a trackpad can aim and fire together. Switching weapons, reloading and the bullet camera drop a toggled aim.
 
+Mouse sensitivity goes from 0.05 to 3 in steps of 0.01. One count turns the view by 0.0022 rad times that number, so a full turn takes 2856 counts at 1, which is 9 cm with an 800 dpi mouse and 4.5 cm with 1600 dpi. Many shooter players use 30 to 60 cm for a full turn, and with a 1600 dpi mouse the old lowest value of 0.2 stopped at 23 cm. Aim sensitivity is a share of it, from 20% to 200%, and comes in together with the aim. The zoom slows the view on top, so at 100% a target crosses the scope as fast as it crosses the plain view.
+
 A round that hits the player adds at most 1 m/s along the shot, a blade 4 and a blast 6. Why so little: `docs/balance.md`. `src/view/jolt.ts` throws the view on a spring away from the hit and settles in under half a second. The jolt is only drawn and does not move the aim.
 
 ## The player's own body

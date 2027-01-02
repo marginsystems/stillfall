@@ -158,6 +158,19 @@ export function scenes(): Scene[] {
   for (const surface of ['flesh', 'armor', 'concrete', 'metal', 'wood', 'glass', 'dirt'] as const)
     one('knife', `knife on ${surface}`, 1.2, { type: 'cut', at: ahead(1.3), surface, blow: 'slash', own: true })
   one('knife', 'knife stab flesh', 1.2, { type: 'cut', at: ahead(1.3), surface: 'flesh', blow: 'stab', own: true })
+  one('lobs', 'lob ready', 0.9, { type: 'lob', what: 'ready', kind: 'frag', own: true })
+  one('lobs', 'lob throw', 0.9, { type: 'lob', what: 'throw', kind: 'frag', own: true, at: [0, 0, 0] })
+  for (const kind of ['frag', 'flash', 'smoke'] as const)
+    one('lobs', `lob burst ${kind}`, 3.5, { type: 'lob', what: 'burst', kind, at: ahead(9) })
+  for (const surface of ['concrete', 'metal', 'dirt'] as const)
+    one('lobs', `lob bounce ${surface}`, 0.9, {
+      type: 'lob',
+      what: 'bounce',
+      kind: 'frag',
+      at: ahead(5),
+      surface,
+      power: 0.8,
+    })
   const strikes = new Tape()
   for (let i = 0; i < 4; i++)
     strikes

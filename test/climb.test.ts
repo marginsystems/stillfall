@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { eyeOf, partAt, walk } from '../src/sim/body.ts'
-import { blocked, clear, floorAt } from '../src/sim/collide.ts'
+import { blocked, cast, clear, floorAt } from '../src/sim/collide.ts'
 import { parseLevel } from '../src/sim/parse.ts'
 import type { Vec3 } from '../src/sim/level.ts'
 import { locate } from '../src/sim/nav.ts'
@@ -162,4 +162,26 @@ test('nobody is caught on a canopy or a roof', () => {
     assert.ok(eyeOf(p)[1] > 1)
   }
   assert.ok(tried > 180, `${tried} places tried`)
+})
+
+test('the piers of a building stop rounds and let people slide past', () => {
+  let tried = 0
+  for (const s of level.solids) {
+    const thin = Math.min(s.h[0], s.h[2])
+    if (s.only !== 'shoot' || s.yaw !== 0 || s.h[1] < 1.2 || thin > 0.13 || s.c[1] - s.h[1] > 0.1) continue
+    const axis = s.h[0] < s.h[2] ? 0 : 2
+    for (const side of [1, -1]) {
+      const from: Vec3 = [s.c[0], 1.5, s.c[2]]
+      from[axis] += side * (thin + 1)
+      const dir: Vec3 = [0, 0, 0]
+      dir[axis] = -side
+      const hit = cast(ground.field, from, dir, 3)
+      if (!hit || Math.abs(hit.t - 1) > 0.002) continue
+      const beside: Vec3 = [s.c[0], 0, s.c[2]]
+      beside[axis] += side * (0.37 - thin)
+      if (blocked(ground.field, beside[0], 0, beside[2], 0.35, 1.8)) continue
+      tried++
+    }
+  }
+  assert.ok(tried >= 20, `${tried} piers tried`)
 })
