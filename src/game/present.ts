@@ -675,7 +675,7 @@ export function createPresenter(parts: Parts): Presenter {
         health: p.alive ? p.health / p.maxHealth : 1,
       }
       parts.sound.listen(ear, dt)
-      hud.draw(w, cam, dt, view.board)
+      if (!rehearsal) hud.draw(w, cam, dt, view.board)
       badge.step(dt, frame.slow)
       if (!render) return
       stage.draw(frame)

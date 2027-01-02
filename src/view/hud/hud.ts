@@ -79,7 +79,7 @@ const MAP = 1024
 function paintMap(level: Level): HTMLCanvasElement {
   const c = document.createElement('canvas')
   c.width = c.height = MAP
-  const g = c.getContext('2d')
+  const g = c.getContext('2d', { willReadFrequently: true })
   if (!g) return c
   const k = MAP / (level.half * 2)
   g.fillStyle = 'rgba(16,19,22,0.5)'

@@ -2,8 +2,7 @@ import { firstKey } from '../binds.ts'
 import type { Action, Binds } from '../binds.ts'
 import { keyCap } from './caps.ts'
 import { el } from './dom.ts'
-import { createMover } from './mover.ts'
-import { CRISP, SOFT } from './spring.ts'
+import { painted } from './words.ts'
 
 interface Tip {
   action?: Action
@@ -26,8 +25,6 @@ const TIPS: readonly Tip[] = [
 ]
 const FIRST_MS = 900
 const EACH_MS = 4200
-const RISE = 9
-const AFTER_MS = 130
 
 export const tipsFor = (binds: Binds): Tip[] => TIPS.filter((t) => !t.action || binds[t.action].some(Boolean))
 
@@ -42,24 +39,20 @@ function line({ action, text }: Tip, binds: Binds): HTMLElement {
 }
 
 export function createTips(host: HTMLElement, binds: Binds): Tips {
-  const tips = tipsFor(binds)
-  let at = 0
-  let leave = (): void => undefined
+  const tips = tipsFor(binds).map((t) => painted(host, line(t, binds)))
+  let at = -1
   let timer = 0
   const next = (): void => {
-    leave()
-    const p = line(tips[at++ % tips.length], binds)
-    const mover = createMover(p, { fade: 0, y: RISE })
-    host.append(p)
-    mover.to({ fade: 1, y: 0 }, { spring: SOFT, delay: AFTER_MS })
-    leave = () => mover.to({ fade: 0, y: -RISE }, { spring: CRISP, done: () => p.remove() })
+    tips[at]?.leave()
+    at = (at + 1) % tips.length
+    tips[at].show()
     timer = window.setTimeout(next, EACH_MS)
   }
   timer = window.setTimeout(next, FIRST_MS)
   return {
     close() {
       window.clearTimeout(timer)
-      leave()
+      tips[at]?.leave()
     },
   }
 }

@@ -52,7 +52,7 @@ function roman(g: Pen, text: string, size: number): void {
 function paper(size: number): { canvas: HTMLCanvasElement; g: Pen } {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
-  const g = canvas.getContext('2d')
+  const g = canvas.getContext('2d', { willReadFrequently: true })
   if (!g) throw Error('No 2D canvas')
   return { canvas, g }
 }

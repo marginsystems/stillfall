@@ -1390,6 +1390,7 @@ button {
 
 #status {
   position: absolute;
+  display: grid;
   left: 0;
   right: 0;
   top: calc(var(--low) + var(--gap) * 0.8);
@@ -1403,6 +1404,11 @@ button {
   color: var(--ink);
   justify-content: center;
   animation: rise 0.7s 0.25s ease-out both;
+}
+
+.painted {
+  grid-area: 1 / 1;
+  will-change: opacity, transform;
 }
 
 #tip {

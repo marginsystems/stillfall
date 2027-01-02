@@ -147,7 +147,7 @@ const NUMERALS = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX
 function paintDial(size: number): CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
-  const g = canvas.getContext('2d')
+  const g = canvas.getContext('2d', { willReadFrequently: true })
   if (g) {
     const half = size / 2
     g.fillStyle = '#e6dabc'

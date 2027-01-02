@@ -41,7 +41,6 @@ import { find, nextFrame, spread } from './ui/dom.ts'
 import { createEarly } from './ui/early.ts'
 import { createSlider, createSwitch } from './ui/fields.ts'
 import { createBoard } from './ui/flaps.ts'
-import { createLabel } from './ui/label.ts'
 import { createLiveSign } from './ui/live.ts'
 import { createRoster, welcome } from './ui/muster.ts'
 import { createRanks } from './ui/ranks.ts'
@@ -50,6 +49,7 @@ import { createRise } from './ui/rise.ts'
 import { createScreens, springy } from './ui/screens.ts'
 import { standby, touchOnly } from './ui/standby.ts'
 import { createTips } from './ui/tips.ts'
+import { createWords } from './ui/words.ts'
 import { offerUpdate } from './ui/update.ts'
 import { createVeil } from './ui/veil.ts'
 
@@ -68,7 +68,12 @@ if (params.has('mute')) settings.sound = false
 const unable = !debug && touchOnly((query) => matchMedia(query).matches)
 const dial = createDial()
 const tips = unable ? null : createTips(find('tip', HTMLElement), settings.binds)
-const say = createLabel(find('status', HTMLElement))
+const WORDS = {
+  parts: 'Loading soldiers and weapons',
+  first: 'Drawing the first frame',
+  join: 'Joining the live match',
+}
+const say = createWords(find('status', HTMLElement), Object.values(WORDS))
 const canvas = find('game', HTMLCanvasElement)
 const visit = createVisit()
 if (!muted) sendVisit(visit, window)
@@ -152,7 +157,7 @@ async function boot(): Promise<void> {
   const town = loadWorld(stage.renderer, stage.scene, {
     exchange,
     arrived: () => {
-      turn('Loading soldiers and weapons')
+      turn(WORDS.parts)
       letOthers()
     },
     progress: (s) => {
@@ -183,7 +188,7 @@ async function boot(): Promise<void> {
     fonts,
   ])
   if (!exchange) await sharpenAtOnce()
-  progress(0.9, 0.92, 'Drawing the first frame')
+  progress(0.9, 0.92, WORDS.first)
   await nextFrame()
   stage.attach(world, bothHands(arms, gadgets))
   const hud = createHud(find('hud', HTMLCanvasElement), world.level)
@@ -377,7 +382,7 @@ async function boot(): Promise<void> {
   }
   const enter = (): void => {
     joining = true
-    say('Joining the live match')
+    say(WORDS.join)
     screens.show(null)
     online.enter((there) => {
       joining = false

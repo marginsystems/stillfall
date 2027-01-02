@@ -69,7 +69,7 @@ function enamel(g: Pen): void {
 export function makeDial(): CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = SIZE
-  const g = canvas.getContext('2d')
+  const g = canvas.getContext('2d', { willReadFrequently: true })
   if (g) {
     const m = SIZE / 2
     enamel(g)
