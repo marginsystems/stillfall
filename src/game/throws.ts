@@ -1,5 +1,5 @@
+import { setSlow } from '../sim/bubble.ts'
 import type { LobId } from '../sim/kinds.ts'
-import { setSlow } from '../sim/player.ts'
 import type { Vec3 } from '../sim/level.ts'
 import type { Actor, World } from '../sim/types.ts'
 import { up } from '../sim/vec.ts'

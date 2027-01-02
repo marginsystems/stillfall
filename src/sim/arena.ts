@@ -1,5 +1,5 @@
 import { sees, stepBot } from './bots.ts'
-import { bodyRate } from './bubble.ts'
+import { bodyRate, firstComeFirstServed, setSlow } from './bubble.ts'
 import { cast, clear } from './collide.ts'
 import type { Field } from './collide.ts'
 import { stepBullets, stepHazards } from './combat.ts'
@@ -11,7 +11,7 @@ import { handling, stepLobs } from './grenades.ts'
 import type { Spawn, Vec3 } from './level.ts'
 import { FARTHEST, forget, remember } from './past.ts'
 import { createPerson, dress, personOf } from './person.ts'
-import { setSlow, stepHold, stepPlayer } from './player.ts'
+import { stepHold, stepPlayer } from './player.ts'
 import { rand } from './random.ts'
 import type { Actor, Controls, Rules, SimEvent, World } from './types.ts'
 import { clamp, copy, dist, heading, sub, up, yawOf } from './vec.ts'
@@ -311,6 +311,7 @@ export function stepArena(w: Arena, orders: (a: Actor) => readonly Order[]): Sim
   }
   keepHalt(w)
   for (const a of people(w)) serve(w, a, orders(a))
+  firstComeFirstServed(w)
   if (!w.over) crowd(w)
   fight(w, STEP)
   earn(w)

@@ -50,7 +50,7 @@ function rows(b: Binds): Row[] {
   const aim = b.aim.filter(Boolean)
   return [
     row('Move', 'forward', 'left', 'back', 'right'),
-    { ...row('Stop time', 'slow'), time: true },
+    { ...row('Time bubble around you', 'slow'), time: true },
     { ...row('Full Stop, 5 kills online', 'stop'), time: true },
     row('Fire', 'fire'),
     { what: 'Aim', keys: aim.length ? aim : [''], says: keysFor(b, 'aim') },

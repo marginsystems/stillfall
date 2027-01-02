@@ -18,6 +18,7 @@ import { byHand } from './game/swing.ts'
 import { createTrim, reined } from './game/trim.ts'
 import { createClock } from './loop.ts'
 import type { Told } from './net/messages.ts'
+import { isCharged } from './sim/bubble.ts'
 import { PLAIN } from './sim/fittings.ts'
 import type { Kit } from './sim/fittings.ts'
 import { needOf, worth } from './sim/ladder.ts'
@@ -355,7 +356,8 @@ async function boot(): Promise<void> {
     back: () => picture(BLINK),
   })
   let hints = 0
-  let taught = false
+  const taught = new Set<boolean>()
+  let reminded = 0
   let shown = false
   const leave = (work: () => void): void => {
     if (leaving) return
@@ -539,12 +541,16 @@ async function boot(): Promise<void> {
     if (e.type === 'kill' && e.kill.by === game.world.player.id) score(game.world.points, false)
     if (!live && !debug) career.gain(worth(e, game.world.player.id))
     if (e.type === 'death' && e.id === game.world.player.id) {
+      if (live && !taught.has(live) && reminded < 3 && isCharged(game.world, game.world.player)) {
+        reminded++
+        hud.hint(`Your time bubble was ready. Press ${hud.keys.slow} when shots come in: near you they crawl.`)
+      }
       offer.died()
       if (offer.on) visit.offer(false)
       hud.climb.offer = offer.on ? { ...CALL, words: wordsOf(levelNow(), career.points) } : null
     }
     if (e.type === 'chain') chain = Math.max(chain, e.count)
-    if (e.type === 'slow' && e.on) taught = true
+    if (e.type === 'slow' && e.on && e.id === game.world.player.id) taught.add(live)
     if (e.type === 'throw') shown = true
     if (e.type === 'cinema' && e.on) game.input.lower()
   }
@@ -720,10 +726,14 @@ async function boot(): Promise<void> {
       const b = settings.binds
       hud.hint(`New: press ${firstKey(b, 'slot4')} for the saw launcher, ${firstKey(b, 'slot5')} to throw tools.`)
     }
-    if (g.auto || taught) return
+    if (g.auto || taught.has(live)) return
     if (hints === 0 && t > 4) {
       hints = 1
-      hud.hint(`Press ${hud.keys.slow} to stop time${live ? ' around you' : ''}. Kills recharge it.`)
+      hud.hint(
+        live
+          ? `Under fire? Press ${hud.keys.slow} for a time bubble. It slows everyone and every bullet near you.`
+          : `Press ${hud.keys.slow} to stop time. Kills recharge it.`,
+      )
     } else if (hints === 1 && t > 30) {
       hints = 2
       hud.hint(
