@@ -21,7 +21,8 @@ The level comes from `levelNow()` (`docs/online.md`). Alone against the bots a p
 | `src/view/soldiers/wardrobe.ts` | loads a body the first time somebody wears it. Nothing is fetched at the start |
 | `src/view/soldiers/worn.ts` | the surface: weave and grain up close, rain, drips, beads, mud at the boots |
 | `src/view/soldiers/cloth.ts` | swings coats and scarves on lines of bones |
-| `src/view/soldiers/parade.ts` | the figure on the character screen: steps in, makes a gesture, stands, looks at the camera |
+| `src/view/soldiers/parade.ts` | the figure on the character screen, with cloth, a slung gun and a look at the camera |
+| `src/view/soldiers/acts.ts` | what it does: steps in, makes a gesture, stands, and after 6.5 s of standing makes another one. Two gestures take turns |
 | `src/game/muster.ts` | the place in the town, the camera, and time coming to a stop |
 | `lab/cast.html` | the test bench: everybody in a row, in motion, close up, falling, and the gestures as a strip |
 | `tools/soldiers/cast/` | how the bodies, the clips and the small portraits are made |
@@ -35,6 +36,8 @@ In the live match everybody sees everybody's character (`docs/online.md`).
 ## The character screen
 
 Opening it stops time in the battle behind the title. The flow of time falls to zero in 0.9 s and comes back in 0.45 s (`Stage.flow`). Only the drawing knows about it: `still` in `src/game/game.ts` lends the world a scale of zero for one picture, and the rules take no step. Soldiers within 3.2 m of the line from the camera to the figure are left out.
+
+The feet of two movements stand up to 30 cm apart. While one melts into the next, `acts.ts` keeps each foot where it stands until it is lifted over, first the left, then the right. Without that they slid by more than 5 cm while they carried the body, and the test "no foot slides" fails.
 
 The figure stands at (-1.3, -18.8), where the low sun reaches the ground through the whole square, with a puddle in front and Laboratory 2 behind. The camera looks almost along the light. Against the light the town is prettier and the people are black.
 
@@ -59,7 +62,7 @@ python tools/halves.py
 5. `extra.py` makes what the sources lack: goggles and scarf for the aviator, the gas mask of the surveyor under the watchman's hood.
 6. `skirt` in `make.py` hangs cloth on lines of bones around the hips. Every corner takes its weight from two neighbouring lines and two pieces of each, so it never needs more than four bones.
 
-`show.py` makes `public/cast/show.bin` from Kimodo takes: the last steps of a walk, a gesture, and the part of a calm stand whose end is most like its start, melted into a loop. `show.json` names the take for each. `portraits.ts` draws the small pictures of the menu from the test bench.
+`show.py` makes `public/cast/show.bin` from Kimodo takes: the last steps of a walk, two gestures (`greet`, `more`), and the part of a calm stand whose end is most like its start, melted into a loop. `show.json` names the take for each. `portraits.ts` draws the small pictures of the menu from the test bench.
 
 The pictures are WebP at quality 84 for colour, 82 for relief and 80 for shade, roughness and metal. At 88, 92 and 85 the six bodies were 3.9 MB larger, most of it in the relief, and nobody could tell the two apart close up, because `worn.ts` lays its own grain over it. The arcade takes 150 MB for the whole game.
 
@@ -84,4 +87,3 @@ One coat takes about 0.03 ms for a frame in Node (watchman 11 lines, surgeon 12,
 - The source pictures are 1024 wide. Up close the weave, grain and rain of `worn.ts` carry the detail.
 - The mitten of the real diving dress became a glove with five fingers, so that he can pull a trigger.
 - Coats do not collide with the ground in any other way than staying above it, and not with walls.
-- On the character screen nobody's feet are pinned while one clip melts into the next, so a foot may slide a few centimetres there.

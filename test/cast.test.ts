@@ -6,10 +6,11 @@ import { Bone, Matrix4, Quaternion, Vector3 } from 'three'
 import { createMuster } from '../src/game/muster.ts'
 import { CAST, factsOf, FIRST_LOOK, lookOf } from '../src/sim/cast.ts'
 import { parseLevel } from '../src/sim/parse.ts'
+import { createActing, follow } from '../src/view/soldiers/acts.ts'
 import { hang, readChains, sway } from '../src/view/soldiers/cloth.ts'
 import type { Cloth } from '../src/view/soldiers/cloth.ts'
 import { makePose, parseMotion, sample } from '../src/view/soldiers/motion.ts'
-import type { Pose } from '../src/view/soldiers/motion.ts'
+import type { Motion, Pose } from '../src/view/soldiers/motion.ts'
 import { fitHips, makeRig, solve } from '../src/view/soldiers/rig.ts'
 import type { Rig } from '../src/view/soldiers/rig.ts'
 import { B, BONES, COUNT, FINGERS } from '../src/view/soldiers/skeleton.ts'
@@ -92,6 +93,10 @@ function dressed(id: string): Dressed {
 }
 
 const bare = (): Promise<{ body: BodyAsset; small: [] }> => Promise.resolve({ body: {} as BodyAsset, small: [] })
+const show = (): Motion => {
+  const b = readFileSync('public/cast/show.bin')
+  return parseMotion(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
+}
 const length = (c: Cloth, i: number, j: number): number => c.at[i][j].distanceTo(c.at[i][j - 1])
 const wanted = (c: Cloth, i: number, j: number): number => c.chains[i].joints[j].distanceTo(c.chains[i].joints[j - 1])
 
@@ -206,11 +211,10 @@ test('cloth survives stopped time, a long frame and a lying body', () => {
 })
 
 test('everybody steps in, makes a gesture and then stands without a visible seam', () => {
-  const b = readFileSync('public/cast/show.bin')
-  const motion = parseMotion(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
+  const motion = show()
   for (const { id } of CAST) {
-    const [enter, greet, idle] = ['enter', 'greet', 'idle'].map((n) => motion.clips.get(`${id}.${n}`))
-    assert.ok(enter && greet && idle, `${id} lacks a clip`)
+    const [enter, greet, idle, more] = ['enter', 'greet', 'idle', 'more'].map((n) => motion.clips.get(`${id}.${n}`))
+    assert.ok(enter && greet && idle && more, `${id} lacks a clip`)
     assert.ok(enter.duration < 2.2, `${id} takes ${enter.duration} s to arrive`)
     assert.ok(idle.loop && idle.duration > 4, `${id} stands for ${idle.duration} s`)
     const [end, start] = [makePose(), makePose()]
@@ -218,7 +222,7 @@ test('everybody steps in, makes a gesture and then stands without a visible seam
     sample(motion, idle, 0, start)
     assert.ok(end.hips.distanceTo(start.hips) < 0.01, `${id} jumps by ${end.hips.distanceTo(start.hips)}`)
     const rig = makeRig(read(id === FIRST_LOOK ? 'diver' : id).rest.slice(0, COUNT), motion.rest)
-    for (const clip of [enter, greet, idle])
+    for (const clip of [enter, greet, idle, more])
       for (let u = 0; u <= 1; u += 0.05) {
         sample(motion, clip, u, start)
         fitHips(start, rig, motion.rest)
@@ -226,6 +230,52 @@ test('everybody steps in, makes a gesture and then stands without a visible seam
         const sole = Math.min(rig.wp[B.lFoot].y, rig.wp[B.rFoot].y) - rig.rest[B.lFoot].y
         assert.ok(Math.abs(sole) < 0.07, `${id} has its lower foot ${sole} off the ground in ${clip.name}`)
       }
+  }
+})
+
+test('a gesture follows now and then, and the first one comes round again', () => {
+  const length = { enter: 1.5, greet: 5, idle: 7, more: 4 }
+  const seen: string[] = []
+  let act: keyof typeof length = 'enter'
+  let [t, waits] = [0, 0]
+  for (let i = 0; i < 60 * 40; i++) {
+    t += 1 / 60
+    const next = follow(act, t, length[act], waits, () => true)
+    if (next === act) continue
+    if (act === 'idle') waits++
+    seen.push(next)
+    act = next
+    t = 0
+  }
+  assert.deepEqual(seen, ['greet', 'idle', 'more', 'idle', 'greet', 'idle', 'more', 'idle'])
+  assert.equal(
+    follow('enter', 1.4, 1.5, 0, () => false),
+    'idle',
+  )
+  assert.equal(
+    follow('idle', 60, 7, 0, () => false),
+    'idle',
+  )
+})
+
+test('no foot slides while one movement runs into the next', () => {
+  const motion = show()
+  for (const { id } of CAST) {
+    const acting = createActing(motion, id, read(id === FIRST_LOOK ? 'diver' : id).rest.slice(0, COUNT))
+    const feet = [B.lFoot, B.rFoot].map((bone) => ({ bone, was: new Vector3(), slid: 0 }))
+    let most = 0
+    for (let i = 0; i < 60 * 45; i++) {
+      acting.step(1 / 60)
+      for (const foot of feet) {
+        const now = acting.rig.wp[foot.bone]
+        const down = now.y < acting.rig.rest[foot.bone].y + 0.012
+        const moved = Math.hypot(now.x - foot.was.x, now.z - foot.was.z)
+        foot.slid = down && i > 0 ? foot.slid * 0.9 + moved : 0
+        foot.was.copy(now)
+        if (acting.act !== 'enter') most = Math.max(most, foot.slid)
+      }
+    }
+    assert.ok(most < 0.03, `${id} slides by ${(most * 100).toFixed(1)} cm`)
   }
 })
 

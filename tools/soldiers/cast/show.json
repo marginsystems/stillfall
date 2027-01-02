@@ -1,29 +1,102 @@
 {
   "surveyor": {
-    "enter": { "take": "walk-in-s3" },
-    "greet": { "take": "watch-s2", "to": 4.6 },
-    "idle": { "take": "ease-s4" }
+    "enter": {
+      "take": "walk-in-s3"
+    },
+    "greet": {
+      "take": "watch-s2",
+      "to": 4.6
+    },
+    "idle": {
+      "take": "ease-s4"
+    },
+    "more": {
+      "take": "listen-s2"
+    }
   },
   "aviator": {
-    "enter": { "take": "walk-in-s1" },
-    "greet": { "take": "wave-casual-s3" },
-    "idle": { "take": "ease-s2" }
+    "enter": {
+      "take": "walk-in-s1"
+    },
+    "greet": {
+      "take": "wave-casual-s3"
+    },
+    "idle": {
+      "take": "ease-s2"
+    },
+    "more": {
+      "take": "dust-s4"
+    }
   },
   "diver": {
-    "enter": { "take": "walk-in-heavy-s3" },
-    "greet": { "take": "glove-s2" },
-    "idle": { "take": "heavy-stance-s1" }
+    "enter": {
+      "take": "walk-in-heavy-s3"
+    },
+    "greet": {
+      "take": "glove-s2"
+    },
+    "idle": {
+      "take": "ease-s4"
+    },
+    "more": {
+      "take": "wipe-s2"
+    }
   },
-  "watchman": { "enter": { "take": "walk-in-s2" }, "greet": { "take": "mask-s1" }, "idle": { "take": "ease-s3" } },
-  "astronaut": { "enter": { "take": "walk-in-s3" }, "greet": { "take": "salute-s3" }, "idle": { "take": "ease-s1" } },
+  "watchman": {
+    "enter": {
+      "take": "walk-in-s2"
+    },
+    "greet": {
+      "take": "mask-s1"
+    },
+    "idle": {
+      "take": "ease-s3"
+    },
+    "more": {
+      "take": "cold-s1"
+    }
+  },
+  "astronaut": {
+    "enter": {
+      "take": "walk-in-s3"
+    },
+    "greet": {
+      "take": "salute-s3"
+    },
+    "idle": {
+      "take": "ease-s1"
+    },
+    "more": {
+      "take": "victory-s3"
+    }
+  },
   "surgeon": {
-    "enter": { "take": "walk-in-s1" },
-    "greet": { "take": "bow-s1", "share": 0.5 },
-    "idle": { "take": "ease-s3" }
+    "enter": {
+      "take": "walk-in-s1"
+    },
+    "greet": {
+      "take": "bow-s1",
+      "share": 0.5
+    },
+    "idle": {
+      "take": "ease-s3"
+    },
+    "more": {
+      "take": "beckon-s1"
+    }
   },
   "engineer": {
-    "enter": { "take": "walk-in-heavy-s2" },
-    "greet": { "take": "neck-s3" },
-    "idle": { "take": "heavy-stance-s2" }
+    "enter": {
+      "take": "walk-in-heavy-s2"
+    },
+    "greet": {
+      "take": "neck-s3"
+    },
+    "idle": {
+      "take": "heavy-stance-s2"
+    },
+    "more": {
+      "take": "point-s2"
+    }
   }
 }
