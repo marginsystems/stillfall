@@ -1,11 +1,9 @@
 import { Color } from 'three'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { handShadows } from '../arms/contact.ts'
 import { createLook } from '../arms/look.ts'
 import type { Baked } from '../arms/reach.ts'
 import { clamp, ease } from '../arms/spring.ts'
-import { ARMS_LAYER, asset, loadJson, loadModel, setLayer } from '../assets.ts'
+import { ARMS_LAYER, loadJson, loadModel, loadTwin, setLayer } from '../assets.ts'
 import type { LoadGadgets } from '../contract.ts'
 import { createFlyers } from './flyers.ts'
 import { impact, launch } from './impacts.ts'
@@ -22,7 +20,7 @@ export const loadGadgets: LoadGadgets = async (scene, coming) => {
     () => undefined,
   )
   const [skin, ...loaded] = await Promise.all([
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(asset(rooted('arms/arms.glb'))),
+    loadTwin(rooted('arms/arms.glb')),
     ...FILES.map((f) => loadModel(rooted(`gadgets/${f}.glb`))),
   ])
   const world = await coming

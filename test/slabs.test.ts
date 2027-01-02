@@ -242,3 +242,35 @@ test('the pages of the props are cut inside their picture', () => {
       }
     }
 })
+
+test('pictures of models share the line: what is in the hands, then the town, then the others', async () => {
+  const { renderer, copies, asked, picture } = desk()
+  const wide = (path: string): Promise<ImageBitmap> =>
+    picture(path).then((p) => ({ ...p, width: 1024, height: 512 }))
+  const slabs = createSlabs(renderer, true, picture, wide)
+  await slabs.lay(wall)
+  asked.length = copies.length = 0
+  const [gun, tool] = [new Texture(), new Texture()]
+  let ready = false
+  const done = slabs
+    .refine(
+      [{ path: 'full/arms/gun-0.webp', textures: [gun] }],
+      [{ path: 'full/gadgets/pan-0.webp', textures: [tool] }],
+    )
+    .then(() => (ready = true))
+  for (let n = 0; n < 400 && !ready; n++) {
+    const before = copies.length
+    slabs.step(FRAME)
+    assert.ok(copies.slice(before).reduce((sum, c) => sum + c.size ** 2, 0) <= 2 * 512 * 512)
+    await setImmediate()
+  }
+  await done
+  assert.ok(ready)
+  assert.deepEqual(asked, [
+    '../full/arms/gun-0.webp',
+    'surfaces/plaster_c.webp',
+    'surfaces/worn_c.webp',
+    '../full/gadgets/pan-0.webp',
+  ])
+  assert.equal(copies.filter((c) => c.from === '../full/arms/gun-0.webp').length, 2)
+})

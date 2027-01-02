@@ -13,7 +13,8 @@ import {
   Vector3,
 } from 'three'
 import type { IUniform, WebGLRenderer } from 'three'
-import { fadeIn, makeLevels } from './levels.ts'
+import type { Finer } from '../assets.ts'
+import { fadeIn, handOver, makeLevels } from './levels.ts'
 import type { Fade } from './levels.ts'
 
 interface Cut {
@@ -43,13 +44,20 @@ interface Tile extends Cut {
 
 export interface Slabs {
   lay(slab: Slab): Promise<IUniform>
-  refine(): Promise<void>
+  refine(near?: readonly Finer[], far?: readonly Finer[]): Promise<void>
   step(real: number): void
 }
 
 interface Laid {
   slab: Slab
   slot: IUniform<Texture | null>
+}
+
+interface Exchange {
+  sheets: readonly Sheet[]
+  full: (image: ImageBitmap) => Texture
+  tiles: (sheet: Sheet, image: ImageBitmap) => Tile[]
+  put: (full: Texture) => Texture
 }
 
 interface Job {
@@ -77,11 +85,11 @@ export function stack(names: readonly string[], kind: 'c' | 'd', size: number, a
   return { size, layers: names.length, srgb: kind === 'c', aniso, sheets }
 }
 
-export function tilesOf(cut: Cut, size: number): Tile[] {
-  const step = Math.min(size, TILE)
+export function tilesOf(cut: Cut, wide: number, high = wide): Tile[] {
+  const step = Math.min(wide, high, TILE)
   const tiles: Tile[] = []
-  for (let toY = 0; toY < size; toY += step)
-    for (let toX = 0; toX < size; toX += step)
+  for (let toY = 0; toY < high; toY += step)
+    for (let toX = 0; toX < wide; toX += step)
       tiles.push({ x: cut.x + toX, y: cut.y + toY, layer: cut.layer, toX, toY, size: step })
   return tiles
 }
@@ -102,20 +110,37 @@ export function inTurn(most: number): <T>(work: () => Promise<T>) => Promise<T> 
   }
 }
 
-function blank(slab: Slab, size: number): DataArrayTexture | DataTexture {
-  const t = slab.layers > 0 ? new DataArrayTexture(null, size, size, slab.layers) : new DataTexture(null, size, size)
-  const sides = Array.from({ length: Math.log2(size) + 1 }, (_, i) => size >> i)
-  t.mipmaps = sides.map((side) => ({ data: new Uint8Array(), width: side, height: side }))
+function hollow<T extends DataArrayTexture | DataTexture>(t: T, wide: number, high: number): T {
+  const levels = Math.floor(Math.log2(Math.max(wide, high))) + 1
+  t.mipmaps = Array.from({ length: levels }, (_, i) => ({
+    data: new Uint8Array(),
+    width: Math.max(1, wide >> i),
+    height: Math.max(1, high >> i),
+  }))
   t.generateMipmaps = false
   t.format = RGBAFormat
-  t.colorSpace = slab.srgb ? SRGBColorSpace : NoColorSpace
-  t.wrapS = t.wrapT = RepeatWrapping
   t.magFilter = LinearFilter
   t.minFilter = LinearMipmapLinearFilter
-  t.anisotropy = slab.aniso
   t.source.dataReady = false
   t.needsUpdate = true
   return t
+}
+
+function blank(slab: Slab, size: number): DataArrayTexture | DataTexture {
+  const t = slab.layers > 0 ? new DataArrayTexture(null, size, size, slab.layers) : new DataTexture(null, size, size)
+  t.colorSpace = slab.srgb ? SRGBColorSpace : NoColorSpace
+  t.wrapS = t.wrapT = RepeatWrapping
+  t.anisotropy = slab.aniso
+  return hollow(t, size, size)
+}
+
+function largerOf(small: Texture, { width, height }: ImageBitmap): DataTexture {
+  const t = new DataTexture(null, width, height)
+  t.colorSpace = small.colorSpace
+  t.wrapS = small.wrapS
+  t.wrapT = small.wrapT
+  t.anisotropy = small.anisotropy
+  return hollow(t, width, height)
 }
 
 export function createSlabs(renderer: WebGLRenderer, quick: boolean, first: Picture, later: Picture): Slabs {
@@ -148,8 +173,8 @@ export function createSlabs(renderer: WebGLRenderer, quick: boolean, first: Pict
     })
 
   const turn = inTurn(AT_ONCE)
-  const replace = async ({ slab, slot }: Laid): Promise<void> => {
-    const t = blank(slab, slab.size)
+  const replace = async ({ sheets, full, tiles, put }: Exchange): Promise<void> => {
+    let t: Texture | null = null
     let room: Promise<void> | null = null
     let lost: unknown = null
     const attempt = async (work: () => Promise<void>): Promise<void> => {
@@ -160,28 +185,49 @@ export function createSlabs(renderer: WebGLRenderer, quick: boolean, first: Pict
         lost ??= e
       }
     }
-    const fill = async ({ path, cuts }: Sheet): Promise<void> => {
-      const image = await later(path)
-      await (room ??= soon(A_FRAME, () => renderer.initTexture(t)))
-      const tiles = cuts.flatMap((cut) => tilesOf(cut, slab.size))
-      await Promise.all(tiles.map((tile) => attempt(() => soon(tile.size ** 2, () => copy(image, t, tile)))))
+    const fill = async (one: Sheet): Promise<void> => {
+      const image = await later(one.path)
+      const whole = (t ??= full(image))
+      await (room ??= soon(A_FRAME, () => renderer.initTexture(whole)))
+      await Promise.all(
+        tiles(one, image).map((tile) => attempt(() => soon(tile.size ** 2, () => copy(image, whole, tile)))),
+      )
       image.close()
     }
-    await Promise.all(slab.sheets.map((one) => turn(() => attempt(() => fill(one)))))
+    await Promise.all(sheets.map((one) => turn(() => attempt(() => fill(one)))))
     await attempt(async () => {
-      await soon(A_FRAME, () => makeLevels(renderer, t))
+      const whole = t
+      if (!whole) return
+      await soon(A_FRAME, () => makeLevels(renderer, whole))
       await new Promise<void>((done, fail) => {
-        soon(1, () => {
-          fades.set(fadeIn(renderer, t), done)
-          slot.value?.dispose()
-          slot.value = t
-        }).catch(fail)
+        soon(1, () => fades.set(fadeIn(renderer, put(whole)), done)).catch(fail)
       })
     })
     if (!lost) return
     console.warn('world: a full-size picture is missing, its small copy stays', lost)
-    t.dispose()
+    ;(t as Texture | null)?.dispose()
   }
+
+  const ofSlab = ({ slab, slot }: Laid): Exchange => ({
+    sheets: slab.sheets,
+    full: () => blank(slab, slab.size),
+    tiles: ({ cuts }) => cuts.flatMap((cut) => tilesOf(cut, slab.size)),
+    put(full) {
+      slot.value?.dispose()
+      slot.value = full
+      return full
+    },
+  })
+
+  const ofPicture = ({ path, textures }: Finer): Exchange => ({
+    sheets: [sheet(`../${path}`)],
+    full: (image) => largerOf(textures[0], image),
+    tiles: (_, { width, height }) => tilesOf(WHOLE, width, height),
+    put(full) {
+      handOver(renderer, full, textures)
+      return textures[0]
+    },
+  })
 
   return {
     async lay(slab) {
@@ -201,8 +247,9 @@ export function createSlabs(renderer: WebGLRenderer, quick: boolean, first: Pict
       slot.value = t
       return slot
     },
-    async refine() {
-      await Promise.all(coarse.splice(0).map(replace))
+    async refine(near = [], far = []) {
+      const all = [...near.map(ofPicture), ...coarse.splice(0).map(ofSlab), ...far.map(ofPicture)]
+      await Promise.all(all.map(replace))
     },
     step(real) {
       for (const [fade, done] of fades) {

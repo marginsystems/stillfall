@@ -2,6 +2,7 @@ import { cpSync, createReadStream, existsSync, readdirSync, statSync } from 'nod
 import { join, resolve, sep } from 'node:path'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
+import { lightModels } from './tools/models/light.ts'
 
 const data = resolve('private')
 
@@ -28,7 +29,7 @@ const labs = process.env.LABS && existsSync('lab') ? readdirSync('lab').filter((
 
 export default defineConfig({
   base: './',
-  plugins: [localAssets()],
+  plugins: [localAssets(), lightModels()],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 2000,

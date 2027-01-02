@@ -13,6 +13,7 @@ import { createTrim, reined } from './game/trim.ts'
 import { prepare } from './sim/world.ts'
 import type { Ground } from './sim/world.ts'
 import { loadArms } from './view/arms/index.ts'
+import { finerPictures, startLight } from './view/assets.ts'
 import { carveEmblems } from './view/badge/emblems.ts'
 import type { WorldView } from './view/contract.ts'
 import { loadGadgets } from './view/gadgets/index.ts'
@@ -93,6 +94,8 @@ async function wait(): Promise<void> {
 
 async function boot(): Promise<void> {
   const stage = createStage(canvas)
+  const quick = !debug || params.has('quick')
+  if (quick) startLight()
   stage.renderer.debug.checkShaderErrors = debug
   const faces = carveEmblems()
   const font = new FontFace('Saira', `url(${import.meta.env.BASE_URL}ui/saira.woff2)`, {
@@ -113,7 +116,7 @@ async function boot(): Promise<void> {
   let letOthers = (): void => undefined
   const arrived = new Promise<void>((done) => (letOthers = done))
   const town = loadWorld(stage.renderer, stage.scene, {
-    quick: !debug,
+    quick,
     arrived: () => {
       turn('Loading soldiers and weapons')
       letOthers()
@@ -454,7 +457,7 @@ async function boot(): Promise<void> {
   if (state === 'title') go('title', SETTLE_MS + 300)
   setTimeout(() => dial.open(), state === 'title' ? SETTLE_MS : 0)
   ready()
-  void world.refine()
+  void world.refine(finerPictures('arms'), finerPictures('arms', true))
 
   let frozen = false
   if (debug)

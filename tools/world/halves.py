@@ -42,8 +42,9 @@ def halve(file):
     return file.stat().st_size, target.stat().st_size
 
 
-files = [f for folder in ('surfaces', 'props') for f in sorted((OUT / folder).iterdir()) if f.is_file()]
-wanted = [f for f in files if not sys.argv[1:] or any(name in f.name for name in sys.argv[1:])]
-with ThreadPoolExecutor(6) as pool:
-    sizes = np.array(list(pool.map(halve, wanted)))
-print(len(wanted), 'pictures,', *(sizes.sum(0) / 1e6).round(1), 'MB')
+if __name__ == '__main__':
+    files = [f for folder in ('surfaces', 'props') for f in sorted((OUT / folder).iterdir()) if f.is_file()]
+    wanted = [f for f in files if not sys.argv[1:] or any(name in f.name for name in sys.argv[1:])]
+    with ThreadPoolExecutor(6) as pool:
+        sizes = np.array(list(pool.map(halve, wanted)))
+    print(len(wanted), 'pictures,', *(sizes.sum(0) / 1e6).round(1), 'MB')

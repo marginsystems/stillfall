@@ -1,9 +1,9 @@
-import { Group, Mesh, MeshStandardMaterial, Quaternion, TextureLoader, Vector3 } from 'three'
+import { Group, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three'
 import type { BufferGeometry, PerspectiveCamera, Scene } from 'three'
 import { cast, createField, floorAt } from '../../sim/collide.ts'
 import type { Field } from '../../sim/collide.ts'
 import type { SoldierKind, WeaponId } from '../../sim/kinds.ts'
-import { hasLocal, loadBytes, loadModel, asset, UNMIRRORED_LAYER } from '../assets.ts'
+import { hasLocal, loadBytes, loadModel, loadPicture, UNMIRRORED_LAYER } from '../assets.ts'
 import type { LoadSoldiers, SoldierPose, Soldiers, WorldSoon } from '../contract.ts'
 import { texturesOf } from '../render/pictures.ts'
 import { clockwork } from './armour-shade.ts'
@@ -84,7 +84,7 @@ async function loadMotion(local: boolean): Promise<ArrayBuffer> {
 async function loadBody(kind: SoldierKind): Promise<BodyAsset> {
   const [gltf, other] = await Promise.all([
     loadModel(file(`${kind}.glb`)),
-    new TextureLoader().loadAsync(asset(file(`${kind}1.webp`))),
+    loadPicture(file(`${kind}1.webp`)),
   ])
   return readBody(kind, gltf.scene, other)
 }

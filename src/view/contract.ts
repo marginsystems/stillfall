@@ -10,6 +10,7 @@ import type {
 } from 'three'
 import type { GadgetId, HeldId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
 import type { Level, Surface, Team, Vec3 } from '../sim/level.ts'
+import type { Finer } from './assets.ts'
 
 export interface Frame {
   dt: number
@@ -31,7 +32,7 @@ export interface WorldView {
   shelter(at: Vector3): number
   setPane(index: number, whole: boolean): void
   setHazard(index: number, whole: boolean): void
-  refine(): Promise<void>
+  refine(near?: readonly Finer[], far?: readonly Finer[]): Promise<void>
   prepare(renderer: WebGLRenderer, frame: Frame): void
   toggle(layer: 'baked' | 'probes' | 'shadows' | 'mirror', on: boolean): void
 }

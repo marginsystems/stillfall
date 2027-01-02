@@ -304,7 +304,7 @@ export const loadWorld: LoadWorld = async (renderer, scene, { progress, arrived,
       const h = props.hazards.get(i)
       if (h) h.visible = whole
     },
-    refine: () => slabs.refine(),
+    refine: (near, far) => slabs.refine(near, far),
     prepare(r, frame) {
       slabs.step(frame.real)
       time.value = frame.time
