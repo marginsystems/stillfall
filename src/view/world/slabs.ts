@@ -9,6 +9,7 @@ import {
   SRGBColorSpace,
 } from 'three'
 import type { IUniform, Texture, WebGLRenderer } from 'three'
+import type { Picture } from '../decode.ts'
 import { copier, reserve, WHOLE } from '../exchange.ts'
 import type { Change, Cut, Exchange } from '../exchange.ts'
 import { makeLevels } from '../levels.ts'
@@ -36,7 +37,7 @@ interface Laid {
   slot: IUniform<Texture | null>
 }
 
-type Picture = (path: string) => Promise<ImageBitmap>
+type Fetch = (path: string) => Promise<Picture>
 
 export const halved = (path: string): string => path.replace(/[^/]+$/, 'half/$&')
 
@@ -60,7 +61,7 @@ function blank(slab: Slab, size: number): DataArrayTexture | DataTexture {
   return reserve(t, size, size)
 }
 
-export function createSlabs(renderer: WebGLRenderer, exchange: Exchange | null, first: Picture, later: Picture): Slabs {
+export function createSlabs(renderer: WebGLRenderer, exchange: Exchange | null, first: Fetch, later: Fetch): Slabs {
   const coarse: Laid[] = []
   const copy = copier(renderer)
 

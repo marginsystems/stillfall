@@ -7,12 +7,14 @@ import { bothHands } from './game/carry.ts'
 import { autopilot, createGame, SILENT } from './game/game.ts'
 import type { Game } from './game/game.ts'
 import { hostSeed, tell } from './game/host.ts'
+import { createGuard, keepFromBrowser, learnFrom } from './game/keyboard.ts'
 import { createLock } from './game/lock.ts'
 import { createOffer, wordsOf } from './game/offer.ts'
 import { createOnline, dialSocket } from './game/online.ts'
 import { createPace } from './game/pace.ts'
 import { levelNow, progress as career } from './game/progress.ts'
 import { createVisit, sendVisit } from './game/report.ts'
+import { rescue, whyNoStart } from './game/rescue.ts'
 import { beenHere, loadSettings, saveSettings } from './game/settings.ts'
 import { createTrim, reined } from './game/trim.ts'
 import { createClock } from './loop.ts'
@@ -40,6 +42,7 @@ import { find, nextFrame, spread } from './ui/dom.ts'
 import { createEarly } from './ui/early.ts'
 import { createBoard } from './ui/flaps.ts'
 import { createLiveSign } from './ui/live.ts'
+import { showLost } from './ui/lost.ts'
 import { createRoster, welcome } from './ui/muster.ts'
 import { createNotes } from './ui/notes.ts'
 import { createOptions } from './ui/options.ts'
@@ -611,8 +614,18 @@ async function boot(): Promise<void> {
       saveSettings(settings)
     },
   })
+  const { keyboard, platform } = navigator as Navigator & { keyboard?: Parameters<typeof learnFrom>[1] }
+  learnFrom(window, keyboard, () => {
+    applyKeys()
+    options.refresh()
+  })
+  const guard = createGuard(platform, (text) => hud.hint(text))
+  addEventListener('beforeunload', (e) => {
+    if (guard.stays(state === 'play')) e.preventDefault()
+  })
 
   addEventListener('keydown', (e) => {
+    if (state === 'play' && !visiting && !sheets.open && keepFromBrowser(e)) e.preventDefault()
     if (e.metaKey || e.altKey) return
     if (state !== 'play' && e.code === UPDATE_KEY && !isBound(settings.binds, UPDATE_KEY)) {
       update.take()
@@ -637,6 +650,7 @@ async function boot(): Promise<void> {
       return
     }
     if (state !== 'play') return
+    guard.seen(e)
     if (e.code === 'Escape' || e.code === 'KeyP') {
       halt()
       return
@@ -663,8 +677,14 @@ async function boot(): Promise<void> {
     else if (e.code === UPDATE_KEY) update.take()
     else if (e.code === 'KeyJ' && !live && online.open) choose(false)
   })
-  addEventListener('keyup', (e) => game.input.release(e.code))
-  addEventListener('blur', () => game.input.clear())
+  addEventListener('keyup', (e) => {
+    guard.seen({ ctrlKey: e.ctrlKey && state === 'play' })
+    game.input.release(e.code)
+  })
+  addEventListener('blur', () => {
+    guard.seen({ ctrlKey: false })
+    game.input.clear()
+  })
   canvas.addEventListener('mousedown', (e) => {
     if (state !== 'play') return
     e.preventDefault()
@@ -816,7 +836,11 @@ async function boot(): Promise<void> {
   requestAnimationFrame(loop)
 }
 
-canvas.addEventListener('webglcontextrestored', () => location.reload())
+rescue(canvas, (text) => {
+  lock.drop()
+  document.body.dataset.error = '1'
+  showLost(text, () => location.reload())
+})
 
 const start = unable ? wait() : boot()
 start.catch((e: unknown) => {
@@ -826,6 +850,6 @@ start.catch((e: unknown) => {
   dial.fail()
   early?.close(true)
   tips?.close()
-  say(`Stillfall could not start (${e instanceof Error ? e.message : String(e)}). Reload the page to try again.`)
+  say(whyNoStart(e), true)
   document.body.dataset.error = '1'
 })

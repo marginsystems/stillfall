@@ -17,13 +17,6 @@ export async function inflate(data: ArrayBuffer): Promise<ArrayBuffer> {
   return new Response(stream).arrayBuffer()
 }
 
-export const pictureFrom = (data: ArrayBuffer, flip = false): Promise<ImageBitmap> =>
-  createImageBitmap(new Blob([data]), {
-    premultiplyAlpha: 'none',
-    colorSpaceConversion: 'none',
-    imageOrientation: flip ? 'flipY' : 'from-image',
-  })
-
 export async function loadJson(path: string): Promise<unknown> {
   const response = await fetch(asset(path))
   if (!response.ok) throw Error(`${path} answered ${response.status}`)

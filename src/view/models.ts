@@ -1,8 +1,10 @@
-import { DataTexture, LoadingManager, Source, Texture } from 'three'
+import { DataTexture, ImageBitmapLoader, LoadingManager, Source, Texture } from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
-import { inflate, loadBytes, pictureFrom } from './assets.ts'
+import { inflate, loadBytes } from './assets.ts'
+import { pictureFrom } from './decode.ts'
+import type { Picture } from './decode.ts'
 import { reserve, WHOLE } from './exchange.ts'
 import type { Change, Exchange } from './exchange.ts'
 
@@ -18,12 +20,29 @@ export interface Kept extends Small {
 
 const PLAIN = 0x46546c67
 
-const loader = new GLTFLoader(new LoadingManager()).setMeshoptDecoder(MeshoptDecoder)
+class PictureLoader extends ImageBitmapLoader {
+  override load(
+    url: string,
+    done?: (picture: Picture) => void,
+    _progress?: unknown,
+    failed?: (e: unknown) => void,
+  ): void {
+    void fetch(url)
+      .then((r) => r.arrayBuffer())
+      .then((data) => pictureFrom(data))
+      .then(done, failed)
+  }
+}
+
+const loader = new GLTFLoader(new LoadingManager()).setMeshoptDecoder(MeshoptDecoder).register((parser) => {
+  parser.textureLoader = new PictureLoader()
+  return { name: 'pictures' }
+})
 const models = new Map<string, Promise<GLTF>>()
 const files = new Map<string, Promise<ArrayBuffer>>()
 const waiting: Small[] = []
 
-const pictureLater = (path: string): Promise<ImageBitmap> => loadBytes(path, 'low').then((data) => pictureFrom(data))
+const pictureLater = (path: string): Promise<Picture> => loadBytes(path, 'low').then((data) => pictureFrom(data))
 
 async function unpacked(path: string): Promise<ArrayBuffer> {
   const data = await loadBytes(path)
@@ -76,7 +95,7 @@ const lookOf = (t: Texture): Record<string, unknown> => Object.fromEntries(SAME.
 
 export function changesOf(
   small: readonly Small[],
-  load: (path: string) => Promise<ImageBitmap>,
+  load: (path: string) => Promise<Picture>,
   settle: (texture: Texture) => void,
 ): Change[] {
   const alike = new Map<string, Small[]>()

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import type { Browser, Frame, Page } from 'playwright-core'
 import { preview } from 'vite'
-import { launch, sheet, watch } from './bench.ts'
+import { sheet, watch } from './bench.ts'
+import { launch } from './launch.ts'
 
 const [target = 'local', server = '', out = 'shots/duel', size = '793x446', length = '40'] = process.argv.slice(2)
 const [width, height] = size.split('x').map(Number)

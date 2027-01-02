@@ -3,7 +3,8 @@ import { mkdirSync } from 'node:fs'
 import { preview } from 'vite'
 import { FITTINGS } from '../../src/sim/fittings.ts'
 import { levelOf } from '../../src/sim/ladder.ts'
-import { launch, watch } from '../bench.ts'
+import { watch } from '../bench.ts'
+import { launch } from '../launch.ts'
 
 const [size = '793x446', out = 'shots/armory-visit', points = '0'] = process.argv.slice(2)
 const opens = (id: 'meridian' | 'openheart'): boolean => levelOf(Number(points)) >= FITTINGS[id].level

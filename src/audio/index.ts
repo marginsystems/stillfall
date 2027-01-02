@@ -1,3 +1,4 @@
+import { keepAwake } from './awake.ts'
 import { loadBank } from './bank.ts'
 import type { Cue, Ear, LoadSound, RenderTape, Sound, Taped } from './contract.ts'
 import { Engine } from './engine.ts'
@@ -75,6 +76,7 @@ export const loadSound: LoadSound = async () => {
   try {
     if (typeof AudioContext === 'undefined') return silent()
     ctx = new AudioContext({ latencyHint: 'interactive' })
+    keepAwake(ctx)
     const bank = await within(loadBank(ctx), PATIENCE)
     return live(ctx, new Engine(ctx, bank, { seed: Math.floor(Math.random() * 1e9) }))
   } catch (e) {

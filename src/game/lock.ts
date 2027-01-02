@@ -9,6 +9,7 @@ export function createLock(canvas: HTMLCanvasElement, lost: () => void): Lock {
   let refused = 0
   let asking = false
   let wanted = false
+  let promised = false
   const on = (): boolean => document.pointerLockElement === canvas
   const ask = (raw: boolean): void => {
     asking = true
@@ -19,6 +20,7 @@ export function createLock(canvas: HTMLCanvasElement, lost: () => void): Lock {
     }
     try {
       const r: unknown = raw ? canvas.requestPointerLock({ unadjustedMovement: true }) : canvas.requestPointerLock()
+      promised = r instanceof Promise
       if (r instanceof Promise)
         r.then(() => {
           asking = false
@@ -37,6 +39,9 @@ export function createLock(canvas: HTMLCanvasElement, lost: () => void): Lock {
       wanted = false
       lost()
     }
+  })
+  document.addEventListener('pointerlockerror', () => {
+    if (!promised) refused++
   })
   return {
     get on() {

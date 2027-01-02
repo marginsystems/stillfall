@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { preview } from 'vite'
-import { launch } from './bench.ts'
+import { launch } from './launch.ts'
 
 interface Told {
   links: [number, number][]

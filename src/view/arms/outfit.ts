@@ -2,7 +2,8 @@ import { BufferAttribute, Mesh, MeshStandardMaterial, SkinnedMesh, SRGBColorSpac
 import type { BufferGeometry, Object3D } from 'three'
 import { FIRST_LOOK } from '../../sim/cast.ts'
 import type { LookId } from '../../sim/cast.ts'
-import { loadBytes, pictureFrom } from '../assets.ts'
+import { loadBytes } from '../assets.ts'
+import { pictureFrom } from '../decode.ts'
 import { loadOwnModel } from '../models.ts'
 import type { Side } from './hand/arm.ts'
 

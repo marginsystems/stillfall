@@ -52,4 +52,7 @@ test('loading words are all on the page from the start and only one is read out'
   say('Something went wrong')
   assert.deepEqual(spoken(host), ['Something went wrong'])
   assert.equal(host.kids.length, 4)
+  say('The start failed', true)
+  say('Drawing')
+  assert.deepEqual(spoken(host), ['The start failed'])
 })

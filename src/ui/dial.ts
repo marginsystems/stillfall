@@ -64,6 +64,7 @@ export function createDial(): Dial {
   }
   let plays: Animation[] = []
   let opened = false
+  let failed = false
 
   const go = (next: Omit<Run, 'from' | 'began'>, seconds: number): void => {
     const now = performance.now()
@@ -107,6 +108,7 @@ export function createDial(): Dial {
 
   return {
     turn(share, next) {
+      if (failed) return
       clock.setAttribute('aria-valuenow', String(Math.round(share * 100)))
       if (Math.abs(share - run.goal) < 0.004) return
       go({ spring: TURN, goal: share, drift: (next - share) * 0.6 }, WATCHED)
@@ -117,6 +119,7 @@ export function createDial(): Dial {
       if (!calm()) settle()
     },
     fail() {
+      failed = true
       go({ spring: STOP, goal: run.goal, drift: 0 }, 1.6)
       if (!calm()) settle()
     },

@@ -13,6 +13,7 @@ interface Prefs {
 
 interface KeyMenu {
   attend(on: boolean): void
+  refresh(): void
 }
 
 interface Slot {
@@ -166,6 +167,10 @@ export function createKeyMenu(prefs: Prefs, changed: () => void): KeyMenu {
       if (open === on) return
       open = on
       cancel()
+    },
+    refresh() {
+      draw()
+      keyTable(list, prefs.binds)
     },
   }
 }

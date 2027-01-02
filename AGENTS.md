@@ -16,6 +16,8 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `node tools/shots.ts shots/game open,snipe=1/2.5` | after `npm run build`, captures frames of the staged takes |
 | `node tools/playtest.ts` | plays the build inside a sandboxed frame like the one on Open Web Arcade |
 | `node tools/duel.ts local ws://127.0.0.1:8834/v1/stillfall` | after `npm run build`, lets two browsers play in one live match on a match server of your own |
+| `node tools/browsers.ts` | after `npm run build`, plays in Chromium, Firefox and WebKit, compares their pictures and prints one table. See `docs/browsers.md` |
+| `BROWSER=firefox node tools/playtest.ts` | any other tool in Firefox, or in WebKit with `webkit` |
 | `node tools/bench.ts <lab>` | captures a test bench from `lab/` |
 | `node tools/start.ts dist 50 100` | times a start of the build over a slow line (Mbit/s, latency in ms) |
 | `node tools/sharpen.ts world:street,arms:sniper-hip` | proves that the change from small to full pictures cannot be seen |
@@ -40,6 +42,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `src/audio` | sound, live and offline for recordings |
 | `src/game` | ties simulation, view and sound together; the way into the live match; staged takes for captures |
 | `src/lab`, `lab` | test benches for single parts |
+| `src/view/decode.ts`, `src/audio/awake.ts`, `src/game/keyboard.ts`, `src/game/rescue.ts` | what browsers do differently. See `docs/browsers.md` |
 | `src/input.ts`, `src/loop.ts`, `src/main.ts` | keys, the clock, menus and start-up |
 | `test` | one test file per part, named after it |
 | `tools` | the checks, asset makers and measurements |
@@ -60,6 +63,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 
 - The same seed and the same keys give the same run. `test/world.test.ts` checks it.
 - Only assets that may be passed on go into `public/`. Each has a line in `docs/credits-*.md`. Restricted files live in the ignored `private/` folder.
+- Firefox and Safari can play too. A picture goes through `pictureFrom` and a texture has `flipY = false` (`docs/browsers.md`).
 - `?mute` keeps the game silent and `?seed=N` fixes the match.
 - The look comes before the size. Never lower the quality of a picture, model or sound to save room: pack it without loss, and raise the budget in `tools/build-budget.json` when something good needs it. The budget is the size of the build when every file is packed. It is there to notice a file that slipped in. Open Web Arcade takes 200 MB, and a release adds one private file of 0.6 MB.
 - What the player waits for is what loads before the title, not the size of the build. So a new file is fetched when it is needed, or during play, and large pictures start with their small copy (`docs/world.md`, Small pictures first).

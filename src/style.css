@@ -1335,6 +1335,25 @@ body[data-screen='play'] #fresh {
   pointer-events: none;
 }
 
+.lost {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 24px;
+  padding: 24px;
+  background: #0b0c0d;
+  text-align: center;
+}
+
+.lost p {
+  max-width: 44ch;
+  margin: 0;
+  font-size: 17px;
+}
+
 #load {
   --d: min(56vh, 84vw, 700px);
   --cy: 38vh;

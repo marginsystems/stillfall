@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import { extname, resolve, sep } from 'node:path'
 import type { Frame } from 'playwright-core'
-import { launch } from './bench.ts'
+import { launch } from './launch.ts'
 
 const TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html',

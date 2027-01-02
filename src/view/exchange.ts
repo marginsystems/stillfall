@@ -1,5 +1,6 @@
 import { Box2, Texture, Vector2, Vector3 } from 'three'
 import type { WebGLRenderer } from 'three'
+import type { Picture } from './decode.ts'
 import { fadeIn, makeLevels } from './levels.ts'
 import type { Fade } from './levels.ts'
 
@@ -18,12 +19,12 @@ interface Tile extends Cut {
 
 export interface Page {
   cuts: Cut[]
-  load(): Promise<ImageBitmap>
+  load(): Promise<Picture>
 }
 
 export interface Change {
   pages: Page[]
-  room(image: ImageBitmap): Texture
+  room(image: Picture): Texture
   put(full: Texture): Texture
 }
 
@@ -38,7 +39,7 @@ interface Job {
   run(): void
 }
 
-type Copy = (image: ImageBitmap, to: Texture, tile: Tile) => void
+type Copy = (image: Picture, to: Texture, tile: Tile) => void
 
 const TILE = 512
 const A_TILE = TILE * TILE
@@ -144,7 +145,7 @@ export function createExchange(renderer: WebGLRenderer): Exchange {
         const image = await page.load()
         if (made.length === 0) made.push(change.room(image))
         const [full] = made
-        const { width, height } = full.image as ImageBitmap
+        const { width, height } = full.image as Picture
         await (ready ??= soon(A_FRAME, () => renderer.initTexture(full)))
         const tiles = page.cuts.flatMap((cut) => tilesOf(cut, width, height))
         await Promise.all(

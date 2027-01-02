@@ -12,6 +12,7 @@ interface Changes {
 
 interface Options {
   attend(on: boolean): void
+  refresh(): void
   sound(on: boolean): void
 }
 
@@ -54,6 +55,7 @@ export function createOptions(settings: Settings, changed: Changes): Options {
       open = on
       keys.attend(open && tabs.tab === 'controls')
     },
+    refresh: () => keys.refresh(),
     sound(on) {
       sound.value = on
     },

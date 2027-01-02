@@ -1,6 +1,6 @@
 import { STEP } from './sim/world.ts'
 
-const LONGEST_FRAME = 0.1
+export const LONGEST_FRAME = 0.1
 
 interface Clock {
   advance(seconds: number, tick: () => void): number
