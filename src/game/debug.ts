@@ -1,4 +1,5 @@
 import { renderTape } from '../audio/index.ts'
+import { createRecorder } from '../moment/recorder.ts'
 import { createHost } from '../net/host.ts'
 import type { Host } from '../net/host.ts'
 import { createMirror } from '../net/mirror.ts'
@@ -110,16 +111,23 @@ export function expose(game: Game, canvas: HTMLCanvasElement, shell: Shell): voi
       reset()
       const { level, field, nav } = game.world
       const host = createHost({ level, field, nav }, seed)
-      const seat = host.enter('Anna', seed, (bytes) => mirror.take(bytes))
+      const recorder = createRecorder(() => t)
+      const take = (bytes: Uint8Array): void => {
+        mirror.take(bytes)
+        recorder.take(bytes)
+      }
+      const seat = host.enter('Anna', seed, take)
       const mirror = createMirror(
         { level, field, nav },
         () => t,
         (bytes) => host.obey(seat, bytes),
       )
       for (let i = 0; i < 4; i++) host.step()
-      mirror.who(host.roster())
+      const roster = host.roster()
+      mirror.who(roster)
+      recorder.who(roster)
       if (auto) autopilot(game, seed)
-      game.join(mirror)
+      game.join(mirror, recorder)
       run = () => host.step()
       return host
     },

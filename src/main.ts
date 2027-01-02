@@ -65,6 +65,7 @@ const LEAST_PIXELS = 960 * 540
 const BLINK = 1e-4
 const LOST_FOR = 12
 const PAINT_MS = 3500
+const LINGER_MS = 100
 
 const params = new URLSearchParams(location.search)
 const debug = params.has('debug') || params.has('film')
@@ -303,6 +304,8 @@ async function boot(): Promise<void> {
     state = next
     showCareer()
     if (next !== 'play') online.rest()
+    if (next !== 'play' && game.replay.stop()) game.frame(BLINK)
+    if (next === 'over') game.replay.source = null
     find('goeson', HTMLElement).hidden = !live
     screen(next)
     visit.at(next === 'muster' ? 'title' : next)
@@ -422,7 +425,7 @@ async function boot(): Promise<void> {
       leave(() => {
         live = true
         lost = 0
-        game.join(mirror)
+        game.join(mirror, online.recorder)
         deployed(0)
         handlers.change()
       })
@@ -542,12 +545,15 @@ async function boot(): Promise<void> {
       if (live) return
       result.write(game.world, e.won, chain)
       spread(screens.behind('over', () => result.needs()))
-      setTimeout(() => {
-        if (game.world.over && state === 'play') {
+      const leave = (): void => {
+        if (!game.world.over || state !== 'play') return
+        if (game.replay.busy) setTimeout(leave, LINGER_MS)
+        else {
           lock.drop()
           go('over')
         }
-      }, 2500)
+      }
+      setTimeout(leave, 2500)
     }
     if (e.type === 'kill' && e.kill.by === game.world.player.id) score(game.world.points, false)
     if (!live && !debug) career.gain(worth(e, game.world.player.id))
@@ -688,6 +694,7 @@ async function boot(): Promise<void> {
       applySound()
       return
     }
+    if (!e.repeat && !game.input.means(e.code, 'board')) game.replay.press()
     if (game.input.press(e.code)) e.preventDefault()
     else if (e.code === UPDATE_KEY) update.take()
     else if (e.code === 'KeyJ' && !live && online.open) choose(false)
@@ -707,6 +714,7 @@ async function boot(): Promise<void> {
       lock.take()
       return
     }
+    game.replay.press()
     game.input.press(`Mouse${e.button}`)
   })
   addEventListener('mouseup', (e) => game.input.release(`Mouse${e.button}`))

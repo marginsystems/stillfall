@@ -21,6 +21,8 @@ Everybody against everybody, all the time. A server runs the same rules as the o
 | `src/net/tail.ts` | what stands at the end of a picture: who stops the clock and from when to when |
 | `src/net/halts.ts` | turns that into the moments the page shows and plays |
 
+| `src/net/onlooker.ts` | a picture without the part that only its receiver gets, so that a second mirror shows everybody from outside |
+
 `src/net` may not import Three.js or the view. Node runs it as it is.
 
 On the page:
@@ -36,6 +38,7 @@ On the page:
 | `src/ui/rise.ts`, `src/ui/ranks.ts` | the level on title, pause and result, and the ranking |
 | `src/ui/live.ts` | the two lines beside the main button, and the buttons that only make sense while the match can be reached |
 | `src/view/hud/race.ts` | the texts of the race: own place, the best of the others, who won, when to return |
+| `src/moment`, `src/game/replay.ts`, `src/view/hud/moment.ts` | the moment of the round, see below |
 | `src/view/hud/names.ts` | names over heads |
 | `src/view/hud/standings.ts` | the scoreboard: two columns offline, one list online |
 | `src/view/hud/fullstop.ts` | the five marks of the streak, "Full Stop ready" with its key, the time left |
@@ -155,6 +158,39 @@ Five kills in one life earn a stop of the whole map for 3 s, ten kills one for 5
 - One stop at a time. Bots earn them like everybody, but only one bot in a round uses it, and only with somebody in sight while a person is alive.
 
 A page predicts its own player exactly through a stop, because the server does not count in steps of the match but in orders of each person (`stall`): the numbers go down by one with every order served, here and there. They are tied to the match again only when a person's line has fallen more than 12 steps behind.
+
+## The moment of the round
+
+While the board is up, everybody sees the best few seconds of the round once more. The page does this alone, from the bytes it got anyway. Server, messages and rules know nothing of it.
+
+| File | What it does |
+| --- | --- |
+| `src/moment/script.ts` | every text, time and weight. Tune it here |
+| `src/moment/reel.ts` | the last 12 s of pictures in a ring of bytes, with the names of that time |
+| `src/moment/judge.ts` | finds chains of kills in the news and says what they are worth |
+| `src/moment/recorder.ts` | keeps the bytes of the best chain of this round |
+| `src/moment/pace.ts` | how fast the tape runs at which step |
+| `src/moment/projector.ts` | a second mirror with a clock of its own that plays the tape |
+| `src/moment/rerun.ts` | the same for the match against bots: copies of the world and the keys since then |
+| `src/moment/chase.ts` | the camera |
+| `src/moment/words.ts` | what it was, in words |
+| `src/game/replay.ts` | begins and ends the replay and draws it with a presenter of its own |
+
+- **The limit.** The ring holds 196,608 bytes (`ROOM`). Twelve people need 369 bytes a picture on average, 132,959 bytes for 12 s. When it is full, the oldest pictures go first. A tape is 35 to 55 kB, and there is one.
+- **A chain** is two kills or more by one person in one life, at most 4 s apart and 6 s long. Kills close together count most, then heads, distance, the knife, the own Full Stop, somebody else's streak. Anything a person did beats anything a bot did. The judge reads only what everybody gets to hear, so all pages that were there for the whole round choose the same moment.
+- **The time.** The result stands alone for 1.5 s. The replay takes 6 s at most and is over 0.3 s before the next round, which is when the picture closes anyway. A short one starts later. A long one first loses lead, then runs faster between the kills (up to 3 times). Around the last kill it runs at a third.
+- **The camera** stays behind and beside the person, on the side with the open view, and narrows its lens when they aim. It looks a quarter of a second ahead: before a door it slips in behind them, and side rays (`LENS.feelers`) draw it closer before a corner cuts it off. Without that it jumped by 1.3 to 2.5 m from one picture to the next in 6 of 24 rounds. At the last kill it follows the shot to the one who falls and stops where nothing hides the body. If a wall is in the way it cuts there instead. With two kills close together it goes to the last one.
+- **Falls** use the quick variant made for the bullet camera (`brisk`), because an ordinary one still stands after 0.7 s and the tape ends 1.2 s after the last kill.
+- **The time since death** (`deadFor`) of anybody but the own player is not set back by a mirror. Count from the tick of the kill instead.
+- **The sound** is made of what is there: `ui` `flap` when the name turns, `marker` with a kill for each tick, and `slow` on and off around the last one. `PACE.brake` starts it early enough for its dull stop to fall on the kill. The replay never sends `kill`, because that would raise the music and wake the announcer for somebody else's chain, and both would last into the next round.
+- **No replay** without a chain, after joining or coming back when its start has passed, and when no picture came for a second. After a hang it plays up to half faster until it is on time again, and after one of more than 1.5 s the board comes back.
+- **Any key or click ends it** and still does what it does during the board. The first 0.4 s are deaf, because people are still firing. Tab shows the board over it. Esc, P, M and L do what they always do.
+- **The live match goes on behind it.** Its mirror takes every step and sends its orders. Only its picture and sound are not drawn. `test/replay.test.ts` plays one round twice, with and without a replay, and compares both worlds after every step.
+- **The cost**, measured in Node on a cloud machine: 0.07 ms to read a picture a second time, 7 ms to start the tape, 0.05 ms for a step. What the change to the replay and back costs on a graphics card has not been measured yet.
+
+**Against bots** there are no bytes to keep, but the same world and the same keys give the same run. So the page copies the world every 2 s (without town, field and paths, which never change), notes the keys, and at the end lets the last copy before the moment run again with them. The player is one of the soldiers then, and a dummy takes their place. Time in the bullet camera is skipped. When something from outside changes the match, such as a rifle from the armory, the notes begin anew. The result waits until the replay is over. In Node on a cloud machine a copy took 0.36 ms (median of 20, 2.8 ms at most).
+
+`node tools/bench.ts moment near` plays a round in the page and captures its moment: `far` and `near` (somebody else, the last one more than 50 m or less than 35 m away), `own` (the viewer did it), `bot` (nobody else did anything) and `solo` (the match against bots) at `board`, `lead`, `first`, `kill`, `rush`, `fall` and `next`. It plays rounds until one fits the name, because every change to the rules makes other rounds of the same seeds.
 
 ## Messages
 

@@ -1,3 +1,5 @@
+import { createRecorder } from '../moment/recorder.ts'
+import type { Recorder } from '../moment/recorder.ts'
 import { createLink } from '../net/link.ts'
 import type { Ears, LinkParts, Standing } from '../net/link.ts'
 import type { Told } from '../net/messages.ts'
@@ -26,6 +28,7 @@ export interface Online {
   readonly people: number
   readonly open: boolean
   readonly mirror: Mirror | null
+  readonly recorder: Recorder
   readonly me: Told | null
   start(): void
   settle(ground: Ground): void
@@ -61,10 +64,17 @@ export function createOnline({ session, dial, after, now, change, heard, wishes 
   let mirror: Mirror | null = null
   let me: Told | null = null
   let wait: Wait | null = null
+  const recorder = createRecorder(now)
 
   const hear = (told: Told): void => {
-    if (told.t === 'welcome') mirror?.restart()
-    if (told.t === 'who') mirror?.who(told.list)
+    if (told.t === 'welcome') {
+      mirror?.restart()
+      recorder.restart()
+    }
+    if (told.t === 'who') {
+      mirror?.who(told.list)
+      recorder.who(told.list)
+    }
     if (told.t === 'me') me = told
     if (told.t === 'wear') mirror?.wear(told)
     heard(told)
@@ -77,7 +87,10 @@ export function createOnline({ session, dial, after, now, change, heard, wishes 
     dial,
     after,
     now,
-    bytes: (bytes) => mirror?.take(bytes),
+    bytes(bytes) {
+      mirror?.take(bytes)
+      recorder.take(bytes)
+    },
     text: hear,
     change,
     wishes,
@@ -106,6 +119,7 @@ export function createOnline({ session, dial, after, now, change, heard, wishes 
     get mirror() {
       return mirror
     },
+    recorder,
     get me() {
       return me
     },

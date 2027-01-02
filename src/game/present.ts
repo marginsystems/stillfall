@@ -66,6 +66,8 @@ export interface View {
   free: FreeCam | null
   look: LookId
   stand: Vec3 | null
+  shade: number
+  film: number
 }
 
 export interface FreeCam {
@@ -77,7 +79,7 @@ export interface FreeCam {
 export interface Presenter {
   rig: Rig
   frame: Frame
-  handle(events: SimEvent[], w: World): void
+  handle(events: SimEvent[], w: World, brisk?: boolean): void
   draw(w: World, alpha: number, dt: number, view: View, render?: boolean): void
   reset(w: World): void
   reveal(): void
@@ -210,7 +212,7 @@ export function createPresenter(parts: Parts): Presenter {
     later.push({ t: 0.55, run: () => cue({ type: 'casing', at: [at[0], p.pos[1], at[2]] }) })
   }
 
-  function one(e: SimEvent, w: World): void {
+  function one(e: SimEvent, w: World, brisk: boolean): void {
     const p = w.player
     const cam = arr(stage.camera.position)
     hud.handle(e, w)
@@ -338,7 +340,7 @@ export function createPresenter(parts: Parts): Presenter {
               }
             }
           }
-          soldiers.die(e.id, e.part, e.dir, e.force, w.cinema?.target === e.id)
+          soldiers.die(e.id, e.part, e.dir, e.force, brisk || w.cinema?.target === e.id)
           if (a) {
             fallen.push({ pose: { ...poseOf(a, 1), alive: false }, age: 0 })
             if (fallen.length > MOST_BODIES) fallen.shift()
@@ -464,8 +466,8 @@ export function createPresenter(parts: Parts): Presenter {
   return {
     rig,
     frame,
-    handle(events, w) {
-      for (const e of events) one(e, w)
+    handle(events, w, brisk = false) {
+      for (const e of events) one(e, w, brisk)
     },
     reveal() {
       fade = 0
@@ -670,7 +672,7 @@ export function createPresenter(parts: Parts): Presenter {
       L.flash = flash
       L.scope = !hidden && rig.raised === 'sniper' ? scopeMask(p.aim) : 0
       L.starry = p.outfit?.sniper?.optic === 'observatory' ? 1 : 0
-      L.cinema = cine
+      L.cinema = Math.max(cine, view.film)
       L.focus = rig.focus
       if (view.stand && view.free) L.focus = dist(view.free.pos, up(view.stand, SHARP.sway))
       L.blur = view.stand
@@ -681,7 +683,7 @@ export function createPresenter(parts: Parts): Presenter {
             : mix(0.12, 0.16, rig.close)
           : 0
       L.shake = rig.trauma * rig.trauma
-      L.fade = fade < 0.01 ? 0 : fade
+      L.fade = Math.max(fade < 0.01 ? 0 : fade, view.shade)
       L.exposure = view.stand ? SHARP.exposure : 1
       lobs.draw(w, alpha, dt, air, L)
 

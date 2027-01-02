@@ -57,7 +57,7 @@ const zoomOf = (w: World, raised: ArmId): number => {
   return raised === 'sniper' ? scopeZoom(p.aim, z) : mix(1, z, ease(p.aim))
 }
 
-function keepClear(w: World, from: Vec3, to: Vec3): Vec3 {
+export function keepClear(w: World, from: Vec3, to: Vec3): Vec3 {
   const d = sub(to, from)
   const l = Math.hypot(d[0], d[1], d[2])
   if (l < 1e-4) return to

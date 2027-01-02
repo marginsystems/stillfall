@@ -23,6 +23,8 @@ import { Board, letters } from './flaps.ts'
 import type { Deck } from './flaps.ts'
 import { FullStop } from './fullstop.ts'
 import { icon } from './icons.ts'
+import { Credits } from './moment.ts'
+import type { Billing } from './moment.ts'
 import { Names } from './names.ts'
 import { PouchMark } from './pouch.ts'
 import type { PouchKeys } from './pouch.ts'
@@ -74,6 +76,7 @@ export interface Hud {
   notice(text: string): void
   rise(level: number, online: boolean, news?: string | null): void
   climb: Climb
+  moment: Billing | null
   spot(): Spot
   visible: boolean
   keys: Keys
@@ -148,6 +151,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   const teams = { feed: new Feed(inks, 9), standings: new Standings(inks, TEAMS) }
   const free = { feed: new Feed(inks, 12), standings: new Standings(inks, FREE) }
   const names = new Names()
+  const credits = new Credits()
   const fullstop = new FullStop()
   const bubble = new TimeBubble()
   const pouch = new PouchMark()
@@ -756,6 +760,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   const hud: Hud = {
     canvas,
     climb,
+    moment: null,
     visible: true,
     keys: { slow: 'Q', stop: 'T', reload: 'R', breath: 'SHIFT' },
     pouch: { frag: 'G', second: 'E', change: 'B', chosen: () => 'flash' },
@@ -767,7 +772,13 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       if (canvas.width / S < 1100) S = canvas.width / 1100
       W = canvas.width / S
       H = canvas.height / S
-      for (const part of [...Object.values(teams), ...Object.values(free), ...plates, ...Object.values(digits)])
+      for (const part of [
+        ...Object.values(teams),
+        ...Object.values(free),
+        ...plates,
+        ...Object.values(digits),
+        credits,
+      ])
         part.fit(S)
     },
     spot: () => ({ x: W * medal.at.x * S, y: H * medal.at.y * S, r: medal.at.r * S, fade: 1 - cover }),
@@ -892,7 +903,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       for (const m of marks) m.t += dt
       pops = pops.filter((q) => q.t < 2.6)
       marks = marks.filter((m) => m.t < 1.4)
-      const board = showBoard || (!!w.rules.free && w.over)
+      const board = showBoard || (!!w.rules.free && w.over && !hud.moment)
       if (banner && !board && (banner.t += dt) > banner.life) {
         banner = null
         if (risen) risen()
@@ -918,6 +929,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       swapT += dt
       prompts(w.player, dt)
       climb.step(dt)
+      credits.step(hud.moment, dt)
       fullstop.step(w, dt)
       bubble.step(w, dt)
       pouch.step(w, hud.pouch, dt)
@@ -937,6 +949,16 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
         return pouch.white(g, W, H)
       }
       const p = w.player
+      const rank = (): void => {
+        standings.step(w, dt, board)
+        flat(() => standings.draw(g, w, W / 2, H / 2, write))
+      }
+      if (hud.moment) {
+        score(w)
+        credits.draw(brush, w, w.over, H)
+        rank()
+        return
+      }
       if (p.alive) tags(w, cam)
       if (w.rules.free) names.draw(brush, w, cam, H, now, dt)
       score(w)
@@ -956,9 +978,9 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       }
       praise(w)
       announce()
-      standings.step(w, dt, board)
-      flat(() => standings.draw(g, w, W / 2, H / 2, write))
+      rank()
       if (p.alive) pouch.white(g, W, H)
+      credits.draw(brush, w, false, H)
     },
   }
   return hud

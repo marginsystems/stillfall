@@ -19,6 +19,7 @@ export interface Input {
   look(dx: number, dy: number, zoom: number, aim?: number): void
   wheel(dir: number): void
   held(a: Action): boolean
+  means(code: string, a: Action): boolean
   lower(): void
   rise(): void
   takeLook(): [number, number]
@@ -97,6 +98,7 @@ export function createInput(): Input {
       latched = false
     },
     held,
+    means: (code, a) => map.get(code) === a,
     lower() {
       latched = false
     },
