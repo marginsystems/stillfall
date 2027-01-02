@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createArena, enter, stepArena } from '../src/sim/arena.ts'
+import type { WeaponId } from '../src/sim/kinds.ts'
 import { idle } from '../src/sim/player.ts'
 import type { Controls, SimEvent } from '../src/sim/types.ts'
 import { dist } from '../src/sim/vec.ts'
@@ -195,6 +196,32 @@ test('a page reads the pictures of a newer server and leaves out what it does no
   const after = readSnapshot(tomorrow)
   assert.ok(before)
   assert.deepEqual(after, before)
+})
+
+test('the second rifle arrives by its name, and a page that has never heard of it keeps the picture', () => {
+  const w = createArena(ground, 2)
+  const a = enter(w, 'Ana', 9)
+  const b = enter(w, 'Bo', 11)
+  for (const [sent, shots, held, cause] of [
+    ['repeater', 1, 'repeater', 'repeater'],
+    ['tomorrow', 0, 'carbine', 'blast'],
+  ] as const) {
+    b.guns = [{ id: sent as WeaponId, ammo: 1, reserve: 0 }]
+    b.slot = 0
+    const weapon = sent as WeaponId
+    const kill = { by: b.id, victim: a.id, cause: weapon, head: false, glass: false, slowed: false, distance: 9 }
+    const news = [
+      { tick: 0, event: { type: 'shot', id: b.id, weapon, bullet: 1, at: [0, 0, 0], dir: [0, 0, 1] } as SimEvent },
+      { tick: 0, event: { type: 'kill', kill } as SimEvent },
+    ]
+    const scene = readSnapshot(writeSnapshot(w, writeScene(w, news), a, 1, []))?.scene
+    assert.ok(scene, sent)
+    assert.equal(scene.news.filter(({ event }) => event.type === 'shot').length, shots)
+    const told = scene.news.find(({ event }) => event.type === 'kill')?.event
+    assert.ok(told?.type === 'kill')
+    assert.equal(told.kill.cause, cause)
+    assert.equal(scene.fighters.find((f) => f.id === b.id)?.weapon, held)
+  }
 })
 
 test('the copy ignores pictures of another town', () => {

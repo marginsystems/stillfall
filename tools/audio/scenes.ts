@@ -13,7 +13,7 @@ export interface Scene {
 }
 
 export const EAR: Ear = { pos: [0, 1.6, 0], yaw: 0, slow: 0, shelter: 0, health: 1 }
-const RELOAD: Record<WeaponId, number> = { sniper: 2.6, carbine: 2.1, pistol: 1.5, heavy: 3 }
+const RELOAD: Record<WeaponId, number> = { sniper: 2.6, carbine: 2.1, repeater: 1.9, pistol: 1.5, heavy: 3 }
 const ahead = (d: number, x = 0): Vec3 => [x, 1.5, -d]
 
 class Tape {
@@ -97,6 +97,7 @@ export function scenes(): Scene[] {
   add('guns', 'burst pistol', 4, new Tape().burst(0.1, 'pistol', 5, undefined, 0.3))
   add('guns', 'burst carbine', 3, new Tape().burst(0.1, 'carbine', 10))
   add('guns', 'burst heavy 15m', 3, new Tape().burst(0.1, 'heavy', 10, ahead(15, 5), 0.11))
+  add('guns', 'burst repeater', 3, new Tape().burst(0.1, 'repeater', 12, undefined, 0.075))
   add('guns', 'shot carbine indoor', 2.5, new Tape({ shelter: 1 }).shot(0.1, 'carbine'))
   add('guns', 'shot carbine 10m left', 2.5, new Tape().shot(0.1, 'carbine', [-10, 1.5, 0]))
   add('guns', 'shot carbine 10m right', 2.5, new Tape().shot(0.1, 'carbine', [10, 1.5, 0]))

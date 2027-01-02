@@ -133,6 +133,7 @@ class Heap {
 const CASE: Record<WeaponId, [number, number]> = {
   pistol: [0.022, 1.25],
   carbine: [0.032, 1],
+  repeater: [0.034, 0.9],
   sniper: [0.052, 1.05],
   heavy: [0.1, 1.1],
 }

@@ -33,6 +33,7 @@ export interface Rig {
   dress(hanger: Hanger): void
   update(state: ArmsState, dt: number, eye: PerspectiveCamera): boolean
   spot(name: MarkName, out: Vector3): Vector3
+  add(id: HeldId, gun: Object3D): Model
   reset(): void
 }
 
@@ -53,15 +54,17 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
   const away = createAway()
   const models = new Map<HeldId, Model>()
   const fitted: Rig['fitted'] = {}
-  HELD.forEach((id, i) => {
-    const model = assemble(id, guns[i])
+  const add = (id: HeldId, gun: Object3D): Model => {
+    const model = assemble(id, gun)
     fitted[id] = reach.add(model, undefined, baked)
     motion.sights[id] = model.line
     model.root.visible = false
     model.root.traverse((o) => (o.frustumCulled = false))
     models.set(id, model)
     root.add(model.root)
-  })
+    return model
+  }
+  guns.forEach((gun, i) => add(HELD[i], gun))
   root.add(reach.root)
 
   let shown = models.get(motion.weapon)!
@@ -108,6 +111,7 @@ export function createRig(skin: Object3D, guns: readonly Object3D[], baked?: Bak
     motion,
     models,
     fitted,
+    add,
     dress(hanger) {
       hangers.push(hanger)
       worn.clear()

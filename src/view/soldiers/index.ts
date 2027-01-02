@@ -65,7 +65,7 @@ interface SoldierView extends Soldiers {
 }
 
 const KINDS: SoldierKind[] = ['rifleman', 'marksman', 'warden']
-const GUNS: WeaponId[] = ['carbine', 'sniper', 'pistol', 'heavy']
+const GUNS: WeaponId[] = ['carbine', 'repeater', 'sniper', 'pistol', 'heavy']
 const STEPS = [3.4, 14.4]
 const LEFT_HAND = 15
 const FLIP = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI)

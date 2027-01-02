@@ -27,6 +27,7 @@ const BRIEF = 0.6
 const CALIBER: Record<WeaponId, Caliber> = {
   pistol: { size: 0.03, tracer: 2.5, width: 0.006, wake: 0.035, reach: 3, tunnel: 0.14, power: 0.6 },
   carbine: { size: 0.042, tracer: 5, width: 0.008, wake: 0.05, reach: 4.5, tunnel: 0.2, power: 1 },
+  repeater: { size: 0.038, tracer: 5.5, width: 0.007, wake: 0.045, reach: 4.5, tunnel: 0.18, power: 0.9 },
   sniper: { size: 0.052, tracer: 9, width: 0.011, wake: 0.075, reach: 8, tunnel: 0.28, power: 1.4 },
   heavy: { size: 0.075, tracer: 8, width: 0.016, wake: 0.09, reach: 5.5, tunnel: 0.3, power: 1.5 },
 }

@@ -9,12 +9,12 @@ import type { ArmId, SoldierKind } from './kinds.ts'
 import type { Level, Spawn, Team, Vec3 } from './level.ts'
 import { createNav, locate, pointOf, reachable } from './nav.ts'
 import type { Nav } from './nav.ts'
-import { createPerson } from './person.ts'
+import { armsOf, createPerson } from './person.ts'
 import { SLOW_SELF, stepPlayer, stepTime } from './player.ts'
 import { between, rand } from './random.ts'
 import type { Actor, Controls, Gun, Rules, SimEvent, World } from './types.ts'
 import { add, copy, dist, mix, rightOf, sub, up, yawOf } from './vec.ts'
-import { LOADOUT, specOf } from './weapons.ts'
+import { specOf } from './weapons.ts'
 
 export const STEP = 1 / 60
 export const RESPAWN = 4
@@ -156,7 +156,7 @@ export function place(w: World, a: Actor, s: Spawn): void {
   a.life++
   a.shield = a.human ? 2.5 : 1
   if (a.human) {
-    a.guns = LOADOUT.map((id) => gun(a, id))
+    a.guns = armsOf(a).map((id) => gun(a, id))
   } else {
     a.guns = [gun(a, ISSUED[a.kind])]
     a.slot = 0

@@ -123,7 +123,7 @@ test('every sound in the mix is in the bank', () => {
 
 test('shipped audio fits the budget', () => {
   const total = readdirSync('public/audio').reduce((n, f) => n + statSync(`public/audio/${f}`).size, 0)
-  assert.ok(total < 10.15e6, `${total} bytes`)
+  assert.ok(total < 10.4e6, `${total} bytes`)
 })
 
 test('reloads and the bolt cycle fit their time', () => {

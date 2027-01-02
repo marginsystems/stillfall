@@ -103,7 +103,7 @@ test('others see the blade move, and the own strike comes back with the own stat
 test('the blade is the last weapon of the list, so older pages keep their slots', () => {
   const { a } = pair()
   assert.equal(a.guns.at(-1)?.id, 'knife')
-  assert.equal(ARMS.at(-1), 'knife')
+  assert.equal(ARMS[6], 'knife')
   for (let slot = 0; slot < 5; slot++) {
     a.slot = slot
     assert.notEqual(gunOf(a).id, 'knife')

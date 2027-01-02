@@ -24,6 +24,7 @@ Metres, muzzle along -z, y up. The origin sits in the grip, with the trigger nea
 | --- | --- | --- | --- | --- |
 | `sniper.glb` | 9.3 MB | 74,300 | 4096 rifle, 2048 chassis, 2048 scope | bolt (turns 1.25 rad, slides 90 mm), shroud (slides only), trigger, magazine |
 | `carbine.glb` | 5.1 MB | 58,000 | 3072 atlas of nine 1024 sets, 1024 brass, 1024 fittings, 256 sights | bolt carrier (85 mm), trigger, magazine |
+| `repeater.glb` | 3.2 MB | 33,900 | 3072 atlas | bolt (66 mm), trigger, magazine, the two flip-up sights `leaf` and `post` |
 | `pistol.glb` | 3.1 MB | 20,300 | two 2048 sets (slide, frame), 1024 magazine, 512 brass, 512 sights | slide (42 mm, 51 mm when racked), trigger, magazine |
 | `arms.glb` | 3.5 MB | 63,500 | 2048 glove and sleeve, 1024 chronometer | 37 joints per arm, `chrono_second`, `chrono_balance` |
 
@@ -31,6 +32,8 @@ Metres, muzzle along -z, y up. The origin sits in the grip, with the trigger nea
 - The sniper magazine was three loose shells of the body mesh. A plain extension and the loose cartridge were added so it looks whole when drawn.
 - The carbine's rear notch was 2 mm deep. A textured notch and a thicker post replace it, 3 mm above the old leaf so the receiver sits lower in the aimed view.
 - The sniper was a wooden Mosin-style rifle. `tools/arms/sniper.py` drops the 0.54 m of wooden fore-end and 14 mm barrel ahead of the hand, drops the cloth wrap and widens the stock 15 percent. The scanned walnut stays: it is darkened, varnished and chequered where the hand holds it. Steel is blued with soft wear along the creases and dust in the corners. `tools/arms/chassis.py` adds a faceted chassis around the receiver and fore-end, an open vented handguard, a 26 mm fluted barrel, a three-port muzzle brake 43 mm wide, top and side rails, a folded bipod, a cheek riser on two posts and a thick recoil pad. The chassis and the scope are black enamel worn through to brass along their edges, and the left flank carries a riveted brass plate with the rifle's name. The chassis stays below the receiver and inside the bolt handle, and the riser starts 34 mm behind the fully drawn bolt.
+- The second rifle, the C-16 Metronome (`repeater`), is modelled and painted from code in `tools/arms/repeater.py`, with no outside model. It follows the real M4: 840 mm long with the stock one notch out, a 370 mm barrel, a flat receiver with a rail. Its mark `seat` lies on that rail. `forge.py` has the shapes (plates with holes and round edges, turned parts, lofts, rails), lays them out on one picture and measures edges and hollows on the finished mesh. `finish.py` paints them.
+- `repeater.glb` is not part of the start. `arms.bring(id)` fetches it with its full-size pictures when somebody picks it, and the Tessel stays in the hands until it is there.
 - `tools/arms/gear.py` holds the shared atlas and the bevelled boxes, tubes, rails and hulls used for added parts.
 - The carbine's source maps are 1024 per part and nearly flat. `tools/arms/surface.py` bakes object positions into the atlas, and `carbine.py` paints brushed blued steel and dark oiled walnut grain along the length of the stock. The steel is close to neutral on purpose: under the storm the sky adds the blue by itself, and a blue base on top of it read as blue paint. Broad worn patches of the source are damped, and convex creases of the mesh are drawn into the atlas as edge wear. A model stamp, a dovetail side rail, a ported muzzle brake, a recoil pad and a sling loop are added. The brake takes the place of the source model's slant brake, which is dropped from the barrel. The whole rifle is 14 percent wider.
 - The pistol, the H-50 Maul, is a CC BY hand cannon from Objaverse. It is 303 mm long with a 41 by 43 mm slide, against 233 mm and 27 by 28 mm for the service pistol it replaced. Relative to its source model it is built at 106 percent of real size, with the slide and barrel 16 percent wider and the barrel 8 percent longer, while the grip is kept near real size (5 percent narrower, 7 percent shallower) so the hands still close around it. The backstrap sits where the old one did. The barrel stays on the frame and the slide runs back along it, as on the real gun. Maker marks, the serial and the grip medallions are painted out and the invented name is engraved in object space. The 1024 source maps are refinished at 2048 as dark brushed steel with bright worn edges, deep engraving, gunmetal controls and black rubber. The rear sight is the model's own, blackened, and a ramped front post with an orange dot replaces the sloped one.
@@ -52,7 +55,7 @@ Metres, muzzle along -z, y up. The origin sits in the grip, with the trigger nea
 | Observatory 8x | sniper | no part on the gun: another crosshair in the picture of the scope | none |
 
 - `rig.dress(hanger)` takes anything with `hang(arm, root, fit)`. It runs once at setup and only registers the hanger. `wear()` in `rig.ts` calls `hang` when the `fit` object of a gun changes, never each frame, and `hang` may return the line the eye takes. `eye` in that line is how close the eye comes: 150 mm for the Meridian, which makes its ring 40 percent of the picture high and its glass 27 percent. Everything around the ring stays in view, nothing is blacked out.
-- A gun with a mark `seat` carries the sight there. The carbine has none, so the bracket comes with it. `<sight>_foot` is the point that stands on the seat, `<sight>_eye` the middle of the rear opening.
+- A gun with a mark `seat` carries the sight there, as the Metronome does. Its flip-up sights fold down meanwhile (`src/view/arms/fittings.ts`). The carbine has none, so the bracket comes with it. `<sight>_foot` is the point that stands on the seat, `<sight>_eye` the middle of the rear opening.
 - The dot is not painted on the glass. It shows where the gun's own axis meets the picture, so it stays on the target while the gun sways and leaves the glass when the eye is off the axis, as in a real sight.
 - The Regulator needs the picture of the town without the gun. `render/index.ts` keeps a copy of it whenever `separate` is false: without multisampling, or with multisampling while `WEBGL_multisampled_render_to_texture` is present. Only a multisampled target without that extension is bound directly (`target.texture`), and its glass reads that. The camera zooms by 1.6 and the glass by another 1.56: 2.5 in the glass, and the street around it only by 1.6.
 - The carbine's own front sight stands in the middle of the glass. `tower` in `feel.ts` says where it begins, and it fades while the gun comes up.
@@ -112,6 +115,7 @@ The left arm of the long guns was measured against eight recorded rifle clips (s
 ```bash
 bash tools/bpy-setup.sh
 bash tools/arms/build.sh            # or name parts: sniper carbine pistol suit
+python3 tools/arms/repeater.py      # the second rifle, then bake.ts and halves.py
 python3 tools/arms/optics.py        # the sights
 node tools/arms/bake.ts             # only refit the grips
 ```
@@ -163,6 +167,7 @@ Shares of the 0..1 progress. The audio timings in `src/audio/mix.ts` were copied
 | sniper cycle (1.05 s) | hand leaves at 0.07, lift 0.30, back 0.46, forward 0.64, lock 0.75 |
 | sniper reload (2.6 s) | magazine out 0.16, seated 0.525, bolt cycle from 0.6 to 1.0 |
 | carbine reload (2.1 s) | magazine out 0.16, seated 0.57, charge back 0.81, home 0.85 |
+| repeater reload (1.9 s) | magazine out 0.15, seated 0.575, bolt released 0.735, no charging handle |
 | pistol reload (1.5 s) | magazine out 0.2, seated 0.52, rack back 0.75, home 0.8 |
 
 ## Lighting

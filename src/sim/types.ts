@@ -1,7 +1,7 @@
 import type { AwardId } from './awards.ts'
 import type { Field } from './collide.ts'
 import type { Outfit } from './fittings.ts'
-import type { ArmId, Blow, CarryId, GadgetId, Part, SoldierKind, WeaponId } from './kinds.ts'
+import type { ArmId, Blow, CarryId, GadgetId, Part, RifleId, SoldierKind, WeaponId } from './kinds.ts'
 import type { Level, Surface, Team, Vec3 } from './level.ts'
 import type { Nav } from './nav.ts'
 import type { Seeded } from './random.ts'
@@ -84,6 +84,7 @@ export interface Actor extends Stance {
   human: boolean
   person?: Person
   outfit?: Outfit
+  rifle?: RifleId
   gear?: Partial<Record<ArmId, Weapon>>
   prev: Vec3
   pitch: number

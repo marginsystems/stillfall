@@ -83,7 +83,7 @@ The table shows triangles of a rifleman, his regulator and the Warden's armour. 
 
 ## Weapons
 
-`public/soldiers/guns.glb` holds `carbine` and `sniper` (6,000 triangles each, reduced from the first-person models) and `pistol` and `heavy` (3,900 each). Each node's extras give `muzzle`, `sight`, `fore`, `mag`, `lo` and `hi`.
+`public/soldiers/guns.glb` holds `carbine`, `repeater` and `sniper` (6,000 triangles each, reduced from the first-person models) and `pistol` and `heavy` (3,900 each). Each node's extras give `muzzle`, `sight`, `fore`, `mag`, `lo` and `hi`.
 
 The gun leads and both arms follow with two-bone IK. Clips carry a gun transform relative to the chest. When aiming, the gun is turned exactly onto (yaw, pitch) and pulled in if a hand could not reach. Half of the wrist twist goes to the forearm. The pistol is placed procedurally in front of the chest, with its own two-handed grip. The heavy gun rides a little lower.
 
@@ -177,7 +177,7 @@ bash tools/soldiers/build.sh private
 
 `build.sh` ends with `tools/halves.py`, which writes the half-size copies of new pictures for the quick start (`docs/world.md`, Small pictures first).
 
-Downloads go to `$SOLDIERS_CACHE` (default `/tmp/soldiers-cache`). `guns` reads `public/arms/carbine.glb` and `sniper.glb`, or the folder in `$ARMS_DIR`.
+Downloads go to `$SOLDIERS_CACHE` (default `/tmp/soldiers-cache`). `guns` reads `public/arms/carbine.glb`, `repeater.glb` and `sniper.glb`, or the folder in `$ARMS_DIR`.
 
 `motion` needs `UAL1_Standard_RM.glb` and `UAL2_Standard_RM.glb` in `$SOLDIERS_CACHE/src` and the Kimodo takes named in `set_b.py` in `$SOLDIERS_CACHE/open/kimodo`, with `prompts.json` mapping each take to its prompt. The raw takes are not shipped; their prompts and seeds are in the header of `motion.bin`. `private` needs the Mixamo FBX files named in `set_a.py` and `extra.py` in `$SOLDIERS_CACHE/fbx`: the Pro Rifle pack as `mx <name>.fbx`, the `mx2` and `mx4` takes and `rifle-hit-to-back.fbx`. `extra.py` then folds the newer Kimodo takes it names into either set and skips any that are missing. Keep that cache outside the repository.
 

@@ -130,6 +130,16 @@ SHOTS.set('sniper-wide-reload', { weapon: 'sniper', aspect: 21 / 9, set: { reloa
 SHOTS.set('sniper-side-bolt', { weapon: 'sniper', view: [1, 0.5, 0.3, 0.5], set: { cycle: 0.5 } })
 SHOTS.set('carbine-side-mag', { weapon: 'carbine', view: [-1, 0, 0.2, 0.6], set: { reload: 0.24 } })
 SHOTS.set('carbine-side-bolt', { weapon: 'carbine', view: [1, 0.6, 0.3, 0.6], set: { reload: 0.8 } })
+SHOTS.set('repeater-close', { weapon: 'repeater', view: [-1, 0.5, 0.6, 0.4] })
+SHOTS.set('repeater-burst', { weapon: 'repeater', fire: 0.03, shots: 6 })
+SHOTS.set('repeater-adsfire', { weapon: 'repeater', set: { aim: 1 }, fire: 0.03 })
+SHOTS.set('repeater-empty', { weapon: 'repeater', set: { ammo: 0 } })
+for (const r of [0.2, 0.36, 0.56, 0.66, 0.74, 0.8])
+  SHOTS.set(`repeater-side-${Math.round(r * 100)}`, {
+    weapon: 'repeater',
+    view: [-1, 0.2, 0.3, 0.6],
+    set: { reload: r },
+  })
 SHOTS.set('sniper-side-mag', { weapon: 'sniper', view: [-1, 0, 0.2, 0.55], set: { reload: 0.24 } })
 
 for (const [weapon, optic] of [
@@ -137,9 +147,16 @@ for (const [weapon, optic] of [
   ['carbine', 'openheart'],
   ['carbine', 'regulator'],
   ['pistol', 'second'],
+  ['repeater', 'meridian'],
+  ['repeater', 'openheart'],
+  ['repeater', 'regulator'],
 ] as const) {
   const add = (name: string, s: Omit<Shot, 'weapon'>): void => {
-    SHOTS.set(`${optic}-${name}`, { weapon, ...s, set: { fit: { optic }, ...s.set } })
+    SHOTS.set(`${weapon === 'repeater' ? 'metronome-' : ''}${optic}-${name}`, {
+      weapon,
+      ...s,
+      set: { fit: { optic }, ...s.set },
+    })
   }
   add('hip', {})
   add('ads', { set: { aim: 1 } })
@@ -168,6 +185,7 @@ runBench(async (canvas) => {
   world.shelter = (at) => (at.x > 5 ? 1 : 0)
 
   const arms = await loadArms(scene, world)
+  await arms.bring('repeater')
   const rig = arms.root.userData.rig as Rig
   const state: ArmsState = {
     weapon: 'carbine',

@@ -112,6 +112,7 @@ export interface ArmsState {
 export interface Arms {
   root: Object3D
   camera: PerspectiveCamera
+  bring(id: HeldId): Promise<void>
   town?: { value: Texture | null }
   update(state: ArmsState, frame: Frame): void
   fire(weapon: HeldId): void

@@ -6,6 +6,7 @@ interface Held {
   yaw: number
   aim?: boolean
   fire?: number
+  rifle?: 'repeater'
 }
 
 const SUN: readonly [number, number, number] = [1, 0, -44]
@@ -21,6 +22,10 @@ const HELD: Record<string, Held> = {
   'carbine-sun': { slot: 1, at: SUN, yaw: 3.0 },
   'carbine-aim': { slot: 1, at: DUSK, yaw: 0.05, aim: true },
   'carbine-room': { slot: 1, at: ROOM, yaw: 0.68 },
+  'repeater-sun': { slot: 1, at: SUN, yaw: 3.0, rifle: 'repeater' },
+  'repeater-aim': { slot: 1, at: DUSK, yaw: 0.05, aim: true, rifle: 'repeater' },
+  'repeater-fire': { slot: 1, at: DUSK, yaw: 0.05, fire: 0.3, rifle: 'repeater' },
+  'repeater-room': { slot: 1, at: ROOM, yaw: 0.68, rifle: 'repeater' },
   'sniper-sun': { slot: 0, at: SUN, yaw: 3.0 },
   'sniper-cycle': { slot: 0, at: SUN, yaw: 3.0, fire: 0.5 },
 }
@@ -33,8 +38,10 @@ try {
   for (const name of which.split(',')) {
     const v = HELD[name]
     if (!v) continue
+    if (v.rifle) await kit.run(`return g.parts.arms.bring('${v.rifle}')`)
     await kit.run(`
       const w = g.world, p = w.player
+      g.wear({}, 50, '${v.rifle ?? 'carbine'}')
       s.put(w, p, ${JSON.stringify(v.at)}, ${v.yaw})
       s.equip(w, ${v.slot})
       p.aim = 0

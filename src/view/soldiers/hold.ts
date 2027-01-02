@@ -36,6 +36,7 @@ export interface Held {
 
 const KICK: Record<WeaponId, [number, number]> = {
   carbine: [0.035, 0.07],
+  repeater: [0.028, 0.055],
   sniper: [0.07, 0.16],
   pistol: [0.03, 0.28],
   heavy: [0.025, 0.035],

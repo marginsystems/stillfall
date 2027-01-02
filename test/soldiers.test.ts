@@ -157,7 +157,7 @@ for (const lib of libs) {
   })
 
   test(`${tag} the aimed gun points along yaw and pitch with both hands on it`, () => {
-    for (const weapon of ['carbine', 'sniper', 'pistol'] as const) {
+    for (const weapon of ['carbine', 'repeater', 'sniper', 'pistol'] as const) {
       const p = stand(2, 'rifleman', 0, weapon)
       p.yaw = 1
       p.pitch = 0.3

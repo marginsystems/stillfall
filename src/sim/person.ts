@@ -1,5 +1,6 @@
 import { fitted } from './fittings.ts'
 import type { Outfit } from './fittings.ts'
+import type { CarryId, RifleId } from './kinds.ts'
 import type { Actor, Person, World } from './types.ts'
 import { LOADOUT, specOf } from './weapons.ts'
 
@@ -20,12 +21,16 @@ export const createPerson = (seed: number): Person => ({
 
 export const personOf = (w: World, a: Actor): Person => a.person ?? w
 
-export function dress(a: Actor, outfit: Outfit): void {
+export const armsOf = (a: Actor): CarryId[] => LOADOUT.map((id) => (id === 'carbine' ? (a.rifle ?? id) : id))
+
+export function dress(a: Actor, outfit: Outfit, rifle: RifleId = 'carbine'): void {
   a.outfit = outfit
+  a.rifle = rifle
   a.gear = {}
-  for (const arm of LOADOUT) if (outfit[arm]) a.gear[arm] = fitted(arm, outfit[arm])
+  for (const arm of armsOf(a)) if (outfit[arm]) a.gear[arm] = fitted(arm, outfit[arm])
   a.reload = -1
   for (const g of a.guns) {
+    if (g.id === 'carbine' || g.id === 'repeater') g.id = rifle
     const { mag, reserve } = specOf(a, g.id)
     g.ammo = Math.min(g.ammo, mag)
     g.reserve = Math.min(g.reserve, reserve)

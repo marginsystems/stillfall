@@ -124,7 +124,7 @@ def lighten(w, name, path, budget=6000):
         uv_ = np.clip(uv_, .001, .999)
         uv_ = np.stack([(uv_[:, 0] + k) / cols, uv_[:, 1]], 1)
         P.append(p_); N.append(n_); UV.append(uv_); I.append(np.asarray(i_).ravel() + n); n += len(p_)
-    size = 2048 if cols == 1 else 1024
+    size = 1024 if name == 'repeater' or cols > 1 else 2048
 
     def sheet(pick):
         im = Image.new('RGB', (size * cols, size))
@@ -154,5 +154,6 @@ for name, (src, marks) in KNOWN.items():
                      small(g.image(pbr['metallicRoughnessTexture']['index'])))
     emit(w, name, light.acc(at['POSITION']), light.acc(at['NORMAL']), light.acc(at['TEXCOORD_0']), light.acc(pr['indices']).reshape(-1, 3).astype(int), mat, marks)
 lighten(w, 'carbine', ARMS / 'carbine.glb')
+lighten(w, 'repeater', ARMS / 'repeater.glb')
 lighten(w, 'sniper', ARMS / 'sniper.glb')
 w.save(OUT)

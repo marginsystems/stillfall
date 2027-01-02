@@ -5,6 +5,7 @@ import type { Object3D } from 'three'
 import { FITTINGS, fittingsFor } from '../src/sim/fittings.ts'
 import type { Fit, OpticId } from '../src/sim/fittings.ts'
 import type { HeldId } from '../src/sim/kinds.ts'
+import { foldSights } from '../src/view/arms/fittings.ts'
 import { createOptics, OPTICS } from '../src/view/arms/optics.ts'
 import { bare } from '../tools/arms/glb.ts'
 import { hold, holding, loadRig } from '../tools/arms/rig.ts'
@@ -12,12 +13,14 @@ import { hold, holding, loadRig } from '../tools/arms/rig.ts'
 const scopes = await bare('public/arms/optics.glb')
 const rig = await loadRig()
 rig.dress(createOptics(scopes))
+rig.dress(foldSights)
 
-const WORN = (['carbine', 'pistol'] as const).flatMap((arm) =>
+const WORN = (['carbine', 'repeater', 'pistol'] as const).flatMap((arm) =>
   (fittingsFor(arm, 'optic') as OpticId[]).map((id): [HeldId, OpticId] => [arm, id]),
 )
 
 const REACH = 0.01
+const RAIL = [-0.006, 0, 0.006].flatMap((x) => [-0.01, -0.005, 0, 0.005, 0.01].map((z): [number, number] => [x, z]))
 
 const wearing = (arm: HeldId, optic: OpticId | undefined, aim = 1): Object3D => {
   const fit: Fit = optic ? { optic } : {}
@@ -91,10 +94,26 @@ test('an optic rests on its gun without floating above it or sinking in', () => 
     root.traverse((o) => {
       if (o instanceof Mesh && o !== sight && o.name !== `${id}_glass`) under.push(o)
     })
+    const up = new Vector3(0, 1, 0).transformDirection(root.matrixWorld)
+    const sole = (x: number, z: number): Vector3[] => {
+      const from = scopes
+        .getObjectByName(`${id}_foot`)!
+        .position.clone()
+        .add(new Vector3(x, -REACH, z))
+      ray.set(sight.localToWorld(from), up)
+      return ray
+        .intersectObject(sight, false)
+        .slice(0, 1)
+        .map((hit) => root.worldToLocal(hit.point))
+    }
     const at = sight.geometry.attributes.position
-    const corners = Array.from({ length: at.count }, (_, i) =>
-      root.worldToLocal(sight.localToWorld(new Vector3().fromBufferAttribute(at, i))),
-    )
+    const corners =
+      arm === 'repeater'
+        ? RAIL.flatMap(([x, z]) => sole(x, z))
+        : Array.from({ length: at.count }, (_, i) =>
+            root.worldToLocal(sight.localToWorld(new Vector3().fromBufferAttribute(at, i))),
+          )
+    assert.ok(corners.length > 0, `${arm} ${id} has no sole above the rail`)
     const low = Math.min(...corners.map((c) => c.y))
     const down = new Vector3(0, -1, 0).transformDirection(root.matrixWorld)
     const gaps = corners

@@ -5,8 +5,9 @@ import { createClock } from '../loop.ts'
 import type { Mirror } from '../net/mirror.ts'
 import { REDEPLOY } from '../sim/arena.ts'
 import type { Vec3 } from '../sim/level.ts'
-import { permitted } from '../sim/fittings.ts'
+import { permitted, rifleAt } from '../sim/fittings.ts'
 import type { Outfit } from '../sim/fittings.ts'
+import type { RifleId } from '../sim/kinds.ts'
 import { dress } from '../sim/person.ts'
 import { createPilot, pilot } from '../sim/pilot.ts'
 import type { Pilot } from '../sim/pilot.ts'
@@ -40,7 +41,7 @@ export interface Game {
   start(seed: number, rules?: Partial<Rules>, warmup?: number): void
   lobby(seed: number): void
   join(mirror: Mirror): void
-  wear(outfit: Outfit, level: number): void
+  wear(outfit: Outfit, level: number, rifle?: RifleId): void
   tick(): void
   frame(dt: number): void
   advance(seconds: number, render?: boolean): void
@@ -71,6 +72,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
   let lastYaw = 0
   let lastPitch = 0
   let worn: Outfit = {}
+  let rifle: RifleId = 'carbine'
 
   const settle = (w: World): void => {
     game.world = w
@@ -117,7 +119,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
       fresh(seed, rules, warmup)
       game.attract = false
       view.free = null
-      dress(game.world.player, worn)
+      dress(game.world.player, worn, rifle)
       deploy(game.world)
     },
     lobby(seed) {
@@ -140,11 +142,13 @@ export function createGame(ground: Ground, parts: Parts): Game {
         w,
       )
     },
-    wear(outfit, level) {
+    wear(outfit, level, wanted) {
       game.wish = outfit
       game.onWear(outfit)
       worn = permitted(outfit, level)
-      if (!game.attract && !game.live) dress(game.world.player, worn)
+      rifle = rifleAt(wanted, level)
+      parts.arms.bring(rifle).catch((e: unknown) => console.warn('The rifle did not arrive', e))
+      if (!game.attract && !game.live) dress(game.world.player, worn, rifle)
     },
     tick() {
       const w = game.world

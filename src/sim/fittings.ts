@@ -1,4 +1,4 @@
-import type { CarryId } from './kinds.ts'
+import type { CarryId, RifleId } from './kinds.ts'
 import { WEAPONS } from './weapons.ts'
 import type { Weapon } from './weapons.ts'
 
@@ -23,6 +23,9 @@ interface Fitting {
 export type Fit = Partial<Record<Mount, FittingId>>
 export type Outfit = Partial<Record<CarryId, Fit>>
 
+export const RIFLES: Record<RifleId, number> = { carbine: 1, repeater: 4 }
+const BOTH = Object.keys(RIFLES) as RifleId[]
+
 export const MOUNTS: readonly Mount[] = ['optic', 'muzzle', 'grip', 'magazine']
 
 export const FITTINGS: Record<FittingId, Fitting> = {
@@ -30,7 +33,7 @@ export const FITTINGS: Record<FittingId, Fitting> = {
     name: 'Meridian 1x',
     note: 'Round red dot. Both eyes open, the whole street in view.',
     mount: 'optic',
-    fits: ['carbine'],
+    fits: BOTH,
     level: 2,
     by: { aimTime: 0.95, aimed: 0.85 },
   },
@@ -46,7 +49,7 @@ export const FITTINGS: Record<FittingId, Fitting> = {
     name: 'Crown Grip',
     note: 'Front grip. Less climb, tighter from the hip.',
     mount: 'grip',
-    fits: ['carbine'],
+    fits: BOTH,
     level: 3,
     by: { climb: 0.82, hip: 0.85 },
   },
@@ -54,7 +57,7 @@ export const FITTINGS: Record<FittingId, Fitting> = {
     name: 'Open Heart 1x',
     note: 'Wide window with a ring and a dot. Comes up fastest.',
     mount: 'optic',
-    fits: ['carbine'],
+    fits: BOTH,
     level: 5,
     by: { aimTime: 0.88, aimed: 0.9 },
   },
@@ -62,7 +65,7 @@ export const FITTINGS: Record<FittingId, Fitting> = {
     name: 'Escapement Brake',
     note: 'Three ports hold the muzzle down.',
     mount: 'muzzle',
-    fits: ['carbine'],
+    fits: BOTH,
     level: 6,
     by: { climb: 0.72, hip: 1.05 },
   },
@@ -70,7 +73,7 @@ export const FITTINGS: Record<FittingId, Fitting> = {
     name: 'Regulator 2.5x',
     note: 'Magnifies inside the glass. The street around it stays as it is.',
     mount: 'optic',
-    fits: ['carbine'],
+    fits: BOTH,
     level: 7,
     zoom: 1.6,
     glass: 1.56,
@@ -80,7 +83,7 @@ export const FITTINGS: Record<FittingId, Fitting> = {
     name: 'Long Mainspring',
     note: 'Half as many rounds again. Slower to change.',
     mount: 'magazine',
-    fits: ['carbine'],
+    fits: BOTH,
     level: 8,
     by: { mag: 1.5, reload: 1.2, move: 0.97 },
   },
@@ -97,7 +100,7 @@ export const FITTINGS: Record<FittingId, Fitting> = {
     name: 'Hush',
     note: 'Quiet, and off the radar. A little less damage.',
     mount: 'muzzle',
-    fits: ['carbine'],
+    fits: BOTH,
     level: 10,
     quiet: true,
     by: { damage: 0.92, climb: 0.9 },
@@ -138,3 +141,6 @@ export function permitted(wanted: Outfit, level: number): Outfit {
   }
   return out
 }
+
+export const rifleAt = (wanted: RifleId | undefined, level: number): RifleId =>
+  wanted && RIFLES[wanted] <= level ? wanted : 'carbine'

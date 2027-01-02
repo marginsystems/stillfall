@@ -31,11 +31,13 @@ Every kill is a clock striking. The sounds are precision mechanics, real bells a
 
 ## Bank
 
-All sounds are baked ahead of time into 9 MP3 files plus `bank.json` (10.1 MB, 458 takes of 177 sounds). Each entry is `[file, start, length, loudness, mark]`. `loudness` is the K-weighted level of the loudest 200 ms (the average for loops), and the mixer scales each take to the target in `mix.ts`. Rebalancing needs no rebake. `mark` is the time of the loudest click in a mechanism sound, used to land it on its moment in a reload. For announcer lines (`vo.*`) it is the length of the speech without the tail.
+All sounds are baked ahead of time into 10 MP3 files plus `bank.json` (10.4 MB, 478 takes of 185 sounds). Each entry is `[file, start, length, loudness, mark]`. `loudness` is the K-weighted level of the loudest 200 ms (the average for loops), and the mixer scales each take to the target in `mix.ts`. Rebalancing needs no rebake. `mark` is the time of the loudest click in a mechanism sound, used to land it on its moment in a reload. For announcer lines (`vo.*`) it is the length of the speech without the tail.
 
 Each file starts with a 20 ms sync burst at 0.25 s. The loader finds it and shifts every offset, which cancels decoder delay differences between browsers. Loops carry 0.25 s of wrapped audio on both sides.
 
 To rebuild on a Linux machine: `bash tools/audio/setup.sh && /tmp/audio-env/bin/python tools/audio/fetch.py && /tmp/audio-env/bin/python tools/audio/bake.py`. Sources are cached in `/tmp/stillfall-audio`. `tools/audio/used.txt` lists every recording that ended up in the bank. `AUDIO_OUT` sends a trial bake elsewhere.
+
+`rifle.mp3` (0.21 MB) holds every sound of the C-16 Metronome: shots, distance, echo, draw and reload. Its shot is shorter and higher than the one of the Tessel, with a dry echo of 1.3 s, and it is built from the recordings that were already in the bank. `AUDIO_ONLY=rifle` rebakes it alone.
 
 `AUDIO_ONLY=clock,hype,knife,voice` rebakes only those files inside an existing bank, in about 30 s, and needs no downloaded recordings. `clock.mp3` holds every sound of the theme, so work on the theme never touches the guns. The price: the older versions of sounds that moved to `clock.mp3` still sit unused inside `wide.mp3`, `world.mp3`, `air.mp3`, `hype.mp3` and `kit.mp3`, about 0.55 MB in all. The next full bake drops them.
 

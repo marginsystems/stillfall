@@ -98,14 +98,19 @@ export function changesOf(
   }))
 }
 
-export async function sharpen(exchange: Exchange, folder = ''): Promise<void> {
+function taken(folder: string): Small[] {
   const mine = waiting.filter(({ model }) => model.includes(folder))
   for (const one of mine) waiting.splice(waiting.indexOf(one), 1)
+  return mine
+}
+
+export async function sharpen(exchange: Exchange, folder = ''): Promise<void> {
+  const mine = taken(folder)
   const settle = (texture: Texture): void => exchange.renderer.initTexture(texture)
   await Promise.all(changesOf(mine, pictureLater, settle).map((change) => exchange.replace(change)))
 }
 
-export async function sharpenAtOnce(): Promise<void> {
+export async function sharpenAtOnce(folder = ''): Promise<void> {
   const change = async ({ texture, full }: Small): Promise<void> => {
     try {
       const image = await pictureLater(full)
@@ -116,5 +121,5 @@ export async function sharpenAtOnce(): Promise<void> {
       console.warn('A full-size picture is missing, its small copy stays', e)
     }
   }
-  await Promise.all(waiting.splice(0).map(change))
+  await Promise.all(taken(folder).map(change))
 }

@@ -14,6 +14,7 @@ type Gun = [flash: number, reach: number, light: number, smoke: number, life: nu
 const GUNS: Record<WeaponId, Gun> = {
   pistol: [0.1, 0.2, 10, 0.6, 0.044],
   carbine: [0.15, 0.36, 16, 1, 0.046],
+  repeater: [0.13, 0.3, 15, 0.85, 0.04],
   sniper: [0.22, 0.6, 30, 1.8, 0.058],
   heavy: [0.22, 0.55, 28, 1.2, 0.05],
 }

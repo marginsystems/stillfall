@@ -45,6 +45,9 @@ GUNS = {
     'carbine': dict(near=['D_31', 'D_32'], back='D_27', mid='D_24', far='D_25', under='C_25', k=0.97,
                     body=(0.24, 190, 6500, 500), push=(165, 64, 0.2, 0.035, 2.2), w=(1.5, 1.0, 0.32), tail=2.0,
                     action=('D_13', 0.045, 1.1, 0.16), drive=2.4),
+    'repeater': dict(near=['D_32', 'D_31'], back='D_27', mid='D_24', far='D_25', under=None, k=1.16,
+                     body=(0.15, 260, 9000, 900), push=(215, 92, 0.13, 0.022, 2.0), w=(1.75, 0.8, 0.26), tail=1.3,
+                     action=('D_13', 0.032, 1.35, 0.2), drive=2.1),
     'pistol': dict(near=['A_41', 'A_42'], back='A_36', mid='A_34', far='A_39', under='K_20', k=0.84,
                    body=(0.42, 125, 5200, 280), push=(150, 46, 0.45, 0.07, 3.0), w=(1.25, 1.15, 0.7), tail=3.2,
                    action=('A_17', 0.05, 0.9, 0.26), drive=2.8),
@@ -145,6 +148,10 @@ def tail(r, w, i):
     return seal(stereo(*chans), 0.004, sec * 0.3, 60)
 
 
+def short_tail(r, w, i):
+    return norm(tail(r, w, i).mean(1))
+
+
 def room_tail(r, i):
     sec = 1.3
     exc = env(lift(cut('D_24' if i % 2 else 'B_16', i, 0.4), 0.5, 0.01), 0.001, 0.15, 0.01)
@@ -202,6 +209,8 @@ MECH = {
     'carbine': dict(k=1.0, blow=165, wt=0.6, parts={'off': ('D_3', 0.08, 0.28), 'on': ('D_4', 0.25, 0.15),
                     'back': ('D_6', 0.2, 0.12), 'home': ('D_13', 0.05, 0.16), 'dry': ('D_16', 0.02, 0.1),
                     'ready': ('D_20', 0.03, 0.1)}),
+    'repeater': dict(k=1.2, blow=205, wt=0.45, parts={'off': ('D_3', 0.08, 0.24), 'on': ('D_4', 0.25, 0.13),
+                     'home': ('D_13', 0.05, 0.13), 'dry': ('D_16', 0.02, 0.1)}),
     'pistol': dict(k=0.88, blow=150, wt=0.8, parts={'off': ('A_3', 0.05, 0.28), 'on': ('A_4', 0.14, 0.14),
                    'home': ('A_17', 0.04, 0.14), 'dry': ('A_19', 0.02, 0.1),
                    'ready': ('A_31', 0.03, 0.1)}),
@@ -228,8 +237,8 @@ def cloth(r, i, dur=0.4):
 
 
 def draw(r, w, i):
-    k = {'sniper': 0.85, 'carbine': 0.95, 'pistol': 0.95, 'heavy': 0.7}[w]
-    when = {'sniper': 0.26, 'carbine': 0.22, 'pistol': 0.16, 'heavy': 0.28}[w]
+    k = {'sniper': 0.85, 'carbine': 0.95, 'repeater': 1.12, 'pistol': 0.95, 'heavy': 0.7}[w]
+    when = {'sniper': 0.26, 'carbine': 0.22, 'repeater': 0.2, 'pistol': 0.16, 'heavy': 0.28}[w]
     what = 'ready' if 'ready' in MECH[w]['parts'] else 'dry'
     x, lead = mech(r, w, what, i)
     grip = rec('rpg/handleSmallLeather' if i % 2 else 'rpg/dropLeather', k, 0.25)

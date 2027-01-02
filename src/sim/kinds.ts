@@ -1,5 +1,6 @@
-export type WeaponId = 'sniper' | 'carbine' | 'pistol' | 'heavy'
-export type HeldId = 'sniper' | 'carbine' | 'pistol'
+export type RifleId = 'carbine' | 'repeater'
+export type WeaponId = 'sniper' | RifleId | 'pistol' | 'heavy'
+export type HeldId = 'sniper' | RifleId | 'pistol'
 export type SoldierKind = 'rifleman' | 'marksman' | 'warden'
 export type Part = 'head' | 'chest' | 'gut' | 'arm' | 'leg' | 'pack'
 export type GadgetId = 'saw' | 'tools'

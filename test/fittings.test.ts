@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { FITTINGS, MOUNTS, fitted, fittingsFor, permitted } from '../src/sim/fittings.ts'
+import { FITTINGS, MOUNTS, fitted, fittingsFor, permitted, RIFLES } from '../src/sim/fittings.ts'
 import type { FittingId, Mount, Outfit } from '../src/sim/fittings.ts'
 import { LOADOUT, WEAPONS } from '../src/sim/weapons.ts'
 
@@ -11,7 +11,7 @@ test('every fitting goes on a weapon somebody can carry, and is earned after the
     const f = FITTINGS[id]
     assert.ok(f.fits.length > 0, id)
     assert.ok(
-      f.fits.every((arm) => LOADOUT.includes(arm)),
+      f.fits.every((arm) => LOADOUT.includes(arm) || arm in RIFLES),
       id,
     )
     assert.ok(Number.isInteger(f.level) && f.level > 1, id)

@@ -6,7 +6,7 @@ import type { Surface } from '../sim/level.ts'
 import type { Cause, Kill, SimEvent } from '../sim/types.ts'
 import type { Reader, Writer } from './wire.ts'
 
-export const ARMS: readonly ArmId[] = ['sniper', 'carbine', 'pistol', 'heavy', 'saw', 'tools', 'knife']
+export const ARMS: readonly ArmId[] = ['sniper', 'carbine', 'pistol', 'heavy', 'saw', 'tools', 'knife', 'repeater']
 export const BLOW_IDS: readonly Blow[] = ['quick', 'slash', 'return', 'stab', 'hack']
 const CAUSES: readonly Cause[] = ['blast', ...ARMS]
 const PARTS: readonly Part[] = ['head', 'chest', 'gut', 'arm', 'leg', 'pack']

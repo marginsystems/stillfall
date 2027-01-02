@@ -10,7 +10,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 OUT = os.environ.get('AUDIO_OUT', os.path.join(ROOT, 'public/audio'))
 ONLY = os.environ.get('AUDIO_ONLY')
 SYNC, GAP, WRAP = 0.25, 0.12, 0.25
-BANKS = {'guns': (1, '128k'), 'world': (1, '112k'), 'wide': (2, '128k'), 'air': (2, '112k'), 'hype': (2, '128k'), 'clock': (2, '112k'), 'kit': (1, '112k'), 'voice': (1, '96k'), 'knife': (1, '112k')}
+BANKS = {'guns': (1, '128k'), 'rifle': (1, '128k'), 'world': (1, '112k'), 'wide': (2, '128k'), 'air': (2, '112k'), 'hype': (2, '128k'), 'clock': (2, '112k'), 'kit': (1, '112k'), 'voice': (1, '96k'), 'knife': (1, '112k')}
 JOBS, NAMES = [], set()
 
 
@@ -22,14 +22,18 @@ def job(bank, name, count, fn, *args, looped=False, crest=20):
 
 
 for w in guns.GUNS:
-    job('guns', f'shot.{w}', 5, gen.shot, w, crest=13)
-    job('guns', f'far.{w}', 3, guns.far, w, crest=15)
-    job('wide', f'tail.{w}', 3 if w != 'sniper' else 2, gen.tail, w)
-    job('guns', f'draw.{w}', 2, guns.draw, w)
+    own = 'rifle' if w == 'repeater' else 'guns'
+    job(own, f'shot.{w}', 5, gen.shot, w, crest=13)
+    job(own, f'far.{w}', 3, guns.far, w, crest=15)
+    if w == 'repeater':
+        job(own, f'tail.{w}', 2, guns.short_tail, w)
+    else:
+        job('wide', f'tail.{w}', 3 if w != 'sniper' else 2, gen.tail, w)
+    job(own, f'draw.{w}', 2, guns.draw, w)
     for p in guns.MECH[w]['parts']:
         if p == 'ready':
             continue
-        job('guns', f'{p}.{w}', 2, guns.mech, w, p, crest=19)
+        job(own, f'{p}.{w}', 2, guns.mech, w, p, crest=19)
 job('wide', 'tail.room', 3, guns.room_tail)
 job('guns', 'cloth', 4, lambda r, i: seal(guns.cloth(r, i), 0.01, 0.1))
 job('guns', 'casing', 6, guns.casing, crest=22)
@@ -126,7 +130,7 @@ def main():
     if ONLY and os.path.exists(os.path.join(OUT, 'bank.json')):
         old = json.load(open(os.path.join(OUT, 'bank.json')))
         files = old['files']
-        table = {k: v for k, v in old['sounds'].items() if k in NAMES and files[v[0][0]][:-4] not in ONLY.split(',')}
+        table = {k: v for k, v in old['sounds'].items() if (k in NAMES or k.startswith('vo.')) and files[v[0][0]][:-4] not in ONLY.split(',')}
         used = {u for u in open(listing).read().split() if not (ONLY == 'voice' and u.startswith('gen/vo_'))}
     for bank, (ch, rate) in BANKS.items():
         if not any(JOBS[j][0] == bank for j, _, _ in done):

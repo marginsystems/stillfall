@@ -3,11 +3,13 @@ import type { IUniform, Texture } from 'three'
 import type { HeldId } from '../../sim/kinds.ts'
 import { ARMS_LAYER, loadJson, setLayer } from '../assets.ts'
 import type { LoadArms } from '../contract.ts'
-import { loadModel } from '../models.ts'
+import { loadModel, sharpenAtOnce } from '../models.ts'
 import { MOVEMENT } from './chrono.ts'
 import { handShadows } from './contact.ts'
 import { FEEL, HELD } from './feel.ts'
+import { foldSights } from './fittings.ts'
 import { createLook } from './look.ts'
+import type { Model } from './model.ts'
 import type { Baked } from './reach.ts'
 import { createOptics, glaze } from './optics.ts'
 import { createRig } from './rig.ts'
@@ -17,6 +19,8 @@ import { clamp, ease, smooth } from './spring.ts'
 export const rooted = (path: string): string =>
   import.meta.env.BASE_URL.startsWith('./') && /\/lab\/[^/]*$/.test(location.pathname) ? `../${path}` : path
 
+const AT_ONCE = HELD.filter((id) => id !== 'repeater')
+
 export const loadArms: LoadArms = async (scene, coming) => {
   const saved = loadJson(rooted('arms/grips.json')).then(
     (b) => b as Baked,
@@ -24,7 +28,7 @@ export const loadArms: LoadArms = async (scene, coming) => {
   )
   const room = loadRoom(rooted('arms/room.webp'))
   const [skin, scopes, ...guns] = await Promise.all(
-    ['arms', 'optics', ...HELD].map((n) => loadModel(rooted(`arms/${n}.glb`))),
+    ['arms', 'optics', ...AT_ONCE].map((n) => loadModel(rooted(`arms/${n}.glb`))),
   )
   await room
   const world = await coming
@@ -43,12 +47,13 @@ export const loadArms: LoadArms = async (scene, coming) => {
   setLayer(root, ARMS_LAYER)
   world.light(root)
   const towers = new Map<HeldId, Vector3>()
-  for (const model of rig.models.values()) {
+  const finish = (model: Model): void => {
     const { grain, tower } = FEEL[model.id]
     const open = new Vector3(tower?.[0], tower?.[1])
     if (tower) towers.set(model.id, open)
     look.dress(model.root, { scale: grain, detail: 1, gloss: model.id === 'pistol' ? 0.85 : 1, contact: true, open })
   }
+  for (const model of rig.models.values()) finish(model)
   const spare = scopes.scene.clone()
   const town: IUniform<Texture | null> = { value: null }
   glaze(spare, look.ambient, town)
@@ -63,6 +68,7 @@ export const loadArms: LoadArms = async (scene, coming) => {
   spare.visible = false
   root.add(spare)
   rig.dress(createOptics(spare))
+  rig.dress(foldSights)
   look.dress(rig.reach.root, { scale: 1, detail: 0, gloss: 0.7, contact: false })
   root.traverse((o) => {
     o.castShadow = false
@@ -72,13 +78,39 @@ export const loadArms: LoadArms = async (scene, coming) => {
   scene.add(root)
   root.userData.rig = rig
 
+  const fetched = new Map<HeldId, Promise<void>>()
+  const fetchGun = async (id: HeldId): Promise<void> => {
+    const path = rooted(`arms/${id}.glb`)
+    const { scene: gun } = await loadModel(path)
+    await sharpenAtOnce(path)
+    const model = rig.add(id, gun)
+    world.light(model.root)
+    finish(model)
+    model.root.traverse((o) => {
+      o.castShadow = false
+      o.receiveShadow = true
+    })
+    setLayer(model.root, ARMS_LAYER)
+  }
+  const here = (id: HeldId): HeldId => (rig.models.has(id) ? id : 'carbine')
+
   const seen = new Color()
   let lit = false
   return {
     root,
     camera,
     town,
-    update(state, frame) {
+    bring(id) {
+      if (rig.models.has(id)) return Promise.resolve()
+      const known = fetched.get(id)
+      if (known) return known
+      const made = fetchGun(id).finally(() => fetched.delete(id))
+      fetched.set(id, made)
+      return made
+    },
+    update(asked, frame) {
+      const weapon = here(asked.weapon)
+      const state = weapon === asked.weapon ? asked : { ...asked, weapon }
       const dt = clamp(frame.dt || 0, 0, 0.1)
       MOVEMENT.step(state.charge ?? 1, frame.slow, clamp(frame.real || 0, 0, 0.1))
       look.flash.value = ease(look.flash.value, 0, 40, dt)
@@ -103,7 +135,7 @@ export const loadArms: LoadArms = async (scene, coming) => {
       shadows.frame(camera.matrixWorldInverse, true)
     },
     fire(weapon) {
-      motion.fire(weapon)
+      motion.fire(here(weapon))
       look.flash.value = weapon === 'sniper' || weapon === 'pistol' ? 1.5 : 1
     },
     kick: (out) => out.set(motion.kick.pitch, motion.kick.yaw, motion.kick.roll),

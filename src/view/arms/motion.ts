@@ -96,7 +96,7 @@ export function createMotion(): Motion {
     wasAim = 0,
     wasDraw = 1,
     wasDrill = false
-  const sights: Record<HeldId, SightLine> = { sniper: line(), carbine: line(), pistol: line() }
+  const sights: Record<HeldId, SightLine> = { sniper: line(), carbine: line(), repeater: line(), pistol: line() }
 
   const jolt = ([z, up, roll]: Blow, k: number): void => recoil.jolt(z * k, up * k, roll * k)
 

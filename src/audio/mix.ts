@@ -34,7 +34,7 @@ export const SURFACES: readonly Surface[] = [
   'flesh',
   'armor',
 ]
-export const WEAPON_IDS: readonly WeaponId[] = ['sniper', 'carbine', 'pistol', 'heavy']
+export const WEAPON_IDS: readonly WeaponId[] = ['sniper', 'carbine', 'repeater', 'pistol', 'heavy']
 
 export type Stage = [part: string, share: number, more: number, rate?: number]
 
@@ -79,6 +79,20 @@ export const GUNS: Record<WeaponId, Gun> = {
     ],
   },
   carbine: { shot: -18, tail: -27, far: -21, room: -24, duck: 4, reload: MAG },
+  repeater: {
+    shot: -18.5,
+    tail: -29,
+    far: -21.5,
+    room: -25,
+    duck: 3.5,
+    reload: [
+      ['cloth', 0.03, 0],
+      ['off', 0.17, 0],
+      ['cloth', 0.32, -2],
+      ['on', 0.57, 1],
+      ['home', 0.735, 1.5],
+    ],
+  },
   pistol: {
     shot: -14,
     tail: -22.5,

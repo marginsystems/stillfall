@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { damageOf, launch } from '../src/sim/combat.ts'
+import { rifleAt, RIFLES } from '../src/sim/fittings.ts'
 import type { Outfit } from '../src/sim/fittings.ts'
 import { dress } from '../src/sim/person.ts'
 import { createPilot, pilot } from '../src/sim/pilot.ts'
 import { idle } from '../src/sim/player.ts'
 import type { Controls, SimEvent, World } from '../src/sim/types.ts'
-import { LOADOUT, specOf, WEAPONS } from '../src/sim/weapons.ts'
+import { LOADOUT, PART_SCALE, specOf, WEAPONS } from '../src/sim/weapons.ts'
 import { createWorld, deploy, prepare, step, STEP } from '../src/sim/world.ts'
 import { yard } from '../src/sim/yard.ts'
 
@@ -100,4 +101,32 @@ test('nobody turns round for a quiet shot', () => {
   }
   assert.ok(heard({}) > 0)
   assert.equal(heard({ carbine: { muzzle: 'hush' } }), 0)
+})
+
+const seconds = (id: 'carbine' | 'repeater', part: number): number =>
+  (Math.ceil(100 / (WEAPONS[id].damage * part)) - 1) * WEAPONS[id].interval
+
+test('the Metronome takes the place of the Tessel and brings a full magazine', () => {
+  const w = armed({})
+  dress(w.player, {}, 'repeater')
+  deploy(w)
+  assert.deepEqual(
+    w.player.guns.map((g) => g.id),
+    LOADOUT.map((id) => (id === 'carbine' ? 'repeater' : id)),
+  )
+  assert.equal(w.player.guns[RIFLE].ammo, WEAPONS.repeater.mag)
+  assert.ok(run(w, 30, { fire: true }).some((e) => e.type === 'shot' && e.weapon === 'repeater'))
+})
+
+test('both rifles need about the same time for a kill', () => {
+  const parts = [PART_SCALE.head, PART_SCALE.chest, PART_SCALE.gut, PART_SCALE.arm, PART_SCALE.leg]
+  const mean = (id: 'carbine' | 'repeater'): number => parts.reduce((sum, p) => sum + seconds(id, p), 0) / parts.length
+  assert.ok(Math.abs(seconds('carbine', 1) - seconds('repeater', 1)) < 0.02)
+  assert.ok(Math.abs(mean('repeater') / mean('carbine') - 1) < 0.05)
+})
+
+test('the Metronome opens at its level', () => {
+  assert.equal(rifleAt('repeater', RIFLES.repeater - 1), 'carbine')
+  assert.equal(rifleAt('repeater', RIFLES.repeater), 'repeater')
+  assert.equal(rifleAt(undefined, 50), 'carbine')
 })

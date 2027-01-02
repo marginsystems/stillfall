@@ -83,6 +83,21 @@ export const GRIPS: Record<HeldId, Takes> = {
     },
     left: { gun: fore(0.01, 0.008, [6, 19, -3.5], [-0.03, 0.056, -0.338]), mag: magazine(0, 18) },
   },
+  repeater: {
+    right: {
+      gun: {
+        pose: 'rifle',
+        at: [0.003, -0.036, -0.008],
+        turn: [-2, 0, -4],
+        trigger: [0, -0.0205, -0.0445],
+        around: [1, 2, 3],
+      },
+    },
+    left: {
+      gun: { ...fore(0.005, 0.008, [10, 8, -5], [-0.03, 0.056, -0.338]), at: [0.005, -0.024, 0.008] },
+      mag: magazine(0, 6),
+    },
+  },
   pistol: {
     right: {
       gun: { pose: 'pistol', at: [0.0035, -0.0307, 0.0072], turn: [-8.1, 11, -7.8], trigger: [0, -0.0147, -0.043] },

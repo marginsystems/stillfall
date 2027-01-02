@@ -128,6 +128,57 @@ export const FEEL: Record<HeldId, Feel> = {
     grain: 9,
     tower: [-0.55, 0.046],
   },
+  repeater: {
+    hip: [0.116, -0.15, -0.365, 0.025, 0.15, -0.13],
+    run: [0.085, -0.17, -0.36, -0.1, 0.72, 0.32],
+    eye: 0.2,
+    zoom: 1.04,
+    trim: [1, 1],
+    weight: 1,
+    length: 0.82,
+    scope: null,
+    kick: {
+      back: 0.04,
+      up: 0.052,
+      roll: 0.034,
+      hz: 7.4,
+      damp: 0.84,
+      late: 0.28,
+      lag: 0.011,
+      shoulder: { back: 0.011, lift: 0.001, up: 0.006, roll: 0.007, hz: 3.3, lag: 0.02 },
+      butt: 0.13,
+    },
+    sights: 0.3,
+    ride: { back: 0.013, up: 0.016, take: 0.15 },
+    interval: 0.075,
+    view: {
+      pitch: 0.0038,
+      yaw: 0.0032,
+      roll: 0.0045,
+      hold: 0.024,
+      rate: 16,
+      pattern: [
+        [1, -0.2],
+        [1, 0.25],
+        [0.95, 0.4],
+        [0.9, -0.3],
+        [0.85, -0.6],
+        [0.8, -0.35],
+        [0.8, 0.45],
+        [0.8, 0.65],
+      ],
+      loop: 2,
+    },
+    action: {
+      travel: 0.085,
+      rear: 0.024,
+      home: 0.066,
+      staysOpen: true,
+      back: [0.16, 0.3, -0.26],
+      forward: [-0.2, -0.38, 0.26],
+    },
+    grain: 9,
+  },
   pistol: {
     hip: [0.1, -0.112, -0.37, 0.03, 0.17, -0.09],
     run: [0.08, -0.13, -0.35, -0.22, 0.6, 0.25],
@@ -178,4 +229,4 @@ export const FEEL: Record<HeldId, Feel> = {
   },
 }
 
-export const HELD: readonly HeldId[] = ['sniper', 'carbine', 'pistol']
+export const HELD: readonly HeldId[] = ['sniper', 'carbine', 'pistol', 'repeater']

@@ -10,6 +10,7 @@ import { between, rand } from './random.ts'
 import type { Seeded } from './random.ts'
 import type { Actor, Controls, World } from './types.ts'
 import { clamp, dist, dot, flat, heading, norm, pitchOf, sub, wrap, yawOf } from './vec.ts'
+import { WEAPONS } from './weapons.ts'
 
 export interface Pilot extends Seeded {
   c: Controls
@@ -139,7 +140,7 @@ export function pilot(w: World, k: Pilot, dt: number): Controls {
     const tol = Math.max(0.004, (g.id === 'sniper' ? 0.12 : 0.3) / d)
     const settled = k.lock > (g.id === 'sniper' ? 0.55 : 0.3) / k.aggression && (!c.aim || p.aim > 0.9)
     if (settled && err < tol * 1.5) {
-      if (g.id === 'carbine') {
+      if (WEAPONS[g.id].auto) {
         if (k.rest <= 0) {
           c.fire = true
           k.burst += dt
