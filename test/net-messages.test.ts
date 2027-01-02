@@ -8,6 +8,7 @@ import { dist } from '../src/sim/vec.ts'
 import { prepare } from '../src/sim/world.ts'
 import { yard } from '../src/sim/yard.ts'
 import { hello, PROTOCOL, readText, rowOf } from '../src/net/messages.ts'
+import type { Entry } from '../src/net/messages.ts'
 import { createMirror } from '../src/net/mirror.ts'
 import { isNews } from '../src/net/news.ts'
 import type { Fresh } from '../src/net/news.ts'
@@ -274,13 +275,25 @@ test('names that come before the first picture are kept', () => {
     () => 0,
     () => undefined,
   )
-  mirror.who([{ id: a.id, name: 'Ana', human: true, away: false, kills: 0, deaths: 0, points: 0, level: 1 }])
+  mirror.who([
+    { id: a.id, name: 'Ana', human: true, away: false, kills: 0, deaths: 0, points: 0, level: 1, look: 'surveyor' },
+  ])
   mirror.take(writeSnapshot(w, writeScene(w, []), a, 0, []))
   assert.equal(mirror.world.player.name, 'Ana')
 })
 
 test('texts of the server are read with care', () => {
-  const entry = { id: 3, name: 'Guest-AB12', human: true, away: false, kills: 4, deaths: 1, points: 900, level: 4 }
+  const entry: Entry = {
+    id: 3,
+    name: 'Guest-AB12',
+    human: true,
+    away: false,
+    kills: 4,
+    deaths: 1,
+    points: 900,
+    level: 4,
+    look: 'diver',
+  }
   assert.deepEqual(readText(JSON.stringify({ t: 'who', list: [rowOf(entry), 5, ['x'], null] })), {
     t: 'who',
     list: [entry],

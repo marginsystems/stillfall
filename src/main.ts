@@ -109,7 +109,7 @@ const online = createOnline({
   now: () => performance.now() / 1000,
   change: () => handlers.change(),
   heard: (told) => handlers.heard(told),
-  wishes: () => ({ solo: career.solo, ...handlers.kit() }),
+  wishes: () => ({ solo: career.solo, look: settings.look, ...handlers.kit() }),
 })
 if (!unable) online.start()
 

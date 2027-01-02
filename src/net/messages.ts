@@ -1,3 +1,5 @@
+import { FIRST_LOOK, lookOf } from '../sim/cast.ts'
+import type { LookId } from '../sim/cast.ts'
 import { FITTINGS, fittingsFor, MOUNTS, rifleOf } from '../sim/fittings.ts'
 import type { Fit, Kit, Outfit } from '../sim/fittings.ts'
 
@@ -13,6 +15,7 @@ export interface Entry {
   deaths: number
   points: number
   level: number
+  look: LookId
 }
 
 export interface Ranked {
@@ -41,7 +44,16 @@ export type Told =
   | ({ t: 'wear' } & Kit)
   | ({ t: 'ranking' } & Ranking)
 
-type Row = [id: number, name: string, flags: number, kills: number, deaths: number, points: number, level: number]
+type Row = [
+  id: number,
+  name: string,
+  flags: number,
+  kills: number,
+  deaths: number,
+  points: number,
+  level: number,
+  look?: LookId,
+]
 type RankedRow = [name: string, points: number, kills: number, deaths: number, place: number]
 type Fields = Partial<Record<string, unknown>>
 
@@ -84,6 +96,7 @@ export const rowOf = (e: Entry): Row => [
   e.deaths,
   e.points,
   e.level,
+  ...(e.look === FIRST_LOOK ? ([] as const) : ([e.look] as const)),
 ]
 
 export const rankedRow = (e: Ranked): RankedRow => [e.name, e.points, e.kills, e.deaths, e.place]
@@ -102,7 +115,7 @@ function rankedOf(row: unknown): Ranked | null {
 
 function entryOf(row: unknown): Entry | null {
   if (!Array.isArray(row)) return null
-  const [id, name, flags, kills, deaths, points, level] = row as unknown[]
+  const [id, name, flags, kills, deaths, points, level, look] = row as unknown[]
   if (typeof id !== 'number' || typeof name !== 'string') return null
   const bits = count(flags)
   return {
@@ -114,6 +127,7 @@ function entryOf(row: unknown): Entry | null {
     deaths: count(deaths),
     points: count(points),
     level: count(level),
+    look: lookOf(look) ?? FIRST_LOOK,
   }
 }
 

@@ -101,6 +101,17 @@ The page says what it would like to carry, the server decides, and only its answ
 - `rifle` is the one in slot 2. Without the field, or with anything that is not a rifle, it is the Tessel, so old pages and old servers need nothing.
 - A silenced shot has bit 4 set in its weapon byte. A page that does not know it hears a carbine.
 
+## Characters
+
+| Text | Direction | Meaning |
+| --- | --- | --- |
+| `{"t":"join","look":"diver"}` | up | who the person chose to be (`src/sim/cast.ts`), together with the wish for a place |
+| `{"t":"who","list":[[3,"Ana",1,4,1,900,4,"diver"]]}` | down | the last field of a row. It is missing for the Surveyor and for bots |
+
+- The page sends the choice even when the level does not allow it. The host keeps it per seat and says it from the level on that opens it (`wornAt`), so a level reached in the match brings the character without a new join.
+- A page from before the characters ignores the field and draws the uniform. So does a page that gets an id it does not know.
+- Bots wear the uniform. Every body is 4 to 5 MB, and a newcomer should not load six of them in the first fight.
+
 ## The Full Stop
 
 Five kills in one life earn a stop of the whole map for 3 s, ten kills one for 5 s, and so on with every fifth and tenth kill after that. It stays until it is used (key T) or its owner falls. Offline the fifth kill only fills the charge of held time.

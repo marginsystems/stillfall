@@ -14,6 +14,8 @@ Seven people a player can be. The clock of Meridian stopped at 7:42, so people f
 
 The level comes from `levelNow()` (`docs/online.md`). Alone against the bots a player gets to level 3, so the Aviator and the Diver are there for everybody. The others wait in the live match, and the lock on the character screen says so. Somebody signed out on a new browser falls back to the Surveyor until the level is known again (`wornAt`).
 
+In the live match everybody sees who the others are. The choice travels with the join, and the server says it with the names (`docs/online.md`).
+
 ## Where things are
 
 | File | Role |

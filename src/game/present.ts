@@ -107,6 +107,7 @@ const poseOf = (a: Actor, alpha: number): SoldierPose => ({
   id: a.id,
   team: a.team,
   kind: a.kind,
+  look: a.look,
   weapon: gunFor(gunOf(a).id),
   pos: lerp3(a.prev, a.pos, alpha),
   vel: a.vel,

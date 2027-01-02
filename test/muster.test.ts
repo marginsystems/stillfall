@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CAST, FIRST_LOOK } from '../src/sim/cast.ts'
+import { CAST, FIRST_LOOK, wornAt } from '../src/sim/cast.ts'
 import type { LookId } from '../src/sim/cast.ts'
-import { createRoster, freshAt, leap, unlockedBetween, welcome, wordsFor, wornAt } from '../src/ui/muster.ts'
+import { createRoster, freshAt, leap, unlockedBetween, welcome, wordsFor } from '../src/ui/muster.ts'
 
 const idsOf = (list: readonly { id: LookId }[]): LookId[] => list.map((c) => c.id)
 const factsAt = (i: number): (typeof CAST)[number] => CAST[i] ?? assert.fail()
