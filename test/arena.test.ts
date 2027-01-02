@@ -4,13 +4,13 @@ import { ARENA, BOARD, CROWD, createArena, enter, leave, people, setAway, stepAr
 import type { Arena, Order } from '../src/sim/arena.ts'
 import { eyeOf, partAt } from '../src/sim/body.ts'
 import { BUBBLE } from '../src/sim/bubble.ts'
-import { cast } from '../src/sim/collide.ts'
+import { cast, clear } from '../src/sim/collide.ts'
 import type { Vec3 } from '../src/sim/level.ts'
 import { FARTHEST } from '../src/sim/past.ts'
 import { personOf } from '../src/sim/person.ts'
 import { idle } from '../src/sim/player.ts'
 import type { Actor, SimEvent } from '../src/sim/types.ts'
-import { dist, heading, norm, pitchOf, sub, yawOf } from '../src/sim/vec.ts'
+import { copy, dist, heading, norm, pitchOf, sub, up, yawOf } from '../src/sim/vec.ts'
 import { prepare, STEP } from '../src/sim/world.ts'
 import { yard } from '../src/sim/yard.ts'
 import { loadGround } from '../tools/net-rig.ts'
@@ -221,4 +221,36 @@ test('people are put down away from the others', () => {
   const a = enter(w, 'Ana', 1)
   const nearest = Math.min(...w.actors.filter((o) => o !== a && o.alive).map((o) => dist(o.pos, a.pos)))
   assert.ok(nearest > 12, `${nearest} m`)
+})
+
+function returns(w: Arena, a: Actor, times: number, before: () => void): Vec3[] {
+  const places: Vec3[] = []
+  for (let i = 0; i < times; i++) {
+    run(w, 20)
+    before()
+    Object.assign(a, { alive: false, deadFor: 9 })
+    run(w, 1)
+    if (a.alive) places.push(copy(a.pos))
+  }
+  return places
+}
+
+test('people come back where few can look at them', () => {
+  const town = loadGround()
+  const { opening, spawns, spots } = town.level
+  const bare = (at: Vec3): number =>
+    spots.filter((s) => dist(s.at, at) < 80 && clear(town.field, up(at, 1.6), up(s.at, 1.6))).length
+  const mean = (list: readonly Vec3[]): number => list.reduce((n, at) => n + bare(at), 0) / list.length
+  const all = [opening.at, ...spawns.map((s) => s.at), ...spots.filter((s) => s.kind === 'roam').map((s) => s.at)]
+  const w = createArena(town, 8)
+  const places = returns(w, enter(w, 'Ana', 1), 80, () => (w.lately = []))
+  const seen = mean(places) / mean(all)
+  assert.ok(seen < 0.4, `as easy to see as ${(seen * 100).toFixed(0)} percent of an average place`)
+})
+
+test('a place where somebody came back a moment ago gets a rest', () => {
+  const w = createArena(loadGround(), 8)
+  const places = returns(w, enter(w, 'Ana', 1), 30, () => undefined)
+  const count = new Set(places.map((at) => at.join())).size
+  assert.ok(count > 20, `${count} places for ${places.length} returns`)
 })

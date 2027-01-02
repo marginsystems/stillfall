@@ -18,6 +18,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `node tools/net-lines.ts still3,far 1,2` | plays the online match over bad lines, slow pages and wrong clocks and prints how well each holds. Without names it runs all of them, which takes minutes |
 | `node tools/net-hour.ts 60 1` | plays an hour of the online match while people join, rest, leave and lose their line, and checks the match after every step. Takes about four minutes |
 | `node tools/net-odd.ts 100000 1` | feeds random, cut, overlong and spoiled messages to everything that reads them, and to a page |
+| `node tools/returns.ts 60 1 5` | plays an hour of the online match with five people and counts how soon they fall again after coming back, by place. Takes about half a minute |
 | `node tools/bench.ts <lab>` | captures a test bench from `lab/` |
 | `node tools/start.ts dist 50 100` | times a start of the build over a slow line (Mbit/s, latency in ms) |
 | `node tools/sharpen.ts world:street,arms:sniper-hip` | proves that the change from small to full pictures cannot be seen |

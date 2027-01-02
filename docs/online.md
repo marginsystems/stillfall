@@ -65,6 +65,7 @@ To try it: run a match server on your computer that accepts test tickets, and op
 - The bubble goes with its holder. A bubble that stays where it was set was tried in January 2027, 16 rounds against bots each: 915 kills and 7 deaths with the one that follows, 923 and 4 with the one that stays, 930 and 4 without holding time at all. On average 0.04 to 0.11 bots stood inside it, so bots cannot settle the question, people can.
 - No bullet camera, no boss. A living player always keeps their view.
 - Whoever arrives looks towards the nearest opponent if the view there is open for 8 m, otherwise along the open way closest to it (`openView` in `src/sim/arena.ts`). Four of the 77 places have no open way at all. People are not put there, bots are.
+- People come back where few can look at them. `quietSpawn` takes up to 40 points from a place for the share of the spots in the town that have a clear line to it within 80 m, and 20 points if it is among the last 20 places where a person came back, so that the same few places are not used over and over. Over an hour with five people who play like `pilot.ts`, 6 to 7 percent of them fell again within 3 s, before it was 10 to 11 percent. With ten people it was 16 percent instead of 19. `node tools/returns.ts 60 5 5` counts it.
 - A person who rests (menu open, tab hidden) leaves the town after 3 s without being hurt, and comes back at a quiet place.
 - At the end of a round everything eases to a standstill behind the board.
 
