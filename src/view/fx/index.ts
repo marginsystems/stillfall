@@ -116,7 +116,7 @@ export const loadEffects: LoadEffects = async (renderer, scene, coming) => {
       regulators.burst(at, facing, dir, boss)
       rain.gust(at[0], at[1], at[2], boss ? 0.7 : 0.4, boss ? 1.3 : 0.8)
     },
-    bubbles: (list) => bubbles.set(list),
+    bubbles: (list, dt) => bubbles.set(list, dt),
     wave: (at, back) => wave.run(at, back),
     rounds(list, frame) {
       frame.camera.updateMatrixWorld()

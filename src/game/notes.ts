@@ -7,6 +7,17 @@ export interface Note {
 
 export const NOTES: readonly Note[] = [
   {
+    version: '0.8.2',
+    at: '2027-01-02T20:30:00Z',
+    title: 'Time bubbles you can see, and aim you can learn',
+    lines: [
+      'Time bubble on Q: everybody sees it now, and whoever opens first owns the place.',
+      'One hit breaks a bubble. It lasts two and a half seconds.',
+      'Moving and jumping cost accuracy, and recoil climbs the same way every time.',
+      'The fallen stay down for a while, and you can stand on canopies and roofs.',
+    ],
+  },
+  {
     version: '0.8.1',
     at: '2027-01-02T19:50:00Z',
     title: 'New menus, and a notice that stays',

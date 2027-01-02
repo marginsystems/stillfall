@@ -3,6 +3,7 @@ import type { PerspectiveCamera } from 'three'
 import { spreadNow } from '../../sim/accuracy.ts'
 import { gunOf, sizeOf } from '../../sim/body.ts'
 import { AWARDS, awardsFor } from '../../sim/awards.ts'
+import { canHold } from '../../sim/bubble.ts'
 import { CHAIN } from '../../sim/combat.ts'
 import { isBlade, isGadget } from '../../sim/kinds.ts'
 import type { Level, Vec3 } from '../../sim/level.ts'
@@ -14,6 +15,7 @@ import { createRaised } from '../scope.ts'
 import { DIM, FOE, FRIEND, GOLD, INK, TIME } from './brush.ts'
 import type { Brush } from './brush.ts'
 import type { Spot } from '../badge/index.ts'
+import { TimeBubble } from './bubble.ts'
 import { Caption } from './caption.ts'
 import { Climb, wayOf } from './climb.ts'
 import { Feed } from './feed.ts'
@@ -144,6 +146,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   const free = { feed: new Feed(inks, 12), standings: new Standings(inks, FREE) }
   const names = new Names()
   const fullstop = new FullStop()
+  const bubble = new TimeBubble()
   const sides = [new Caption(), new Caption()] as const
   const climb = new Climb()
   const ready = new Caption()
@@ -352,11 +355,12 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
 
     const segs = 5
     const sw = bw / segs
-    const ready = w.charge > 0.15
+    const ready = canHold(w, p)
     const tone = w.slowing ? '#ffffff' : ready ? TIME : 'rgba(143,243,255,0.45)'
     for (let i = 0; i < segs; i++) bar(cx - bw / 2 + i * sw + 1, y - 8, sw - 2, 3, w.charge * segs - i, tone)
     font(12, 600)
-    text(w.slowing ? 'TIME HELD' : 'STILLFALL', cx - bw / 2 + 1, y - 15, ready ? TIME : DIM, 'left', 2.5)
+    const name = w.rules.free ? 'TIME BUBBLE' : w.slowing ? 'TIME HELD' : 'STILLFALL'
+    text(name, cx - bw / 2 + 1, y - 15, w.slowing || ready ? TIME : DIM, 'left', 2.5)
     if (!w.slowing && ready) {
       g.strokeStyle = 'rgba(143,243,255,0.8)'
       g.lineWidth = 1
@@ -765,7 +769,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     minute: (w) => say('ONE MINUTE', leadOf(w), INK),
     reset() {
       for (const p of [...Object.values(teams), ...Object.values(free), ...plates]) p.reset()
-      for (const c of [...sides, ready, notice, names, fullstop]) c.reset()
+      for (const c of [...sides, ready, notice, names, fullstop, bubble]) c.reset()
       noted = ''
       honour = null
       pops = []
@@ -792,6 +796,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     },
     handle(e, w) {
       const me = w.player.id
+      bubble.hear(e, w)
       switch (e.type) {
         case 'kill':
           ;(w.rules.free ? free : teams).feed.push(e.kill, e.kill.by === me || e.kill.victim === me)
@@ -909,6 +914,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       prompts(w.player, dt)
       climb.step(dt)
       fullstop.step(w, dt)
+      bubble.step(w, dt)
       const lesson = fullstop.lesson(w, hud.keys.stop)
       if (lesson) hud.hint(lesson)
       g.setTransform(1, 0, 0, 1, 0, 0)
@@ -935,6 +941,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
         vitals(w)
         ammo(w)
         rewards()
+        bubble.draw(brush, H - 130, hud.keys.slow)
       } else if (p.life > 0 && !w.over) death(w)
       praise(w)
       announce()

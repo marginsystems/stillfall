@@ -1,10 +1,12 @@
 import { SphereGeometry } from 'three'
 import type { Group } from 'three'
+import { damp } from '../../sim/vec.ts'
 import type { Bubble } from '../contract.ts'
 import type { Air } from './light.ts'
 import { overlay, Pool } from './pool.ts'
 
 const MOST = 12
+const SPREAD = 0.55
 
 const VERT = `
 attribute vec4 iA, iB;
@@ -29,21 +31,31 @@ float notch(float x, float wide) {
 }
 void main() {
   vec3 n = safeNorm(vPos - vAt), eye = safeNorm(cameraPosition - vPos);
-  float open = vHow.y, high = vPos.y - vHow.x;
-  float rim = pow(sat(1. - abs(dot(n, eye))), 3.);
-  float minute = atan(n.x, n.z) * 9.5492966;
-  float low = 1. - smoothstep(.16, .2, high), tall = 1. - smoothstep(.36, .42, high);
+  float reach = distance(vPos, vAt), away = distance(cameraPosition, vAt);
+  float outside = smoothstep(reach * .96, reach * 1.25, away);
+  float high = vPos.y - vHow.x, grown = 1. + 2.2 * smoothstep(12., 40., away);
+  float rim = pow(sat(1. - abs(dot(n, eye))), mix(3., 2., outside));
+  float turn = atan(n.x, n.z) * .15915494, minute = turn * 60.;
+  float low = 1. - smoothstep(.16 * grown, .2 * grown, high), tall = 1. - smoothstep(.36 * grown, .42 * grown, high);
   float dial = max(notch(minute, .035) * low, notch(minute * .2, .014) * tall);
-  float foot = exp(-sq(high * 26.)) + .28 * exp(-max(high, 0.) * 2.6);
+  float foot = exp(-sq(high * 26. / grown)) + .28 * exp(-max(high, 0.) * 2.6 / grown);
+  float since = fract(uNow * .2 + turn), level = sqrt(sat(1. - sq(n.y)));
+  float hand = (exp(-since * 210.) + .22 * exp(-since * 16.)) * level;
   float dust = texture(tNoise, n.xz * 2.3 + n.y).r;
-  float skin = rim * (.5 + .6 * dust) + .02;
-  vec3 tint = mix(vec3(.3, .72, .9), vec3(.72, .97, 1.), sat(dial + rim));
-  float light = (skin * .5 + foot * .5 + dial * 1.1) * open;
+  float skin = rim * (.5 + .6 * dust) + .02 + outside * (.05 + .07 * dust + .6 * hand);
+  vec3 tint = mix(vec3(.3, .72, .9), vec3(.72, .97, 1.), sat(dial + rim + hand * outside));
+  float light = (skin * mix(.5, .8, outside) + foot * mix(.5, .8, outside) + dial * 1.1) * vHow.y * (1. + 2. * vHow.z);
   finish(tint * light * uGain * .62, light * .1);
 }`
 
+interface Skin {
+  size: number
+  burst: number
+}
+
 export class Bubbles {
   private readonly pool: Pool
+  private skins = new Map<number, Skin>()
 
   constructor(air: Air, group: Group) {
     this.pool = new Pool(MOST, 2, new SphereGeometry(1, 64, 32), overlay(air.u, VERT, FRAG), {
@@ -53,16 +65,22 @@ export class Bubbles {
     group.add(this.pool.mesh)
   }
 
-  set(list: readonly Bubble[]): void {
+  set(list: readonly Bubble[], dt: number): void {
     const shown = list.slice(0, MOST)
-    shown.forEach(({ at, floor, open, reach }, i) => {
-      this.pool.put(i * 8, at[0], at[1], at[2], reach * open)
-      this.pool.put(i * 8 + 4, floor, open, 0, 0)
+    this.skins = new Map(shown.map(({ id }) => [id, this.skins.get(id) ?? { size: 0, burst: 0 }]))
+    shown.forEach(({ id, at, floor, open, reach, holds }, i) => {
+      const skin = this.skins.get(id)
+      if (!skin) return
+      skin.size = holds ? damp(skin.size, 1, 12, dt) : skin.size + dt * SPREAD
+      skin.burst = damp(skin.burst, holds ? 0 : 1, 26, dt)
+      this.pool.put(i * 8, at[0], at[1], at[2], reach * skin.size)
+      this.pool.put(i * 8 + 4, floor, open, skin.burst, 0)
     })
     this.pool.show(shown.length)
   }
 
   clear(): void {
+    this.skins.clear()
     this.pool.clear()
   }
 }

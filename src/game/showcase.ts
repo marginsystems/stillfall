@@ -1,7 +1,7 @@
+import { setSlow } from '../sim/bubble.ts'
 import { cast, clear, indoors } from '../sim/collide.ts'
 import type { Vec3 } from '../sim/level.ts'
 import { swing } from '../sim/melee.ts'
-import { setSlow } from '../sim/player.ts'
 import type { Actor, World } from '../sim/types.ts'
 import { add, flat, heading, norm, sub, up, yawOf } from '../sim/vec.ts'
 import { STEP } from '../sim/world.ts'

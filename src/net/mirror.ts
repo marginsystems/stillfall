@@ -29,6 +29,8 @@ const NO_BARREL = 255
 const WAITING = 90
 const SNAP = 1.6
 const CATCH_UP = 2
+const LEFT = 0.06
+const SPENT = 0.03
 const HELD_SCALE = 0.16
 const STOPPED_TOWN = 0.04
 const MENDS = 60
@@ -316,6 +318,7 @@ export function createMirror(
     w.points = s.points
     if (!born && s.alive === p.alive && then && !differs(then.after, s)) return
     const was = copy(p.pos)
+    const held = w.slowing ? w.charge : 0
     const died = p.alive && !s.alive && !born
     const { events, bullets, thrown, nextId } = w
     Object.assign(w, { events: [], bullets: [], thrown: [] })
@@ -327,6 +330,8 @@ export function createMirror(
       g.after = keep(w, p)
     }
     Object.assign(w, { events, bullets, thrown, nextId })
+    if (held && !w.slowing)
+      w.events.push({ type: 'slow', id: p.id, on: false, ...(held > LEFT && s.charge < SPENT && { broken: true }) })
     if (died)
       w.events.push({
         type: 'death',
@@ -439,7 +444,7 @@ export function createMirror(
     if (person) person.away = f.away
     if (!f.alive || s.fell === f.life) {
       if (a.alive) a.alive = false
-      if (person) person.slow = 0
+      if (person) Object.assign(person, { slow: 0, slowing: false })
       return
     }
     const to = g.alive && g.life === f.life ? g : f
@@ -460,7 +465,10 @@ export function createMirror(
     a.strike = f.strike < 0 || to.strike < f.strike || to.blow !== f.blow ? f.strike : mix(f.strike, to.strike, u)
     a.blow = f.blow
     a.guns = [{ id: f.weapon, ammo: 1, reserve: 0 }]
-    if (person) person.slow = mix(f.slow, to.slow, u)
+    if (person) {
+      person.slow = mix(f.slow, to.slow, u)
+      person.slowing = to.slow > 0 && to.slow >= f.slow
+    }
     if (!a.alive) w.events.push({ type: 'spawn', id: a.id })
     a.alive = true
     walked(a, dist(was, pos))

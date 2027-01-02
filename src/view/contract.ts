@@ -184,10 +184,12 @@ export interface Round {
 }
 
 export interface Bubble {
+  id: number
   at: Vec3
   floor: number
   open: number
   reach: number
+  holds: boolean
 }
 
 export interface Effects {
@@ -201,7 +203,7 @@ export interface Effects {
   clash(at: Vec3): void
   regulator?(at: Vec3, facing: Vec3, dir: Vec3, boss: boolean): void
   rounds(list: readonly Round[], frame: Frame): void
-  bubbles?(list: readonly Bubble[]): void
+  bubbles?(list: readonly Bubble[], dt: number): void
   wave?(at: Vec3, back: boolean): void
   update(frame: Frame): void
   clear(): void

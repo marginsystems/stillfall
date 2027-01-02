@@ -1,6 +1,7 @@
 import { aimDir, kickBack, spreadNow, touchDown } from './accuracy.ts'
 import { gunOf, walk } from './body.ts'
 import { BRIEF, crossing } from './collateral.ts'
+import { canHold, setSlow } from './bubble.ts'
 import { endCinema, launch } from './combat.ts'
 import { toss } from './gadgets.ts'
 import { handling, stepHand, stow } from './grenades.ts'
@@ -32,7 +33,7 @@ export const idle = (yaw = 0, pitch = 0): Controls => ({
 })
 
 const HOLD = 6
-const HOLD_SHARED = 4
+const HOLD_SHARED = 2.5
 const SLOW_SCALE = 0.16
 const GUNS = KNIFE
 export const SLOW_SELF = 0.62
@@ -88,13 +89,6 @@ export function afterShot(w: World, a: Actor): void {
   } else if (g.ammo === 0 && !a.human) startReload(w, a)
 }
 
-export function setSlow(w: World, on: boolean, a = w.player): void {
-  const me = personOf(w, a)
-  if (me.slowing === on) return
-  me.slowing = on
-  w.events.push({ type: 'slow', id: a.id, on })
-}
-
 function glide(u: number): number {
   return 0.3 * u + 0.7 * (u - Math.sin(u * Math.PI * 2) / (Math.PI * 2))
 }
@@ -103,7 +97,7 @@ export function stepHold(w: World, p: Actor, c: Controls, real: number): void {
   const me = personOf(w, p)
   if (c.slow && p.alive && !w.cinema && !w.over) {
     if (me.slowing) setSlow(w, false, p)
-    else if (me.charge > 0.15) setSlow(w, true, p)
+    else if (canHold(w, p)) setSlow(w, true, p)
   }
   if (me.slowing && !w.cinema) {
     me.charge -= real / (w.rules.free ? HOLD_SHARED : HOLD)

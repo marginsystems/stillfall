@@ -347,7 +347,7 @@ export type SimEvent =
     }
   | { type: 'lob'; what: 'burst'; kind: LobId; lob: number; at: Vec3; shot: boolean }
   | { type: 'empty'; id: number }
-  | { type: 'slow'; id: number; on: boolean }
+  | { type: 'slow'; id: number; on: boolean; broken?: boolean }
   | { type: 'cinema'; on: boolean }
   | { type: 'halt'; what: 'called' | 'begun' | 'ended'; by: string; own: boolean; at: Vec3; seconds: number }
   | { type: 'spawn'; id: number }
@@ -384,6 +384,7 @@ export interface Stats {
 export interface Person extends Seeded {
   slow: number
   slowing: boolean
+  openedAt?: number
   charge: number
   breath: number
   tosses: number

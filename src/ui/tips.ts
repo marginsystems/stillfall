@@ -14,7 +14,7 @@ interface Tips {
 }
 
 const TIPS: readonly Tip[] = [
-  { action: 'slow', text: 'stops time. Walk between the bullets.' },
+  { action: 'slow', text: 'opens a time bubble. Bullets and people in it crawl.' },
   { action: 'aim', text: 'looks through the scope. One round can go through two heads.' },
   { action: 'slot5', text: 'opens the toolbox. Throw a hammer, a wrench or a frying pan.' },
   { text: 'Every kill winds your clock up again.' },
@@ -22,6 +22,7 @@ const TIPS: readonly Tip[] = [
   { action: 'slot4', text: 'is the saw launcher. One blade cuts through a whole line.' },
   { action: 'sprint', text: 'holds your breath while you aim.' },
   { text: 'In stopped time you can shoot bullets out of the air.' },
+  { text: 'One hit breaks a time bubble. Keep moving while you hold it.' },
 ]
 const FIRST_MS = 900
 const EACH_MS = 4200
