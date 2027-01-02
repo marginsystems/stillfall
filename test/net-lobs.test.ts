@@ -187,6 +187,22 @@ for (const line of LINES)
     assert.equal(ana.seat.actor.pouch?.frag, 0)
   })
 
+test('a throw stays one grenade, whichever step it falls on', () => {
+  for (let phase = 0; phase < 6; phase++) {
+    const m = match(LINES[1])
+    const ana = m.join(SPOTS[0])
+    m.run(phase * STEP)
+    ana.seen = []
+    ana.c = { ...idle(0, 0.1), lob: 'smoke' }
+    m.run(0.3)
+    ana.c.lob = null
+    let most = 0
+    m.run(1.5, () => (most = Math.max(most, ana.mirror.world.lobs.length)))
+    assert.equal(most, 1, `${most} grenades in phase ${phase}`)
+    assert.equal(lobs(ana.seen, 'throw').length, 1)
+  }
+})
+
 test('a throw costs no corrections of the own player', () => {
   const m = match(LINES[1])
   const ana = m.join(SPOTS[0])

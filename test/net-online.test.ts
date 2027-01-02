@@ -136,6 +136,7 @@ test('a lost connection picks the same person up again', () => {
   play(600, () => before.step())
   before.seat.actor.kills = 7
   before.cut = true
+  host.arena.bullets = []
   host.resume(before.seat, null)
   host.rest(before.seat, true)
   for (let i = 0; i < 20 && before.seat.actor.alive; i++) play(60, () => undefined)
@@ -143,8 +144,7 @@ test('a lost connection picks the same person up again', () => {
   host.rest(before.seat, false)
   const again = createVisitor(host, weather, 3, before.seat)
   play(40, () => void again.mirror.step(idle()))
-  assert.ok(before.seat.actor.kills >= 7)
-  assert.equal(again.mirror.world.player.kills, before.seat.actor.kills)
+  assert.equal(again.mirror.world.player.kills, 7)
   assert.equal(again.mirror.world.player.alive, true)
   play(600, () => again.step())
   assert.ok(personOf(host.arena, before.seat.actor).stats.shots > 0)
