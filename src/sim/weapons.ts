@@ -1,5 +1,10 @@
 import type { ArmId, CarryId, Part } from './kinds.ts'
 
+export interface Path {
+  lean: number
+  knee: number
+}
+
 export interface Weapon {
   name: string
   auto: boolean
@@ -12,7 +17,13 @@ export interface Weapon {
   reload: number
   hip: number
   aimed: number
+  stray: number
   climb: number
+  bloom: number
+  path: Path
+  reach: number
+  fade: number
+  draw: number
   zoom: number
   aimTime: number
   force: number
@@ -21,12 +32,15 @@ export interface Weapon {
   quiet?: true
 }
 
+const STRAIGHT: Path = { lean: 0, knee: 0 }
+const FAR = 400
+
 export const WEAPONS: Record<ArmId, Weapon> = {
   sniper: {
     name: 'K-62 Longwatch',
     auto: false,
-    damage: 130,
-    speed: 620,
+    damage: 134,
+    speed: 760,
     interval: 0.3,
     cycle: 1.05,
     mag: 5,
@@ -34,9 +48,15 @@ export const WEAPONS: Record<ArmId, Weapon> = {
     reload: 2.6,
     hip: 0.05,
     aimed: 0.0002,
+    stray: 0.045,
     climb: 0.05,
+    bloom: 0.006,
+    path: STRAIGHT,
+    reach: FAR,
+    fade: 1,
+    draw: 0.42,
     zoom: 4.5,
-    aimTime: 0.26,
+    aimTime: 0.38,
     force: 2.5,
     pierce: 1,
     move: 0.94,
@@ -52,8 +72,14 @@ export const WEAPONS: Record<ArmId, Weapon> = {
     reserve: 180,
     reload: 2.1,
     hip: 0.022,
-    aimed: 0.0035,
-    climb: 0.0085,
+    aimed: 0.0012,
+    stray: 0.012,
+    climb: 0.02,
+    bloom: 0.0025,
+    path: { lean: 0.6, knee: 0.01 },
+    reach: 30,
+    fade: 0.74,
+    draw: 0.35,
     zoom: 1.35,
     aimTime: 0.18,
     force: 1,
@@ -71,8 +97,14 @@ export const WEAPONS: Record<ArmId, Weapon> = {
     reserve: 180,
     reload: 1.9,
     hip: 0.02,
-    aimed: 0.0025,
-    climb: 0.006,
+    aimed: 0.0012,
+    stray: 0.009,
+    climb: 0.015,
+    bloom: 0.0025,
+    path: { lean: -0.35, knee: 0 },
+    reach: 20,
+    fade: 0.7,
+    draw: 0.32,
     zoom: 1.35,
     aimTime: 0.17,
     force: 0.85,
@@ -90,8 +122,14 @@ export const WEAPONS: Record<ArmId, Weapon> = {
     reserve: 64,
     reload: 1.5,
     hip: 0.014,
-    aimed: 0.003,
+    aimed: 0.0015,
+    stray: 0.005,
     climb: 0.04,
+    bloom: 0.012,
+    path: STRAIGHT,
+    reach: 20,
+    fade: 0.7,
+    draw: 0.26,
     zoom: 1.25,
     aimTime: 0.16,
     force: 2.4,
@@ -110,7 +148,13 @@ export const WEAPONS: Record<ArmId, Weapon> = {
     reload: 3,
     hip: 0.03,
     aimed: 0.03,
+    stray: 0,
     climb: 0,
+    bloom: 0,
+    path: STRAIGHT,
+    reach: FAR,
+    fade: 1,
+    draw: 0.35,
     zoom: 1,
     aimTime: 0.3,
     force: 1.2,
@@ -129,7 +173,13 @@ export const WEAPONS: Record<ArmId, Weapon> = {
     reload: 2.2,
     hip: 0.004,
     aimed: 0,
+    stray: 0.006,
     climb: 0.035,
+    bloom: 0.006,
+    path: STRAIGHT,
+    reach: FAR,
+    fade: 1,
+    draw: 0.4,
     zoom: 1.3,
     aimTime: 0.18,
     force: 3,
@@ -148,7 +198,13 @@ export const WEAPONS: Record<ArmId, Weapon> = {
     reload: 1.4,
     hip: 0.006,
     aimed: 0,
+    stray: 0.004,
     climb: 0.01,
+    bloom: 0.006,
+    path: STRAIGHT,
+    reach: FAR,
+    fade: 1,
+    draw: 0.35,
     zoom: 1.15,
     aimTime: 0.15,
     force: 4.5,
@@ -167,7 +223,13 @@ export const WEAPONS: Record<ArmId, Weapon> = {
     reload: 1,
     hip: 0,
     aimed: 0,
+    stray: 0,
     climb: 0,
+    bloom: 0,
+    path: STRAIGHT,
+    reach: FAR,
+    fade: 1,
+    draw: 0.28,
     zoom: 1,
     aimTime: 0.12,
     force: 1.7,
@@ -181,6 +243,9 @@ interface Geared {
 }
 
 export const specOf = (a: Geared | undefined, id: ArmId): Weapon => a?.gear?.[id] ?? WEAPONS[id]
+
+export const carried = ({ reach, fade }: Weapon, away: number): number =>
+  1 - (1 - fade) * Math.min(1, Math.max(0, (away - reach) / reach))
 
 export const LOADOUT: CarryId[] = ['sniper', 'carbine', 'pistol', 'saw', 'tools', 'knife']
 export const KNIFE = LOADOUT.indexOf('knife')

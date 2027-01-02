@@ -124,42 +124,10 @@ export function createSlider(host: HTMLElement, range: Range): Field<number> {
   }
 }
 
-export function createSwitch(host: HTMLButtonElement, start: boolean, change: (on: boolean) => void): Field<boolean> {
-  const lit = el('span', 'lit')
-  const knob = el('span', 'knob')
-  host.type = 'button'
-  host.replaceChildren(lit, knob)
-  host.setAttribute('role', 'switch')
-  const grip = createMover(knob, { x: start ? 18 : 0 })
-  const glow = createMover(lit, { fade: start ? 1 : 0 })
-  let on = start
-  const show = (): void => {
-    host.setAttribute('aria-checked', String(on))
-    grip.to({ x: on ? 18 : 0 }, { spring: LIVELY })
-    glow.to({ fade: on ? 1 : 0 }, { spring: CRISP })
-  }
-  host.setAttribute('aria-checked', String(on))
-  host.addEventListener('click', () => {
-    on = !on
-    show()
-    change(on)
-  })
-  return {
-    get value() {
-      return on
-    },
-    set value(v) {
-      if (v === on) return
-      on = v
-      show()
-    },
-  }
-}
-
 interface Choice<T extends string> {
   id: T
   label: string
-  says: string
+  says?: string
 }
 
 export function createSegments<T extends string>(
@@ -174,7 +142,7 @@ export function createSegments<T extends string>(
     const b = el('button', '', c.label)
     b.type = 'button'
     b.setAttribute('role', 'radio')
-    b.setAttribute('aria-label', `${c.label}: ${c.says}`)
+    if (c.says) b.setAttribute('aria-label', `${c.label}: ${c.says}`)
     return b
   })
   host.setAttribute('role', 'radiogroup')
@@ -223,6 +191,23 @@ export function createSegments<T extends string>(
       if (v === value) return
       value = v
       show()
+    },
+  }
+}
+
+const ANSWERS = [
+  { id: 'off', label: 'Off' },
+  { id: 'on', label: 'On' },
+] as const satisfies readonly Choice<'on' | 'off'>[]
+
+export function createToggle(host: HTMLElement, start: boolean, change: (on: boolean) => void): Field<boolean> {
+  const answer = createSegments(host, ANSWERS, start ? 'on' : 'off', (v) => change(v === 'on'))
+  return {
+    get value() {
+      return answer.value === 'on'
+    },
+    set value(on) {
+      answer.value = on ? 'on' : 'off'
     },
   }
 }

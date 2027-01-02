@@ -106,6 +106,8 @@ export function rebind(b: Binds, action: Action, slot: number, code: string): Bi
   return out
 }
 
+export const isBound = (b: Binds, code: string): boolean => ACTIONS.some(([a]) => b[a].includes(code))
+
 const NAMES: Record<string, string> = {
   Mouse0: 'Left click',
   Mouse1: 'Middle click',

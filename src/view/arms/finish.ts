@@ -1,11 +1,10 @@
 import type { MeshStandardMaterial } from 'three'
 import { FINISHES } from '../../sim/finishes.ts'
 import type { FinishId } from '../../sim/finishes.ts'
-import { BARE } from './look.ts'
+import { createChange, paint } from './change.ts'
 
 const COATED: ReadonlySet<string> = new Set(['carbine', 'repeater', 'rifle', 'slide', 'frame', 'magazine'])
 const TURN = 0.7
-const HURRY = 3
 
 export interface Finish {
   hold(materials: Iterable<MeshStandardMaterial>): boolean
@@ -162,26 +161,11 @@ if (coatNow > 0 || coatTurn < 1.0) {
 `
 
 export function createFinish(atOnce = false): Finish {
-  const now = { value: 0 }
-  const was = { value: 0 }
-  const turn = { value: 1 }
+  const change = createChange(TURN)
   const held = new Set<MeshStandardMaterial>()
   let coated = atOnce
-  let wanted = 0
 
-  const coat = (m: MeshStandardMaterial): void => {
-    const before = m.onBeforeCompile.bind(m)
-    const key = m.customProgramCacheKey.bind(m)
-    m.onBeforeCompile = (shader, renderer) => {
-      before(shader, renderer)
-      Object.assign(shader.uniforms, { coatNow: now, coatWas: was, coatTurn: turn })
-      shader.fragmentShader = shader.fragmentShader
-        .replace('void main() {', `${HEAD}void main() {`)
-        .replace(BARE, `${BARE}\n${BODY}`)
-    }
-    m.customProgramCacheKey = () => `${key()}|coat`
-    m.needsUpdate = true
-  }
+  const coat = (m: MeshStandardMaterial): void => paint(m, { name: 'coat', head: HEAD, body: BODY, change })
 
   return {
     hold(materials) {
@@ -199,20 +183,9 @@ export function createFinish(atOnce = false): Finish {
         coated = true
         held.forEach(coat)
       }
-      wanted = next
-      if (jump) {
-        now.value = was.value = next
-        turn.value = 1
-      }
+      change.show(next, jump)
       return first && held.size > 0
     },
-    step(dt) {
-      const waiting = wanted !== now.value
-      turn.value = Math.min(1, turn.value + (dt / TURN) * (waiting ? HURRY : 1))
-      if (!waiting || turn.value < 1) return
-      was.value = now.value
-      now.value = wanted
-      turn.value = 0
-    },
+    step: (dt) => change.step(dt),
   }
 }

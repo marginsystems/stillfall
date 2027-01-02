@@ -12,6 +12,7 @@ import {
 } from 'three'
 import { CAST, FIRST_LOOK, lookOf } from '../sim/cast.ts'
 import type { LookId } from '../sim/cast.ts'
+import { DIALS } from '../sim/dials.ts'
 import { FINISHES } from '../sim/finishes.ts'
 import type { FinishId } from '../sim/finishes.ts'
 import type { HeldId } from '../sim/kinds.ts'
@@ -28,6 +29,8 @@ interface Shot {
   weapon: HeldId
   look?: LookId
   finish?: FinishId
+  rank?: number
+  from?: number
   set?: Partial<ArmsState>
   fire?: number
   shots?: number
@@ -159,6 +162,9 @@ for (const { id: look } of [...CAST].reverse()) {
   SHOTS.set(`${look}-stopped`, { weapon: 'sniper', look, stop: 1.2, set: { charge: 0.62 } })
   SHOTS.set(`${look}-shade`, { weapon: 'sniper', look, shade: true })
 }
+for (const { name, level } of DIALS)
+  SHOTS.set(`dial-${name.toLowerCase().replace(' ', '-')}`, { weapon: 'carbine', rank: level })
+SHOTS.set('dial-change', { weapon: 'carbine', from: 6, rank: 12 })
 for (const finish of [undefined, ...FINISHES.map((f) => f.id)])
   for (const weapon of HELD) {
     const d = weapon === 'pistol' ? 0.5 : weapon === 'sniper' ? 0.62 : 0.5
@@ -255,6 +261,7 @@ runBench(async (canvas) => {
   const report: Record<string, unknown> = {}
 
   let slow = 0
+  let ranked = 1
   function tick(dt: number): void {
     stage.step(dt)
     frame.slow = slow
@@ -366,7 +373,15 @@ runBench(async (canvas) => {
       Object.assign(state, shot.set)
       rig.reset()
       slow = 0
+      const rank = shot.from ?? shot.rank ?? 1
+      arms.rank?.(rank)
+      if (rank !== ranked) run(1.3)
+      ranked = shot.rank ?? 1
       run(0.8)
+      if (shot.from) {
+        arms.rank?.(ranked)
+        run(0.6)
+      }
       if (shot.stop !== undefined) {
         slow = 1
         run(shot.stop)

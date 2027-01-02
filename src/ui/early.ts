@@ -14,7 +14,7 @@ interface Intent {
   close: (hidden: boolean) => boolean
 }
 
-const WORDS = { deploy: 'Deploy', soon: 'Starts when ready', press: 'Enter', back: 'Esc' } as const
+const WORDS = { play: 'Play online', soon: 'Starts soon', press: 'Enter', back: 'Esc' } as const
 
 export function createIntent(mouse: Mouse, show: (on: boolean) => void): Intent {
   let on = false
@@ -46,7 +46,7 @@ export function createEarly(host: HTMLElement, mouse: Mouse): Omit<Intent, 'pres
   const mover = createMover(host, { fade: 0, y: 8 })
   const intent = createIntent(mouse, (on) => {
     button.setAttribute('aria-pressed', String(on))
-    say(on ? WORDS.soon : WORDS.deploy)
+    say(on ? WORDS.soon : WORDS.play)
     name(on ? WORDS.back : WORDS.press)
   })
   const pressed = (e: KeyboardEvent): void => {

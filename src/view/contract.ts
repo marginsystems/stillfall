@@ -133,6 +133,7 @@ export interface Arms {
   eject(out: Vector3): Vector3
   wear?(look: LookId): void
   polish?(finishes: Finishes, warm: () => void): void
+  rank?(level: number): void
 }
 
 export type LoadArms = (scene: Scene, coming: WorldSoon) => Promise<Arms>

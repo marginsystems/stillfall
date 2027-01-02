@@ -16,7 +16,7 @@ Together with the characters, rifles and parts, something opens at every one of 
 
 ## How it is drawn
 
-- `src/view/arms/finish.ts` adds one function to the materials of the weapon. It changes colour, roughness, metal and the slope of the surface before the light is counted. There is no texture: patterns come from the position on the weapon in metres and from the grain picture that the arms already use. So a spot of perlage is 11 mm wide on every weapon, and no picture can turn soft.
+- `src/view/arms/finish.ts` adds one function to the materials of the weapon. How that is done, and how a change runs, is in `change.ts`, which the dials of the watch use as well (`dials.md`). It changes colour, roughness, metal and the slope of the surface before the light is counted. There is no texture: patterns come from the position on the weapon in metres and from the grain picture that the arms already use. So a spot of perlage is 11 mm wide on every weapon, and no picture can turn soft.
 - `COATED` names the materials that take a finish. The stock of the sniper rifle, rubber, glass, gloves and the watch do not.
 - Patterns stand on the large side faces only. Top and back get a satin brushing, because a pattern on small steps looks like a printed wrap. Patterns fade out when one of their steps gets smaller than about two pixels.
 - Brass screws and bright worn edges keep their own look. Under Perlage, Geneva Stripes and Meteorite the wood turns to ebony, under Rose Gold to a dark red.

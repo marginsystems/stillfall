@@ -6,13 +6,17 @@
     <meta name="color-scheme" content="dark" />
     <title>Stillfall</title>
     <link rel="icon" href="data:," />
+    <link rel="preload" href="./ui/saira.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="./ui/archivo.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body data-screen="load">
     <canvas id="game" aria-label="Stillfall"></canvas>
     <canvas id="hud"></canvas>
-    <p id="fresh" role="status">New version. Press Esc to update.</p>
+    <div id="fresh" role="status" hidden inert>
+      <span id="freshsays">A new version is live</span>
+      <button id="freshgo" class="primary">Update <kbd id="freshkey" aria-hidden="true">U</kbd></button>
+    </div>
     <canvas id="veil" aria-hidden="true" hidden></canvas>
 
     <section id="title" class="screen" aria-label="Stillfall" hidden>
@@ -21,14 +25,20 @@
         <h1 id="name" class="board wide" data-twin><span class="sr">Stillfall</span></h1>
         <p class="lede">The storm over Meridian stopped at 7:42. <b>Stop time. Walk between the bullets.</b></p>
         <div class="act">
-          <button id="go" class="primary">Deploy <kbd aria-hidden="true">Enter</kbd></button>
-          <button class="second" data-armory><span>Armory</span></button>
+          <button id="go" class="primary">Play online <kbd aria-hidden="true">Enter</kbd></button>
+          <button id="solo" class="second">Single player</button>
+          <p id="sign" class="sign" role="status"><b id="signhead"></b><span id="signline"></span></p>
+        </div>
+        <div class="nav">
+          <button class="second" data-armory>Armory</button>
           <button id="cast" class="second">
-            <img id="castbust" src="./ui/cast/surveyor.webp" width="48" height="48" alt="" draggable="false" />
-            <span>Character <b id="casting">Surveyor</b></span>
+            <img id="castbust" src="./ui/cast/surveyor.webp" width="44" height="44" alt="" draggable="false" />
+            <span>Character</span>
+            <span id="casting" class="sr">Surveyor</span>
             <i id="castnews" class="mark" hidden><span class="sr">New character unlocked</span></i>
           </button>
-          <p id="sign" class="sign" role="status"><b id="signhead"></b><span id="signline"></span></p>
+          <button class="second" data-ranking>Leaderboard</button>
+          <button class="second" data-settings>Settings</button>
         </div>
         <div class="rise" data-rise hidden></div>
         <p class="needs">
@@ -41,50 +51,41 @@
         </p>
         <dl class="keys" id="keys"></dl>
         <div class="row">
-          <button class="plain" data-controls>Change controls</button>
-          <button class="plain" data-ranking>Ranking</button>
-          <button id="solo" class="plain" data-when="live" inert>Play against bots</button>
-          <button class="plain" data-update inert>New version. Update</button>
+          <button class="plain" data-notes>Patch notes <span class="ago" data-ago></span></button>
+          <button class="plain" data-feedback>Send feedback</button>
         </div>
       </div>
+      <aside class="corner">
+        <div id="whatsnew" role="region" aria-label="What is new" hidden inert>
+          <p class="newtop">
+            <b id="newhead"></b><span class="ago" data-ago></span>
+            <button id="newclose" aria-label="Close">
+              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
+            </button>
+          </p>
+          <ul id="newlines"></ul>
+          <button class="second" data-notes>All patch notes</button>
+        </div>
+      </aside>
     </section>
 
     <section id="pause" class="screen" aria-label="Paused" hidden>
       <div class="shade"></div>
       <div class="panel" tabindex="-1">
         <h2 id="held" class="board"><span class="sr">Paused</span></h2>
-        <p id="goeson" class="lede" hidden>
-          The match goes on. You are out of the town until you resume, and your score stays.
-        </p>
+        <p id="goeson" class="lede" hidden>The match goes on without you. Your score stays.</p>
         <div class="act">
           <button id="resume" class="primary">Resume</button>
-          <button class="second" data-armory><span>Armory</span></button>
-          <button class="plain" data-update inert>New version. Update</button>
+          <button class="second" data-armory>Armory</button>
+          <button class="second" data-ranking>Leaderboard</button>
+          <button class="second" data-settings>Settings</button>
+          <button id="quit" class="second">Leave match</button>
+          <button class="second" data-when="live" data-live inert>Play online</button>
         </div>
         <div class="rise" data-rise hidden></div>
-        <div class="fields">
-          <div class="field">
-            <span id="sens-name">Mouse sensitivity</span>
-            <div id="sens" class="slider" aria-labelledby="sens-name"></div>
-          </div>
-          <div class="field">
-            <span id="scale-name">Render scale</span>
-            <div id="scale" class="slider" aria-labelledby="scale-name"></div>
-          </div>
-          <div class="field">
-            <span id="cine-name">Bullet camera</span>
-            <button id="cine" class="switch" aria-labelledby="cine-name"></button>
-          </div>
-          <div class="field">
-            <span id="sound-name">Sound</span>
-            <button id="sound" class="switch" aria-labelledby="sound-name"></button>
-          </div>
-        </div>
         <div class="row">
-          <button class="plain" data-controls>Change controls</button>
-          <button class="plain" data-ranking>Ranking</button>
-          <button id="quit" class="plain">Leave match</button>
-          <button class="plain" data-when="live" data-live inert>Join the live match</button>
+          <button class="plain" data-notes>Patch notes <span class="ago" data-ago></span></button>
+          <button class="plain" data-feedback>Send feedback</button>
         </div>
       </div>
     </section>
@@ -98,36 +99,81 @@
         <p class="sum"><b id="points">0</b> points <span id="rest"></span></p>
         <div class="rise" data-rise hidden></div>
         <div class="act">
-          <button id="again" class="primary">Deploy again</button>
-          <button class="second" data-armory><span>Armory</span></button>
-          <button class="plain" data-ranking>Ranking</button>
-          <button class="plain" data-when="live" data-live inert>Join the live match</button>
-          <button class="plain" data-update inert>New version. Update</button>
+          <button id="again" class="primary">Play again</button>
+          <button class="second" data-armory>Armory</button>
+          <button class="second" data-ranking>Leaderboard</button>
+          <button class="second" data-when="live" data-live inert>Play online</button>
+        </div>
+        <div class="row">
+          <button class="plain" data-notes>Patch notes <span class="ago" data-ago></span></button>
+          <button class="plain" data-feedback>Send feedback</button>
         </div>
       </div>
     </section>
 
-    <section id="controls" class="screen" role="dialog" aria-label="Controls" hidden>
+    <section id="settings" class="screen sheet" role="dialog" aria-label="Settings" hidden>
       <div class="shade"></div>
       <div class="panel" tabindex="-1">
-        <h2 class="head">Controls</h2>
-        <p id="bindnote" class="note" role="status"></p>
-        <div id="binds"></div>
-        <div class="fields">
-          <div class="field">
-            <span id="aim-name">Aiming</span>
-            <div id="aimmode" class="segments" aria-labelledby="aim-name"></div>
+        <div class="top">
+          <h2 class="head">Settings</h2>
+          <div id="tabs" class="segments tabs" aria-label="Settings"></div>
+          <button class="second" data-done>Back <kbd aria-hidden="true">Esc</kbd></button>
+        </div>
+        <div class="pages">
+          <div id="graphics" class="page" role="group" aria-label="Graphics">
+            <div id="grades" class="fields">
+              <div class="field">
+                <span id="scale-name">Render scale</span>
+                <div id="scale" class="slider" aria-labelledby="scale-name"></div>
+              </div>
+            </div>
           </div>
-          <p id="aimnote" class="note"></p>
-          <div class="field">
-            <span id="wheel-name">Mouse wheel changes weapon</span>
-            <button id="wheel" class="switch" aria-labelledby="wheel-name"></button>
+          <div id="controls" class="page" role="group" aria-label="Controls">
+            <div class="fields">
+              <div class="field">
+                <span id="sens-name">Mouse sensitivity</span>
+                <div id="sens" class="slider" aria-labelledby="sens-name"></div>
+              </div>
+              <div class="field">
+                <span id="aim-name">Aiming</span>
+                <div id="aimmode" class="segments" aria-labelledby="aim-name"></div>
+              </div>
+              <div class="field">
+                <span id="wheel-name">Mouse wheel changes weapon</span>
+                <div id="wheel" class="segments" aria-labelledby="wheel-name"></div>
+              </div>
+            </div>
+            <p id="aimnote" class="note"></p>
+            <div id="binds"></div>
+            <div class="foot">
+              <p id="bindnote" class="note" role="status"></p>
+              <button id="bindreset" class="plain">Reset to defaults</button>
+            </div>
+          </div>
+          <div id="play" class="page" role="group" aria-label="Game">
+            <div class="fields">
+              <div class="field">
+                <span id="sound-name">Sound</span>
+                <div id="sound" class="segments" aria-labelledby="sound-name"></div>
+              </div>
+              <div class="field">
+                <span id="cine-name">Bullet camera in single player</span>
+                <div id="cine" class="segments" aria-labelledby="cine-name"></div>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="row">
-          <button id="binddone" class="primary small">Done</button>
-          <button id="bindreset" class="plain">Reset to defaults</button>
+      </div>
+    </section>
+
+    <section id="notes" class="screen sheet" role="dialog" aria-label="Patch notes" hidden>
+      <div class="shade"></div>
+      <div class="panel" tabindex="-1">
+        <div class="top">
+          <h2 class="head">Patch notes</h2>
+          <button class="second" data-done>Back <kbd aria-hidden="true">Esc</kbd></button>
         </div>
+        <ol id="notelist" class="notelist"></ol>
       </div>
     </section>
 
@@ -154,19 +200,21 @@
             <i id="dusk" class="dusk"><i id="pour" class="pour"></i></i>
             <span id="wearsays"></span> <kbd aria-hidden="true">Enter</kbd>
           </button>
-          <button id="unmuster" class="plain">Back</button>
+          <button id="unmuster" class="second">Back <kbd aria-hidden="true">Esc</kbd></button>
         </div>
       </div>
     </section>
 
-    <section id="ranking" class="screen" role="dialog" aria-label="Ranking" hidden>
+    <section id="ranking" class="screen sheet" role="dialog" aria-label="Leaderboard" hidden>
       <div class="shade"></div>
       <div class="panel" tabindex="-1">
-        <h2 class="head">Ranking</h2>
+        <div class="top">
+          <h2 class="head">Leaderboard</h2>
+          <button id="rankdone" class="second">Back <kbd aria-hidden="true">Esc</kbd></button>
+        </div>
         <p id="ranknote" class="note" role="status"></p>
         <ol id="ranks"></ol>
         <ol id="ownrank"></ol>
-        <div class="row"><button id="rankdone" class="primary small">Back</button></div>
       </div>
     </section>
 
@@ -195,7 +243,7 @@
       </div>
       <div id="early" hidden>
         <button class="primary" aria-pressed="false">
-          <span>Deploy</span><kbd aria-hidden="true"><span>Enter</span></kbd>
+          <span>Play online</span><kbd aria-hidden="true"><span>Enter</span></kbd>
         </button>
       </div>
       <p id="status" role="status">Loading the town</p>

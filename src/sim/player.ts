@@ -1,6 +1,7 @@
+import { aimDir, kickBack, spreadNow, touchDown } from './accuracy.ts'
 import { gunOf, walk } from './body.ts'
 import { BRIEF, crossing } from './collateral.ts'
-import { aimDir, endCinema, launch } from './combat.ts'
+import { endCinema, launch } from './combat.ts'
 import { toss } from './gadgets.ts'
 import { handling, stepHand, stow } from './grenades.ts'
 import { personOf } from './person.ts'
@@ -52,7 +53,7 @@ export function stepGun(w: World, a: Actor, dt: number): void {
   const g = gunOf(a)
   const spec = specOf(a, g.id)
   a.cool -= dt
-  a.draw = approach(a.draw, 1, dt / 0.35)
+  a.draw = approach(a.draw, 1, dt / spec.draw)
   a.bloom = damp(a.bloom, 0, 6, dt)
   a.recoil = damp(a.recoil, 0, a.trigger ? 5 : 9, dt)
   if (striking(a)) return
@@ -199,9 +200,11 @@ export function stepPlayer(w: World, p: Actor, c: Controls, dt: number): void {
     p.vel[1] = 5.6
     p.grounded = false
   }
+  const flew = !p.grounded
   const dash = lunge(w, p)
   if (dash) walk(w, p, dash[0], dash[1], DASH_GRIP, dt)
   else walk(w, p, (f[0] * c.forward + r[0] * c.right) * k, (f[2] * c.forward + r[2] * c.right) * k, 11, dt)
+  if (flew && p.grounded) touchDown(p, spec)
 
   if (g.id === 'sniper' && p.aim > 0.9 && c.hold && me.breath > 0) me.breath = Math.max(0, me.breath - dt / 4)
   else me.breath = Math.min(1, me.breath + dt / 5)
@@ -211,16 +214,11 @@ export function stepPlayer(w: World, p: Actor, c: Controls, dt: number): void {
   const pressed = c.fire && !p.trigger
   if (!blade && !busy && c.fire && (spec.auto || pressed)) {
     if (canFire(p) && p.sprint < 0.5) {
-      const pace = Math.hypot(p.vel[0], p.vel[2])
-      const spread =
-        mix(spec.hip, spec.aimed, p.aim) * (1 + pace * 0.12 * (1 - p.aim * 0.7)) * (p.grounded ? 1 : 2.5) +
-        p.bloom * mix(1, 0.35, p.aim)
-      const loose = w.rules.steady ? spread * 0.15 : spread * mix(1, 0.35, me.slow)
+      const loose = spreadNow(w, p, spec)
       if (isGadget(g.id)) toss(w, p, g.id, aimDir(p), loose)
       else launch(w, p, aimDir(p), loose)
       afterShot(w, p)
-      p.recoil = Math.min(0.12, p.recoil + spec.climb * mix(1, 0.7, p.aim) * mix(1, 0.8, p.crouch))
-      p.bloom = Math.min(0.03, p.bloom + (spec.auto ? 0.0025 : 0.006))
+      kickBack(p, spec)
       if (g.ammo === 0 && spec.cycle === 0) startReload(w, p)
     } else if (pressed && g.ammo === 0 && p.reload < 0) {
       w.events.push({ type: 'empty', id: p.id })
