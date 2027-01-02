@@ -34,6 +34,8 @@ export interface Game {
   tape: Taped[] | null
   tapeTime: number
   onEvent: (e: SimEvent) => void
+  onWear: (outfit: Outfit) => void
+  wish: Outfit
   start(seed: number, rules?: Partial<Rules>, warmup?: number): void
   lobby(seed: number): void
   join(mirror: Mirror): void
@@ -108,6 +110,8 @@ export function createGame(ground: Ground, parts: Parts): Game {
     tape: null,
     tapeTime: 0,
     onEvent() {},
+    onWear() {},
+    wish: {},
     start(seed, rules = {}, warmup = 14) {
       fresh(seed, rules, warmup)
       game.attract = false
@@ -136,6 +140,8 @@ export function createGame(ground: Ground, parts: Parts): Game {
       )
     },
     wear(outfit, level) {
+      game.wish = outfit
+      game.onWear(outfit)
       worn = permitted(outfit, level)
       if (!game.attract && !game.live) dress(game.world.player, worn)
     },
