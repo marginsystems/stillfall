@@ -20,13 +20,13 @@ export const TAPE = {
   lead: 3,
   short: 1.2,
   least: 0.5,
-  after: 1,
+  after: 1.2,
 } as const
 
 export const PACE = {
   slow: 1 / 3,
   before: 0.1,
-  hold: 0.3,
+  hold: 0.12,
   ramp: 0.12,
   near: 0.3,
   blend: 0.3,

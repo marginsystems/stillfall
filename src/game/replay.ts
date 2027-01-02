@@ -133,11 +133,12 @@ export function createReplay(ground: Ground, parts: Parts, show: Presenter): Rep
     if (shown && now) show.reset(now)
   }
 
-  function markOf({ film, moment }: Running): Mark | null {
+  function markOf({ film, moment }: Running, closing: boolean): Mark | null {
     const { deeds } = moment.chain
-    const deed = deeds.find((d) => d.tick >= film.at - LENS.eager * RATE) ?? deeds[deeds.length - 1]
-    const victim = film.find(deed.kill.victim)
-    if (!victim || (!victim.alive && victim.deadFor > TIMES.most)) return null
+    const last = deeds[deeds.length - 1]
+    const { kill } = closing ? last : (deeds.find((d) => d.tick >= film.at) ?? last)
+    const victim = film.find(kill.victim)
+    if (!victim) return null
     const chest = screen.rig.joint(victim.id, 'chest') ?? up(victim.pos, victim.alive ? CHEST : LYING)
     return { chest, feet: victim.pos }
   }
@@ -148,14 +149,14 @@ export function createReplay(ground: Ground, parts: Parts, show: Presenter): Rep
     const world = film.world
     r.t += dt
     const alpha = clock.advance(dt * rate, () => {
-      if (!film.done) screen.handle(film.step(), world)
+      if (!film.done) screen.handle(film.step(), world, true)
     })
     bill.done = moment.chain.deeds.filter((d) => d.tick <= film.at).length
     const hero = film.find(moment.chain.by)
     const since = (film.at - 1 + alpha - plan.kills[plan.kills.length - 1]) / RATE
     const close = soft(since / LENS.eager + 1)
     const rush = soft((since - LENS.rush.from) / LENS.rush.takes)
-    if (hero) view.free = r.chase({ world, hero, mark: markOf(r), alpha, dt: dt * rate, close, rush })
+    if (hero) view.free = r.chase({ world, hero, mark: markOf(r, close > 0), alpha, dt: dt * rate, close, rush })
     const left = Math.min(plan.seconds - r.t, TIMES.over - (now?.overFor ?? 0))
     view.shade = Math.max(1 - soft(r.t / TIMES.open), 1 - soft(left / TIMES.close))
     const { slow } = world

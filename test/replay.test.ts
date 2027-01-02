@@ -95,6 +95,7 @@ function sit(seed: number, recorded: boolean, party = createParty(ground, seed, 
 
 const BODY = [1, 1.3, 1.6]
 const SEED = 2
+const TWINS = 19
 const LAST = 50
 
 test('a replay leaves the live match alone', () => {
@@ -231,10 +232,10 @@ const fixed = (more: Partial<Recorder> = {}): Recorder => ({
   ...more,
 })
 
-test('the camera stays behind the person, in the open, and then sees the last one fall', () => {
-  const { seat, on } = screenFor(fixed())
+function follow(best: Moment): void {
+  const { seat, on } = screenFor(fixed({ best }))
   const { camera, look } = seat.parts.stage
-  const { by, deeds } = taped.best.chain
+  const { by, deeds } = best.chain
   const { victim } = deeds[deeds.length - 1].kill
   const eye = (): Vec3 => [camera.position.x, camera.position.y, camera.position.z]
   let frames = 0
@@ -272,6 +273,18 @@ test('the camera stays behind the person, in the open, and then sees the last on
   assert.equal(seat.parts.hud.moment?.done, deeds.length)
   assert.ok(slowest < 1 - PACE.slow, 'the last kill looks like stopped time')
   assert.equal(seat.game.replay.on, false)
+}
+
+test('the camera stays behind the person, in the open, and then sees the last one fall', () => {
+  follow(taped.best)
+})
+
+test('with two kills close together the camera goes to the last one', () => {
+  const { best } = playRound(TWINS)
+  const [last, before] = [...best.chain.deeds].reverse()
+  assert.ok(last.tick - before.tick < LENS.eager * RATE)
+  assert.notEqual(last.kill.victim, before.kill.victim)
+  follow(best)
 })
 
 test('nothing worth showing, an old tape or a late arrival: no replay', () => {
