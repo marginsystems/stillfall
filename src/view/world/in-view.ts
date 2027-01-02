@@ -29,7 +29,7 @@ function multi(renderer: WebGLRenderer): Draws | null {
   return found
 }
 
-export function drawInView(mesh: Mesh, sink = 0): void {
+function drawInView(mesh: Mesh, sink = 0): void {
   const { geometry } = mesh
   const index = geometry.getIndex()
   if (!index) return

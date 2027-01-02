@@ -6,7 +6,7 @@ const REACH = { least: 6, share: 0.12 }
 const BRIDGE = 96
 const MARGIN = 0.02
 
-export interface Spans {
+interface Spans {
   boxes: Float32Array
   starts: Uint32Array
   counts: Uint32Array
