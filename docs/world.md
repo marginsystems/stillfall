@@ -120,7 +120,7 @@ The geometry of the town is the largest single file. Deflate finds little in row
 
 `node tools/weight.ts dist` loads the build in a browser that draws nothing and prints, by folder, what the Deploy button waits for, what is fetched beside the work on the first frame, and what comes after. Sizes are as the live host sends them: `.glb`, `.bin`, scripts and data with gzip, pictures as they are. It fails when the start waits for a file that `tools/check-build.ts` counts as later.
 
-`npm run check` keeps the first number under `start` in `tools/build-budget.json`, without a browser: every file of the build counts unless the list `LATER` in `tools/check-build.ts` names it or a small copy stands in for it. So a new file counts until somebody makes sure that the start does not wait for it.
+`npm run check` keeps the first number under `start` in `tools/build-budget.json`, without a browser: every file of the build counts unless the list `LATER` in `tools/check-build.ts` names it, or a small copy or an `.avif` next to it stands in for it. So a new file counts until somebody makes sure that the start does not wait for it.
 
 | The button waits for | MB | files |
 | --- | --- | --- |

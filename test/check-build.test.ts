@@ -60,8 +60,9 @@ test('the start keeps what the title shows and the first weapon', () => {
 
 test('a picture with a small copy comes later than the copy, and the heavier copy is for old browsers', () => {
   const all = new Set(['world/props/big0_d.jpg', 'world/props/half/big0_d.jpg', 'world/props/half/big0_d.avif'])
+  const alone = ['world/props/new_d.jpg', 'world/props/half/new_d.jpg']
   assert.deepEqual(
-    [...all, 'world/props/new_d.jpg'].filter((f) => !comesLater(f, all)),
-    ['world/props/half/big0_d.avif', 'world/props/new_d.jpg'],
+    [...all, ...alone].filter((f) => !comesLater(f, all)),
+    ['world/props/half/big0_d.avif', ...alone],
   )
 })

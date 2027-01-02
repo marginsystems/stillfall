@@ -17,7 +17,6 @@ const LATER: readonly RegExp[] = [
   /^gadgets\/(?!knife)[^/]+\.glb$/,
   /^soldiers\/warden/,
   /^ui\/still\./,
-  /\/half\/[^/]+\.jpg$/,
   /^assets\/armory-/,
 ]
 const ARCADE_LIMIT = 200
@@ -29,10 +28,13 @@ export function packedSize(content: Uint8Array): number {
 export const sentSize = (file: string, content: Uint8Array): number =>
   ZIPPED.test(file) ? gzipSync(content, { level: 6 }).length : content.length
 
-const halfOf = (file: string): string => file.replace(/[^/]+$/, 'half/$&')
+const standIns = (file: string): string[] => [
+  file.replace(/[^/]+$/, 'half/$&'),
+  file.replace(/(half\/[^/]+)\.jpg$/, '$1.avif'),
+]
 
 export const comesLater = (file: string, all: { has(file: string): boolean }): boolean =>
-  all.has(halfOf(file)) || LATER.some((pattern) => pattern.test(file))
+  standIns(file).some((other) => other !== file && all.has(other)) || LATER.some((pattern) => pattern.test(file))
 
 export function startProblems(sizes: ReadonlyMap<string, number>, megabytes: number): string[] {
   const start = [...sizes].filter(([file]) => !comesLater(file, sizes)).sort((a, b) => b[1] - a[1])
