@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createTrim } from '../src/game/trim.ts'
+import { createTrim, reined } from '../src/game/trim.ts'
 
 type Trim = ReturnType<typeof createTrim>
 
@@ -110,4 +110,12 @@ test('a small window is left alone and only reported', () => {
   assert.ok(trim.spent)
   play(trim, 3, () => 0.01, 1)
   assert.ok(!trim.spent)
+})
+
+test('Safari holds the rate down until the first click, so nothing is judged before it', () => {
+  const safari = { GestureEvent: Event }
+  assert.equal(reined(safari, { userActivation: { hasBeenActive: false } }), true)
+  assert.equal(reined(safari, { userActivation: { hasBeenActive: true } }), false)
+  assert.equal(reined(safari, {}), false)
+  assert.equal(reined({}, { userActivation: { hasBeenActive: false } }), false)
 })

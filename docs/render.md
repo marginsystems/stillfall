@@ -114,6 +114,7 @@ A frame costs about 4 ms plus 3 ms per million pixels on an M4 Max. A chip with 
 - It looks at the time between frames in windows of 0.9 s, without those longer than three times the median. A computer that holds 45 frames a second keeps the full resolution, stutters included.
 - Below that the share of the resolution drops by up to 40% at a time, down to 960 x 540 pixels.
 - If three steps did not make the frames clearly faster, the pixels are not the reason, for example when a battery saver caps the display at 30 Hz. Then the full resolution comes back and stays.
+- Safari draws a frame from another origin at about 23 pictures a second until the player clicks or presses a key in it. `reined` keeps the helper still until then. Otherwise the title turns blurry and sharp again, and both searches are used up before the match.
 - After 12 smooth seconds it tries a higher share, so a short slow spell is undone. Two failed tries end that.
 - Only the render target changes, before the frame is drawn. The HUD keeps its full resolution, and the render scale from the settings applies on top.
 - `debug` and `film` keep a fixed resolution.

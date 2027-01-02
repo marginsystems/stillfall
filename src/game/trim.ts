@@ -23,6 +23,13 @@ interface Trim {
   step(seconds: number, floor: number): boolean
 }
 
+interface Nav {
+  readonly userActivation?: { readonly hasBeenActive: boolean }
+}
+
+export const reined = (page: object, nav: Nav): boolean =>
+  'GestureEvent' in page && nav.userActivation?.hasBeenActive === false
+
 const typical = (frames: readonly number[]): number => {
   const sorted = [...frames].sort((a, b) => a - b)
   const middle = sorted[sorted.length >> 1]

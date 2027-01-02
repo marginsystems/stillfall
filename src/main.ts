@@ -9,7 +9,7 @@ import { createKeyMenu } from './game/keymenu.ts'
 import { createLock } from './game/lock.ts'
 import { createPace } from './game/pace.ts'
 import { loadSettings, saveSettings } from './game/settings.ts'
-import { createTrim } from './game/trim.ts'
+import { createTrim, reined } from './game/trim.ts'
 import { prepare } from './sim/world.ts'
 import { loadArms } from './view/arms/index.ts'
 import { carveEmblems } from './view/badge/emblems.ts'
@@ -447,7 +447,8 @@ async function boot(): Promise<void> {
     const dt = Math.min(0.1, passed)
     last = now
     if (frozen || state === 'pause') return
-    if (!debug && trim.step(passed, leastShare)) resizeStage(Math.max(1, innerWidth), Math.max(1, innerHeight))
+    if (!debug && !reined(window, navigator) && trim.step(passed, leastShare))
+      resizeStage(Math.max(1, innerWidth), Math.max(1, innerHeight))
     game.frame(dt)
     if (state === 'play') {
       teach(game)
