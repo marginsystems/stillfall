@@ -1,5 +1,5 @@
-import { FITTINGS, fittingsFor, MOUNTS } from '../sim/fittings.ts'
-import type { Fit, Outfit } from '../sim/fittings.ts'
+import { FITTINGS, fittingsFor, MOUNTS, rifleOf } from '../sim/fittings.ts'
+import type { Fit, Kit, Outfit } from '../sim/fittings.ts'
 
 export const PROTOCOL = 2
 const WORLD = 'stillfall'
@@ -38,7 +38,7 @@ export type Told =
   | { t: 'rest' }
   | { t: 'me'; points: number; guest: boolean }
   | { t: 'progress'; points: number }
-  | { t: 'wear'; outfit: Outfit }
+  | ({ t: 'wear' } & Kit)
   | ({ t: 'ranking' } & Ranking)
 
 type Row = [id: number, name: string, flags: number, kills: number, deaths: number, points: number, level: number]
@@ -70,6 +70,11 @@ export function readOutfit(v: unknown): Outfit {
   }
   return outfit
 }
+
+export const readKit = ({ outfit, rifle }: { outfit?: unknown; rifle?: unknown }): Kit => ({
+  outfit: readOutfit(outfit),
+  rifle: rifleOf(rifle),
+})
 
 export const rowOf = (e: Entry): Row => [
   e.id,
@@ -135,7 +140,7 @@ export function readText(text: string): Told | null {
     case 'progress':
       return { t: 'progress', points: pointsOf(raw.points) }
     case 'wear':
-      return { t: 'wear', outfit: readOutfit(raw.outfit) }
+      return { t: 'wear', ...readKit(raw) }
     case 'who':
       return { t: 'who', list: listOf(raw.list).map(entryOf).filter(there) }
     case 'ranking':

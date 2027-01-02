@@ -90,14 +90,15 @@ The page says what it would like to carry, the server decides, and only its answ
 
 | Text | Direction | Meaning |
 | --- | --- | --- |
-| `{"t":"join","outfit":{"carbine":{"optic":"meridian"}}}` | up | the choice, together with the wish for a place |
-| `{"t":"wear","outfit":{}}` | up | the choice has changed |
-| `{"t":"wear","outfit":{"carbine":{"optic":"meridian"}}}` | down | what the person carries from now on. Comes after every `join` and with every change |
+| `{"t":"join","outfit":{"carbine":{"optic":"meridian"}},"rifle":"repeater"}` | up | the choice, together with the wish for a place |
+| `{"t":"wear","outfit":{},"rifle":"carbine"}` | up | the choice has changed |
+| `{"t":"wear","outfit":{"carbine":{"optic":"meridian"}},"rifle":"carbine"}` | down | what the person carries from now on. Comes after every `join` and with every change |
 
-- `host.ts` keeps the wish of every seat and grants what the level of its points allows (`permitted`). A part above the level waits, so the level-up that earns it also brings it.
+- `host.ts` keeps the wish of every seat and grants what the level of its points allows (`granted`). A part or a rifle above the level waits, so the level-up that earns it also brings it.
 - A change counts at once while the person is down, out of the town or looking at the board. Otherwise it waits until they neither fire, aim, reload nor work the bolt, so no shot is lost.
 - The answer dresses the own person in `mirror.ts`. Page and server then read the same numbers from `specOf`, and the prediction notices nothing.
 - A server that answers nothing leaves the plain weapons, and so does every new connection until the answer is there.
+- `rifle` is the one in slot 2. Without the field, or with anything that is not a rifle, it is the Tessel, so old pages and old servers need nothing.
 - A silenced shot has bit 4 set in its weapon byte. A page that does not know it hears a carbine.
 
 ## The Full Stop

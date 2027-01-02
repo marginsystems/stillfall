@@ -23,6 +23,13 @@ interface Fitting {
 export type Fit = Partial<Record<Mount, FittingId>>
 export type Outfit = Partial<Record<CarryId, Fit>>
 
+export interface Kit {
+  outfit: Outfit
+  rifle: RifleId
+}
+
+export const PLAIN: Kit = { outfit: {}, rifle: 'carbine' }
+
 export const RIFLES: Record<RifleId, number> = { carbine: 1, repeater: 4 }
 const BOTH = Object.keys(RIFLES) as RifleId[]
 
@@ -144,3 +151,10 @@ export function permitted(wanted: Outfit, level: number): Outfit {
 
 export const rifleAt = (wanted: RifleId | undefined, level: number): RifleId =>
   wanted && RIFLES[wanted] <= level ? wanted : 'carbine'
+
+export const rifleOf = (v: unknown): RifleId => BOTH.find((id) => id === v) ?? 'carbine'
+
+export const granted = ({ outfit, rifle }: Kit, level: number): Kit => ({
+  outfit: permitted(outfit, level),
+  rifle: rifleAt(rifle, level),
+})

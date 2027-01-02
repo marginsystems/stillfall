@@ -7,8 +7,8 @@ import type { LookId } from '../sim/cast.ts'
 import type { Mirror } from '../net/mirror.ts'
 import { REDEPLOY } from '../sim/arena.ts'
 import type { Vec3 } from '../sim/level.ts'
-import { permitted, rifleAt } from '../sim/fittings.ts'
-import type { Outfit } from '../sim/fittings.ts'
+import { granted, PLAIN } from '../sim/fittings.ts'
+import type { Kit, Outfit } from '../sim/fittings.ts'
 import type { RifleId } from '../sim/kinds.ts'
 import { dress } from '../sim/person.ts'
 import { createPilot, pilot } from '../sim/pilot.ts'
@@ -42,8 +42,8 @@ export interface Game {
   tapeTime: number
   onEvent: (e: SimEvent) => void
   become(look: LookId): void
-  onWear: (outfit: Outfit) => void
-  wish: Outfit
+  onWear: (kit: Kit) => void
+  wish: Kit
   start(seed: number, rules?: Partial<Rules>, warmup?: number): void
   lobby(seed: number): void
   join(mirror: Mirror): void
@@ -89,8 +89,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
   let drift = 0
   let lastYaw = 0
   let lastPitch = 0
-  let worn: Outfit = {}
-  let rifle: RifleId = 'carbine'
+  let worn = PLAIN
 
   const settle = (w: World): void => {
     game.world = w
@@ -137,12 +136,12 @@ export function createGame(ground: Ground, parts: Parts): Game {
       parts.arms.wear?.(id)
     },
     onWear() {},
-    wish: {},
+    wish: PLAIN,
     start(seed, rules = {}, warmup = 14) {
       fresh(seed, rules, warmup)
       game.attract = false
       view.free = null
-      dress(game.world.player, worn, rifle)
+      dress(game.world.player, worn.outfit, worn.rifle)
       deploy(game.world)
     },
     lobby(seed) {
@@ -165,13 +164,12 @@ export function createGame(ground: Ground, parts: Parts): Game {
         w,
       )
     },
-    wear(outfit, level, wanted) {
-      game.wish = outfit
-      game.onWear(outfit)
-      worn = permitted(outfit, level)
-      rifle = rifleAt(wanted, level)
-      parts.arms.bring(rifle).catch((e: unknown) => console.warn('The rifle did not arrive', e))
-      if (!game.attract && !game.live) dress(game.world.player, worn, rifle)
+    wear(outfit, level, wanted = game.wish.rifle) {
+      game.wish = { outfit, rifle: wanted }
+      game.onWear(game.wish)
+      worn = granted(game.wish, level)
+      parts.arms.bring(worn.rifle).catch((e: unknown) => console.warn('The rifle did not arrive', e))
+      if (!game.attract && !game.live) dress(game.world.player, worn.outfit, worn.rifle)
     },
     tick() {
       const w = game.world

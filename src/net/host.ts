@@ -1,7 +1,7 @@
 import { createArena, enter, leave, people, PLACES, setAway, stepArena } from '../sim/arena.ts'
 import type { Arena } from '../sim/arena.ts'
-import { permitted } from '../sim/fittings.ts'
-import type { Outfit } from '../sim/fittings.ts'
+import { granted, PLAIN } from '../sim/fittings.ts'
+import type { Kit } from '../sim/fittings.ts'
 import { levelOf, worth } from '../sim/ladder.ts'
 import { dress, personOf } from '../sim/person.ts'
 import type { Actor, SimEvent } from '../sim/types.ts'
@@ -23,12 +23,12 @@ export interface Seat {
   send: Send | null
   own: Fresh[]
   points: number
-  wish: Outfit
+  wish: Kit
 }
 
 interface Arrival {
   points?: number
-  outfit?: Outfit
+  kit?: Kit
 }
 
 export interface Host {
@@ -71,9 +71,9 @@ export function createHost(ground: Ground, seed: number, dressed?: (seat: Seat) 
   }
 
   function clothe(s: Seat): void {
-    const outfit = permitted(s.wish, levelOf(s.points))
-    if (JSON.stringify(outfit) === JSON.stringify(s.actor.outfit)) return
-    dress(s.actor, outfit)
+    const { outfit, rifle } = granted(s.wish, levelOf(s.points))
+    if (rifle === s.actor.rifle && JSON.stringify(outfit) === JSON.stringify(s.actor.outfit)) return
+    dress(s.actor, outfit, rifle)
     dressed?.(s)
   }
 
@@ -83,9 +83,9 @@ export function createHost(ground: Ground, seed: number, dressed?: (seat: Seat) 
     get full() {
       return people(w).length >= PLACES
     },
-    enter(name, own, send, { points = 0, outfit = {} } = {}) {
-      const actor = enter(w, name, own, permitted(outfit, levelOf(points)))
-      const seat: Seat = { actor, queue: createQueue(), send, own: [], points, wish: outfit }
+    enter(name, own, send, { points = 0, kit = PLAIN } = {}) {
+      const actor = enter(w, name, own, granted(kit, levelOf(points)))
+      const seat: Seat = { actor, queue: createQueue(), send, own: [], points, wish: kit }
       seats.add(seat)
       byActor.set(actor, seat)
       return seat

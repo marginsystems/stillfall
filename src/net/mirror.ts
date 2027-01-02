@@ -2,7 +2,8 @@ import { ARENA, obey, stillness } from '../sim/arena.ts'
 import { createBrain } from '../sim/bots.ts'
 import { dragAt, HELD_BODY } from '../sim/bubble.ts'
 import { stepBullets } from '../sim/combat.ts'
-import type { Outfit } from '../sim/fittings.ts'
+import { PLAIN } from '../sim/fittings.ts'
+import type { Kit } from '../sim/fittings.ts'
 import { stepThrown } from '../sim/gadgets.ts'
 import type { Vec3 } from '../sim/level.ts'
 import { createPerson, dress } from '../sim/person.ts'
@@ -54,7 +55,7 @@ export interface Mirror {
   take(bytes: Uint8Array): void
   restart(): void
   who(list: readonly Entry[]): void
-  wear(outfit: Outfit): void
+  wear(kit: Kit): void
   step(c: Controls): SimEvent[]
 }
 
@@ -586,10 +587,11 @@ export function createMirror(
         if (a) Object.assign(a, { name: e.name, kills: e.kills, deaths: e.deaths })
       }
     },
-    wear(outfit) {
+    wear({ outfit, rifle }) {
       const { reload } = p
-      dress(p, outfit)
-      p.reload = reload
+      const same = rifle === (p.rifle ?? PLAIN.rifle)
+      dress(p, outfit, rifle)
+      if (same) p.reload = reload
     },
     step(c) {
       w.tick++

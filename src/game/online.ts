@@ -3,7 +3,7 @@ import type { Ears, LinkParts, Standing } from '../net/link.ts'
 import type { Told } from '../net/messages.ts'
 import { createMirror } from '../net/mirror.ts'
 import type { Mirror } from '../net/mirror.ts'
-import type { Outfit } from '../sim/fittings.ts'
+import type { Kit } from '../sim/fittings.ts'
 import { idle } from '../sim/player.ts'
 import type { Ground } from '../sim/world.ts'
 
@@ -34,7 +34,7 @@ export interface Online {
   rest(): void
   ask(): void
   sign(): Promise<void>
-  wear(outfit: Outfit): void
+  wear(kit: Kit): void
   watch(): void
   coast: () => void
 }
@@ -66,7 +66,7 @@ export function createOnline({ session, dial, after, now, change, heard, wishes 
     if (told.t === 'welcome') mirror?.restart()
     if (told.t === 'who') mirror?.who(told.list)
     if (told.t === 'me') me = told
-    if (told.t === 'wear') mirror?.wear(told.outfit)
+    if (told.t === 'wear') mirror?.wear(told)
     heard(told)
     if (told.t !== 'welcome' && told.t !== 'people') return
     people = told.people
@@ -119,7 +119,7 @@ export function createOnline({ session, dial, after, now, change, heard, wishes 
     },
     join: () => link.join(),
     ask: () => link.ask(),
-    wear: (outfit) => link.wear(outfit),
+    wear: (kit) => link.wear(kit),
     async sign() {
       const fresh = await session().catch(() => null)
       if (fresh) link.account(fresh.ticket)

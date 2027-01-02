@@ -18,7 +18,8 @@ import { loadSettings, saveSettings } from './game/settings.ts'
 import { createTrim, reined } from './game/trim.ts'
 import { createClock } from './loop.ts'
 import type { Told } from './net/messages.ts'
-import type { Outfit } from './sim/fittings.ts'
+import { PLAIN } from './sim/fittings.ts'
+import type { Kit } from './sim/fittings.ts'
 import { needOf, worth } from './sim/ladder.ts'
 import { prepare } from './sim/world.ts'
 import type { Ground } from './sim/world.ts'
@@ -83,7 +84,7 @@ const handlers = {
   change: (): void => undefined,
   heard: (_told: Told): void => undefined,
   lost: (): void => undefined,
-  outfit: (): Outfit => ({}),
+  kit: (): Kit => PLAIN,
 }
 const lock = createLock(canvas, () => handlers.lost())
 const waiting = {
@@ -108,7 +109,7 @@ const online = createOnline({
   now: () => performance.now() / 1000,
   change: () => handlers.change(),
   heard: (told) => handlers.heard(told),
-  wishes: () => ({ solo: career.solo, outfit: handlers.outfit() }),
+  wishes: () => ({ solo: career.solo, ...handlers.kit() }),
 })
 if (!unable) online.start()
 
@@ -188,8 +189,8 @@ async function boot(): Promise<void> {
   const hud = createHud(find('hud', HTMLCanvasElement), world.level)
   const game = createGame(ground, { stage, world, soldiers, arms, gadgets, fx, hud, badge, sound: SILENT })
   online.settle(ground)
-  handlers.outfit = () => game.wish
-  game.onWear = (outfit) => online.wear(outfit)
+  handlers.kit = () => game.wish
+  game.onWear = (kit) => online.wear(kit)
   const sign = createLiveSign()
   const update = offerUpdate(window.OWA?.update, () => saveSettings(settings))
 

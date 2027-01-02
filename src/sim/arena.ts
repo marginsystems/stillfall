@@ -2,7 +2,8 @@ import { sees, stepBot } from './bots.ts'
 import { bodyRate } from './bubble.ts'
 import { clear } from './collide.ts'
 import { stepBullets, stepHazards } from './combat.ts'
-import type { Outfit } from './fittings.ts'
+import { PLAIN } from './fittings.ts'
+import type { Kit } from './fittings.ts'
 import { callHalt, earn, haltedBody, haltedTown, keepHalt, passed } from './fullstop.ts'
 import { stepThrown } from './gadgets.ts'
 import type { Spawn, Vec3 } from './level.ts'
@@ -128,11 +129,11 @@ function deploy(w: World, a: Actor): void {
   place(w, a, quietSpawn(w, a))
 }
 
-export function enter(w: Arena, name: string, seed: number, outfit: Outfit = {}): Actor {
+export function enter(w: Arena, name: string, seed: number, { outfit, rifle }: Kit = PLAIN): Actor {
   const a = actor({ nextId: seat(w) }, name, 1, 'rifleman', true)
   a.side = a.id
   a.person = createPerson(seed >>> 0)
-  dress(a, outfit)
+  dress(a, outfit, rifle)
   w.actors.push(a)
   if (w.over) {
     const { at, yaw } = quietSpawn(w, a)
