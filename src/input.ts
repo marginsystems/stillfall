@@ -18,6 +18,7 @@ export interface Input {
   wheel(dir: number): void
   held(a: Action): boolean
   lower(): void
+  rise(): void
   takeLook(): [number, number]
   face(yaw: number, pitch: number): void
   read(): Controls
@@ -95,6 +96,9 @@ export function createInput(): Input {
     held,
     lower() {
       latched = false
+    },
+    rise() {
+      crouch = false
     },
     takeLook() {
       const out: [number, number] = [lx, ly]

@@ -119,7 +119,7 @@ test('the wheel reaches the knife, but never on a page from before it', () => {
   }
   assert.deepEqual([...old].sort(), [0, 1, 2, 3, 4])
   for (const swap of [1, -1]) {
-    const wheel = { read: () => ({ ...idle(), swap }), lower: () => undefined }
+    const wheel = { read: () => ({ ...idle(), swap }), lower: () => undefined, rise: () => undefined }
     const taken = new Set<number>()
     for (let i = 0; i < 6; i++) {
       const c = orders(wheel, a)

@@ -3,14 +3,14 @@ from multiprocessing import Pool
 import numpy as np
 import dsp
 from dsp import *
-import air, clock, feel, gadgets, guns, gen, hype, knife, match, still, voice, hits as world
+import air, clock, feel, gadgets, guns, gen, hype, knife, match, skid, still, voice, hits as world
 from gen import or_else, count
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 OUT = os.environ.get('AUDIO_OUT', os.path.join(ROOT, 'public/audio'))
 ONLY = os.environ.get('AUDIO_ONLY')
 SYNC, GAP, WRAP = 0.25, 0.12, 0.25
-BANKS = {'guns': (1, '128k'), 'rifle': (1, '128k'), 'world': (1, '112k'), 'wide': (2, '128k'), 'air': (2, '112k'), 'hype': (2, '128k'), 'clock': (2, '112k'), 'kit': (1, '112k'), 'voice': (1, '96k'), 'knife': (1, '112k')}
+BANKS = {'guns': (1, '128k'), 'rifle': (1, '128k'), 'world': (1, '112k'), 'wide': (2, '128k'), 'air': (2, '112k'), 'hype': (2, '128k'), 'clock': (2, '112k'), 'kit': (1, '112k'), 'voice': (1, '96k'), 'knife': (1, '112k'), 'skid': (1, '80k')}
 JOBS, NAMES = [], set()
 
 
@@ -45,6 +45,8 @@ job('world', 'whiz', count('whiz', 5, 5), or_else('whiz', gen.whiz, world.whiz),
 job('world', 'shatter', count('glass', 3, 3), or_else('glass', gen.shatter, world.shatter), crest=16)
 job('world', 'explode', count('explode', 3, 3), or_else('explode', gen.explode, world.explode), crest=12)
 job('world', 'land', 3, world.land)
+job('skid', 'skid.dry', 3, skid.dry, crest=15)
+job('skid', 'skid.wet', 3, skid.wet, crest=15)
 job('world', 'fall', 3, world.fall)
 job('world', 'clash', count('clash', 3, 3), or_else('clash', gen.clash, world.clash), crest=16)
 job('clock', 'marker', 4, clock.marker, crest=15)

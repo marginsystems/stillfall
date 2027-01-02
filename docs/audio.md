@@ -25,13 +25,14 @@ Every kill is a clock striking. The sounds are precision mechanics, real bells a
 | `tools/audio/match.py`                                  | Match start, victory, defeat, the Warden's arrival, streak, split flaps                             |
 | `tools/audio/hype.py`, `gadgets.py`, `voice.py`         | Hype bed, gadgets, announcer processing                                                             |
 | `tools/audio/knife.py`                                  | Draw, swing and every surface the blade can meet                                                    |
+| `tools/audio/skid.py`                                   | A body sliding over dry stone and through water, made from noise                                    |
 | `tools/audio/generate.py`, `prompts.json`, `lines.json` | Generates effects and announcer takes with ElevenLabs                                               |
 | `tools/audio/screen.py`, `gen.py`                       | Screens generated takes and layers the good ones into the bank                                      |
 | `tools/audio/check.ts`, `src/lab/audio.ts`              | Renders every cue in headless Chromium and measures it                                              |
 
 ## Bank
 
-All sounds are baked ahead of time into 10 MP3 files plus `bank.json` (10.4 MB, 478 takes of 185 sounds). Each entry is `[file, start, length, loudness, mark]`. `loudness` is the K-weighted level of the loudest 200 ms (the average for loops), and the mixer scales each take to the target in `mix.ts`. Rebalancing needs no rebake. `mark` is the time of the loudest click in a mechanism sound, used to land it on its moment in a reload. For announcer lines (`vo.*`) it is the length of the speech without the tail.
+All sounds are baked ahead of time into 11 MP3 files plus `bank.json` (10.4 MB, 484 takes of 187 sounds). Each entry is `[file, start, length, loudness, mark]`. `loudness` is the K-weighted level of the loudest 200 ms (the average for loops), and the mixer scales each take to the target in `mix.ts`. Rebalancing needs no rebake. `mark` is the time of the loudest click in a mechanism sound, used to land it on its moment in a reload. For announcer lines (`vo.*`) it is the length of the speech without the tail.
 
 Each file starts with a 20 ms sync burst at 0.25 s. The loader finds it and shifts every offset, which cancels decoder delay differences between browsers. Loops carry 0.25 s of wrapped audio on both sides.
 
@@ -122,6 +123,10 @@ A hit that does not kill is one tick of a watch: 45 ms, steel on brass, tick and
 ## Knife
 
 `carve` in `src/audio/gadgets.ts` picks the sounds of a cut from the surface. Cloth and flesh get one of four wet cuts, or a heavier stab. Steel, armour and glass ring, wood knocks, everything hard gets stone, and each has the impact of its surface 9 dB below it. Soft ground takes the impact alone with a little stone. The swing starts with the blow. The cut comes with the event of the rules, 0.15 to 0.28 s later. So a strike into the air is heard as a swing and nothing else.
+
+## Slide
+
+`skid` starts with the body on the ground and moving, and stops when either ends, with a fade of 0.12 s. Outdoors it always rains, so every ground there picks `skid.wet`, and a room `skid.dry`. The surface cannot decide it: the map calls bare ground `dirt`, the streets included. Both are noise shaped in `tools/audio/skid.py`, no recording.
 
 ## Announcer
 

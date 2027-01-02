@@ -90,9 +90,18 @@ export interface Stance {
   vel: Vec3
   yaw: number
   crouch: number
+  low?: number
 }
 
-export interface Actor extends Stance {
+export interface Sliding {
+  slide: number
+  low: number
+  tired: number
+  ducked: boolean
+}
+
+export interface Actor extends Stance, Sliding {
+  low: number
   id: number
   name: string
   team: Team
