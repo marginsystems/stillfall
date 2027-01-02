@@ -27,7 +27,7 @@ import { gait, makeGait } from './gait.ts'
 import type { Drive, Gait, Gaits } from './gait.ts'
 import { clampPitch, grip, keepInReach, level, kickCurve, place } from './hold.ts'
 import type { Carry, GunSpec, Hands, Held } from './hold.ts'
-import { armsOnFloor, heightAt, layAlong, slopeAt } from './lie.ts'
+import { armsOnFloor, heightAt, layAlong, slopeAt, softHeightAt } from './lie.ts'
 import type { Ground, Slope } from './lie.ts'
 import { clipOf, copyPose, makePose, mixPose, mixUpper, sample } from './motion.ts'
 import type { Clip, Motion, Pose } from './motion.ts'
@@ -364,7 +364,10 @@ function dying(a: Animator, d: Death, dt: number): void {
   if (d.toss.height > 0) pose.hips.y += hop(d.toss, d.age)
   else if (!d.brisk) pose.hips.y += settle(rig, pose, d.blow.side, d.t - d.clip.land)
   solve(rig, pose)
-  if (d.age > 0.1 && !d.slope) armsOnFloor(rig, pose)
+  if (d.age > 0.1) {
+    const { slope } = d
+    armsOnFloor(rig, pose, slope ? (at) => softHeightAt(slope, at.applyMatrix4(a.world)) - a.at.y : undefined)
+  }
   a.loose = smooth(0.1, 0.6, d.age)
   if (!a.dropped) {
     carry.aim = 0
@@ -512,9 +515,9 @@ export function kill(
     let best = Math.min(1, free(entry, turn) / extent(a, entry))
     if (best < 1 && !forced) {
       const options: DeathName[] = [name, 'die_head', 'die_front', 'die_front2', 'die_left', 'die_right', 'die_back']
+      const most = cause === 'blast' ? BLAST_TURN : Math.PI
       search: for (const o of options) {
         const e = fresh(entries(a, o, from, start), recent, chance)
-        const most = isBlast(o) ? BLAST_TURN : Math.PI
         for (const way of [0, 0.6, -0.6, 1.1, -1.1]) {
           const by = clamp(way, -most, most)
           const k = Math.min(1, free(e, by) / extent(a, e))

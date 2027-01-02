@@ -11,6 +11,7 @@ const TIPS = 0.015
 const MOST = 1.2
 const from = new Vector3()
 const way = new Vector3()
+const tip = new Vector3()
 const axis = new Vector3()
 const turn = new Quaternion()
 const UP = new Vector3(0, 1, 0)
@@ -26,15 +27,17 @@ function lift(rig: Rig, pose: Pose, root: number, floor: number): void {
   turnBone(rig, pose, root, turn.setFromAxisAngle(axis.normalize(), Math.min(MOST, Math.max(0, want - now))), UPPER_END)
 }
 
-export function armsOnFloor(rig: Rig, pose: Pose): void {
+export function armsOnFloor(rig: Rig, pose: Pose, under: (at: Vector3) => number = () => 0): void {
   const k = rig.scale
+  const below = (): number => under(tip.addVectors(from, way))
   for (const { root, mid, end, side } of ARMS) {
-    way.subVectors(rig.wp[mid], rig.wp[root])
-    lift(rig, pose, root, THICK * k)
-    way.subVectors(rig.wp[end], rig.wp[mid])
-    lift(rig, pose, mid, PALM * k)
+    way.subVectors(rig.wp[mid], from.copy(rig.wp[root]))
+    lift(rig, pose, root, THICK * k + below())
+    way.subVectors(rig.wp[end], from.copy(rig.wp[mid]))
+    lift(rig, pose, mid, PALM * k + below())
     way.set(side * FINGERS * k, 0, 0).applyQuaternion(rig.wq[end])
-    lift(rig, pose, end, TIPS * k)
+    from.copy(rig.wp[end])
+    lift(rig, pose, end, TIPS * k + below())
   }
 }
 
@@ -63,6 +66,16 @@ export function slopeAt(ground: Ground, at: Vector3): Slope | null {
 }
 
 export const heightAt = (s: Slope, at: Vector3): number => s.ground(at.x, at.z, s.y)
+
+const SPREAD = 0.12
+
+export const softHeightAt = (s: Slope, { x, z }: Vector3): number =>
+  (s.ground(x, z, s.y) +
+    s.ground(x + SPREAD, z, s.y) +
+    s.ground(x - SPREAD, z, s.y) +
+    s.ground(x, z + SPREAD, s.y) +
+    s.ground(x, z - SPREAD, s.y)) /
+  5
 
 export function layAlong(rig: Rig, pose: Pose, s: Slope, world: Matrix4, share: number): void {
   if (share <= 0) return

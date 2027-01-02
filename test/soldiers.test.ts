@@ -176,7 +176,24 @@ test('a blast never turns a body by more than its cap, also beside a wall', () =
         const a = soldier(lib, stand(1))
         kill(a, 'chest', [x, 0, z], 5, undefined, (_at, dx, dz, max) => (dx * x + dz * z > wide ? 0.3 : max))
         assert.ok(a.death)
-        if (a.death.name.startsWith('die_blast')) assert.ok(Math.abs(a.death.turn) <= BLAST_TURN, `${a.death.turn}`)
+        assert.ok(Math.abs(a.death.turn) <= BLAST_TURN, `${a.death.turn}`)
+      }
+})
+
+test('no arm of a body on stairs stays in a step', () => {
+  const stairs = (_x: number, z: number): number => Math.floor(z / 0.3) * 0.17
+  for (const lib of libs)
+    for (const id of [1, 2, 3, 4])
+      for (const push of [1, -1]) {
+        const p = stand(id)
+        const a = soldier(lib, p)
+        kill(a, 'chest', [0, 0, push], 2, undefined, undefined, false, stairs)
+        p.alive = false
+        run(a, p, 5)
+        for (const b of [B.lFore, B.rFore, B.lHand, B.rHand]) {
+          const at = a.rig.wp[b].clone().applyMatrix4(a.world)
+          assert.ok(at.y - stairs(at.x, at.z) > -0.1, `${a.death?.name} ${BONES[b]} ${at.y - stairs(at.x, at.z)}`)
+        }
       }
 })
 
