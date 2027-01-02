@@ -1,6 +1,7 @@
 interface Lock {
   readonly on: boolean
   readonly free: boolean
+  readonly raw: boolean
   take(): void
   drop(): void
 }
@@ -9,6 +10,7 @@ export function createLock(canvas: HTMLCanvasElement, lost: () => void): Lock {
   let refused = 0
   let asking = false
   let wanted = false
+  let exact = false
   const on = (): boolean => document.pointerLockElement === canvas
   const ask = (raw: boolean): void => {
     asking = true
@@ -23,6 +25,7 @@ export function createLock(canvas: HTMLCanvasElement, lost: () => void): Lock {
         r.then(() => {
           asking = false
           refused = 0
+          exact = raw
         }, fail)
       else asking = false
     } catch (e) {
@@ -44,6 +47,9 @@ export function createLock(canvas: HTMLCanvasElement, lost: () => void): Lock {
     },
     get free() {
       return refused > 1
+    },
+    get raw() {
+      return exact && on()
     },
     take() {
       wanted = true

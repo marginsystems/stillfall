@@ -148,6 +148,15 @@ Nobody sees the second rifle, the pistol, the sights, the thrown tools, the saw,
 - Anti-aliasing switched off means no smoothing at all. Only a card that cannot smooth edges draws a larger picture instead, and that stays as it is.
 - Brightness is a power on the finished picture, so black stays black and white stays white.
 
+## The way from the mouse to the picture
+
+Turning is not smoothed: `mousemove` adds to the yaw, and the next frame draws with it. What can still make the mouse late is listed here.
+
+- Pictures that wait for the card. `src/view/render/backlog.ts` marks the end of each frame on the card. While two pictures are unfinished, the loop draws nothing and reads no input, so a picture always starts with the newest mouse position. Measured on an M4 Max at 2560 x 1440 with the card always busy and the rate not held back by the screen, in one scene with the limit switched on and off: 27 ms instead of 60 ms from the start of a frame to the finished picture, at 66 instead of 67 pictures a second. Without the limit up to 20 pictures were waiting. After a quarter of a second it draws anyway, and at once after a new window size, because that wipes the canvas.
+- Movement that is thrown away. The browser adds up all movement since the last frame. A fast turn with a 1600 dpi mouse is over 500 counts a frame, and until 2027-01-03 anything above 500 was ignored and 400 was the most that counted. `src/game/swing.ts` now takes all of it when the browser gives raw movement. Without raw movement Chrome on Windows sometimes reports the jump of the hidden pointer as movement, so there the limit stays and grows with the length of the frame.
+- A lower resolution does not help once the limit is there. On the same busy M4 Max 960 x 540 took 28 to 32 ms, 1423 x 800 and more 28 to 29 ms. So the helper for slow computers still starts at 45 pictures a second. With 55 it made the picture blurry for nothing.
+- `node tools/lag.ts` prints the time from the start of a frame, when the mouse position is taken, to the finished picture.
+
 ## Slow computers
 
 A frame costs about 4 ms plus 3 ms per million pixels on an M4 Max. A chip with a seventh of that power would show 11 frames a second at the 2560 x 1440 a Retina laptop gets. `src/game/trim.ts` finds a resolution that runs, already behind the title screen.

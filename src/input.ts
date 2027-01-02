@@ -3,18 +3,20 @@ import type { Action, AimMode, Binds } from './binds.ts'
 import { idle } from './sim/player.ts'
 import type { LobId } from './sim/kinds.ts'
 import type { Controls } from './sim/types.ts'
+import { mix } from './sim/vec.ts'
 
 export interface Input {
   yaw: number
   pitch: number
   sensitivity: number
+  aimSensitivity: number
   aimMode: AimMode
   wheelSwap: boolean
   readonly second: LobId
   bind(b: Binds): void
   press(code: string): boolean
   release(code: string): void
-  look(dx: number, dy: number, zoom: number): void
+  look(dx: number, dy: number, zoom: number, aim?: number): void
   wheel(dir: number): void
   held(a: Action): boolean
   lower(): void
@@ -53,6 +55,7 @@ export function createInput(): Input {
     yaw: 0,
     pitch: 0,
     sensitivity: 1,
+    aimSensitivity: 1,
     aimMode: 'keys',
     wheelSwap: true,
     get second() {
@@ -79,10 +82,10 @@ export function createInput(): Input {
       return true
     },
     release: (code) => void down.delete(code),
-    look(dx, dy, zoom) {
-      const k = (0.0022 * input.sensitivity) / zoom
-      const mx = Math.max(-400, Math.min(400, dx)) * k
-      const my = Math.max(-400, Math.min(400, dy)) * k
+    look(dx, dy, zoom, aim = 0) {
+      const k = (0.0022 * input.sensitivity * mix(1, input.aimSensitivity, aim)) / zoom
+      const mx = dx * k
+      const my = dy * k
       input.yaw -= mx
       input.pitch = Math.max(-1.45, Math.min(1.45, input.pitch - my))
       lx -= mx

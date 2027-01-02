@@ -19,6 +19,7 @@ import { piecesOf } from './game/pieces.ts'
 import { levelNow, progress as career } from './game/progress.ts'
 import { createVisit, sendVisit } from './game/report.ts'
 import { beenHere, loadSettings, saveSettings } from './game/settings.ts'
+import { byHand } from './game/swing.ts'
 import { createTrim, reined } from './game/trim.ts'
 import { createClock } from './loop.ts'
 import type { Told } from './net/messages.ts'
@@ -32,6 +33,7 @@ import { HELD } from './view/arms/feel.ts'
 import { gunFile, HANDS_FILE, loadArms, SCOPES_FILE } from './view/arms/index.ts'
 import { lineRests } from './view/assets.ts'
 import { mintBadge } from './view/badge/index.ts'
+import { createBacklog } from './view/render/backlog.ts'
 import { drawn, inGroups } from './view/render/ready.ts'
 import type { Arms, WorldView } from './view/contract.ts'
 import { createExchange } from './view/exchange.ts'
@@ -260,6 +262,7 @@ async function boot(): Promise<void> {
 
   const offer = createOffer({ account: account(), now: () => performance.now() / 1000 })
   const trim = createTrim()
+  const backlog = createBacklog(stage.renderer.getContext() as WebGL2RenderingContext)
   let leastShare = 1
   const resizeStage = (w: number, h: number): void => {
     const most = Math.min(devicePixelRatio, Math.sqrt(MOST_PIXELS / (w * h)))
@@ -267,13 +270,18 @@ async function boot(): Promise<void> {
     leastShare = Math.min(1, Math.sqrt(LEAST_PIXELS / (w * h)) / ratio)
     stage.resize(w, h, ratio * Math.max(trim.share, leastShare))
   }
+  const picture = (dt: number): void => {
+    game.frame(dt)
+    backlog.add()
+  }
   const resize = (): void => {
     const w = Math.max(1, innerWidth)
     const h = Math.max(1, innerHeight)
     resizeStage(w, h)
+    backlog.hurry()
     hud.resize(w, h, Math.min(devicePixelRatio, 2))
     for (const board of [name, held, result, roster]) board.fit()
-    if (state === 'pause') game.frame(BLINK)
+    if (state === 'pause') picture(BLINK)
   }
 
   const rawSeed = params.get('seed')
@@ -379,6 +387,7 @@ async function boot(): Promise<void> {
     over(work) {
       if (door.open) door.step(BLINK)
       else game.frame(BLINK)
+      backlog.add()
       veil.over(canvas, work)
     },
     show(open) {
@@ -386,7 +395,7 @@ async function boot(): Promise<void> {
       applySound()
       screens.show(open || state === 'play' ? null : state)
     },
-    back: () => game.frame(BLINK),
+    back: () => picture(BLINK),
   })
   let hints = 0
   let taught = false
@@ -396,16 +405,20 @@ async function boot(): Promise<void> {
     leaving = true
     dial.open()
     screens.show(null)
-    game.frame(BLINK)
+    picture(BLINK)
     veil.over(canvas, () => {
       leaving = false
       work()
     })
   }
+  const applyMouse = (): void => {
+    game.input.sensitivity = settings.sens
+    game.input.aimSensitivity = settings.aimSens
+  }
   const deployed = (use: number): void => {
     hud.climb.start(career.points)
     tell({ type: 'start', seed: use })
-    game.input.sensitivity = settings.sens
+    applyMouse()
     go('play')
     game.parts.sound.play({ type: 'ui', name: 'start' })
     began = game.world.real
@@ -637,7 +650,7 @@ async function boot(): Promise<void> {
     home()
   }
   const applySettings = (): void => {
-    game.input.sensitivity = settings.sens
+    applyMouse()
     if (!live) game.world.rules.cinema = settings.cine
     saveSettings(settings)
     wake()
@@ -731,10 +744,11 @@ async function boot(): Promise<void> {
     game.input.press(`Mouse${e.button}`)
   })
   addEventListener('mouseup', (e) => game.input.release(`Mouse${e.button}`))
+  let last = performance.now()
   addEventListener('mousemove', (e) => {
-    if (state !== 'play' || !(lock.on || lock.free)) return
-    if (Math.abs(e.movementX) > 500 || Math.abs(e.movementY) > 500 || game.world.cinema) return
-    game.input.look(e.movementX, e.movementY, game.show.rig.zoom)
+    if (state !== 'play' || !(lock.on || lock.free) || game.world.cinema) return
+    if (!byHand(e.movementX, e.movementY, performance.now() - last, lock.raw)) return
+    game.input.look(e.movementX, e.movementY, game.show.rig.zoom, game.world.player.aim)
   })
   let wheelAt = 0
   addEventListener(
@@ -834,9 +848,10 @@ async function boot(): Promise<void> {
 
   const resting = createClock()
   const crawls = createPace()
-  let last = performance.now()
+  last = performance.now()
   const loop = (now: number): void => {
     requestAnimationFrame(loop)
+    if (!debug && backlog.full(now)) return
     const passed = Math.max(0, (now - last) / 1000)
     const dt = Math.min(0.1, passed)
     last = now
@@ -846,11 +861,15 @@ async function boot(): Promise<void> {
     if (lost > LOST_FOR) home()
     if (state !== 'play') visit.pass(passed, 'title')
     visit.grow(levelNow(), career.points)
-    if (door.open) return door.step(dt)
+    if (door.open) {
+      door.step(dt)
+      backlog.add()
+      return
+    }
     if (frozen || state === 'pause') return
     if (!debug && !reined(window, navigator) && trim.step(passed, leastShare))
       resizeStage(Math.max(1, innerWidth), Math.max(1, innerHeight))
-    game.frame(dt)
+    picture(dt)
     hud.climb.points = career.points
     if (state === 'play') {
       teach(game)
