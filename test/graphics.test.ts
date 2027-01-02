@@ -50,7 +50,7 @@ test('every choice of the table is taken and changes what is drawn', () => {
 
 test('the defaults draw the full picture and step down only when the computer is slow', () => {
   const g = defaultGraphics()
-  const full = { samples: 4, shadow: 4096, mirror: 1, air: true, focus: true, brightness: 1 }
+  const full = { samples: 4, shadow: 4096, mirror: 1, air: true, focus: true, steady: true, brightness: 1 }
   assert.deepEqual(drawingOf(g, 0, EIGHT), full)
   assert.deepEqual(drawingOf(withGraphics(g, 'quality', 'high'), 2, EIGHT), full)
   assert.equal(qualityLabel(g, 0), 'Auto (High)')
@@ -98,4 +98,12 @@ test('the frame rate is read twice a second', () => {
   const rate = createRate()
   const read = Array.from({ length: 60 }, () => rate(1 / 60)).filter((n) => n !== null)
   assert.deepEqual(read, [60, 60])
+})
+
+test('steadying follows quality and goes with anti-aliasing', () => {
+  const g = defaultGraphics()
+  assert.equal(drawingOf(g, 1, [2, 4]).steady, true)
+  assert.equal(drawingOf(withGraphics(g, 'edges', 'off'), 1, [2, 4]).steady, false)
+  assert.equal(drawingOf(withGraphics(g, 'quality', 'low'), 1, [2, 4]).steady, false)
+  assert.equal(drawingOf(withGraphics(g, 'quality', 'medium'), 1, [2, 4]).steady, true)
 })

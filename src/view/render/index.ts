@@ -42,6 +42,7 @@ import {
 import { makeTide } from './pulse.ts'
 import { makeSkyProbe } from './sky.ts'
 import { makeSplitter } from './split.ts'
+import { makeSteady } from './steady.ts'
 import { makeWarmth } from './warm.ts'
 import { countsOf, samplesOf } from './samples.ts'
 import { cleanLook, cleanStep, finite, letterbox, neutralLook, shakeOffset, targetExtent, unit } from './tune.ts'
@@ -49,6 +50,7 @@ import { cleanLook, cleanStep, finite, letterbox, neutralLook, shakeOffset, targ
 interface Switches extends AirSwitches {
   bloom: boolean
   split: boolean
+  steady: boolean
 }
 
 interface Controls {
@@ -146,9 +148,10 @@ export const createStage: CreateStage = (canvas) => {
   const layView: ViewSlots = { ...view, depthMap: mapSlot(depthCopy ? depthCopy.texture : depth) }
 
   const screen = makeScreen(renderer)
-  const on: Switches = { occlusion: true, shafts: true, fog: true, bloom: true, split: true }
+  const on: Switches = { occlusion: true, shafts: true, fog: true, bloom: true, split: true, steady: true }
   const air = makeAir(screen, target.texture, view, layView, on)
   const glow = makeGlow(screen, target.texture)
+  const steady = makeSteady(screen, target.texture, view, glow.eye, glow.gain)
   const focus = makeFocus(screen, target.texture, view, layView)
   const sky = makeSkyProbe(screen)
   const splitter = makeSplitter(renderer, scene)
@@ -257,10 +260,12 @@ export const createStage: CreateStage = (canvas) => {
     air.resize(w, h)
     glow.resize(w, h)
     focus.resize(w, h)
+    steady.resize(w, h)
     cut = true
   }
 
   const aside = makeAhead(renderer, scene, (small) => {
+    screen.draw(steady.lay, small)
     screen.draw(air.lay, small)
     screen.draw(focus.lay, small)
   })
@@ -389,16 +394,23 @@ export const createStage: CreateStage = (canvas) => {
     renderer.setRenderTarget(target)
     const moves = scene.matrixWorldAutoUpdate
     scene.matrixWorldAutoUpdate = moves && !world
+    world?.toggle('moving', true)
     try {
       if (world && on.split) splitter.early(cam)
       else splitter.whole(cam)
     } finally {
       scene.matrixWorldAutoUpdate = moves
+      world?.toggle('moving', false)
     }
     mark('opaque')
     renderer.autoClear = false
     const release = hold()
     try {
+      if (world && on.steady && drawing?.steady !== false) {
+        steady.gather({ eye: cam.matrixWorld, viewProj, cut })
+        lay(steady.lay)
+        mark('steady')
+      } else steady.rest()
       if (depthCopy) screen.draw(copyDepth, depthCopy)
       if (world) {
         const inside = unit(world.shelter(eye))

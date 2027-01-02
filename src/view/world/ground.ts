@@ -117,7 +117,7 @@ if(close>0.){
   if(soil>.004){
     vec3 V0=normalize(cameraPosition-wPos);
     vec2 slant=V0.xz/max(V0.y,.4)*.018*(1.-smoothstep(4.,9.,dist));
-    float rough=.5*log2(max(dot(ndx,ndx),dot(ndy,ndy)))+log2(float(textureSize(gNearC,0).x))-1.;
+    float rough=.5*log2(max(dot(ndx,ndx),dot(ndy,ndy)))+log2(float(textureSize(gNearC,0).x))+1.;
     vec2 ut=un+slant*(textureLod(gNearC,vec3(un,0.),rough).a-.45);
     ut=un+slant*(textureLod(gNearC,vec3(ut,0.),rough).a-.45);
     vec4 tr=textureGrad(gNearC,vec3(ut,0.),ndx,ndy);

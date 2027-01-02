@@ -125,9 +125,9 @@ export const qualityLabel = (g: Graphics, ease: number): string =>
   g.quality === 'auto' ? `Auto (${WORDS[levelOf(g, ease)]})` : WORDS[g.quality]
 
 const ASKS: Record<Level, Omit<Drawing, 'brightness'>> = {
-  high: { samples: 4, shadow: 4096, mirror: 1, air: true, focus: true },
-  medium: { samples: 4, shadow: 2048, mirror: 0.5, air: true, focus: true },
-  low: { samples: 2, shadow: 1024, mirror: 0, air: false, focus: false },
+  high: { samples: 4, shadow: 4096, mirror: 1, air: true, focus: true, steady: true },
+  medium: { samples: 4, shadow: 2048, mirror: 0.5, air: true, focus: true, steady: true },
+  low: { samples: 2, shadow: 1024, mirror: 0, air: false, focus: false, steady: false },
 }
 const SHADOW: Record<Level, number> = { high: 4096, medium: 2048, low: 1024 }
 const MIRROR = { high: 1, medium: 0.5, off: 0 } as const
@@ -143,6 +143,7 @@ export function drawingOf(g: Graphics, ease: number, samples: readonly number[])
     mirror: g.reflections === 'auto' ? asked.mirror : MIRROR[g.reflections],
     air: g.air === 'auto' ? asked.air : g.air === 'on',
     focus: g.focus === 'auto' ? asked.focus : g.focus === 'on',
+    steady: asked.steady && g.edges !== 'off',
     brightness: g.brightness,
   }
 }

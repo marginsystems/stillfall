@@ -4,7 +4,15 @@ import { harness } from './harness.ts'
 const [size = '2610x1412', rounds = '6', only = ''] = process.argv.slice(2)
 const [width, height] = size.split('x').map(Number)
 
-const full = (samples: number): Drawing => ({ samples, shadow: 4096, mirror: 1, air: true, focus: true, brightness: 1 })
+const full = (samples: number): Drawing => ({
+  samples,
+  shadow: 4096,
+  mirror: 1,
+  air: true,
+  focus: true,
+  steady: true,
+  brightness: 1,
+})
 
 const WAYS: [string, Partial<Drawing>][] = [
   ['edges-off', { samples: 0 }],
@@ -15,8 +23,9 @@ const WAYS: [string, Partial<Drawing>][] = [
   ['mirror-half', { mirror: 0.5 }],
   ['mirror-off', { mirror: 0 }],
   ['air-off', { air: false }],
+  ['steady-off', { steady: false }],
   ['medium', { shadow: 2048, mirror: 0.5 }],
-  ['low', { samples: 2, shadow: 1024, mirror: 0, air: false, focus: false }],
+  ['low', { samples: 2, shadow: 1024, mirror: 0, air: false, focus: false, steady: false }],
 ]
 
 const kit = await harness('work/prices', width, height)

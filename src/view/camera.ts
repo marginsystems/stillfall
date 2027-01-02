@@ -310,7 +310,7 @@ export function createRig(): Rig {
       rig.punch = damp(rig.punch, 0, 10, dt)
       rig.dip = damp(rig.dip, 0, 8, dt)
       rig.jolt.step(dt)
-      const clip = w.cinema && crossing(w.cinema) ? 0.01 : 0.05
+      const clip = w.cinema && crossing(w.cinema) ? 0.01 : 0.08
       if (cam.near !== clip) {
         cam.near = clip
         cam.updateProjectionMatrix()
