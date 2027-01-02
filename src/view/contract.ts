@@ -66,6 +66,7 @@ export interface SoldierPose {
   swing?: number
   blade?: boolean
   ghost?: boolean
+  hidden?: boolean
   pace?: number
   look?: LookId
 }

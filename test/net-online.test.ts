@@ -57,6 +57,32 @@ test('what a player sees of the others is where the server had them a moment ago
   assert.ok(worst < 0.15, `${worst} m`)
 })
 
+test('every death in the match is seen to happen, also between others', () => {
+  const weather = createWeather({ rtt: 0.08, jitter: 0.01, loss: 0.01 })
+  const host = createHost(loadGround(), 4)
+  const v = createVisitor(host, weather, 3)
+  const up = new Set<number>()
+  let fell = 0
+  const gone: number[] = []
+  for (let i = 0; i < 60 * 60; i++) {
+    weather.pass()
+    host.step()
+    v.step()
+    const { actors, player } = v.mirror.world
+    const falls = new Set(v.events.flatMap((e) => (e.type === 'death' ? [e.id] : [])))
+    for (const a of actors) {
+      if (a === player) continue
+      if (a.alive) up.add(a.id)
+      else if (up.delete(a.id)) {
+        if (falls.has(a.id)) fell++
+        else gone.push(a.id)
+      }
+    }
+  }
+  assert.ok(fell > 10, `${fell} falls`)
+  assert.deepEqual(gone, [])
+})
+
 test('a match takes twelve people and then says that it is full', () => {
   const host = createHost(loadGround(), 4)
   for (let i = 0; i < 12; i++) {

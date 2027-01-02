@@ -13,6 +13,7 @@ import { advance, measureFlow, measureSlide, stand, walk } from '../src/view/sol
 import { clipOf, makePose, parseMotion, sample } from '../src/view/soldiers/motion.ts'
 import { chooseDeath, DEATHS } from '../src/view/soldiers/react.ts'
 import type { DeathName } from '../src/view/soldiers/react.ts'
+import { restsNow } from '../src/view/soldiers/remains.ts'
 import { refine } from '../src/view/soldiers/refine.ts'
 import { B, BONES, COUNT } from '../src/view/soldiers/skeleton.ts'
 import { thin } from '../src/view/soldiers/thin.ts'
@@ -451,6 +452,22 @@ test('a lamp that flickers from a hit does not jump when its owner dies', () => 
   assert.ok(before < 0.85, `flicker ${before}`)
   tick(t, false, 1 / 240)
   assert.ok(Math.abs(t.light - before) < 0.12, `${before} then ${t.light}`)
+})
+
+test('a body rests only once the fall, the gun and the lamp are over', () => {
+  const p = stand(5)
+  const a = soldier(libs[0], p)
+  const clock = makeTicker(1)
+  assert.equal(restsNow(a, null), false)
+  kill(a, 'chest', [0, 0, 1], 2)
+  p.alive = false
+  run(a, p, 0.8)
+  assert.equal(restsNow(a, null), false)
+  run(a, p, 8)
+  assert.equal(restsNow(a, null), true)
+  assert.equal(restsNow(a, clock), false)
+  tick(clock, false, 4)
+  assert.equal(restsNow(a, clock), true)
 })
 
 test('the same fall does not come back at once', () => {
