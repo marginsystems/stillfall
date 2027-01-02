@@ -45,6 +45,7 @@ export function createChase(): (f: Follow) => Eye {
   let high: number = LENS.stand
   let deep: number = LENS.deep
   let reach: number = LENS.back
+  let tuck = 1
   let fov: number = LENS.wide
   let track: Track | null = null
 
@@ -100,11 +101,23 @@ export function createChase(): (f: Follow) => Eye {
     swap(f, head, right)
     side = fresh ? turned : damp(side, turned, LENS.settle, dt)
     const ahead = heading(yaw, pitch * LENS.tilt)
-    const shoulder = keepClear(world, head, add(up(head, LENS.lift), right, side * LENS.beside))
-    const long = room(f, shoulder, add(shoulder, ahead, -LENS.back))
+    const beside = (from: Vec3, share: number): Vec3 =>
+      keepClear(world, from, add(up(from, LENS.lift), right, side * LENS.beside * share))
+    const behind = (from: Vec3): number => room(f, from, add(from, ahead, -LENS.back))
+    const soon = keepClear(world, head, add(head, hero.vel, LENS.soon))
+    const lanes = LENS.lanes.map((share) => ({ share, long: behind(beside(soon, share)) }))
+    const lane = lanes.find((l) => l.long > LENS.back * LENS.free) ?? lanes.reduce((m, l) => (l.long > m.long ? l : m))
+    tuck = fresh ? lane.share : damp(tuck, lane.share, LENS.duck, dt)
+    const shoulder = beside(head, tuck)
+    const long = behind(shoulder)
     const back = add(shoulder, ahead, -long)
+    const felt = LENS.feelers.map(({ turn, trust }) => {
+      const way = heading(yaw + turn, pitch * LENS.tilt)
+      return mix(LENS.back, room(f, shoulder, add(shoulder, way, -LENS.back)), trust)
+    })
     const open = (long * room(f, head, back)) / dist(head, back)
-    reach = fresh || open < reach ? open : damp(reach, open, LENS.settle, dt)
+    const want = Math.min(open, lane.long, ...felt)
+    reach = fresh ? want : Math.min(open, damp(reach, want, want < reach ? LENS.duck : LENS.settle, dt))
     const lens = mix(LENS.wide, LENS.aimed, ease(hero.aim))
     fov = fresh ? lens : damp(fov, lens, LENS.settle, dt)
     fresh = false

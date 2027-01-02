@@ -63,6 +63,7 @@ function sit(seed: number, recorded: boolean, party = createParty(ground, seed, 
 const BODY = [1, 1.3, 1.6]
 const SEED = 2
 const TWINS = 19
+const DOOR = 23
 const LAST = 50
 
 test('a replay leaves the live match alone', () => {
@@ -207,6 +208,7 @@ function follow(best: Taped): void {
   const eye = (): Vec3 => [camera.position.x, camera.position.y, camera.position.z]
   let frames = 0
   let slowest = 1
+  let was: Vec3 | null = null
   let end: { away: number; off: number; seen: boolean } | null = null
   for (let t = TIMES.alone; t < BOARD; t += STEP) {
     if (!on(t)) continue
@@ -226,6 +228,8 @@ function follow(best: Taped): void {
       off: Math.acos(Math.min(1, ahead[0] * way[0] + ahead[1] * way[1] + ahead[2] * way[2])),
     }
     if (film.at >= deeds[deeds.length - 1].tick + LENS.rush.from * RATE) continue
+    if (was) assert.ok(dist(eye(), was) < 0.8, `a jump of ${dist(eye(), was)} m at ${t} s`)
+    was = eye()
     assert.ok(dist(eye(), hero.pos) < 4, `${dist(eye(), hero.pos)} m away at ${t} s`)
     assert.ok(
       BODY.some((height) => clear(ground.field, up(hero.pos, height), eye())),
@@ -252,6 +256,10 @@ test('with two kills close together the camera goes to the last one', () => {
   assert.ok(last.tick - before.tick < LENS.eager * RATE)
   assert.notEqual(last.kill.victim, before.kill.victim)
   follow(best)
+})
+
+test('the camera slips through a door behind the person without a jump', () => {
+  follow(playRound(DOOR).best)
 })
 
 test('the caption is heard: flaps, one strike for each kill, and time braking once', () => {
