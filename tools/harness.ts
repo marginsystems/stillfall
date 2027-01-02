@@ -16,7 +16,11 @@ export interface Harness {
 
 export async function harness(out: string, width = 1280, height = 720, query = ''): Promise<Harness> {
   mkdirSync(out, { recursive: true })
-  const server = await preview({ logLevel: 'error', preview: { port: 4500, host: '127.0.0.1' } })
+  const server = await preview({
+    logLevel: 'error',
+    build: { outDir: process.env.DIST ?? 'dist' },
+    preview: { port: 4500, host: '127.0.0.1' },
+  })
   const url = server.resolvedUrls?.local[0] ?? 'http://127.0.0.1:4500/'
   const browser = await launch()
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 })

@@ -219,10 +219,11 @@ if(wMirrorOn>.5){
   vec2 mat=clamp(muv+vec2(-bend.x,bend.y*1.8)*.085*clamp(6./dist,.25,1.),.001,.999);
   vec2 still=clamp(muv+vec2(-bend.x,bend.y)*.1*clamp(8./dist,.3,1.5),.001,.999);
   float soft=1.-pool;
-  float blur=mix(3.,4.6,rgh);
+  float finer=wMirrorOn-1.;
+  float blur=mix(3.,4.6,rgh)-finer;
   vec3 sheen=vec3(0.);
   if(soft>.01)sheen=textureLod(wMirror,mat,blur).rgb*.4+(textureLod(wMirror,mat+vec2(0.,.035),blur+.6).rgb+textureLod(wMirror,mat-vec2(0.,.035),blur+.6).rgb)*.3;
-  mirrored=mix(sheen,textureLod(wMirror,still,pool>.97?0.:.8).rgb,pool);
+  mirrored=mix(sheen,textureLod(wMirror,still,max((pool>.97?0.:.8)-finer,0.)).rgb,pool);
   float facing=clamp(mix(V.y,dot(wN,V),pool),0.,1.);
   float fres=.02+.98*pow(1.-facing,5.);
   refl=mix(film*(1.-grit*.7)*min(fres,.62)*mix(.9,.45,rgh)*mix(.3,1.,smoothstep(.15,.7,low+.5)),clamp(fres,mix(.26,.055,smoothstep(.28,.55,V.y)),.8),pool);

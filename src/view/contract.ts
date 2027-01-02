@@ -38,6 +38,7 @@ export interface WorldView {
   refine(): Promise<void>
   prepare(renderer: WebGLRenderer, frame: Frame): void
   toggle(layer: 'baked' | 'probes' | 'shadows' | 'mirror', on: boolean): void
+  fit?(shadow: number, mirror: number): void
 }
 
 export interface WorldLoad {
@@ -221,6 +222,15 @@ export interface Look {
   exposure: number
 }
 
+export interface Drawing {
+  samples: number
+  shadow: number
+  mirror: number
+  air: boolean
+  focus: boolean
+  brightness: number
+}
+
 export interface Stage {
   renderer: WebGLRenderer
   scene: Scene
@@ -231,6 +241,8 @@ export interface Stage {
   rehearse(): void
   settled(share: (done: number) => void, later: readonly Texture[]): Promise<void>
   draw(frame: Frame): void
+  counts(): readonly number[]
+  adjust(drawing: Drawing): Promise<void>
   resize(width: number, height: number, ratio: number): void
   report(): Record<string, number | string>
 }
