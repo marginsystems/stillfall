@@ -12,6 +12,7 @@ import { RESPAWN } from '../../sim/world.ts'
 import { createRaised } from '../scope.ts'
 import { DIM, FOE, FRIEND, GOLD, INK, TIME } from './brush.ts'
 import type { Brush } from './brush.ts'
+import type { Spot } from '../badge/index.ts'
 import { Caption } from './caption.ts'
 import { Climb, wayOf } from './climb.ts'
 import { Feed } from './feed.ts'
@@ -68,7 +69,7 @@ export interface Hud {
   notice(text: string): void
   rise(level: number, online: boolean): void
   climb: Climb
-  spot(): { x: number; y: number; r: number }
+  spot(): Spot
   visible: boolean
   keys: Keys
 }
@@ -623,24 +624,28 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   function praise(w: World): void {
     const x = W * medal.at.x
     const top = H * medal.at.y + medal.at.r + 10
+    g.save()
+    g.globalAlpha = 1 - cover
     flat(() => title.draw(g, x, top))
-    if (!honour) return
+    if (honour) credit(w, honour, x, top + title.h)
+    g.restore()
+  }
+
+  function credit(w: World, { ink, t, note }: Honour, x: number, y: number): void {
     const left = 1 - (w.real - w.chainAt) / CHAIN
     const wide = Math.max(110, title.wide)
-    if (left > 0 && honour.t < STAY) {
-      const ink = honour.ink
+    if (left > 0 && t < STAY) {
       flat(() => {
         g.fillStyle = 'rgba(8,10,12,0.5)'
-        g.fillRect(x - wide / 2, top + title.h + 4, wide, 2)
+        g.fillRect(x - wide / 2, y + 4, wide, 2)
         g.fillStyle = ink
-        g.fillRect(x - (wide / 2) * left, top + title.h + 4, wide * left, 2)
+        g.fillRect(x - (wide / 2) * left, y + 4, wide * left, 2)
       })
     }
-    if (!honour.note || w.cinema) return
-    g.globalAlpha = clamp(Math.min((honour.t - 0.2) * 7, (STAY - honour.t) * 6), 0, 1)
+    if (!note || w.cinema) return
+    g.globalAlpha = (1 - cover) * clamp(Math.min((t - 0.2) * 7, (STAY - t) * 6), 0, 1)
     font(13, 600)
-    text(honour.note.toUpperCase(), x, top + title.h + 23, INK, 'center', 3)
-    g.globalAlpha = 1
+    text(note.toUpperCase(), x, y + 23, INK, 'center', 3)
   }
 
   function headline(): void {
@@ -753,7 +758,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       for (const part of [...Object.values(teams), ...Object.values(free), ...plates, ...Object.values(digits)])
         part.fit(S)
     },
-    spot: () => ({ x: W * medal.at.x * S, y: H * medal.at.y * S, r: medal.at.r * S }),
+    spot: () => ({ x: W * medal.at.x * S, y: H * medal.at.y * S, r: medal.at.r * S, fade: 1 - cover }),
     minute: (w) => say('ONE MINUTE', leadOf(w), INK),
     reset() {
       for (const p of [...Object.values(teams), ...Object.values(free), ...plates]) p.reset()

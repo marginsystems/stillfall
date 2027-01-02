@@ -761,8 +761,13 @@ button {
 }
 
 #ranks {
-  grid-template: repeat(10, 27px) / 1fr 1fr;
+  grid-template: repeat(var(--rows, 1), 27px) / 1fr 1fr;
   grid-auto-flow: column;
+}
+
+#ranks:empty,
+#ownrank:empty {
+  display: none;
 }
 
 #ownrank {
@@ -800,6 +805,14 @@ button {
 .rank.own {
   color: var(--brass);
   font-weight: 700;
+}
+
+#ranking {
+  align-items: flex-start;
+}
+
+#ranking .panel {
+  margin-top: max(20px, calc(50vh - 240px));
 }
 
 #controls,
@@ -1189,7 +1202,19 @@ button {
   }
 
   .act {
+    flex-wrap: wrap;
+    gap: 12px 20px;
     width: 100%;
+  }
+
+  .rise {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+
+  .row {
+    flex-wrap: wrap;
+    gap: 12px 24px;
   }
 
   #controls,
@@ -1282,7 +1307,7 @@ button {
   }
 
   #ranks {
-    grid-template-rows: repeat(10, 24px);
+    grid-template-rows: repeat(var(--rows, 1), 24px);
   }
 
   .rank {

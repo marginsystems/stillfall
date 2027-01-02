@@ -35,10 +35,11 @@ import { FACE, metals, WELL } from './metals.ts'
 import { Movement, RAYS, SEATS } from './motion.ts'
 import { studioLight } from './studio.ts'
 
-interface Spot {
+export interface Spot {
   x: number
   y: number
   r: number
+  fade: number
 }
 
 export interface Badge {
@@ -353,7 +354,7 @@ export function createBadge(renderer: WebGLRenderer): Badge {
         z: (half / width) * 2,
         w: (half / height) * 2,
       }
-      fade.value = motion.fade
+      fade.value = motion.fade * at.fade
       paint(half * 2 * SHARP)
     },
     queue() {

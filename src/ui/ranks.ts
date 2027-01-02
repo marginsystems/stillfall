@@ -6,6 +6,7 @@ import { createMover } from './mover.ts'
 import { SOFT } from './spring.ts'
 
 const SHOWN = 20
+const COLUMN = 10
 const PATIENCE_MS = 4000
 
 interface Ranks {
@@ -32,6 +33,14 @@ export function createRanks(toggle: (on: boolean) => void): Ranks {
   const list = find('ranks', HTMLElement)
   const own = find('ownrank', HTMLElement)
   const say = createLabel(find('ranknote', HTMLElement))
+  const done = find('rankdone', HTMLButtonElement)
+  const back = createMover(done)
+  const settle = (change: () => void): void => {
+    const before = done.offsetTop
+    change()
+    back.set({ y: before - done.offsetTop })
+    back.to({ y: 0 }, { spring: SOFT })
+  }
   let open = false
   let patience = 0
   const close = (): void => {
@@ -40,7 +49,7 @@ export function createRanks(toggle: (on: boolean) => void): Ranks {
     clearTimeout(patience)
     toggle(false)
   }
-  find('rankdone', HTMLButtonElement).onclick = close
+  done.onclick = close
   return {
     get open() {
       return open
@@ -60,8 +69,11 @@ export function createRanks(toggle: (on: boolean) => void): Ranks {
       const isOwn = (r: Ranked): boolean => mine?.place === r.place
       const rows = ranked.slice(0, SHOWN).map((r) => rowOf(r, isOwn(r)))
       const last = mine && mine.place > SHOWN ? [rowOf(mine, true)] : []
-      list.replaceChildren(...rows)
-      own.replaceChildren(...last)
+      settle(() => {
+        list.style.setProperty('--rows', String(Math.min(COLUMN, Math.max(1, rows.length))))
+        list.replaceChildren(...rows)
+        own.replaceChildren(...last)
+      })
       say(
         ranked.length === 0
           ? 'Nobody has points yet. The first kill in the live match makes you number one.'

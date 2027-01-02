@@ -60,7 +60,7 @@ runBench((canvas): Promise<Bench> => {
         run(c.then[2])
       }
       badge.draw(
-        { x: ((i % columns) + 0.5) * w, y: (Math.floor(i / columns) + 0.5) * h, r: Math.min(w, h) / 3.6 },
+        { x: ((i % columns) + 0.5) * w, y: (Math.floor(i / columns) + 0.5) * h, r: Math.min(w, h) / 3.6, fade: 1 },
         innerWidth,
         innerHeight,
       )

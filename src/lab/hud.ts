@@ -1,0 +1,236 @@
+import { PerspectiveCamera } from 'three'
+import page from '../../index.html?raw'
+import '../style.css'
+import { createKeyMenu } from '../game/keymenu.ts'
+import { wordsOf } from '../game/offer.ts'
+import { readSettings } from '../game/settings.ts'
+import { createHost } from '../net/host.ts'
+import type { Seat } from '../net/host.ts'
+import type { Ranked, Ranking } from '../net/messages.ts'
+import { createMirror } from '../net/mirror.ts'
+import type { Mirror } from '../net/mirror.ts'
+import { eyeOf } from '../sim/body.ts'
+import { levelOf } from '../sim/ladder.ts'
+import { parseLevel } from '../sim/parse.ts'
+import { createPilot, pilot } from '../sim/pilot.ts'
+import { idle } from '../sim/player.ts'
+import { prepare, STEP } from '../sim/world.ts'
+import type { Ground } from '../sim/world.ts'
+import { el, find } from '../ui/dom.ts'
+import { createSlider, createSwitch } from '../ui/fields.ts'
+import { createBoard } from '../ui/flaps.ts'
+import { createLiveSign } from '../ui/live.ts'
+import { createRanks } from '../ui/ranks.ts'
+import { createResult } from '../ui/result.ts'
+import { createRise } from '../ui/rise.ts'
+import { createScreens } from '../ui/screens.ts'
+import { createHud } from '../view/hud/hud.ts'
+import { runBench } from './bench.ts'
+import type { Bench } from './bench.ts'
+
+const SETTLED = 1900
+const OFFER = { key: 'ENTER', call: 'Make a free account and keep them' }
+const NAMES = ['Guest-7C1A', 'mari', 'Odd Lantern', 'Kestrel_09', 'Guest-02FE', 'tove', 'Blue Hour', 'nine lives']
+
+const rest = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
+
+const ranked = (place: number, points: number): Ranked => ({
+  name: NAMES[place % NAMES.length],
+  points,
+  kills: Math.round(points / 120),
+  deaths: Math.round(points / 200),
+  place,
+})
+
+const FULL: Ranking = {
+  list: Array.from({ length: 20 }, (_, i) => ranked(i + 1, Math.round(48200 / (i + 1.4)))),
+  mine: ranked(37, 812),
+  of: 214,
+}
+
+interface Match {
+  mirror: Mirror
+  seat: Seat
+  run(seconds: number, board?: boolean): void
+  until(done: () => boolean, most?: number): void
+}
+
+function build(): void {
+  const body = new DOMParser().parseFromString(page, 'text/html').body
+  for (const e of body.querySelectorAll('script, #load')) e.remove()
+  document.body.append(...body.childNodes)
+  const still = el('img')
+  still.id = 'still'
+  still.src = '../ui/still.webp'
+  find('game', HTMLCanvasElement).replaceWith(still)
+}
+
+function fields(): void {
+  const text = String
+  const change = (): void => undefined
+  createSlider(find('sens', HTMLElement), { min: 0.2, max: 3, step: 0.05, value: 1, text, change })
+  createSlider(find('scale', HTMLElement), { min: 0.5, max: 1, step: 0.05, value: 1, text, change })
+  for (const id of ['cine', 'sound']) createSwitch(find(id, HTMLButtonElement), true, change)
+  createKeyMenu(readSettings(null), change, change)
+}
+
+runBench(async (canvas): Promise<Bench> => {
+  canvas.remove()
+  build()
+  fields()
+  const level: unknown = await (await fetch('../world/level.json')).json()
+  const ground: Ground = prepare(parseLevel(level))
+  await document.fonts.load('700 semi-condensed 40px Archivo', 'STILLFALL')
+  const camera = new PerspectiveCamera(74, innerWidth / innerHeight, 0.05, 900)
+  const hud = createHud(find('hud', HTMLCanvasElement), ground.level)
+  hud.resize(innerWidth, innerHeight, 1)
+  const screens = createScreens()
+  const name = createBoard(find('name', HTMLElement), { cells: 9, least: 5, ratio: 1.5 })
+  const held = createBoard(find('held', HTMLElement), { cells: 6, least: 2, ratio: 1.48 })
+  const result = createResult()
+  const ranks = createRanks(() => undefined)
+  const rise = createRise(() => undefined)
+  const sign = createLiveSign()
+
+  const join = (points: number): Match => {
+    let now = 0
+    const host = createHost(ground, 7)
+    const mirror = createMirror(
+      ground,
+      () => now,
+      (bytes) => void host.obey(seat, bytes),
+    )
+    const seat = host.enter('Guest-7C1A', 5, (bytes) => mirror.take(bytes), { points })
+    const mind = createPilot(3)
+    hud.reset()
+    hud.climb.start(points)
+    const tick = (board: boolean): void => {
+      now += STEP
+      host.step()
+      mirror.who(host.roster())
+      const w = mirror.world
+      const p = w.player
+      const events = mirror.step(p.alive ? pilot(w, mind, STEP) : idle(p.yaw, 0))
+      const before = levelOf(hud.climb.points)
+      hud.climb.points = seat.points
+      if (levelOf(seat.points) > before) hud.rise(levelOf(seat.points), true)
+      for (const e of events) {
+        if (e.type === 'spawn' && e.id === p.id) hud.climb.live()
+        hud.handle(e, w)
+      }
+      camera.position.set(...eyeOf(p))
+      camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
+      camera.updateMatrixWorld()
+      hud.draw(w, camera, STEP, board)
+    }
+    const run = (seconds: number, board = false): void => {
+      for (let t = 0; t < seconds; t += STEP) tick(board)
+    }
+    return {
+      mirror,
+      seat,
+      run,
+      until(done, most = 200) {
+        for (let t = 0; t < most && !done(); t += STEP) tick(false)
+      },
+    }
+  }
+
+  const play = async (points: number): Promise<Match> => {
+    screens.show(null)
+    document.body.dataset.screen = 'play'
+    await rest(SETTLED)
+    const m = join(points)
+    m.run(2)
+    return m
+  }
+  const sheet = async (which: 'title' | 'pause' | 'over' | 'ranking', live: boolean, ms = SETTLED): Promise<void> => {
+    document.body.dataset.screen = which
+    const inside = live && which === 'pause'
+    sign.show({ open: live, inside, people: live ? 3 : 0, code: '', reaching: false, lost: false })
+    find('goeson', HTMLElement).hidden = !live
+    screens.show(which)
+    if (which === 'title') name.show('STILLFALL', 120)
+    if (which === 'pause') held.show('PAUSED', 90)
+    await rest(ms)
+  }
+
+  const shots: Record<string, () => void | Promise<void>> = {
+    title: async () => {
+      rise.show(0, false, true)
+      await sheet('title', false)
+    },
+    'title-live': async () => {
+      rise.show(410, true, true)
+      await sheet('title', true)
+    },
+    'pause-live': async () => {
+      rise.show(410, true, true)
+      await sheet('pause', true)
+    },
+    'pause-bots': async () => {
+      rise.show(649, false, true)
+      await sheet('pause', false)
+    },
+    result: async () => {
+      const m = join(0)
+      m.run(40)
+      rise.show(649, false, true)
+      await sheet('over', true, 300)
+      result.fit()
+      result.write(m.mirror.world, true, 4)
+      result.play(() => undefined)
+      await rest(3200)
+    },
+    ranking: async () => {
+      ranks.show(true)
+      ranks.fill(FULL, true)
+      await sheet('ranking', true)
+    },
+    'ranking-few': async () => {
+      ranks.show(true)
+      await sheet('ranking', true, 500)
+      ranks.fill({ list: FULL.list.slice(0, 3), mine: FULL.list[1], of: 3 }, true)
+      await rest(SETTLED)
+    },
+    'ranking-empty': async () => {
+      ranks.show(true)
+      ranks.fill({ list: [], mine: null, of: 0 }, true)
+      await sheet('ranking', true)
+    },
+    'ranking-away': async () => {
+      ranks.show(false)
+      await sheet('ranking', false)
+    },
+    fight: async () => (await play(212)).run(9),
+    level: async () => {
+      const m = await play(40)
+      m.until(() => m.seat.points > 50)
+      m.run(0.9)
+    },
+    death: async () => {
+      const m = await play(40)
+      m.until(() => m.mirror.world.player.alive)
+      m.until(() => !m.mirror.world.player.alive)
+      m.run(1.2)
+    },
+    'death-offer': async () => {
+      const m = await play(190)
+      m.until(() => m.mirror.world.player.alive)
+      m.until(() => !m.mirror.world.player.alive)
+      hud.climb.offer = { ...OFFER, words: wordsOf(levelOf(m.seat.points), m.seat.points) }
+      m.run(1.8)
+    },
+    board: async () => {
+      const m = await play(190)
+      m.until(() => m.mirror.world.over, 250)
+      m.run(2)
+    },
+  }
+  return {
+    shots: Object.keys(shots),
+    show: (shot) => shots[shot](),
+    advance: () => undefined,
+    info: () => ({ screen: document.body.dataset.screen ?? '' }),
+  }
+})
