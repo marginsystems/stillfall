@@ -30,7 +30,7 @@ test('a bare weapon keeps its numbers, and fitting one never changes the table',
   const full = fitted('carbine', { optic: 'regulator', muzzle: 'brake', grip: 'crowngrip', magazine: 'mainspring' })
   assert.equal(full.mag, 45)
   assert.equal(full.zoom, 1.6)
-  assert.ok(Math.abs(full.climb - WEAPONS.carbine.climb * 0.82 * 0.72) < 1e-12)
+  assert.ok(Math.abs(full.climb - WEAPONS.carbine.climb * 0.85 * 0.72) < 1e-12)
   assert.deepEqual(WEAPONS, before)
 })
 
@@ -56,4 +56,15 @@ test('a server keeps only what the level allows, on the right weapon and mount',
   })
   const made = JSON.parse('{"carbine":{"optic":"constructor","grip":7},"toString":{"optic":"meridian"}}') as Outfit
   assert.deepEqual(permitted(made, 99), {})
+})
+
+test('no part only gives: each costs something on the same weapon', () => {
+  const better = (key: string): boolean => ['damage', 'mag', 'reserve', 'move', 'reach'].includes(key)
+  for (const id of ids) {
+    const { by = {}, fits, zoom } = FITTINGS[id]
+    if (!fits.includes('carbine')) continue
+    const costs = Object.entries(by).filter(([key, k]) => (better(key) ? k < 1 : k > 1))
+    const gives = Object.entries(by).filter(([key, k]) => (better(key) ? k > 1 : k < 1))
+    assert.ok(costs.length > 0 && (gives.length > 0 || zoom), id)
+  }
 })

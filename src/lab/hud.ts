@@ -1,7 +1,6 @@
 import { PerspectiveCamera } from 'three'
 import page from '../../index.html?raw'
 import '../style.css'
-import { createKeyMenu } from '../game/keymenu.ts'
 import { wordsOf } from '../game/offer.ts'
 import { readSettings } from '../game/settings.ts'
 import { createHost } from '../net/host.ts'
@@ -17,13 +16,17 @@ import { idle } from '../sim/player.ts'
 import { prepare, STEP } from '../sim/world.ts'
 import type { Ground } from '../sim/world.ts'
 import { el, find } from '../ui/dom.ts'
-import { createSlider, createSwitch } from '../ui/fields.ts'
 import { createBoard } from '../ui/flaps.ts'
 import { createLiveSign } from '../ui/live.ts'
+import { createNotes } from '../ui/notes.ts'
+import { createOptions } from '../ui/options.ts'
 import { createRanks } from '../ui/ranks.ts'
 import { createResult } from '../ui/result.ts'
 import { createRise } from '../ui/rise.ts'
 import { createScreens } from '../ui/screens.ts'
+import type { ScreenName } from '../ui/screens.ts'
+import { offerUpdate } from '../ui/update.ts'
+import type { Updates } from '../ui/update.ts'
 import { createHud } from '../view/hud/hud.ts'
 import { runBench } from './bench.ts'
 import type { Bench } from './bench.ts'
@@ -65,13 +68,11 @@ function build(): void {
   find('game', HTMLCanvasElement).replaceWith(still)
 }
 
+const turn = (i: number): void => document.querySelectorAll<HTMLButtonElement>('#tabs button')[i]?.click()
+
 function fields(): void {
-  const text = String
   const change = (): void => undefined
-  createSlider(find('sens', HTMLElement), { min: 0.2, max: 3, step: 0.05, value: 1, text, change })
-  createSlider(find('scale', HTMLElement), { min: 0.5, max: 1, step: 0.05, value: 1, text, change })
-  for (const id of ['cine', 'sound']) createSwitch(find(id, HTMLButtonElement), true, change)
-  createKeyMenu(readSettings(null), change, change)
+  createOptions(readSettings(null), { play: change, picture: change, keys: change })
 }
 
 runBench(async (canvas): Promise<Bench> => {
@@ -80,7 +81,11 @@ runBench(async (canvas): Promise<Bench> => {
   fields()
   const level: unknown = await (await fetch('../world/level.json')).json()
   const ground: Ground = prepare(parseLevel(level))
-  await document.fonts.load('700 semi-condensed 40px Archivo', 'STILLFALL')
+  await Promise.all([
+    document.fonts.load('600 20px Saira', 'STILLFALL'),
+    document.fonts.load('700 semi-condensed 40px Archivo', 'STILLFALL'),
+  ])
+  for (const img of document.querySelectorAll('img')) img.src = img.src.replace('/lab/ui/', '/ui/')
   const camera = new PerspectiveCamera(74, innerWidth / innerHeight, 0.05, 900)
   const hud = createHud(find('hud', HTMLCanvasElement), ground.level)
   hud.resize(innerWidth, innerHeight, 1)
@@ -144,7 +149,10 @@ runBench(async (canvas): Promise<Bench> => {
     m.run(2)
     return m
   }
-  const sheet = async (which: 'title' | 'pause' | 'over' | 'ranking', live: boolean, ms = SETTLED): Promise<void> => {
+  const notes = createNotes({ note: '' }, true, () => undefined)
+  const news: Updates = { onready: null, apply: () => undefined }
+  const update = offerUpdate(news, () => undefined)
+  const sheet = async (which: ScreenName, live: boolean, ms = SETTLED): Promise<void> => {
     document.body.dataset.screen = which
     const inside = live && which === 'pause'
     sign.show({ open: live, inside, people: live ? 3 : 0, code: '', reaching: false, lost: false })
@@ -172,6 +180,23 @@ runBench(async (canvas): Promise<Bench> => {
       rise.show(649, false, true)
       await sheet('pause', false)
     },
+    'title-news': async () => {
+      rise.show(410, true, true)
+      await sheet('title', true)
+      notes.tell()
+      news.onready?.()
+      await rest(SETTLED)
+    },
+    settings: () => sheet('settings', true),
+    'settings-controls': async () => {
+      turn(1)
+      await sheet('settings', true)
+    },
+    'settings-game': async () => {
+      turn(2)
+      await sheet('settings', true)
+    },
+    notes: () => sheet('notes', true),
     result: async () => {
       const m = join(0)
       m.run(40)
@@ -203,6 +228,13 @@ runBench(async (canvas): Promise<Bench> => {
       await sheet('ranking', false)
     },
     fight: async () => (await play(212)).run(9),
+    'fight-update': async () => {
+      const m = await play(212)
+      update.fight(true)
+      news.onready?.()
+      await rest(SETTLED)
+      m.run(9)
+    },
     level: async () => {
       const m = await play(40)
       m.until(() => m.seat.points > 50)

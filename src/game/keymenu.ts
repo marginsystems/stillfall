@@ -2,7 +2,7 @@ import { ACTIONS, aimMode, bindable, defaultBinds, keyName, rebind } from '../bi
 import type { Action, AimMode, Binds } from '../binds.ts'
 import { keyTable } from '../ui/caps.ts'
 import { el, find } from '../ui/dom.ts'
-import { createSegments, createSwitch } from '../ui/fields.ts'
+import { createSegments, createToggle } from '../ui/fields.ts'
 import { createLabel } from '../ui/label.ts'
 
 interface Prefs {
@@ -12,7 +12,7 @@ interface Prefs {
 }
 
 interface KeyMenu {
-  readonly open: boolean
+  attend(on: boolean): void
 }
 
 interface Slot {
@@ -30,7 +30,7 @@ const AIMING = [
   { id: 'hold', label: 'Hold', says: 'Aim for as long as the button is held.' },
 ] as const
 
-export function createKeyMenu(prefs: Prefs, changed: () => void, show: (on: boolean) => void): KeyMenu {
+export function createKeyMenu(prefs: Prefs, changed: () => void): KeyMenu {
   const grid = find('binds', HTMLElement)
   const list = find('keys', HTMLElement)
   const note = createLabel(find('bindnote', HTMLElement), HINT)
@@ -76,7 +76,7 @@ export function createKeyMenu(prefs: Prefs, changed: () => void, show: (on: bool
     prefs.aim = aimMode(v)
     commit()
   })
-  const wheel = createSwitch(find('wheel', HTMLButtonElement), prefs.wheel, (on) => {
+  const wheel = createToggle(find('wheel', HTMLElement), prefs.wheel, (on) => {
     prefs.wheel = on
     commit()
   })
@@ -106,12 +106,6 @@ export function createKeyMenu(prefs: Prefs, changed: () => void, show: (on: bool
     commit()
   }
 
-  const turn = (on: boolean): void => {
-    open = on
-    cancel()
-    show(on)
-  }
-
   addEventListener(
     'keydown',
     (e) => {
@@ -122,9 +116,6 @@ export function createKeyMenu(prefs: Prefs, changed: () => void, show: (on: bool
         if (e.repeat) return
         if (e.code === 'Escape') cancel()
         else assign(e.code === 'Backspace' || e.code === 'Delete' ? '' : e.code)
-      } else if (e.code === 'Escape') {
-        e.preventDefault()
-        turn(false)
       }
     },
     true,
@@ -168,13 +159,13 @@ export function createKeyMenu(prefs: Prefs, changed: () => void, show: (on: bool
     note(HINT)
     commit()
   }
-  find('binddone', HTMLButtonElement).onclick = () => turn(false)
-  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-controls]')) b.onclick = () => turn(true)
   draw()
   keyTable(list, prefs.binds)
   return {
-    get open() {
-      return open
+    attend(on) {
+      if (open === on) return
+      open = on
+      cancel()
     },
   }
 }

@@ -3,14 +3,16 @@ import { createMover } from './mover.ts'
 import type { Mover } from './mover.ts'
 import { CRISP, LIVELY, SOFT } from './spring.ts'
 
-type ScreenName = 'title' | 'muster' | 'pause' | 'over' | 'controls' | 'ranking'
+export type ScreenName = 'title' | 'muster' | 'pause' | 'over' | Sheet
 
 interface Twin {
   part: HTMLElement
   mover: Mover
 }
 
-interface Sheet {
+export type Sheet = 'settings' | 'notes' | 'ranking'
+
+interface Page {
   root: HTMLElement
   panel: HTMLElement
   shade: Mover
@@ -29,13 +31,13 @@ const HERE = { fade: 1, x: 0, y: 0 }
 const HANDOVER_MS = 90
 
 export function createScreens(): Screens {
-  const names: ScreenName[] = ['title', 'muster', 'pause', 'over', 'controls', 'ranking']
-  const sheets = new Map<ScreenName, Sheet>()
+  const names: ScreenName[] = ['title', 'muster', 'pause', 'over', 'settings', 'notes', 'ranking']
+  const sheets = new Map<ScreenName, Page>()
   for (const name of names) {
     const root = find(name, HTMLElement)
-    const [shade, panel] = [...root.children]
+    const [shade, panel, ...beside] = [...root.children]
     if (!(shade instanceof HTMLElement) || !(panel instanceof HTMLElement)) throw Error(`#${name} is incomplete`)
-    const parts = [...panel.children].filter((e) => e instanceof HTMLElement)
+    const parts = [...panel.children, ...beside].filter((e) => e instanceof HTMLElement)
     const movers = parts.map((p) => createMover(p, AWAY))
     const same = parts.findIndex((p) => 'twin' in p.dataset)
     sheets.set(name, {
@@ -48,7 +50,7 @@ export function createScreens(): Screens {
     })
   }
 
-  const handOver = (from: Sheet, to: Sheet, old: Twin, twin: Twin): void => {
+  const handOver = (from: Page, to: Page, old: Twin, twin: Twin): void => {
     const was = old.part.getBoundingClientRect()
     const now = twin.part.getBoundingClientRect()
     const { x, y } = twin.mover.pose
@@ -59,7 +61,7 @@ export function createScreens(): Screens {
     to.shade.to({ fade: 1 }, { spring: SOFT })
     from.shade.set({ fade: 0 })
   }
-  const enter = (s: Sheet, delay: number): void => {
+  const enter = (s: Page, delay: number): void => {
     s.on = true
     s.root.hidden = false
     s.root.inert = false
@@ -67,7 +69,7 @@ export function createScreens(): Screens {
     s.parts.forEach((p, i) => p.to(HERE, { spring: SOFT, delay: delay + 40 + i * 42 }))
     s.panel.focus({ preventScroll: true })
   }
-  const leave = (s: Sheet, handed: boolean): void => {
+  const leave = (s: Page, handed: boolean): void => {
     const hide = (): void => {
       if (!s.on) s.root.hidden = true
     }

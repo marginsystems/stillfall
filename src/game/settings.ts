@@ -3,7 +3,7 @@ import type { AimMode, Binds } from '../binds.ts'
 import { FIRST_LOOK, lookOf } from '../sim/cast.ts'
 import type { LookId } from '../sim/cast.ts'
 
-interface Settings {
+export interface Settings {
   sens: number
   scale: number
   cine: boolean
@@ -13,6 +13,7 @@ interface Settings {
   wheel: boolean
   look: LookId
   seen: LookId[]
+  note: string
 }
 
 const KEY = 'stillfall.settings'
@@ -28,6 +29,7 @@ export function readSettings(text: string | null): Settings {
     wheel: true,
     look: FIRST_LOOK,
     seen: [],
+    note: '',
   }
   if (!text) return s
   try {
@@ -41,6 +43,7 @@ export function readSettings(text: string | null): Settings {
     if ('aim' in v) s.aim = aimMode(v.aim)
     if ('wheel' in v && typeof v.wheel === 'boolean') s.wheel = v.wheel
     if ('look' in v) s.look = lookOf(v.look) ?? FIRST_LOOK
+    if ('note' in v && typeof v.note === 'string') s.note = v.note
     if ('seen' in v && Array.isArray(v.seen)) s.seen = v.seen.map(lookOf).filter((id) => id !== null)
   } catch {
     return s
@@ -63,6 +66,8 @@ export function keep(key: string, text: string): void {
     return
   }
 }
+
+export const beenHere = (): boolean => recall(KEY) !== null
 
 export const loadSettings = (): Settings => readSettings(recall(KEY))
 
