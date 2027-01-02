@@ -659,6 +659,7 @@ button {
 }
 
 #muster .act {
+  align-self: stretch;
   margin-top: 12px;
 }
 
