@@ -5,6 +5,7 @@ import { stack } from './load.ts'
 import type { Loader } from './load.ts'
 import { PROBE_GLSL } from './probes.ts'
 import { APPLY, FRAME, NORMAL_W, patch } from './shade.ts'
+import { SWAY } from './spans.ts'
 
 interface SurfaceSet {
   uniforms: Record<string, IUniform>
@@ -368,7 +369,7 @@ export function leafMaterial(shared: Record<string, IUniform>, map: Texture): Me
   const m = new MeshStandardMaterial({ map, roughness: 0.9, alphaTest: 0.4, side: DoubleSide, alphaToCoverage: true })
   patch(m, shared, {
     key: 'leaf',
-    move: 'float sway=aTint.a*(1.-(uv.y-floor(aInfo.x/2.)*.5)*2.);transformed.xz+=vec2(sin(wTime*1.7+position.x*.7),cos(wTime*1.3+position.z*.6))*.04*sway;',
+    move: `float sway=aTint.a*(1.-(uv.y-floor(aInfo.x/2.)*.5)*2.);transformed.xz+=vec2(sin(wTime*1.7+position.x*.7),cos(wTime*1.3+position.z*.6))*${SWAY}*sway;`,
     vhead: STATIC_VHEAD + '\nuniform float wTime;',
     vert: STATIC_VERT,
     fhead: STATIC_FHEAD,
