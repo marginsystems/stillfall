@@ -8,6 +8,7 @@ const HEAD = 11
 const EACH = 6
 const STOP = 128
 const STRIKE = 6
+const STEEPEST = Math.PI / 2
 const FLAGS = ['fire', 'aim', 'sprint', 'crouch', 'jump', 'reload', 'slow', 'hold'] as const
 
 export interface Batch {
@@ -60,6 +61,9 @@ export function readOrders(bytes: Uint8Array): Batch | null {
     const picked = Math.floor(mixed / 27) - 1
     if (picked > STRIKE) return null
     const melee = picked === STRIKE
+    const yaw = openYaw(r.u16())
+    const pitch = openPitch(r.i16())
+    if (Math.abs(pitch) > STEEPEST) return null
     const on = (k: (typeof FLAGS)[number]): boolean => (flags & (1 << FLAGS.indexOf(k))) !== 0
     orders.push({
       forward: (mixed % 3) - 1,
@@ -67,8 +71,8 @@ export function readOrders(bytes: Uint8Array): Batch | null {
       swap: (Math.floor(mixed / 9) % 3) - 1,
       slot: melee ? -1 : picked,
       melee,
-      yaw: openYaw(r.u16()),
-      pitch: openPitch(r.i16()),
+      yaw,
+      pitch,
       fire: on('fire'),
       aim: on('aim'),
       sprint: on('sprint'),
