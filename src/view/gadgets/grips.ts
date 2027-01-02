@@ -13,7 +13,15 @@ export const SAW_GRIPS: Takes = {
     },
   },
   left: {
-    gun: { pose: 'break_open', from: 'fore', at: [0, 0, 0.02], around: [0, 1, 2, 3], solid: ['body'] },
+    gun: {
+      pose: 'foreend',
+      from: 'fore',
+      at: [0, 0, -0.02],
+      turn: [0, -12, 0],
+      around: [0, 1, 2, 3],
+      thumb: [-0.018, 0.024, -0.395],
+      solid: ['body'],
+    },
     mag: {
       pose: 'knife',
       from: 'hold',

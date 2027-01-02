@@ -49,7 +49,7 @@ export interface Feel {
 
 export const FEEL: Record<HeldId, Feel> = {
   sniper: {
-    hip: [0.135, -0.155, -0.345, 0.025, 0.165, -0.12],
+    hip: [0.135, -0.146, -0.345, 0.025, 0.165, -0.12],
     run: [0.1, -0.175, -0.35, -0.12, 0.62, 0.3],
     eye: 0.12,
     zoom: 1,

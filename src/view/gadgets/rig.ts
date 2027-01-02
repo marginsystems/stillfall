@@ -23,9 +23,10 @@ const FOV = 52
 const DIAL_GEAR = 5
 const PUT_AWAY = { saw: 0.34, tools: 0.2 }
 const SAW_CARRY: Stance['carry'] = {
-  left: [-0.34, -0.2, -0.28],
+  left: [-0.06, -0.38, -0.28],
   right: [0.2, -0.38, 0.05],
-  out: { left: 1.3, right: 0.35 },
+  out: { left: 0.1, right: 0.35 },
+  aim: { left: [-0.24, -0.38, -0.3], right: [0.15, -0.5, -0.05] },
 }
 
 export interface GadgetRig {

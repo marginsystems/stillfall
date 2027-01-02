@@ -4,6 +4,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import type { SkinnedMesh } from 'three'
 import { HELD } from '../src/view/arms/feel.ts'
 import { hold, holding, loadRig, poses } from '../tools/arms/rig.ts'
+import { bendOf, strained } from '../tools/arms/wrist.ts'
 
 const rig = await loadRig()
 
@@ -76,6 +77,21 @@ test('carrying grips touch the weapon', () => {
       assert.ok(f.touches.filter(Boolean).length >= 3, `${id} ${side}`)
       assert.ok(Math.min(...f.gaps) > -0.006, `${id} ${side} sinks ${Math.min(...f.gaps)}`)
     }
+})
+
+test('the supporting arm of a long gun bends like a human arm', () => {
+  const wrong: string[] = []
+  let count = 0
+  for (const id of HELD.filter((h) => h !== 'pistol'))
+    for (const [name, state] of poses(id)) {
+      if (/reload|cycle/.test(name)) continue
+      hold(rig, state)
+      count++
+      const over = strained(bendOf(rig.reach.left, rig.camera))
+      if (over.length) wrong.push(`${id} ${name}: ${over.join(', ')}`)
+    }
+  assert.ok(count > 15, `only ${count} poses`)
+  assert.deepEqual(wrong, [])
 })
 
 test('hidden and scoped states hide the root', () => {

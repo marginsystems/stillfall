@@ -21,17 +21,18 @@ const LEVEL = new Quaternion()
 
 type Pair = Record<Side, P>
 const SHOULDERS: Record<'hip' | 'aim' | 'work', Pair> = {
-  hip: { left: [-0.12, -0.38, -0.2], right: [0.2, -0.38, 0.05] },
-  aim: { left: [-0.2, -0.38, -0.06], right: [0.15, -0.5, -0.05] },
+  hip: { left: [-0.16, -0.29, -0.14], right: [0.2, -0.38, 0.05] },
+  aim: { left: [-0.22, -0.26, 0.03], right: [0.15, -0.5, -0.05] },
   work: { left: [-0.2, -0.32, 0.02], right: [0.24, -0.38, 0.06] },
 }
 interface Carry extends Pair {
   out: Readonly<Record<Side, number>>
+  aim?: Pair
 }
-const LEVEL_ARM: Carry = { ...SHOULDERS.hip, out: { left: 2.2, right: 0.35 } }
+const LONG_GUN: Carry = { ...SHOULDERS.hip, out: { left: 0.35, right: 0.35 } }
 const CARRY: Record<HeldId, Carry> = {
-  sniper: { ...LEVEL_ARM, left: [-0.14, -0.345, -0.2] },
-  carbine: LEVEL_ARM,
+  sniper: LONG_GUN,
+  carbine: LONG_GUN,
   pistol: { left: [-0.16, -0.36, -0.08], right: [0.2, -0.4, 0.02], out: { left: 0.5, right: 0.5 } },
 }
 
@@ -240,7 +241,7 @@ export function createReach(scene: Object3D): Reach {
   function shoulders(own: Carry, aim: number, busy: number): void {
     for (const side of SIDES) {
       const x = own[side],
-        y = SHOULDERS.aim[side],
+        y = (own.aim ?? SHOULDERS.aim)[side],
         z = SHOULDERS.work[side]
       const mix = (i: 0 | 1 | 2): number => lerp(lerp(x[i], y[i], aim), z[i], busy)
       const out = lerp(lerp(own.out[side], Math.min(own.out[side], 0.5), aim), 0.75, busy)

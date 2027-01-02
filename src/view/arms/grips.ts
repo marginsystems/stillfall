@@ -37,7 +37,14 @@ const knob = (x: number, follow: number): Take => ({
   seat: false,
 })
 
-const fore: Take = { pose: 'break_open', from: 'fore', at: [0, -0.004, 0.03], around: [0, 1, 2, 3] }
+const fore = (yaw: number, thumb: P): Take => ({
+  pose: 'foreend',
+  from: 'fore',
+  at: [0, -0.004, -0.01],
+  turn: [0, yaw, 0],
+  around: [0, 1, 2, 3],
+  thumb,
+})
 
 const magazine = (y: number, lean: number): Take => ({
   pose: 'mag_hold',
@@ -60,7 +67,7 @@ export const GRIPS: Record<HeldId, Takes> = {
       },
       bolt: knob(0, 0.35),
     },
-    left: { gun: fore, mag: magazine(-0.004, 0) },
+    left: { gun: fore(-12, [-0.026, 0.047, -0.428]), mag: magazine(-0.004, 0) },
   },
   carbine: {
     right: {
@@ -73,7 +80,7 @@ export const GRIPS: Record<HeldId, Takes> = {
       },
       bolt: knob(0.002, 1),
     },
-    left: { gun: fore, mag: magazine(0, 18) },
+    left: { gun: fore(0, [-0.018, 0.05, -0.393]), mag: magazine(0, 18) },
   },
   pistol: {
     right: {

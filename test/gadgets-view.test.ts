@@ -27,6 +27,7 @@ import { shapeOf, sizeOf } from '../src/view/gadgets/models.ts'
 import { createGadgetMotion } from '../src/view/gadgets/motion.ts'
 import type { GadgetMotion } from '../src/view/gadgets/motion.ts'
 import { loadOf, SAW_HIP, SWAP_AT, THROW_TIME, TOOL_HIP } from '../src/view/gadgets/moves.ts'
+import { bendOf, strained } from '../tools/arms/wrist.ts'
 import { carrying, loadGadgetRig, loadScenes } from '../tools/gadgets/rig.ts'
 
 const DT = 1 / 60
@@ -269,4 +270,25 @@ test('hands hold the gadgets and follow them', async () => {
   assert.equal(rig.root.visible, false)
   assert.equal(rig.update(carrying('tools'), DT, eye), true)
   assert.equal(rig.reach.left.mesh.visible, false)
+})
+
+test('the arm under the launcher bends like a human arm', async () => {
+  const rig = await loadGadgetRig()
+  const eye = new PerspectiveCamera(62, 16 / 9, 0.05, 1000)
+  const poses: [string, Partial<GadgetState>][] = [
+    ['hip', {}],
+    ['half aim', { aim: 0.5 }],
+    ['aim', { aim: 1 }],
+    ['sprint', { sprint: 1, speed: 6.5 }],
+    ['crouch', { crouch: 1 }],
+    ['draw', { draw: 0.6 }],
+  ]
+  const wrong: string[] = []
+  for (const [name, state] of poses) {
+    rig.reset()
+    rig.update(carrying('saw', state), DT, eye)
+    const over = strained(bendOf(rig.reach.left, rig.camera))
+    if (over.length) wrong.push(`${name}: ${over.join(', ')}`)
+  }
+  assert.deepEqual(wrong, [])
 })
