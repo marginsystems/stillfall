@@ -6,7 +6,7 @@ export type Mount = 'optic' | 'muzzle' | 'grip' | 'magazine'
 export type OpticId = 'meridian' | 'openheart' | 'regulator' | 'second' | 'observatory'
 export type FittingId = OpticId | 'brake' | 'hush' | 'crowngrip' | 'mainspring'
 
-type Scaled = 'damage' | 'hip' | 'aimed' | 'climb' | 'aimTime' | 'mag' | 'reserve' | 'reload' | 'move'
+type Scaled = 'damage' | 'hip' | 'aimed' | 'climb' | 'aimTime' | 'mag' | 'reserve' | 'reload' | 'move' | 'reach'
 
 interface Fitting {
   name: string
@@ -38,61 +38,61 @@ export const MOUNTS: readonly Mount[] = ['optic', 'muzzle', 'grip', 'magazine']
 export const FITTINGS: Record<FittingId, Fitting> = {
   meridian: {
     name: 'Meridian 1x',
-    note: 'Round red dot. Both eyes open, the whole street in view.',
+    note: 'Round red dot, both eyes open. Looser from the hip.',
     mount: 'optic',
     fits: BOTH,
     level: 2,
-    by: { aimTime: 0.95, aimed: 0.85 },
+    by: { aimTime: 0.9, aimed: 0.7, hip: 1.1 },
   },
   second: {
     name: 'Small Second 1x',
-    note: 'Open red dot for the pistol.',
+    note: 'Open red dot for the pistol. Looser from the hip.',
     mount: 'optic',
     fits: ['pistol'],
     level: 3,
-    by: { aimTime: 0.95, aimed: 0.8 },
+    by: { aimTime: 0.9, aimed: 0.7, hip: 1.1 },
   },
   crowngrip: {
     name: 'Crown Grip',
-    note: 'Front grip. Less climb, tighter from the hip.',
+    note: 'Front grip. Less climb, tighter from the hip, slower to raise.',
     mount: 'grip',
     fits: BOTH,
     level: 3,
-    by: { climb: 0.82, hip: 0.85 },
+    by: { climb: 0.85, hip: 0.82, aimTime: 1.1 },
   },
   openheart: {
     name: 'Open Heart 1x',
-    note: 'Wide window with a ring and a dot. Comes up fastest.',
+    note: 'Wide window with a ring and a dot. Comes up fastest, climbs more.',
     mount: 'optic',
     fits: BOTH,
     level: 5,
-    by: { aimTime: 0.88, aimed: 0.9 },
+    by: { aimTime: 0.82, climb: 1.06 },
   },
   brake: {
     name: 'Escapement Brake',
-    note: 'Three ports hold the muzzle down.',
+    note: 'Three ports hold the muzzle down. Looser from the hip.',
     mount: 'muzzle',
     fits: BOTH,
     level: 6,
-    by: { climb: 0.72, hip: 1.05 },
+    by: { climb: 0.72, hip: 1.25, aimTime: 1.05 },
   },
   regulator: {
     name: 'Regulator 2.5x',
-    note: 'Magnifies inside the glass. The street around it stays as it is.',
+    note: 'Magnifies inside the glass. The slowest sight to raise.',
     mount: 'optic',
     fits: BOTH,
     level: 7,
     zoom: 1.6,
     glass: 1.56,
-    by: { aimTime: 1.15, aimed: 0.6 },
+    by: { aimTime: 1.35, aimed: 0.5, hip: 1.15 },
   },
   mainspring: {
     name: 'Long Mainspring',
-    note: 'Half as many rounds again. Slower to change.',
+    note: 'Half as many rounds again. Heavier, slower to change.',
     mount: 'magazine',
     fits: BOTH,
     level: 8,
-    by: { mag: 1.5, reload: 1.2, move: 0.97 },
+    by: { mag: 1.5, reload: 1.2, move: 0.96, aimTime: 1.08 },
   },
   observatory: {
     name: 'Observatory 8x',
@@ -105,12 +105,12 @@ export const FITTINGS: Record<FittingId, Fitting> = {
   },
   hush: {
     name: 'Hush',
-    note: 'Quiet, and off the radar. A little less damage.',
+    note: 'Quiet, and off the radar. Rounds lose their force sooner.',
     mount: 'muzzle',
     fits: BOTH,
     level: 10,
     quiet: true,
-    by: { damage: 0.92, climb: 0.9 },
+    by: { damage: 0.97, climb: 0.9, reach: 0.7 },
   },
 }
 

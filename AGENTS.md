@@ -11,6 +11,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `npm run format` | puts every file in shape |
 | `node --test test/world.test.ts` | one test file |
 | `node tools/probe.ts` | runs three minutes of a bot match on the real level and prints the outcome |
+| `node tools/balance/lab.ts` | plays thousands of duels and whole rounds of ten without graphics and prints how the weapons compare. `--out a.json` keeps the numbers, `--against a.json` compares two builds. See `docs/balance.md` |
 | `node tools/rehearse.ts` | plays the staged takes without graphics and prints their timing |
 | `node tools/shots.ts shots/game open,snipe=1/2.5` | after `npm run build`, captures frames of the staged takes |
 | `node tools/playtest.ts` | plays the build inside a sandboxed frame like the one on Open Web Arcade |
@@ -26,6 +27,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | Folder | What lives there |
 | --- | --- |
 | `src/sim` | the rules in fixed steps, 60 a second: collision, navigation, ballistics, bots, time. No Three.js, no DOM, no clock, no `Math.random` |
+| `src/sim/weapons.ts`, `fittings.ts`, `accuracy.ts` | the numbers of the weapons and their parts, how movement and recoil move a shot. Change them with the balance lab. See `docs/balance.md` |
 | `src/net` | the online match: messages, prediction, the host a server wraps. No Three.js, no DOM. See `docs/online.md` |
 | `src/view` | what is drawn. It reads the simulation and never changes it. `contract.ts` and `docs/contract.md` define the seams |
 | `src/view/world`, `soldiers`, `arms`, `fx`, `render`, `hud` | the town and its baked light, the soldiers, the first-person weapons, effects, post-processing, the overlay |
