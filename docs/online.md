@@ -65,7 +65,7 @@ To try it: run a match server on your computer that accepts test tickets, and op
 - The bubble goes with its holder. A bubble that stays where it was set was tried in January 2027, 16 rounds against bots each: 915 kills and 7 deaths with the one that follows, 923 and 4 with the one that stays, 930 and 4 without holding time at all. On average 0.04 to 0.11 bots stood inside it, so bots cannot settle the question, people can.
 - No bullet camera, no boss. A living player always keeps their view.
 - Whoever arrives looks towards the nearest opponent if the view there is open for 8 m, otherwise along the open way closest to it (`openView` in `src/sim/arena.ts`). Four of the 77 places have no open way at all. People are not put there, bots are.
-- People come back where few can look at them. `quietSpawn` takes up to 40 points from a place for the share of the spots in the town that have a clear line to it within 80 m, and 20 points if it is among the last 20 places where a person came back, so that the same few places are not used over and over. Over an hour with five people who play like `pilot.ts`, 6 to 7 percent of them fell again within 3 s, before it was 10 to 11 percent. With ten people it was 16 percent instead of 19. `node tools/returns.ts 60 5 5` counts it.
+- People come back where few can look at them. `quietSpawn` takes up to 40 points from a place for the share of the spots in the town that have a clear line to it within 80 m, and 20 points if it is among the last 20 places where a person came back, so that the same few places are not used over and over. Over six hours with five people who play like `pilot.ts`, 6.7 percent fell again within 3 s, before it was 9.2 percent. With ten people it was 16.1 percent instead of 20.4, over three hours. `node tools/returns.ts 60 5 5` counts it.
 - A person who rests (menu open, tab hidden) leaves the town after 3 s without being hurt, and comes back at a quiet place.
 - At the end of a round everything eases to a standstill behind the board.
 - `rules.crowd` is the number of fighters that bots fill a match up to: ten, or none for friends who want to be among themselves. It can change while a match runs. Bots then go when they are down or when nobody sees them, and come back at once.
@@ -171,7 +171,7 @@ What waits in the queue makes every shot late by as much. One order comes in and
 
 When something stalls:
 
-- No word from the match for half a second: the own player waits where they stand (`SILENT` in `mirror.ts`). The page would otherwise walk on alone and be taken back by up to 23 m.
+- No word from the match for half a second: the own player waits where they stand (`SILENT` in `mirror.ts`). The page would otherwise walk on alone and be taken back by up to 31 m.
 - A picture of the others is late: they go on the way they went between the last two pictures, for eight steps at most and never into a wall (`onward`). This bridges the slowest pictures, so `timeline.ts` waits for 82 of 100 and not for all.
 - The page was away: what lasts is played when it returns, which is falls, points, chains and broken glass. Sounds, sparks and steps older than half a second are left out. Before that, up to 71 of them played in one picture.
 - A fall older than the life on show is left out. A lost picture brings its news together with the next one, and by then the person may be back.
@@ -201,20 +201,20 @@ Three players who aim and shoot for two minutes among seven bots, each line twic
 
 | Line or page | Corrections a minute | Own position off, 99 of 100 steps | Largest jump | Others shown behind by, steps | Hits refused before | Hits refused now |
 | --- | --- | --- | --- | --- | --- | --- |
-| 30 ms, 4 ms jitter | 2.3 and 3.7 | 0.00 and 0.01 m | 0.2 m | 4.0 | 9 % and 2 % | 3 % and 2 % |
-| 40 ms, 6 ms jitter, 60 pictures a second | 9.7 and 4.3 | 0.02 and 0.01 m | 0.2 m | 4.0 | 4 % and 3 % | 3 % |
-| 120 ms, 20 ms jitter, 2 percent loss | 5.3 and 2.7 | 0.04 and 0.00 m | 0.4 and 0.3 m | 7.8 and 8.1 | 21 % and 19 % | 6 % and 17 % |
-| 250 ms, 60 ms jitter, 5 percent loss | 12.2 and 6.3 | 0.10 and 0.06 m | 0.9 and 0.4 m | 17.1 and 17.2 | 70 % and 58 % | 52 % and 54 % |
-| stands still for 1 s, every 40 s | 3.2 and 5.0 | 0.01 and 0.03 m | 1.9 m | 4.9 | 27 % and 49 % | 6 % and 5 % |
-| stands still for 3 s, every 40 s | 7.3 and 8.2 | 0.03 and 0.04 m | 1.8 and 1.9 m | 4.9 | 57 % and 47 % | 13 % and 1 % |
-| stands still for 8 s, every 40 s | 5.2 and 12.3 | 0.01 and 0.04 m | 0.7 and 1.9 m | 4.9 | 66 % and 52 % | 5 % and 14 % |
-| from 40 to 400 ms and back within a minute | 2.0 and 11.2 | 0.01 and 0.08 m | 0.4 m | 11.6 | 27 % and 55 % | 23 % and 45 % |
-| 20 pictures a second | 3.8 and 2.8 | 0.02 and 0.00 m | 0.2 and 0.5 m | 6.0 | 8 % and 6 % | 8 % and 6 % |
-| 30 pictures a second | 16.8 and 3.5 | 0.05 and 0.01 m | 0.2 m | 4.0 | 3 % and 2 % | 2 % and 5 % |
-| 144 pictures a second | 3.0 and 4.3 | 0.01 m | 0.5 and 0.2 m | 4.0 | 1 % and 3 % | 0 % and 2 % |
-| a tab that sleeps for 5 s, every 40 s | 2.3 and 4.8 | 0.00 and 0.03 m | 0.2 m | 5.1 | 2 % and 3 % | 1 % and 4 % |
-| a clock 0.05 percent too fast, 20 minutes | 4.1 and 5.5 | 0.01 and 0.02 m | 0.3 and 0.5 m | 4.3 | 23 % and 21 % | 4 % and 3 % |
-| a clock 0.05 percent too slow, 20 minutes | 4.8 and 5.5 | 0.01 and 0.02 m | 0.5 m | 4.4 | 5 % and 4 % | 3 % and 4 % |
+| 30 ms, 4 ms jitter | 0.8 and 1.7 | 0.00 m | 0.3 m | 4.0 | 2 % and 1 % | 4 % and 3 % |
+| 40 ms, 6 ms jitter, 60 pictures a second | 9.3 and 4.0 | 0.02 and 0.00 m | 0.2 and 0.0 m | 4.0 | 5 % and 6 % | 1 % and 2 % |
+| 120 ms, 20 ms jitter, 2 percent loss | 0.5 and 5.8 | 0.00 and 0.01 m | 0.0 and 0.2 m | 7.8 and 8.1 | 18 % and 24 % | 14 % |
+| 250 ms, 60 ms jitter, 5 percent loss | 8.0 and 4.5 | 0.02 and 0.01 m | 0.1 m | 17.1 and 17.2 | 71 % and 62 % | 53 % and 51 % |
+| stands still for 1 s, every 40 s | 10.5 and 4.7 | 0.03 and 0.01 m | 1.6 and 2.0 m | 4.9 | 40 % and 37 % | 3 % and 2 % |
+| stands still for 3 s, every 40 s | 3.7 and 4.8 | 0.01 m | 0.5 and 0.7 m | 4.9 | 48 % and 38 % | 6 % and 9 % |
+| stands still for 8 s, every 40 s | 3.8 and 7.8 | 0.01 and 0.02 m | 0.4 and 0.7 m | 4.9 | 54 % and 58 % | 10 % and 11 % |
+| from 40 to 400 ms and back within a minute | 3.7 and 3.3 | 0.01 and 0.00 m | 0.1 and 0.3 m | 11.6 | 38 % and 35 % | 30 % and 34 % |
+| 20 pictures a second | 10.7 and 7.2 | 0.01 m | 0.3 and 0.2 m | 6.0 | 8 % and 4 % | 6 % and 5 % |
+| 30 pictures a second | 0.7 and 2.5 | 0.00 m | 0.3 and 0.0 m | 4.0 | 2 % and 3 % | 3 % |
+| 144 pictures a second | 3.8 and 2.2 | 0.00 m | 0.3 and 0.1 m | 4.0 | 1 % and 6 % | 1 % and 3 % |
+| a tab that sleeps for 5 s, every 40 s | 4.0 and 2.2 | 0.00 m | 0.0 m | 5.1 | 3 % and 9 % | 2 % and 5 % |
+| a clock 0.05 percent too fast, 20 minutes | 5.9 and 5.4 | 0.01 m | 0.7 and 0.5 m | 4.3 | 21 % and 17 % | 5 % and 4 % |
+| a clock 0.05 percent too slow, 20 minutes | 4.4 and 5.6 | 0.00 and 0.01 m | 0.5 and 0.6 m | 4.4 | 4 % and 6 % | 4 % and 3 % |
 
 - A hit is refused when the page saw an own round strike somebody and the host gave nothing for it. Rounds that met another round in held time are left out, that is a rule. `tools/net-witness.ts` follows every own round on both sides by the number of its order and names the reason: the target stood elsewhere, had already fallen, had a shield, or the shot was never fired because the shooter had fallen.
 - "Before" is the state of January 2, 2027. The worst number came from orders that stayed in the queue for good after one pause, or after minutes with a clock that runs fast (see Messages). Each of them then counted a quarter of a second late.
