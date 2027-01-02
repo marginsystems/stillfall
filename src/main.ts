@@ -538,7 +538,7 @@ async function boot(): Promise<void> {
         : null
     }
     if (e.type === 'chain') chain = Math.max(chain, e.count)
-    if (e.type === 'slow' && e.on) taught.add(live)
+    if (e.type === 'slow' && e.on && e.id === game.world.player.id) taught.add(live)
     if (e.type === 'throw') shown = true
     if (e.type === 'cinema' && e.on) game.input.lower()
   }
