@@ -141,7 +141,7 @@ That is about 1.1 ms per frame, 1.7 ms with depth of field. The whole frame with
 
 ## Traps
 
-- A `flat` varying must have the same value at all three corners of a triangle. WebGL reads it from the last corner, Metal and Direct3D from the first. To give WebGL's answer, the browser writes a new index buffer for every draw on a Mac, about 300 MB more in the graphics process, and sends every triangle through a geometry shader on Windows. `takeFirstCorner` picks the first corner instead, which saves both, and `test/world-level.test.ts` checks that the town does not care.
+- A `flat` varying must have the same value at all three corners of a triangle. WebGL reads it from the last corner, Metal and Direct3D from the first. To give WebGL's answer, the browser writes a new index buffer for every draw on a Mac, about 300 MB more in the graphics process, and sends every triangle through a geometry shader on Windows. `takeFirstCorner` picks the first corner instead, which saves both. `aInfo` is the only flat value that differs between vertices of one draw, and `test/world-level.test.ts` checks it for every triangle of `scene.bin`. The clocks pass theirs per instance (`aHands`, `aSpot`) and the hills one value for the whole draw (`vScope`).
 - The in place composite samples the resolved depth texture while drawing into the multisampled framebuffer of the same target. This was verified on llvmpipe and D3D11. Without separate multisample buffers a copy of the depth is used.
 - A mesh pushed straight into a render list is not drawn unless three.js prepared its geometry, so the composite quad joins `scene.children` for the duration of the call.
 - `resize` sets the pixel ratio and leaves the canvas CSS size alone.
