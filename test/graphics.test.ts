@@ -72,7 +72,7 @@ test('only the player changes the anti-aliasing, never the automatic steps of a 
   assert.equal(drawingOf(withGraphics(g, 'quality', 'low'), 0, FOUR).samples, 2)
 })
 
-test('a choice saved on another computer never leaves a row without a choice', () => {
+test('a choice saved on another computer shows as what the card draws', () => {
   for (const samples of [[], FOUR, EIGHT])
     for (const edges of ['auto', 'off', '2', '4', '8']) {
       const g = withGraphics(defaultGraphics(), 'edges', edges)
@@ -80,7 +80,13 @@ test('a choice saved on another computer never leaves a row without a choice', (
         if (row.kind !== 'pick') continue
         const offered = row.choices.map(({ value }) => value)
         assert.ok(offered.includes(shownIn(row, g)), `${row.id} ${edges}`)
-        if (row.id === 'edges') assert.equal(shownIn(row, g), offered.includes(edges) ? edges : 'auto')
+        if (row.id !== 'edges') continue
+        const shown = withGraphics(g, 'edges', shownIn(row, g))
+        for (const quality of ['auto', 'high', 'low'])
+          assert.deepEqual(
+            drawingOf(withGraphics(shown, 'quality', quality), 0, samples),
+            drawingOf(withGraphics(g, 'quality', quality), 0, samples),
+          )
       }
     }
 })
