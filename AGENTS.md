@@ -31,6 +31,7 @@ A first-person shooter in a research town where time can be stopped. One player 
 | `src/view/world`, `soldiers`, `arms`, `fx`, `render`, `hud` | the town and its baked light, the soldiers, the first-person weapons, effects, post-processing, the overlay |
 | `src/ui` | the menus: clock, split flaps, controls, springs. See `docs/menus.md` |
 | `src/view/badge` | the kill badges: one medal, one emblem for each award |
+| `src/sim/melee.ts`, `src/view/gadgets/cuts.ts` | the knife: its rules and its movement. See `docs/knife.md` |
 | `src/audio` | sound, live and offline for recordings |
 | `src/game` | ties simulation, view and sound together; the way into the live match; staged takes for captures |
 | `src/lab`, `lab` | test benches for single parts |

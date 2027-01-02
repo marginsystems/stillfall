@@ -57,7 +57,7 @@ test('nonsense is refused, never obeyed and never a crash', () => {
     const bytes = Uint8Array.from({ length: roll() % 300 }, () => roll() & 255)
     bytes[0] = 1 + (i % 2)
     const batch = readOrders(bytes)
-    for (const o of batch?.orders ?? []) assert.ok(Math.abs(o.forward) <= 1 && o.slot <= 4 && Math.abs(o.pitch) < 1.6)
+    for (const o of batch?.orders ?? []) assert.ok(Math.abs(o.forward) <= 1 && o.slot <= 5 && Math.abs(o.pitch) < 1.6)
     readSnapshot(bytes)
     readText(String.fromCharCode(...bytes))
   }
@@ -168,12 +168,13 @@ test('a page reads the pictures of a newer server and leaves out what it does no
   const scene = today.slice(4 + own)
   const masks = [w.panes.length, w.hazards.length].map((n) => 1 + Math.ceil(n / 8))
   const count = 8 + masks[0] + masks[1]
-  const POSE = 15
+  const later = scene[count + 1]
+  const pose = 15 + later
   const people: number[] = []
   let at = count + 2
   for (let i = 0; i < scene[count]; i++) {
     const alive = (scene[at + 2] & 1) !== 0
-    const end = at + 3 + (alive ? POSE : 0)
+    const end = at + 3 + (alive ? pose : 0)
     people.push(...scene.slice(at, end), ...(alive ? [7, 7] : []))
     at = end
   }
@@ -185,7 +186,7 @@ test('a page reads the pictures of a newer server and leaves out what it does no
     ...today.slice(4, 4 + own),
     ...[1, 2, 3, 4, 5],
     ...scene.slice(0, count + 1),
-    2,
+    later + 2,
     ...people,
     ...[3, 14, 3, 9, 9, 9, event[0], event[1] + 1, ...event.slice(2), 9, ...event],
     ...[8, 8, 8],

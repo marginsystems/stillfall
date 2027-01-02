@@ -27,6 +27,20 @@ export function reloadRate(kind: GadgetId, seconds: number, stretch: number): nu
   return clamp(GADGET_RELOAD[kind] / want, 0.6, 1.6)
 }
 
+const CARVED: ReadonlyMap<Surface, string> = new Map<Surface, string>([
+  ['metal', 'knife.metal'],
+  ['armor', 'knife.metal'],
+  ['glass', 'knife.metal'],
+  ['wood', 'knife.wood'],
+])
+
+export function carve(surface: Surface, heavy: boolean): Strike[] {
+  const hit = (name: string, more = 0, rate = 1, body = false): Strike => ({ name, more, rate, body })
+  if (surface === 'flesh') return [hit(heavy ? 'knife.stab' : 'knife.cut', 0, 1, true)]
+  if (SOFT.includes(surface)) return [hit(`impact.${surface}`, -2, 0.85), hit('knife.stone', -12, 0.8)]
+  return [hit(CARVED.get(surface) ?? 'knife.stone', surface === 'glass' ? -8 : 0), hit(`impact.${surface}`, -9, 0.9)]
+}
+
 export function strikes(kind: GadgetId, variant: number, surface: Surface, power: number): Strike[] {
   const p = clamp(finite(power, 1), 0, 1)
   const more = 20 * Math.log10(0.15 + 0.85 * p)

@@ -7,6 +7,7 @@ export const MOST_ORDERS = 16
 const HEAD = 11
 const EACH = 6
 const STOP = 128
+const STRIKE = 6
 const FLAGS = ['fire', 'aim', 'sprint', 'crouch', 'jump', 'reload', 'slow', 'hold'] as const
 
 export interface Batch {
@@ -20,6 +21,7 @@ export const trim = (c: Controls): Controls => ({
   right: Math.round(c.right),
   yaw: openYaw(packYaw(c.yaw)),
   pitch: openPitch(packPitch(c.pitch)),
+  slot: c.melee ? -1 : c.slot,
 })
 
 export function writeOrders(first: number, view: number, list: readonly Controls[]): Uint8Array<ArrayBuffer> {
@@ -35,7 +37,7 @@ export function writeOrders(first: number, view: number, list: readonly Controls
       if (c[k]) flags |= 1 << i
     })
     out.u8(flags)
-    out.u8(c.forward + 1 + (c.right + 1) * 3 + (c.swap + 1) * 9 + (c.slot + 1) * 27)
+    out.u8(c.forward + 1 + (c.right + 1) * 3 + (c.swap + 1) * 9 + ((c.melee ? STRIKE : c.slot) + 1) * 27)
     out.u16(packYaw(c.yaw))
     out.i16(packPitch(c.pitch))
   }
@@ -55,14 +57,16 @@ export function readOrders(bytes: Uint8Array): Batch | null {
   for (let i = 0; i < count; i++) {
     const flags = r.u8()
     const mixed = r.u8()
-    const slot = Math.floor(mixed / 27) - 1
-    if (slot > 4) return null
+    const picked = Math.floor(mixed / 27) - 1
+    if (picked > STRIKE) return null
+    const melee = picked === STRIKE
     const on = (k: (typeof FLAGS)[number]): boolean => (flags & (1 << FLAGS.indexOf(k))) !== 0
     orders.push({
       forward: (mixed % 3) - 1,
       right: (Math.floor(mixed / 3) % 3) - 1,
       swap: (Math.floor(mixed / 9) % 3) - 1,
-      slot,
+      slot: melee ? -1 : picked,
+      melee,
       yaw: openYaw(r.u16()),
       pitch: openPitch(r.i16()),
       fire: on('fire'),

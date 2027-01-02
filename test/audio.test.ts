@@ -22,7 +22,7 @@ import {
 } from '../src/audio/chain.ts'
 import type { Callout, Cue, Ear } from '../src/audio/contract.ts'
 import { Engine } from '../src/audio/engine.ts'
-import { fireName, reloadRate, strikes, TOOL_COUNT, toolOf } from '../src/audio/gadgets.ts'
+import { carve, fireName, reloadRate, strikes, TOOL_COUNT, toolOf } from '../src/audio/gadgets.ts'
 import { loadSound } from '../src/audio/index.ts'
 import { BOLT, GUNS, SPECS, SURFACES, WEAPON_IDS } from '../src/audio/mix.ts'
 import type { Voice } from '../src/audio/mixer.ts'
@@ -123,7 +123,7 @@ test('every sound in the mix is in the bank', () => {
 
 test('shipped audio fits the budget', () => {
   const total = readdirSync('public/audio').reduce((n, f) => n + statSync(`public/audio/${f}`).size, 0)
-  assert.ok(total < 9.99e6, `${total} bytes`)
+  assert.ok(total < 10.15e6, `${total} bytes`)
 })
 
 test('reloads and the bolt cycle fit their time', () => {
@@ -529,4 +529,13 @@ test('gadget sounds exist for every tool and surface', () => {
   assert.equal(reloadRate('saw', 2.2, 1), 1)
   assert.equal(reloadRate('tools', 0, 1), 1)
   assert.ok(reloadRate('saw', 1.8, 1) > 1)
+})
+
+test('a blade sounds on every surface, and a stab other than a slash', () => {
+  for (const s of SURFACES)
+    for (const heavy of [false, true]) for (const hit of carve(s, heavy)) assert.ok(SPECS.has(hit.name), hit.name)
+  assert.deepEqual(
+    [carve('flesh', false), carve('flesh', true), carve('armor', false)].map(([first]) => first.name),
+    ['knife.cut', 'knife.stab', 'knife.metal'],
+  )
 })

@@ -1,4 +1,5 @@
 import { nextTool } from '../sim/gadgets.ts'
+import type { Blow } from '../sim/kinds.ts'
 import type { Vec3 } from '../sim/level.ts'
 import { personOf } from '../sim/person.ts'
 import type { Actor, Gun, Stall, World } from '../sim/types.ts'
@@ -20,6 +21,9 @@ export interface Own extends Body, Mind {
   seed: number
   tosses: number
   stall: Stall | undefined
+  strike: number
+  blow: Blow
+  queued: Blow | null
 }
 
 const NEAR = 0.003
@@ -44,19 +48,24 @@ export function keep(w: World, a: Actor): Own {
     seed: me.seed,
     tosses: nextTool(me),
     stall: me.stall,
+    strike: a.strike,
+    blow: a.blow,
+    queued: a.queued,
   }
 }
 
 export function adopt(w: World, a: Actor, s: Own): void {
-  const { pos, vel, grounded, trigger, slot, slowing, seed, tosses, stall } = s
+  const { pos, vel, grounded, trigger, slot, slowing, seed, tosses, stall, strike, blow, queued } = s
   const guns = s.guns.map((g) => ({ ...g }))
-  Object.assign(a, picked(s, BODY), { pos: copy(pos), vel: copy(vel), grounded, trigger, slot, guns })
+  const move = { grounded, trigger, slot, guns, strike, blow, queued }
+  Object.assign(a, picked(s, BODY), { pos: copy(pos), vel: copy(vel), ...move })
   Object.assign(personOf(w, a), picked(s, MIND), { slowing, seed, tosses, stall })
 }
 
 export function differs(a: Own, b: Own): boolean {
   if (dist(a.pos, b.pos) > NEAR || dist(a.vel, b.vel) > CLOSE) return true
   if (a.grounded !== b.grounded || a.slowing !== b.slowing || a.slot !== b.slot) return true
+  if (Math.abs(a.strike - b.strike) > ALIKE || a.queued !== b.queued) return true
   if (a.seed !== b.seed || a.tosses !== b.tosses || a.guns.length !== b.guns.length) return true
   if (a.stall?.[0] !== b.stall?.[0] || a.stall?.[1] !== b.stall?.[1]) return true
   if (BODY.some((k) => Math.abs(a[k] - b[k]) > ALIKE) || MIND.some((k) => Math.abs(a[k] - b[k]) > ALIKE)) return true

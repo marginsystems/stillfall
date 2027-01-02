@@ -199,9 +199,14 @@ export function createMirror(
         w.events.push(e)
         break
       }
+      case 'strike':
+      case 'cut':
+        w.events.push({ ...e, id: local(e.id) })
+        break
       case 'hit': {
         const normal = scale(e.dir, -1)
         w.events.push({ ...e, id: local(e.id), by: local(e.by) })
+        if (e.blade) break
         wounds.push({ ...e, type: 'impact', normal, surface: 'flesh', power: clamp(e.damage / 50, 0.6, 2.5) })
         break
       }
@@ -241,7 +246,12 @@ export function createMirror(
         for (const oldest of mine) if (mine.size > THROWS) mine.delete(oldest)
         return 'drop'
       case 'shot':
+      case 'strike':
         return e.id === me ? 'drop' : 'later'
+      case 'cut': {
+        const body = e.surface === 'flesh' || e.surface === 'armor'
+        return e.id !== me ? 'later' : body ? 'now' : 'drop'
+      }
       case 'clank':
         return mine.has(e.thrown ?? -1) ? 'drop' : 'later'
       case 'hit':
@@ -445,6 +455,8 @@ export function createMirror(
     a.shield = f.shield ? 1 : 0
     a.grounded = f.grounded
     a.reload = f.reload
+    a.strike = f.strike < 0 || to.strike < f.strike || to.blow !== f.blow ? f.strike : mix(f.strike, to.strike, u)
+    a.blow = f.blow
     a.guns = [{ id: f.weapon, ammo: 1, reserve: 0 }]
     if (person) person.slow = mix(f.slow, to.slow, u)
     if (!a.alive) w.events.push({ type: 'spawn', id: a.id })

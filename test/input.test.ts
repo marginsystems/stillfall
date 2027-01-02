@@ -96,3 +96,18 @@ test('keys 4 and 5 pick the new weapons, also with older saved binds', () => {
   assert.deepEqual(old.slot4, ['', ''])
   assert.deepEqual(old.slot5, ['Digit5', ''])
 })
+
+test('one key strikes once for each press, and 6 takes the knife', () => {
+  const k = createInput()
+  k.press('KeyV')
+  assert.equal(k.read().melee, true)
+  assert.equal(k.read().melee, false)
+  k.release('KeyV')
+  k.press('KeyF')
+  assert.equal(k.read().melee, true)
+  k.press('Digit6')
+  assert.equal(k.read().slot, 5)
+  const old = readBinds({ reload: ['KeyV', ''] })
+  assert.deepEqual(old.melee, ['', 'KeyF'])
+  assert.deepEqual(old.slot6, ['Digit6', ''])
+})

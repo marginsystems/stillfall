@@ -30,8 +30,9 @@
 | `gear.glb` | Spur gear on the launcher's right flank | 7 cm | 5,000 |
 | `ripper.glb` | Launcher frame, magazine spindle with cap and dial, brass spacer, charging lever and ram | 0.85 m | 27,000 |
 | `blade.glb` | 28 tooth saw blade | 38 cm | 2,700 |
+| `knife.glb` | The knife, see [knife.md](knife.md) | 32 cm | 22,000 |
 
-Every model has one 1024 base colour, normal and occlusion-roughness-metal set in WebP. The blade's windows are cut with an alpha mask. The whole folder is about 4.5 MB.
+Every model has one 1024 base colour, normal and occlusion-roughness-metal set in WebP. The blade's windows are cut with an alpha mask. The whole folder is about 5.7 MB.
 
 ### Look
 

@@ -52,7 +52,7 @@ test('a change inside one rig and a hidden rig pass through untouched', () => {
   swap.step('saw', 1, false)
   swap.step('saw', 1, false)
   const tools = swap.step('tools', 0.1, false).gadget
-  assert.deepEqual(tools, { weapon: 'tools', hidden: false, draw: 0.1, leave: undefined })
+  assert.deepEqual(tools, { weapon: 'tools', hidden: false, draw: 0.1, leave: undefined, quick: false })
   const dark = swap.step(null, 0.1, true)
   assert.equal(dark.gun.hidden, true)
   assert.equal(dark.gadget.hidden, true)

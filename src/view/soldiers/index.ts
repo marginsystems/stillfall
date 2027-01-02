@@ -5,6 +5,7 @@ import type { Field } from '../../sim/collide.ts'
 import type { SoldierKind, WeaponId } from '../../sim/kinds.ts'
 import { hasLocal, loadBytes, pictureFrom, UNMIRRORED_LAYER } from '../assets.ts'
 import type { LoadSoldiers, SoldierPose, Soldiers, WorldSoon } from '../contract.ts'
+import { shapeOf } from '../gadgets/models.ts'
 import { loadModel } from '../models.ts'
 import { texturesOf } from '../render/pictures.ts'
 import { clockwork } from './armour-shade.ts'
@@ -24,6 +25,7 @@ import { parseMotion } from './motion.ts'
 import { createRegulators } from './regulators.ts'
 import { B, COUNT } from './skeleton.ts'
 import { createSteam } from './steam.ts'
+import { SEAT } from './stroke.ts'
 import { thin } from './thin.ts'
 
 interface GunAsset {
@@ -48,10 +50,12 @@ interface Soldier {
   team: number
   seen: number
   loose: number
+  free: number
   glow: number[]
   ghost: boolean
   clock: Ticker | null
   level: number
+  blade: Mesh
   tunnel?: Tunnel | null
 }
 
@@ -63,6 +67,7 @@ interface SoldierView extends Soldiers {
 const KINDS: SoldierKind[] = ['rifleman', 'marksman', 'warden']
 const GUNS: WeaponId[] = ['carbine', 'sniper', 'pistol', 'heavy']
 const STEPS = [3.4, 14.4]
+const LEFT_HAND = 15
 const FLIP = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI)
 const v = new Vector3()
 const w = new Vector3()
@@ -94,9 +99,10 @@ async function loadBody(kind: SoldierKind): Promise<BodyAsset> {
 }
 
 export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boolean): Promise<SoldierView> {
-  const [bytes, guns, ...bodies] = await Promise.all([
+  const [bytes, guns, blade, ...bodies] = await Promise.all([
     loadMotion(local),
     loadModel(file('guns.glb')),
+    loadModel(`${up}gadgets/knife.glb`),
     ...KINDS.map(loadBody),
   ])
   const world = await coming
@@ -118,6 +124,8 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     })
   }
   const kits = new Map<string, Kit>()
+  const knife = shapeOf(blade.scene)
+  const blades = [knife.geometry, thin(knife.geometry, 0.004), thin(knife.geometry, 0.012)]
   const layer = new Group()
   layer.name = 'soldiers'
   scene.add(layer)
@@ -170,7 +178,10 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     mesh.castShadow = mesh.receiveShadow = true
     gun.add(mesh)
     figure.swaps.push({ mesh, levels: gunAsset.levels })
-    holder.add(gun)
+    const edge = new Mesh(blades[1], knife.material.clone())
+    edge.castShadow = edge.receiveShadow = true
+    figure.swaps.push({ mesh: edge, levels: blades })
+    holder.add(gun, edge)
     layer.add(holder)
     world.light(holder)
     const blob = makeBlob()
@@ -187,10 +198,12 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
       team: p.team,
       seen: tick,
       loose: 0,
+      free: 0,
       ghost: false,
       clock: p.team === 1 ? makeTicker(p.id) : null,
       glow: figure.glow.map((m) => m.emissiveIntensity),
       level: 1,
+      blade: edge,
     }
   }
 
@@ -226,17 +239,21 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
     Group.prototype.updateMatrixWorld.call(layer, force)
   }
 
-  function show(s: Soldier, time: number): void {
-    const { anim: a, figure, gun, blob } = s
+  function show(s: Soldier, p: SoldierPose, time: number): void {
+    const { anim: a, figure, gun, blade, blob } = s
     const { rig, pose } = a
     figure.root.matrix.copy(a.world)
     figure.root.matrixWorldNeedsUpdate = true
     figure.bones[0].position.copy(pose.hips)
     for (let i = 0; i < COUNT; i++) figure.bones[i].quaternion.fromArray(pose.q, i * 4)
     for (const m of figure.meshes) m.boundingSphere?.center.copy(pose.hips)
-    if (Math.abs(a.loose - s.loose) > 0.01) {
+    const free = Math.max(a.loose, a.guard)
+    if (Math.abs(a.loose - s.loose) + Math.abs(free - s.free) > 0.01) {
       s.loose = a.loose
-      figure.fingers.forEach((f, i) => f.quaternion.slerpQuaternions(a.hands.fingers[i], motion.loose[i], a.loose))
+      s.free = free
+      figure.fingers.forEach((f, i) =>
+        f.quaternion.slerpQuaternions(a.hands.fingers[i], motion.loose[i], i < LEFT_HAND ? free : a.loose),
+      )
     }
     if (a.dropped) {
       gun.position.copy(a.dropped.pos)
@@ -245,6 +262,11 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
       gun.position.copy(a.held.pos).applyMatrix4(a.world)
       gun.quaternion.setFromRotationMatrix(a.world).multiply(a.held.q)
     }
+    gun.visible = !p.blade || !!a.dropped
+    blade.visible = a.edge > 0.02
+    blade.scale.setScalar(a.edge)
+    blade.position.copy(a.hands.palm[1]).applyQuaternion(rig.wq[B.rHand]).add(rig.wp[B.rHand]).applyMatrix4(a.world)
+    blade.quaternion.setFromRotationMatrix(a.world).multiply(rig.wq[B.rHand]).multiply(SEAT)
     const k = rig.scale
     v.copy(rig.wp[B.hips]).applyMatrix4(a.world)
     w.copy(rig.wp[B.head]).applyMatrix4(a.world).sub(v)
@@ -296,7 +318,7 @@ export async function createSoldiers(scene: Scene, coming: WorldSoon, local: boo
         animate(s.anim, p, dt)
         if (s.clock) turnClock(s.clock, !s.anim.death, frame.slow > 0.5 && !s.anim.death ? 0 : dt)
         if (s.kind === 'warden') steam.add(s.anim, dt)
-        show(s, frame.time)
+        show(s, p, frame.time)
         if (s.tunnel) age(s.tunnel, frame.real)
       }
       for (const [id, s] of live)

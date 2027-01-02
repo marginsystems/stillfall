@@ -19,6 +19,7 @@ const TIPS: readonly Tip[] = [
   { action: 'aim', text: 'looks through the scope. One round can go through two heads.' },
   { action: 'slot5', text: 'opens the toolbox. Throw a hammer, a wrench or a frying pan.' },
   { text: 'Every kill winds your clock up again.' },
+  { action: 'melee', text: 'strikes with the knife. From behind it always kills.' },
   { action: 'slot4', text: 'is the saw launcher. One blade cuts through a whole line.' },
   { action: 'sprint', text: 'holds your breath while you aim.' },
   { text: 'In stopped time you can shoot bullets out of the air.' },

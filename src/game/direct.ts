@@ -33,7 +33,7 @@ export function drive(game: Director, w: World): Aimer {
   const a = aimer(w.player.yaw, w.player.pitch)
   game.driver = () => {
     const c: Controls = { ...a.c }
-    a.c.jump = a.c.reload = a.c.slow = a.c.fire = false
+    a.c.jump = a.c.reload = a.c.slow = a.c.fire = a.c.melee = false
     a.c.slot = -1
     w.player.bloom = 0
     w.player.health = Math.max(w.player.health, 70)

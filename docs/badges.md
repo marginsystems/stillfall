@@ -26,6 +26,8 @@ The time line is shared with the kill sound in `src/audio`, so move both or neit
 | 420 ms           | a ruby is pressed in, one for every kill of the chain, six at most |
 | 1.95 s           | it turns away within a quarter of a second                         |
 
+The knife has two emblems. `knife` is the skull with the dagger through the temple. `behind`, for a strike from behind, has the dagger come down from twelve inside a small dial, with one drop at six.
+
 A new kill while a badge is up flips the emblem over and adds a ruby. From the fifth kill of a chain the dial turns from cream to black with gold numerals.
 
 Traps:

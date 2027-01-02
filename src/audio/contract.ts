@@ -1,4 +1,4 @@
-import type { GadgetId, WeaponId } from '../sim/kinds.ts'
+import type { Blow, GadgetId, WeaponId } from '../sim/kinds.ts'
 import type { Surface, Vec3 } from '../sim/level.ts'
 
 export type Callout =
@@ -9,6 +9,8 @@ export type Callout =
   | 'blast'
   | 'saw'
   | 'tools'
+  | 'knife'
+  | 'behind'
   | 'bank'
   | 'boss'
   | 'first'
@@ -41,6 +43,8 @@ export type Cue =
   | { type: 'kill'; chain: number; streak: number; calls: Callout[] }
   | { type: 'gadget'; kind: GadgetId; what: 'fire' | 'draw' | 'reload'; variant: number; seconds: number }
   | { type: 'clank'; kind: GadgetId; variant: number; at: Vec3; surface: Surface; power: number }
+  | { type: 'knife'; what: 'draw' | 'swing'; blow: Blow; own: boolean; at?: Vec3 }
+  | { type: 'cut'; at: Vec3; surface: Surface; blow: Blow; own: boolean }
   | { type: 'ui'; name: 'start' | 'click' | 'win' | 'lose' | 'streak' | 'minute' | 'flap' }
 
 export interface Ear {

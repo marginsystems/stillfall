@@ -48,6 +48,8 @@ import type { DeathName, Reaction } from './react.ts'
 import { makeRig, solve, turnBone } from './rig.ts'
 import type { Rig } from './rig.ts'
 import { B, LEGS, SPINE, UPPER_END } from './skeleton.ts'
+import { guard, lower, stroke, strokeAt } from './stroke.ts'
+import type { Stroke } from './stroke.ts'
 
 export interface Library {
   motion: Motion
@@ -115,6 +117,8 @@ export interface Animator {
   death: Death | null
   dropped: Dropped | null
   loose: number
+  edge: number
+  guard: number
   hits: number
   fresh: boolean
 }
@@ -122,7 +126,9 @@ export interface Animator {
 const drive: Drive = { vx: 0, vz: 0, yaw: 0, crouch: 0, aim: 0, sprint: false }
 const carry: Carry = { aim: 0, dir: new Vector3(), free: 0, kick: 0 }
 const stance: Stance = { vx: 0, vz: 0, facing: 0, ahead: 0, aim: 0, move: 0, crouch: 0, free: 0, heft: 1 }
+const blow: Stroke = { at: -1, weight: 0, turn: 0, lean: 0 }
 const HOLD = 0.12
+const DRAW = 0.07
 const scratch = makePose()
 const q = new Quaternion()
 const v = new Vector3()
@@ -167,6 +173,8 @@ export function makeAnimator(lib: Library, build: Build, spec: GunSpec, hands: H
     death: null,
     dropped: null,
     loose: 0,
+    edge: 0,
+    guard: 0,
     hits: 0,
     fresh: true,
   }
@@ -237,6 +245,9 @@ function live(a: Animator, p: SoldierPose, dt: number): void {
   gait(g, a.lib.gaits, a.lib.motion, read(p), dt, pose)
   carry.free = 0
   reloadLayer(a, p, dt)
+  strokeAt(p.swing ?? -1, blow)
+  a.edge = approach(a.edge, p.blade || blow.weight > 0.2 ? 1 : 0, dt / DRAW)
+  a.guard = approach(a.guard, p.blade ? 1 : 0, dt / DRAW)
   const sink = addFlinches(a.react, a.lib.motion, pose, dt)
   fit(a, pose)
   place3(a, g.facing.x)
@@ -263,15 +274,20 @@ function live(a: Animator, p: SoldierPose, dt: number): void {
   const kick = kickCurve(a.sinceShot)
   const twist = clamp(wrap(a.yaw - g.facing.x), -1.3, 1.3) * (1 - g.sprint * 0.7)
   const pitch = a.pitch * (0.35 + 0.65 * aim) * (1 - carry.free * 0.7)
-  aimBody(a, twist, pitch + kick * a.spec.climb * 0.5)
+  aimBody(a, twist + blow.turn, pitch + kick * a.spec.climb * 0.5 - blow.lean)
   applyReaction(a.react, rig, pose)
 
   carry.aim = aim
   carry.kick = kick + joltOf(a.react) * 0.8
   carry.dir.set(Math.sin(twist) * Math.cos(a.pitch), Math.sin(a.pitch), Math.cos(twist) * Math.cos(a.pitch))
+  carry.free = Math.max(carry.free, blow.weight)
   place(rig, pose, a.spec, a.hands, carry, a.held)
-  keepInReach(rig, a.spec, a.hands, a.held, pose.hold)
-  grip(rig, pose, a.spec, a.hands, a.held, 1, pose.hold)
+  if (blow.weight > 0) lower(a.held, twist, rig.scale, blow.weight)
+  const left = pose.hold * (1 - a.guard)
+  keepInReach(rig, a.spec, a.hands, a.held, left)
+  grip(rig, pose, a.spec, a.hands, a.held, 1, left)
+  if (blow.weight > 0) stroke(rig, pose, blow, twist)
+  if (a.guard > 0) guard(rig, pose, a.guard, twist)
   a.fresh = false
 }
 

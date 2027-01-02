@@ -3,7 +3,7 @@ import type { PerspectiveCamera } from 'three'
 import { gunOf, sizeOf } from '../../sim/body.ts'
 import { AWARDS, awardsFor } from '../../sim/awards.ts'
 import { CHAIN } from '../../sim/combat.ts'
-import { isGadget } from '../../sim/kinds.ts'
+import { isBlade, isGadget } from '../../sim/kinds.ts'
 import type { Level, Vec3 } from '../../sim/level.ts'
 import type { Actor, Gun, Kill, SimEvent, World } from '../../sim/types.ts'
 import { clamp, damp, dist, mix, sub, wrap, yawOf } from '../../sim/vec.ts'
@@ -385,16 +385,19 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     const y = H - 40
     const low = isLow(p, gun)
     veil(x - 60, y - 24, 150, 70, 0.25)
-    font(16, 500)
-    text(String(gun.reserve), x, y, DIM, 'right')
-    g.fillStyle = 'rgba(244,241,234,0.5)'
-    g.fillRect(x - 42, y - 20, 1, 22)
-    font(34, 600)
-    text(String(gun.ammo), x - 52, y, low ? FOE : INK, 'right')
+    const lift = isBlade(gun.id) ? 30 : 0
+    if (!lift) {
+      font(16, 500)
+      text(String(gun.reserve), x, y, DIM, 'right')
+      g.fillStyle = 'rgba(244,241,234,0.5)'
+      g.fillRect(x - 42, y - 20, 1, 22)
+      font(34, 600)
+      text(String(gun.ammo), x - 52, y, low ? FOE : INK, 'right')
+    }
     font(13, 500)
-    text(spec.name.toUpperCase(), x, y - 36, DIM, 'right', 2)
+    text(spec.name.toUpperCase(), x, y - 36 + lift, DIM, 'right', 2)
     g.fillStyle = 'rgba(244,241,234,0.9)'
-    icon(g, gun.id, x - 96, y - 74, 96)
+    icon(g, gun.id, x - 96, y - 74 + lift, 96)
     const a = clamp(3 - swapT, 0, 1)
     if (a > 0) {
       g.globalAlpha = a
@@ -437,7 +440,12 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
     const gun = gunOf(p)
     const spec = specOf(p, gun.id)
     const show = (1 - p.aim) * (1 - p.sprint)
-    if (isGadget(gun.id)) {
+    if (isBlade(gun.id)) {
+      g.globalAlpha = (1 - p.sprint) * 0.9
+      g.fillStyle = INK
+      g.fillRect(cx - 1.5, cy - 1.5, 3, 3)
+      g.globalAlpha = 1
+    } else if (isGadget(gun.id)) {
       const r = mix(13, 9, p.aim)
       g.globalAlpha = (1 - p.sprint) * 0.9
       g.strokeStyle = gun.id === 'saw' ? GOLD : INK

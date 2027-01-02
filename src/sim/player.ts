@@ -3,11 +3,12 @@ import { BRIEF, crossing } from './collateral.ts'
 import { aimDir, endCinema, launch } from './combat.ts'
 import { toss } from './gadgets.ts'
 import { personOf } from './person.ts'
-import { isGadget } from './kinds.ts'
+import { isBlade, isGadget } from './kinds.ts'
 import type { CarryId } from './kinds.ts'
+import { DASH_GRIP, drop, lunge, stepMelee, striking } from './melee.ts'
 import type { Actor, Cinema, Controls, World } from './types.ts'
 import { approach, clamp, damp, heading, mix, rightOf } from './vec.ts'
-import { specOf } from './weapons.ts'
+import { KNIFE, specOf } from './weapons.ts'
 
 export const idle = (yaw = 0, pitch = 0): Controls => ({
   forward: 0,
@@ -20,6 +21,7 @@ export const idle = (yaw = 0, pitch = 0): Controls => ({
   crouch: false,
   jump: false,
   reload: false,
+  melee: false,
   slow: false,
   hold: false,
   stop: false,
@@ -30,6 +32,7 @@ export const idle = (yaw = 0, pitch = 0): Controls => ({
 const HOLD = 6
 const HOLD_SHARED = 4
 const SLOW_SCALE = 0.16
+const GUNS = KNIFE
 export const SLOW_SELF = 0.62
 export const AFTERMATH = 2.1
 export const LINGER = 1.6
@@ -51,6 +54,7 @@ export function stepGun(w: World, a: Actor, dt: number): void {
   a.draw = approach(a.draw, 1, dt / 0.35)
   a.bloom = damp(a.bloom, 0, 6, dt)
   a.recoil = damp(a.recoil, 0, a.trigger ? 5 : 9, dt)
+  if (striking(a)) return
   if (a.cycle >= 0) {
     a.cycle += dt / spec.cycle
     if (a.cycle >= 1) {
@@ -70,7 +74,7 @@ export function stepGun(w: World, a: Actor, dt: number): void {
 }
 
 export const canFire = (a: Actor): boolean =>
-  a.cool <= 0 && a.reload < 0 && a.cycle < 0 && a.draw > 0.85 && gunOf(a).ammo > 0
+  a.cool <= 0 && a.reload < 0 && a.cycle < 0 && !striking(a) && a.draw > 0.85 && gunOf(a).ammo > 0
 
 export function afterShot(w: World, a: Actor): void {
   const g = gunOf(a)
@@ -158,28 +162,32 @@ export function stepPlayer(w: World, p: Actor, c: Controls, dt: number): void {
   p.pitch = clamp(c.pitch, -1.45, 1.45)
 
   let slot = c.slot
-  if (c.swap) slot = (p.slot + c.swap + p.guns.length) % p.guns.length
+  if (c.swap) slot = (p.slot + c.swap + GUNS) % GUNS
   if (slot >= 0 && slot < p.guns.length && slot !== p.slot) {
     p.slot = slot
     p.reload = -1
     p.cycle = -1
+    drop(p)
     p.draw = 0
     p.cool = 0.2
     w.events.push({ type: 'draw', id: p.id, weapon: gunOf(p).id as CarryId })
   }
   const g = gunOf(p)
   const spec = specOf(p, g.id)
+  const blade = isBlade(g.id)
+  stepMelee(w, p, c, dt)
+  const busy = striking(p)
 
   const moving = Math.hypot(c.forward, c.right)
-  const wantsSprint = c.sprint && c.forward > 0.3 && !c.aim && !c.fire && p.grounded
+  const wantsSprint = c.sprint && c.forward > 0.3 && !c.aim && !c.fire && !busy && p.grounded
   p.sprint = approach(p.sprint, wantsSprint ? 1 : 0, dt * 5)
   p.crouch = approach(p.crouch, c.crouch && !wantsSprint ? 1 : 0, dt * 6)
   const working = p.cycle > 0.12 && p.cycle < 0.85
-  const aiming = c.aim && p.reload < 0 && p.draw > 0.6 && !working
+  const aiming = c.aim && p.reload < 0 && p.draw > 0.6 && !working && (blade || !busy)
   p.aim = approach(p.aim, aiming ? 1 : 0, dt / spec.aimTime)
 
   let speed = mix(4.6, 7, p.sprint) * spec.move
-  speed *= mix(1, 0.5, p.crouch) * mix(1, g.id === 'sniper' ? 0.45 : 0.62, p.aim)
+  speed *= mix(1, 0.5, p.crouch) * mix(1, blade ? 1 : g.id === 'sniper' ? 0.45 : 0.62, p.aim)
   if (c.forward < 0) speed *= 0.85
   const f = heading(p.yaw)
   const r = rightOf(p.yaw)
@@ -188,15 +196,17 @@ export function stepPlayer(w: World, p: Actor, c: Controls, dt: number): void {
     p.vel[1] = 5.6
     p.grounded = false
   }
-  walk(w, p, (f[0] * c.forward + r[0] * c.right) * k, (f[2] * c.forward + r[2] * c.right) * k, 11, dt)
+  const dash = lunge(w, p)
+  if (dash) walk(w, p, dash[0], dash[1], DASH_GRIP, dt)
+  else walk(w, p, (f[0] * c.forward + r[0] * c.right) * k, (f[2] * c.forward + r[2] * c.right) * k, 11, dt)
 
   if (g.id === 'sniper' && p.aim > 0.9 && c.hold && me.breath > 0) me.breath = Math.max(0, me.breath - dt / 4)
   else me.breath = Math.min(1, me.breath + dt / 5)
 
   stepGun(w, p, dt)
-  if (c.reload) startReload(w, p)
+  if (c.reload && !busy) startReload(w, p)
   const pressed = c.fire && !p.trigger
-  if (c.fire && (spec.auto || pressed)) {
+  if (!blade && !busy && c.fire && (spec.auto || pressed)) {
     if (canFire(p) && p.sprint < 0.5) {
       const pace = Math.hypot(p.vel[0], p.vel[2])
       const spread =
@@ -214,6 +224,6 @@ export function stepPlayer(w: World, p: Actor, c: Controls, dt: number): void {
       startReload(w, p)
     }
   }
-  if (g.ammo === 0 && p.reload < 0 && p.cycle < 0 && g.reserve > 0 && p.cool < -0.3) startReload(w, p)
+  if (g.ammo === 0 && !busy && p.reload < 0 && p.cycle < 0 && g.reserve > 0 && p.cool < -0.3) startReload(w, p)
   p.trigger = c.fire
 }

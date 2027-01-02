@@ -1,11 +1,12 @@
 import type { Arena } from '../sim/arena.ts'
 import { gunOf } from '../sim/body.ts'
 import { nextTool } from '../sim/gadgets.ts'
-import type { ArmId } from '../sim/kinds.ts'
+import type { ArmId, Blow } from '../sim/kinds.ts'
 import type { Vec3 } from '../sim/level.ts'
+import { BLOWS } from '../sim/melee.ts'
 import { personOf } from '../sim/person.ts'
 import type { Actor, Gun, Halt } from '../sim/types.ts'
-import { ARMS, readNews, writeNews } from './news.ts'
+import { ARMS, BLOW_IDS, readNews, writeNews } from './news.ts'
 import type { Fresh } from './news.ts'
 import { BODY, MIND } from './own.ts'
 import type { Body, Mind, Own } from './own.ts'
@@ -18,7 +19,8 @@ const SNAPSHOT = 2
 export const EVERY = 2
 const PACE = 12
 const CLOCK = 100
-const LATER = 0
+const LATER = 1
+const STROKE = 31
 
 export interface Fighter {
   id: number
@@ -39,6 +41,8 @@ export interface Fighter {
   slow: number
   reload: number
   weapon: ArmId
+  strike: number
+  blow: Blow
 }
 
 export interface Scene {
@@ -121,6 +125,21 @@ function writeFighter(out: Writer, w: Arena, a: Actor): void {
   out.u8(nib(a.crouch) | (nib(a.aim) << 4))
   out.u8(ARMS.indexOf(gunOf(a).id) | (nib(me?.slow ?? 0) << 4))
   out.u8(a.reload < 0 ? 0 : 1 + Math.round(a.reload * 254))
+  out.u8(strokeOf(a))
+}
+
+function strokeOf(a: Actor): number {
+  if (a.strike < 0) return 0
+  const share = Math.min(1, a.strike / BLOWS[a.blow].time)
+  return ((BLOW_IDS.indexOf(a.blow) + 1) << 5) | Math.round(share * STROKE)
+}
+
+function readStroke(f: Fighter, r: Reader): void {
+  const byte = r.left > 0 ? r.u8() : 0
+  const blow: Blow | undefined = BLOW_IDS[(byte >> 5) - 1]
+  if (!blow) return
+  f.blow = blow
+  f.strike = ((byte & STROKE) / STROKE) * BLOWS[blow].time
 }
 
 const still = (): Omit<
@@ -136,6 +155,8 @@ const still = (): Omit<
   slow: 0,
   reload: -1,
   weapon: 'carbine',
+  strike: -1,
+  blow: 'slash',
 })
 
 function readFighter(r: Reader): Fighter {
@@ -202,7 +223,7 @@ function readScene(r: Reader): Scene {
   const later = r.u8()
   const fighters = Array.from({ length: count }, () => {
     const f = readFighter(r)
-    if (f.alive) r.box(later)
+    if (f.alive) readStroke(f, r.box(later))
     return f
   })
   return { tick, round, over, since, panes, hazards, fighters, news: readNews(r, tick) }
@@ -234,6 +255,16 @@ function writeSelf(out: Writer, w: Arena, a: Actor, ack: number, news: readonly 
   out.u32(me.points)
   for (const n of [a.streak, a.kills, a.deaths]) out.u8(Math.min(255, n))
   writeNews(out, w.tick, news)
+  out.f32(a.strike)
+  out.u8(BLOW_IDS.indexOf(a.blow))
+  out.u8(a.queued ? BLOW_IDS.indexOf(a.queued) + 1 : 0)
+}
+
+function readBlade(r: Reader): Pick<Own, 'strike' | 'blow' | 'queued'> {
+  if (r.left < 6) return { strike: -1, blow: 'slash', queued: null }
+  const strike = r.f32()
+  const blow = BLOW_IDS[r.u8()] ?? 'slash'
+  return { strike, blow, queued: BLOW_IDS[r.u8() - 1] ?? null }
 }
 
 function readSelf(r: Reader): (tick: number, tail: Tail) => Self {
@@ -263,6 +294,7 @@ function readSelf(r: Reader): (tick: number, tail: Tail) => Self {
   const points = r.u32()
   const [streak, kills, deaths] = [r.u8(), r.u8(), r.u8()]
   const fresh = readNews(r, 0)
+  const blade = readBlade(r)
   return (tick, { full, stall }) => ({
     full,
     stall,
@@ -286,6 +318,7 @@ function readSelf(r: Reader): (tick: number, tail: Tail) => Self {
     deadFor,
     seed,
     tosses,
+    ...blade,
     points,
     streak,
     kills,

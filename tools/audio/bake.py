@@ -3,14 +3,14 @@ from multiprocessing import Pool
 import numpy as np
 import dsp
 from dsp import *
-import air, clock, feel, gadgets, guns, gen, hype, match, still, voice, hits as world
+import air, clock, feel, gadgets, guns, gen, hype, knife, match, still, voice, hits as world
 from gen import or_else, count
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 OUT = os.environ.get('AUDIO_OUT', os.path.join(ROOT, 'public/audio'))
 ONLY = os.environ.get('AUDIO_ONLY')
 SYNC, GAP, WRAP = 0.25, 0.12, 0.25
-BANKS = {'guns': (1, '128k'), 'world': (1, '112k'), 'wide': (2, '128k'), 'air': (2, '112k'), 'hype': (2, '128k'), 'clock': (2, '112k'), 'kit': (1, '112k'), 'voice': (1, '96k')}
+BANKS = {'guns': (1, '128k'), 'world': (1, '112k'), 'wide': (2, '128k'), 'air': (2, '112k'), 'hype': (2, '128k'), 'clock': (2, '112k'), 'kit': (1, '112k'), 'voice': (1, '96k'), 'knife': (1, '112k')}
 JOBS, NAMES = [], set()
 
 
@@ -81,6 +81,8 @@ for v in range(len(gadgets.TOOLS)):
     job('kit', f'throw.{v}', 1, gadgets.tool_throw, v, crest=16)
     job('kit', f'clank.{v}', 2, gadgets.tool_clank, v, crest=16)
     job('kit', f'bonk.{v}', 2, gadgets.tool_bonk, v, crest=14)
+for nm, k, c in (('draw', 3, 18), ('swing', 4, 16), ('cut', 4, 15), ('stab', 3, 14), ('metal', 3, 17), ('stone', 3, 17), ('wood', 3, 16)):
+    job('knife', f'knife.{nm}', k, getattr(knife, nm), crest=c)
 for nm, k in voice.lines():
     job('voice', f'vo.{nm}', k, voice.speak, nm, crest=16)
 

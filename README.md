@@ -20,12 +20,13 @@ Every round is a simulated projectile. A long or precise kill plays a bullet cam
 | ------------------ | ------------------------------------------------------------------------- |
 | W A S D            | Move                                                                      |
 | Mouse              | Look                                                                      |
-| Left button        | Fire                                                                      |
-| Right button or Z  | Aim. Z toggles, the right button holds                                    |
+| Left button        | Fire. With the knife in hand: slash                                       |
+| Right button or Z  | Aim. Z toggles, the right button holds. With the knife in hand: stab      |
+| V or F             | Strike with the knife, whatever you hold                                  |
 | Q                  | Stop time                                                                 |
 | T                  | Full Stop: five kills in one life stop the whole map's clock (live match) |
 | Shift              | Sprint, or hold your breath while scoped                                  |
-| 1 2 3 4 5 or wheel | Sniper rifle, automatic rifle, hand cannon, saw launcher, throwable tools |
+| 1 to 6 or wheel    | Sniper rifle, automatic rifle, hand cannon, saw launcher, tools, knife    |
 | R                  | Reload                                                                    |
 | C                  | Crouch                                                                    |
 | Space              | Jump, or skip the bullet camera                                           |

@@ -6,8 +6,9 @@ import { awardsFor } from '../sim/awards.ts'
 import { bodyRate, BUBBLE } from '../sim/bubble.ts'
 import { crossing } from '../sim/collateral.ts'
 import { cast } from '../sim/collide.ts'
+import { actorById } from '../sim/combat.ts'
 import { nextTool } from '../sim/gadgets.ts'
-import { isGadget } from '../sim/kinds.ts'
+import { isBlade, isGadget } from '../sim/kinds.ts'
 import type { HeldId, Part, WeaponId } from '../sim/kinds.ts'
 import type { Vec3 } from '../sim/level.ts'
 import { personOf } from '../sim/person.ts'
@@ -34,7 +35,7 @@ import type {
 } from '../view/contract.ts'
 import type { Hud } from '../view/hud/hud.ts'
 import { scopeMask } from '../view/scope.ts'
-import { callouts, gunFor } from './carry.ts'
+import { callouts, gunFor, swingOf } from './carry.ts'
 import { standIns } from './standin.ts'
 import { createSwap } from './swap.ts'
 
@@ -94,6 +95,7 @@ interface Later {
 
 const SHUT = 0.3
 const held = (id: WeaponId): HeldId => (id === 'heavy' ? 'carbine' : id)
+const KEEPS: ReadonlySet<SimEvent['type']> = new Set(['impact', 'cut', 'death', 'kill', 'score', 'chain'])
 const arr = (v: Vector3): Vec3 => [v.x, v.y, v.z]
 
 const poseOf = (a: Actor, alpha: number): SoldierPose => ({
@@ -110,6 +112,8 @@ const poseOf = (a: Actor, alpha: number): SoldierPose => ({
   sprint: a.sprint > 0.5,
   reload: a.reload,
   alive: a.alive,
+  swing: swingOf(a),
+  blade: isBlade(gunOf(a).id),
 })
 
 const closing = (w: World, asked: boolean): boolean =>
@@ -183,8 +187,7 @@ export function createPresenter(parts: Parts): Presenter {
     const p = w.player
     const cam = arr(stage.camera.position)
     hud.handle(e, w)
-    if (e.type !== 'impact' && e.type !== 'death' && e.type !== 'kill' && e.type !== 'score' && e.type !== 'chain')
-      struck = null
+    if (!KEEPS.has(e.type)) struck = null
     switch (e.type) {
       case 'shot': {
         const own = e.id === p.id
@@ -355,7 +358,7 @@ export function createPresenter(parts: Parts): Presenter {
       case 'reload':
         if (e.id !== p.id) break
         if (isGadget(e.weapon)) cue({ type: 'gadget', kind: e.weapon, what: 'reload', variant: 0, seconds: e.seconds })
-        else cue({ type: 'reload', weapon: e.weapon, seconds: e.seconds })
+        else if (!isBlade(e.weapon)) cue({ type: 'reload', weapon: e.weapon, seconds: e.seconds })
         break
       case 'cycle':
         if (e.id === p.id) cue({ type: 'bolt' })
@@ -364,8 +367,28 @@ export function createPresenter(parts: Parts): Presenter {
         if (e.id !== p.id) break
         if (isGadget(e.weapon))
           cue({ type: 'gadget', kind: e.weapon, what: 'draw', variant: nextTool(personOf(w, p)), seconds: 0 })
+        else if (isBlade(e.weapon)) cue({ type: 'knife', what: 'draw', blow: 'slash', own: true })
         else cue({ type: 'draw', weapon: e.weapon })
         break
+      case 'strike': {
+        const own = e.id === p.id
+        const a = actorById(w, e.id)
+        if (own) gadgets?.strike(e.blow)
+        if (a && (own || dist(a.pos, cam) < 25)) cue({ type: 'knife', what: 'swing', blow: e.blow, own, at: eyeOf(a) })
+        break
+      }
+      case 'cut': {
+        const own = e.id === p.id
+        const body = e.surface === 'flesh' || e.surface === 'armor'
+        const at = body && struck ? struck : e.at
+        struck = null
+        if (own) rig.trauma = Math.min(1, rig.trauma + (body ? 0.16 : 0.24))
+        if (dist(at, cam) > 60) break
+        gadgets?.cut(at, e.normal, e.dir, e.surface, e.power, own)
+        if (body) fx.impact(at, e.normal, e.dir, e.surface, e.power)
+        cue({ type: 'cut', at, surface: e.surface, blow: actorById(w, e.id)?.blow ?? 'slash', own })
+        break
+      }
       case 'empty':
         if (e.id === p.id) cue({ type: 'empty' })
         break
@@ -510,12 +533,13 @@ export function createPresenter(parts: Parts): Presenter {
 
       const g = p.guns.length ? gunOf(p) : null
       const hidden = !g || !p.alive || !!w.cinema || !!view.free
-      const gadget = g && isGadget(g.id) ? g.id : null
-      const hands = swap.step(gadget, p.draw, hidden)
-      if (g && !isGadget(g.id)) lastHeld = held(g.id)
+      const blade = !!g && isBlade(g.id)
+      const gadget = g && (isGadget(g.id) || isBlade(g.id)) ? g.id : null
+      const hands = swap.step(gadget, p.draw, hidden, p.blow === 'quick' ? p.strike : -1)
+      if (g && !isGadget(g.id) && !isBlade(g.id)) lastHeld = held(g.id)
       const state: ArmsState = {
         weapon: lastHeld,
-        aim: p.aim,
+        aim: blade ? 0 : p.aim,
         speed: Math.hypot(p.vel[0], p.vel[2]),
         sprint: p.sprint,
         crouch: p.crouch,

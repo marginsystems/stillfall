@@ -2,7 +2,7 @@ import type { GadgetId, WeaponId } from '../sim/kinds.ts'
 import type { Surface, Vec3 } from '../sim/level.ts'
 import type { Bank } from './bank.ts'
 import type { Cue, Ear } from './contract.ts'
-import { fireName, isKnown, reloadRate, strikes } from './gadgets.ts'
+import { carve, fireName, isKnown, reloadRate, strikes } from './gadgets.ts'
 import { BOLT, GUNS, partName, SPECS } from './mix.ts'
 import type { Stage } from './mix.ts'
 import { Mixer } from './mixer.ts'
@@ -193,6 +193,18 @@ export class Engine {
   private clank(kind: GadgetId, variant: number, at: Vec3, surface: Surface, power: number): void {
     if (!isKnown(kind)) return
     for (const s of strikes(kind, variant, surface, power)) this.mixer.play(s.name, { at, more: s.more, rate: s.rate })
+  }
+
+  private blade(cue: Extract<Cue, { type: 'knife' }>): void {
+    const m = this.mixer
+    if (cue.what === 'draw') {
+      this.dropHands()
+      m.play('knife.draw')
+      return
+    }
+    if (cue.own) this.dropHands()
+    const heavy = cue.blow === 'stab' || cue.blow === 'hack'
+    m.play('knife.swing', { at: cue.own ? undefined : cue.at, rate: heavy ? 0.84 : 1, more: heavy ? 1 : 0 })
   }
 
   private sequence(w: WeaponId, stages: readonly Stage[], seconds: number, more = 0): void {
@@ -416,6 +428,13 @@ export class Engine {
         break
       case 'clank':
         this.clank(cue.kind, cue.variant, cue.at, cue.surface, cue.power)
+        break
+      case 'knife':
+        this.blade(cue)
+        break
+      case 'cut':
+        for (const s of carve(cue.surface, cue.blow === 'stab' || cue.blow === 'hack'))
+          m.play(s.name, { at: cue.own ? undefined : cue.at, more: s.more, rate: s.rate })
         break
       case 'pierce':
         this.pierce(cue.at)

@@ -89,6 +89,110 @@ function pan(): Emblem {
   }
 }
 
+function dagger(): Record<'blued' | 'gold' | 'copper', BufferGeometry> {
+  const blade = outline([
+    [-0.13, 0.28],
+    [0.13, 0.28],
+    [0.13, -1.02],
+    [0.07, -1.24],
+    [-0.02, -1.4],
+    [-0.13, -1.12],
+  ])
+  const fuller = outline([
+    [0.01, 0.2],
+    [0.06, 0.2],
+    [0.06, -0.86],
+    [0.035, -0.94],
+    [0.01, -0.86],
+  ])
+  const guard = outline([
+    [-0.36, 0.27],
+    [0.36, 0.27],
+    [0.38, 0.33],
+    [0.34, 0.39],
+    [-0.34, 0.39],
+    [-0.38, 0.33],
+  ])
+  const grip = outline([
+    [-0.1, 0.38],
+    [0.1, 0.38],
+    [0.125, 0.62],
+    [0.1, 0.96],
+    [-0.1, 0.96],
+    [-0.125, 0.62],
+  ])
+  const pins = [0.5, 0.67, 0.84].map((y) => disc(0.026, 0, 0, y))
+  return {
+    blued: joined([plate(blade, 0.03), at(plate(fuller, 0.01), 0, 0, 1, 0, 0.05)]),
+    gold: joined([
+      plate(guard, 0.12),
+      at(plate(toothed({ count: 14, root: 0.12, tip: 0.15, inner: 0 }), 0.1), 0, 1.06),
+      at(plate(pins, 0.03), 0, 0, 1, 0, 0.1),
+    ]),
+    copper: plate(grip, 0.1),
+  }
+}
+
+const thrust = (g: BufferGeometry, turn: number, x: number, y: number, z: number): BufferGeometry =>
+  at(g, x, y, 0.92, turn, z)
+
+function stuck(): Emblem {
+  const d = dagger()
+  const k = 0.8
+  return {
+    silver: at(calm(), -0.1, -0.12, k),
+    ember: at(eyes(), -0.1, -0.12, k),
+    shine: at(glare(0.62), -0.1, -0.12, k),
+    blued: thrust(d.blued, -0.86, 0.3, 0.34, -0.12),
+    gold: thrust(d.gold, -0.86, 0.3, 0.34, -0.12),
+    copper: thrust(d.copper, -0.86, 0.3, 0.34, -0.12),
+  }
+}
+
+function late(): Emblem {
+  const d = dagger()
+  const marks: Shape[] = [disc(1.08, 1.0)]
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU
+    const [x, y] = polar(0.93, a)
+    const [u, v] = [Math.sin(a), Math.cos(a)]
+    const long = i % 3 ? 0.06 : 0.11
+    const wide = i % 3 ? 0.018 : 0.034
+    marks.push(
+      outline([
+        [x - u * long - v * wide, y - v * long + u * wide],
+        [x + u * 0.07 - v * wide, y + v * 0.07 + u * wide],
+        [x + u * 0.07 + v * wide, y + v * 0.07 - u * wide],
+        [x - u * long + v * wide, y - v * long - u * wide],
+      ]),
+    )
+  }
+  const k = 0.62
+  return {
+    silver: at(calm(), 0, -0.1, k),
+    ember: at(eyes(), 0, -0.1, k),
+    shine: at(glare(0.7), 0, -0.1, k),
+    blued: thrust(d.blued, 0, 0, 0.32, -0.1),
+    gold: joined([thrust(d.gold, 0, 0, 0.32, -0.1), at(plate(marks, 0.04), 0, 0, 1, 0, -0.3)]),
+    copper: thrust(d.copper, 0, 0, 0.32, -0.1),
+    ruby: at(
+      plate(
+        outline([
+          [0, 0.16],
+          [0.07, 0.01],
+          [0.055, -0.05],
+          [0, -0.08],
+          [-0.055, -0.05],
+          [-0.07, 0.01],
+        ]),
+        0.04,
+      ),
+      0.01,
+      -1.16,
+    ),
+  }
+}
+
 function bomb(): Emblem {
   const shell = disc(0.72, 0.47, 0, -0.16)
   const rays: Shape[] = []
@@ -320,6 +424,8 @@ const MAKERS: Partial<Record<AwardId, () => Emblem>> = {
   clash: meeting,
   boss: warden,
   first: bell,
+  knife: stuck,
+  behind: late,
   clockwork: train,
   timeless: hourglass,
 }

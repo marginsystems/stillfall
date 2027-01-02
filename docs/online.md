@@ -115,7 +115,11 @@ A page predicts its own player exactly through a stop, because the server does n
 
 ## Messages
 
-Orders go up 30 times a second, two steps in each: 11 bytes and 6 for every step. The browser predicts with the rounded angles it sends, otherwise every step would be corrected.
+Orders go up 30 times a second, two steps in each: 11 bytes and 6 for every step. A change of weapon and a strike with the knife share one number in the mixed byte: 0 to 5 is a slot, 6 is a strike (`STRIKE` in `orders.ts`). A step with both is a strike. The browser predicts with the rounded angles it sends, otherwise every step would be corrected.
+
+A strike is predicted like a step: the browser runs `melee.ts` for its own player, so the arm moves and the lunge starts at once. The server sends `strike` when somebody swings and `cut` when a blade meets something. A cut of one's own on a wall is dropped, the browser has shown it already. A cut of one's own on a body is the server's word and is shown as soon as it arrives. A `hit` that carries the blade bit shows no second impact.
+
+Every living fighter carries one more byte: which blow, and how far it is, in 31 steps. So a page that joins in the middle of a strike sees the arm where it is.
 
 Own rounds and own throws fly on the prediction alone. The server's word on where an own throw bounced is dropped, because both play the same bounce in the same town, and two of them would be seen and heard. Whom they hit is the server's word.
 
@@ -133,6 +137,8 @@ A page can be older than the server, because people keep it open. So the server 
 - more bytes behind every living fighter. Their number stands once in front of the list (`LATER` in `scene.ts`).
 - more bytes at the end of the whole picture. They come in parts, each with a kind, its length and its content (`tail.ts`). Kind 1 is the Full Stop; a page skips every kind it does not know.
 - the upper four bits of a weapon in a shot and in the own weapons, and an explosion at no barrel (255)
+
+The knife came this way, without a new `PROTOCOL`: two events at the end of the list, a cause of death, one byte behind every fighter and six at the end of the own state. A page from before it plays on against people with a knife. It sees them walk up with what looks like a carbine and does not see the swing. An event that names the knife costs such a page that one event, never the picture. Its own player cannot end up with a knife it does not know: it sends no slot 5, and the old wheel (`swap` in an order) goes round the first five slots only. A page with the knife turns its wheel into the slot it wants (`orders` in `src/game/carry.ts`). The other way round does not work: a server from before the knife refuses a batch with slot 5 or a strike. So the server goes first.
 
 Everything else needs a new `PROTOCOL`, and then the title says "New version, reload the page" and Deploy starts a match against bots.
 

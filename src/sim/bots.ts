@@ -2,6 +2,7 @@ import { eyeOf, gunOf, muzzleOf, partAt, walk } from './body.ts'
 import { blocked, clear } from './collide.ts'
 import { actorById, launch, lead } from './combat.ts'
 import type { Spot, Vec3 } from './level.ts'
+import { BLOWS, stepStrike, swing } from './melee.ts'
 import { findPath } from './nav.ts'
 import { personOf } from './person.ts'
 import { afterShot, canFire, startReload, stepGun } from './player.ts'
@@ -47,6 +48,7 @@ export const createBrain = (skill: number): Brain => ({
   repath: 0,
   skill,
   wantCrouch: false,
+  rest: 1,
 })
 
 export function sees(w: World, a: Actor, b: Actor): boolean {
@@ -247,11 +249,26 @@ function shoot(w: World, a: Actor, t: Actor, dt: number): void {
   if (--br.burst <= 0) br.pause = g.id === 'heavy' ? between(w, 1.2, 2) : between(w, 0.5, 1.3) + d / 80
 }
 
+const ARM = 1.8
+const TURN = 0.9
+
+function menace(w: World, a: Actor, t: Actor, dt: number): void {
+  const br = a.brain
+  const way = sub(t.pos, a.pos)
+  if (a.kind === 'warden' || a.strike >= 0 || br.rest > 0 || br.seen > 0.25) return
+  if (flat(a.pos, t.pos) > ARM || Math.abs(way[1]) > 0.7 || Math.abs(wrap(yawOf(way) - a.yaw)) > 0.4) return
+  const others = w.actors.filter((o) => o !== a && !o.human && o.alive && o.brain.target === t.id)
+  if (others.some((o) => o.strike >= 0 || o.brain.rest > TURN) || rand(w) > dt * 4) return
+  br.rest = between(w, 2.2, 3.6)
+  swing(w, a, 'hack')
+}
+
 export function stepBot(w: World, a: Actor, dt: number): void {
   const br = a.brain
   const heavy = a.kind === 'warden'
   const g = gunOf(a)
   stepGun(w, a, dt)
+  stepStrike(w, a, dt)
   if (br.script) {
     const s = br.script
     let vx = 0
@@ -281,6 +298,7 @@ export function stepBot(w: World, a: Actor, dt: number): void {
   br.stay -= dt
   br.repath -= dt
   br.strafeFor -= dt
+  br.rest -= dt
   if (br.think <= 0) {
     br.think = between(w, 0.15, 0.3)
     look(w, a)
@@ -397,6 +415,12 @@ export function stepBot(w: World, a: Actor, dt: number): void {
   } else br.mode = 'roam'
 
   if (br.wantCrouch && !br.path.length) vx = vz = 0
+  if (t && a.strike >= 0) {
+    const d = flat(t.pos, a.pos)
+    const step = a.strike < BLOWS[a.blow].lands && d > 1 ? 2.4 / d : 0
+    vx = (t.pos[0] - a.pos[0]) * step
+    vz = (t.pos[2] - a.pos[2]) * step
+  }
   const pace = Math.hypot(vx, vz)
   if (pace > 0.5 && br.wantCrouch) br.wantCrouch = false
   if (t && !(sprint && br.mode === 'cover')) {
@@ -435,6 +459,7 @@ export function stepBot(w: World, a: Actor, dt: number): void {
       br.anchor = copy(a.pos)
     }
   }
+  if (t) menace(w, a, t, dt)
   if (t && !(br.mode === 'cover' && (br.wantCrouch || br.path.length))) shoot(w, a, t, dt)
   if (!t && g.ammo === 0) startReload(w, a)
 }

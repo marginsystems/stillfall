@@ -289,6 +289,52 @@
         5
       ]
     },
+    "knife": {
+      "takes": [
+        "Short hand!",
+        "Short hand!",
+        "Short hand!",
+        "Short hand!",
+        "Short hand!",
+        "Short hand!!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b",
+        "6": "a"
+      },
+      "keep": [
+        3,
+        2,
+        5
+      ]
+    },
+    "behind": {
+      "takes": [
+        "Behind time!",
+        "Behind time!",
+        "Behind time!",
+        "Behind time!",
+        "Behind time!",
+        "Behind time!!"
+      ],
+      "style": {
+        "1": "a",
+        "2": "b",
+        "3": "c",
+        "4": "a",
+        "5": "b",
+        "6": "a"
+      },
+      "keep": [
+        6,
+        4,
+        1
+      ]
+    },
     "blast": {
       "takes": [
         "Time bomb!",

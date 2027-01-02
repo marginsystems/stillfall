@@ -188,6 +188,27 @@ export function impact(
   }
 }
 
+const SPLIT = shower(14, 0.7, [1.5, 6], 0.4, 0.006, { grit: [0.16, 0.012, 0.01], power: 0.85, tail: 0.014 })
+const SCRAPE = shower(34, 0.5, [2, 13], 0.34, 0.0035, { tail: 0.018 })
+
+export function slice(fx: Effects, where: Vec3, normal: Vec3, dir: Vec3, surface: Surface, power: number): void {
+  at.fromArray(where)
+  n.fromArray(normal).normalize()
+  d.fromArray(dir).normalize()
+  fx.site(at)
+  if (surface === 'flesh') {
+    fx.shower(at, d, SPLIT, 0.7 + 0.4 * power)
+    return
+  }
+  back
+    .copy(d)
+    .addScaledVector(n, 0.3 - d.dot(n))
+    .normalize()
+  o.copy(at).addScaledVector(n, 0.02)
+  if (sparksOn(surface)) fx.shower(o, back, SCRAPE, surface === 'metal' || surface === 'armor' ? 1 : 0.45)
+  if (surface !== 'metal' && surface !== 'armor' && surface !== 'glass') dust(fx, 2, 0.45, dustOf(surface), 0.35)
+}
+
 export function launch(fx: Effects, where: Vec3, dir: Vec3): void {
   at.fromArray(where)
   d.fromArray(dir).normalize()

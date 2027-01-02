@@ -97,6 +97,9 @@ export function actor(w: { nextId: number }, name: string, team: Team, kind: Sol
     reload: -1,
     cycle: -1,
     draw: 1,
+    strike: -1,
+    blow: 'quick',
+    queued: null,
     trigger: false,
     bloom: 0,
     recoil: 0,
@@ -145,7 +148,8 @@ export function place(w: World, a: Actor, s: Spawn): void {
   a.alive = true
   a.grounded = true
   a.crouch = a.aim = a.sprint = a.recoil = a.bloom = 0
-  a.reload = a.cycle = -1
+  a.reload = a.cycle = a.strike = -1
+  a.queued = null
   a.cool = 0.3
   a.draw = 0
   a.hurtAgo = 99

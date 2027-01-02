@@ -89,6 +89,8 @@ const ACCENTS: ReadonlyMap<Callout, readonly Layer[]> = new Map<Callout, readonl
   ['split', [layer('kill', -2, FLAM)]],
   ['saw', [layer('kill.blade')]],
   ['tools', [layer('kill.iron')]],
+  ['knife', [layer('kill.blade')]],
+  ['behind', [layer('kill.blade'), layer('kill.cracked', -4)]],
   ['head', [layer('kill.crystal')]],
   ['blast', [layer('kill.fuse', 0, -FUSE)]],
   ['slowed', [layer('kill.frozen')]],

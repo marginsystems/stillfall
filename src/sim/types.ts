@@ -1,7 +1,7 @@
 import type { AwardId } from './awards.ts'
 import type { Field } from './collide.ts'
 import type { Outfit } from './fittings.ts'
-import type { ArmId, CarryId, GadgetId, Part, SoldierKind, WeaponId } from './kinds.ts'
+import type { ArmId, Blow, CarryId, GadgetId, Part, SoldierKind, WeaponId } from './kinds.ts'
 import type { Level, Surface, Team, Vec3 } from './level.ts'
 import type { Nav } from './nav.ts'
 import type { Seeded } from './random.ts'
@@ -18,6 +18,7 @@ export interface Controls {
   crouch: boolean
   jump: boolean
   reload: boolean
+  melee: boolean
   slow: boolean
   hold: boolean
   stop: boolean
@@ -64,6 +65,7 @@ export interface Brain {
   repath: number
   skill: number
   wantCrouch: boolean
+  rest: number
 }
 
 export interface Stance {
@@ -99,6 +101,9 @@ export interface Actor extends Stance {
   reload: number
   cycle: number
   draw: number
+  strike: number
+  blow: Blow
+  queued: Blow | null
   trigger: boolean
   bloom: number
   recoil: number
@@ -209,12 +214,25 @@ export interface Kill {
   distance: number
   glass: boolean
   slowed: boolean
+  behind?: boolean
 }
 
 export type SimEvent =
   | { type: 'shot'; id: number; weapon: WeaponId; at: Vec3; dir: Vec3; bullet: number; quiet?: true }
   | { type: 'impact'; at: Vec3; normal: Vec3; dir: Vec3; surface: Surface; power: number }
-  | { type: 'hit'; id: number; by: number; part: Part; at: Vec3; dir: Vec3; damage: number; killed: boolean }
+  | { type: 'strike'; id: number; blow: Blow }
+  | { type: 'cut'; id: number; at: Vec3; normal: Vec3; dir: Vec3; surface: Surface; power: number }
+  | {
+      type: 'hit'
+      id: number
+      by: number
+      part: Part
+      at: Vec3
+      dir: Vec3
+      damage: number
+      killed: boolean
+      blade?: boolean
+    }
   | {
       type: 'death'
       id: number

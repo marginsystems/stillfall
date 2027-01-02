@@ -81,7 +81,7 @@ function problems(all: Rendered[], voiced: boolean): string[] {
   if (get('kill 1').loud < get('marker').loud + 8) out.push('kill confirm is too small')
   if (get('kill 5').loud < get('kill 1').loud) out.push('fifth kill is quieter than the first')
   if (get('kill 7').loud < get('kill 5').loud) out.push('seventh kill is quieter than the fifth')
-  for (const call of ['head', 'saw', 'tools', 'split', 'hands', 'boss'])
+  for (const call of ['head', 'saw', 'tools', 'knife', 'behind', 'split', 'hands', 'boss'])
     if (get(`feat ${call}`).loud < get('kill 1').loud) out.push(`${call} adds nothing to the kill`)
   const scene = (n: string): Rendered => {
     const r = all.find((x) => x.name === n)

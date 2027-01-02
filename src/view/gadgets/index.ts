@@ -7,10 +7,12 @@ import { ARMS_LAYER, loadJson, setLayer } from '../assets.ts'
 import type { LoadGadgets } from '../contract.ts'
 import { loadModel, loadOwnModel } from '../models.ts'
 import { createFlyers } from './flyers.ts'
-import { impact, launch } from './impacts.ts'
+import { impact, launch, slice } from './impacts.ts'
 import { FILES } from './kit.ts'
 import type { Scenes } from './models.ts'
 import { createGadgetRig } from './rig.ts'
+
+const STEEL = 1.7
 
 const rooted = (path: string): string =>
   import.meta.env.BASE_URL.startsWith('./') && location.pathname.includes('/lab/') ? `../${path}` : path
@@ -30,7 +32,7 @@ export const loadGadgets: LoadGadgets = async (scene, coming) => {
   const flyers = createFlyers(world, scenes)
   scene.add(flyers.group)
   const rig = createGadgetRig(skin.scene, scenes, await saved)
-  const { root, camera, motion } = rig
+  const { root, camera, motion, blade } = rig
 
   const shadows = handShadows()
   shadows.bind(rig.reach)
@@ -42,8 +44,8 @@ export const loadGadgets: LoadGadgets = async (scene, coming) => {
   scene.add(root)
   root.userData.rig = rig
   root.traverse((o) => Object.assign(o, { castShadow: false, receiveShadow: true }))
-  for (const held of [rig.ripper.model.root, rig.box.model.root])
-    look.dress(held, { scale: 8, detail: 1, gloss: 1, contact: true })
+  for (const held of [rig.ripper, rig.box, rig.knife])
+    look.dress(held.model.root, { scale: 8, detail: 1, gloss: held === rig.knife ? STEEL : 1, contact: true })
   look.dress(rig.reach.root, { contact: false, detail: 0, gloss: 0.7, scale: 1 })
 
   const seen = new Color()
@@ -58,7 +60,7 @@ export const loadGadgets: LoadGadgets = async (scene, coming) => {
       if (!root.visible) return
       world.ambient(root.position, seen)
       const roof = clamp(world.shelter(root.position) || 0, 0, 1)
-      const k = lit && !motion.fresh ? dt : 10
+      const k = lit && !rig.fresh ? dt : 10
       look.ambient.lerp(seen, 1 - Math.exp(-6 * k))
       look.shelter.value = ease(look.shelter.value, roof, 6, k)
       look.wet.value = ease(look.wet.value, 0.8 - 0.5 * roof, 1, k)
@@ -71,7 +73,17 @@ export const loadGadgets: LoadGadgets = async (scene, coming) => {
       look.flash.value = 1.6
       launch(flyers.fx, at, dir)
     },
-    kick: (out) => out.set(motion.kick.pitch, motion.kick.yaw, motion.kick.roll),
+    strike: (blow) => blade.strike(blow),
+    cut(at, normal, dir, surface, power, own) {
+      if (own) blade.bite(power)
+      slice(flyers.fx, at, normal, dir, surface, power)
+    },
+    kick: (out) =>
+      out.set(
+        motion.kick.pitch + blade.kick.pitch,
+        motion.kick.yaw + blade.kick.yaw,
+        motion.kick.roll + blade.kick.roll,
+      ),
     muzzle: (out) => rig.muzzle(out),
     clank: (kind, variant, at, normal, dir, surface, power) =>
       impact(flyers.fx, kind, variant, at, normal, dir, surface, power),

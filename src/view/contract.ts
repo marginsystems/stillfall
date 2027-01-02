@@ -9,7 +9,7 @@ import type {
   WebGLRenderer,
 } from 'three'
 import type { Fit } from '../sim/fittings.ts'
-import type { GadgetId, HeldId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
+import type { BladeId, Blow, GadgetId, HeldId, Part, SoldierKind, WeaponId } from '../sim/kinds.ts'
 import type { Level, Surface, Team, Vec3 } from '../sim/level.ts'
 import type { Exchange } from './exchange.ts'
 
@@ -62,6 +62,8 @@ export interface SoldierPose {
   sprint: boolean
   reload: number
   alive: boolean
+  swing?: number
+  blade?: boolean
   ghost?: boolean
   pace?: number
 }
@@ -121,8 +123,9 @@ export interface Arms {
 export type LoadArms = (scene: Scene, coming: WorldSoon) => Promise<Arms>
 
 export interface GadgetState extends Omit<ArmsState, 'weapon'> {
-  weapon: GadgetId | null
+  weapon: GadgetId | BladeId | null
   variant: number
+  quick?: boolean
 }
 
 export interface Flyer {
@@ -141,6 +144,8 @@ export interface Gadgets {
   camera: PerspectiveCamera
   hold(state: GadgetState, frame: Frame): void
   fire(kind: GadgetId, variant: number, at: Vec3, dir: Vec3): void
+  strike(blow: Blow): void
+  cut(at: Vec3, normal: Vec3, dir: Vec3, surface: Surface, power: number, own: boolean): void
   kick(out: Vector3): Vector3
   muzzle(out: Vector3): Vector3
   clank(kind: GadgetId, variant: number, at: Vec3, normal: Vec3, dir: Vec3, surface: Surface, power: number): void

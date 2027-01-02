@@ -136,6 +136,27 @@ export function buildRipper(scenes: Scenes): Ripper {
   return { model: model('carbine', root, parts, marks), marks, live, head, cant, tilt, spare, stack, gear, pitch, dial }
 }
 
+export interface Knife {
+  model: Model
+  root: Vector3
+  tip: Vector3
+}
+
+export function buildKnife(scenes: Scenes): Knife {
+  const shape = shapeOf(scenes.knife)
+  const root = new Group()
+  root.name = 'knife'
+  const mesh = copyOf(shape, true)
+  root.add(mesh)
+  const parts = new Map<PartName, Part>([['body', { node: mesh, home: new Vector3() }]])
+  const { root: from, tip } = shape.userData as Record<'root' | 'tip', number[]>
+  return {
+    model: model('sniper', root, parts, new Map()),
+    root: new Vector3(from[0], from[1], from[2]),
+    tip: new Vector3(tip[0], tip[1], tip[2]),
+  }
+}
+
 export interface Toolbox {
   model: Model
   tools: Group[]

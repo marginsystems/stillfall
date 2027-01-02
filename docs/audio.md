@@ -24,19 +24,20 @@ Every kill is a clock striking. The sounds are precision mechanics, real bells a
 | `tools/audio/still.py`                                  | Stopping, holding and releasing time                                                                |
 | `tools/audio/match.py`                                  | Match start, victory, defeat, the Warden's arrival, streak, split flaps                             |
 | `tools/audio/hype.py`, `gadgets.py`, `voice.py`         | Hype bed, gadgets, announcer processing                                                             |
+| `tools/audio/knife.py`                                  | Draw, swing and every surface the blade can meet                                                    |
 | `tools/audio/generate.py`, `prompts.json`, `lines.json` | Generates effects and announcer takes with ElevenLabs                                               |
 | `tools/audio/screen.py`, `gen.py`                       | Screens generated takes and layers the good ones into the bank                                      |
 | `tools/audio/check.ts`, `src/lab/audio.ts`              | Renders every cue in headless Chromium and measures it                                              |
 
 ## Bank
 
-All sounds are baked ahead of time into 8 MP3 files plus `bank.json` (9.8 MB, 429 takes of 168 sounds). Each entry is `[file, start, length, loudness, mark]`. `loudness` is the K-weighted level of the loudest 200 ms (the average for loops), and the mixer scales each take to the target in `mix.ts`. Rebalancing needs no rebake. `mark` is the time of the loudest click in a mechanism sound, used to land it on its moment in a reload. For announcer lines (`vo.*`) it is the length of the speech without the tail.
+All sounds are baked ahead of time into 9 MP3 files plus `bank.json` (10.1 MB, 458 takes of 177 sounds). Each entry is `[file, start, length, loudness, mark]`. `loudness` is the K-weighted level of the loudest 200 ms (the average for loops), and the mixer scales each take to the target in `mix.ts`. Rebalancing needs no rebake. `mark` is the time of the loudest click in a mechanism sound, used to land it on its moment in a reload. For announcer lines (`vo.*`) it is the length of the speech without the tail.
 
 Each file starts with a 20 ms sync burst at 0.25 s. The loader finds it and shifts every offset, which cancels decoder delay differences between browsers. Loops carry 0.25 s of wrapped audio on both sides.
 
 To rebuild on a Linux machine: `bash tools/audio/setup.sh && /tmp/audio-env/bin/python tools/audio/fetch.py && /tmp/audio-env/bin/python tools/audio/bake.py`. Sources are cached in `/tmp/stillfall-audio`. `tools/audio/used.txt` lists every recording that ended up in the bank. `AUDIO_OUT` sends a trial bake elsewhere.
 
-`AUDIO_ONLY=clock,hype,voice` rebakes only those files inside an existing bank, in about 30 s, and needs no downloaded recordings. `clock.mp3` holds every sound of the theme, so work on the theme never touches the guns. The price: the older versions of sounds that moved to `clock.mp3` still sit unused inside `wide.mp3`, `world.mp3`, `air.mp3`, `hype.mp3` and `kit.mp3`, about 0.55 MB in all. The next full bake drops them.
+`AUDIO_ONLY=clock,hype,knife,voice` rebakes only those files inside an existing bank, in about 30 s, and needs no downloaded recordings. `clock.mp3` holds every sound of the theme, so work on the theme never touches the guns. The price: the older versions of sounds that moved to `clock.mp3` still sit unused inside `wide.mp3`, `world.mp3`, `air.mp3`, `hype.mp3` and `kit.mp3`, about 0.55 MB in all. The next full bake drops them.
 
 ## Generated takes
 
@@ -116,6 +117,10 @@ A hit that does not kill is one tick of a watch: 45 ms, steel on brass, tick and
 - Running again (`slow.off`, 1 s): the spring lets go, the ticks catch up within 0.36 s and the world lands on a thump at 0.37 s.
 - Full Stop (`halt`, online only): the town bell tolls twice, low and then an octave above, when somebody calls it. `slow.on` starts so that its dull stop falls on the step the clock stops, and `slow.off` starts at the end. Both share the drone and the ticks with held time.
 
+## Knife
+
+`carve` in `src/audio/gadgets.ts` picks the sounds of a cut from the surface. Cloth and flesh get one of four wet cuts, or a heavier stab. Steel, armour and glass ring, wood knocks, everything hard gets stone, and each has the impact of its surface 9 dB below it. Soft ground takes the impact alone with a little stone. The swing starts with the blow. The cut comes with the event of the rules, 0.15 to 0.28 s later. So a strike into the air is heard as a swing and nothing else.
+
 ## Announcer
 
 One voice for every line, made with ElevenLabs voice design for this place: "Clock hall announcer", spoken by `eleven_v3`. The style tags in `lines.json` (`[shouting, commanding]` and the like) are sent in front of the text. More than ten other voices from the library and from voice design, the old announcer among them, were auditioned with the same lines. They were compared by speech to text with and without noise, by loudness range and by how alike the takes of one voice are.
@@ -127,12 +132,13 @@ One voice for every line, made with ElevenLabs voice design for this place: "Clo
 | first, head, long, glass | First strike, Headshot, Long hand, Through the glass                      |
 | slowed, blast, bank      | Stopped dead, Time bomb, Pendulum                                         |
 | saw, tools               | Cut short, Clocked                                                        |
+| knife, from behind       | Short hand, Behind time                                                   |
 | split, hands             | Split second, All hands down                                              |
 | boss, clash              | The Warden is down, In sync                                               |
 | start, minute, win, lose | The clock is yours. One minute. Time. Meridian is yours. Your time is up. |
 | boss arrival             | The Warden is here                                                        |
 
-The names are the titles in `src/sim/awards.ts`, and a test compares them. Every line has two or three takes, 71 in all, chosen from 140 by transcription.
+The names are the titles in `src/sim/awards.ts`, and a test compares them. Every line has two or three takes, 77 in all, chosen from 152 by transcription.
 
 `voice.py` trims, lowers the voice 5 percent, adds chest and presence, compresses 3.5:1 and mixes in a narrow overdriven copy as an old public address horn. It is mono and nearly dry, which keeps it close and halves its memory.
 

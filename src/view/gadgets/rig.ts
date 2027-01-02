@@ -1,6 +1,6 @@
 import { Euler, Group, PerspectiveCamera, Vector3 } from 'three'
 import type { Object3D } from 'three'
-import type { GadgetId, HeldId } from '../../sim/kinds.ts'
+import type { BladeId, GadgetId, HeldId } from '../../sim/kinds.ts'
 import { createAway } from '../arms/away.ts'
 import type { Fitted } from '../arms/hand/fitting.ts'
 import { createHeading } from '../arms/heading.ts'
@@ -11,17 +11,20 @@ import { clamp, lerp, smooth } from '../arms/spring.ts'
 import type { Key } from '../arms/track.ts'
 import type { GadgetState } from '../contract.ts'
 import { HELD_SCALE } from './flight.ts'
-import { SAW_GRIPS, takeOf, TOOL_GRIPS } from './grips.ts'
+import { KNIFE_GRIPS, SAW_GRIPS, takeOf, TOOL_GRIPS } from './grips.ts'
 import { TOOLS } from './kit.ts'
-import { buildRipper, buildToolbox, THIN } from './models.ts'
-import type { Ripper, Scenes, Toolbox } from './models.ts'
+import { createKnifeMotion } from './knife.ts'
+import type { KnifeMotion } from './knife.ts'
+import { buildKnife, buildRipper, buildToolbox, THIN } from './models.ts'
+import type { Knife, Ripper, Scenes, Toolbox } from './models.ts'
 import { createGadgetMotion } from './motion.ts'
 import type { GadgetMotion } from './motion.ts'
 import { fed, FEED_FROM, FEED_TO, LET_GO, SWAP_AT, THROW_HAND, THROW_TIME } from './moves.ts'
 
 const FOV = 52
 const DIAL_GEAR = 5
-const PUT_AWAY = { saw: 0.34, tools: 0.2 }
+const KNIFE_FOV = 46
+const PUT_AWAY = { saw: 0.34, tools: 0.2, knife: 0.2 }
 const SAW_CARRY: Stance['carry'] = {
   left: [-0.06, -0.38, -0.28],
   right: [0.2, -0.38, 0.05],
@@ -29,13 +32,22 @@ const SAW_CARRY: Stance['carry'] = {
   aim: { left: [-0.24, -0.38, -0.3], right: [0.15, -0.5, -0.05] },
 }
 
+const KNIFE_CARRY: Stance['carry'] = {
+  left: [-0.16, -0.36, -0.08],
+  right: [0.22, -0.34, 0.04],
+  out: { left: 0.5, right: 0.7 },
+}
+
 export interface GadgetRig {
   root: Group
   camera: PerspectiveCamera
   reach: Reach
   motion: GadgetMotion
+  blade: KnifeMotion
   ripper: Ripper
   box: Toolbox
+  knife: Knife
+  readonly fresh: boolean
   fitted: Record<string, Fitted>
   update(state: GadgetState, dt: number, eye: PerspectiveCamera): boolean
   muzzle(out: Vector3): Vector3
@@ -48,16 +60,20 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
   const camera = new PerspectiveCamera(FOV, 16 / 9, 0.01, 20)
   const reach = createReach(skin)
   const motion = createGadgetMotion()
+  const blade = createKnifeMotion()
   const heading = createHeading()
   const away = createAway()
   const ripper = buildRipper(scenes)
   const box = buildToolbox(scenes)
+  const knife = buildKnife(scenes)
   const fitted: Record<string, Fitted> = {}
   for (const [k, f] of Object.entries(reach.add(ripper.model, SAW_GRIPS, baked))) fitted[`saw ${k}`] = f
   for (const [k, f] of Object.entries(reach.add(box.model, TOOL_GRIPS, baked))) fitted[`tools ${k}`] = f
+  for (const [k, f] of Object.entries(reach.add(knife.model, KNIFE_GRIPS, baked))) fitted[`knife ${k}`] = f
   const holds: Key[][] = TOOLS.map((_, i) => [{ t: 0, take: takeOf(i) }])
   const throws: Key[][] = TOOLS.map((_, i) => THROW_HAND.map((k) => ({ ...k, take: takeOf(i) })))
-  root.add(ripper.model.root, box.model.root, reach.root)
+  const models = { saw: ripper.model, tools: box.model, knife: knife.model }
+  root.add(ripper.model.root, box.model.root, knife.model.root, reach.root)
   root.traverse((o) => (o.frustumCulled = false))
   root.visible = false
 
@@ -71,8 +87,8 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
   const turn = new Euler(0, 0, 0, 'YXZ')
   let eye = camera
   let stale = true
-  let shown: GadgetId | null = null
-  let held: GadgetId | null = null
+  let shown: GadgetId | BladeId | null = null
+  let held: GadgetId | BladeId | null = null
 
   function work(): void {
     const { pose, since } = motion
@@ -110,6 +126,28 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
     camera.updateMatrixWorld()
   }
 
+  function show(kind: GadgetId | BladeId, fov: number): void {
+    for (const [k, m] of Object.entries(models)) m.root.visible = k === kind
+    reach.left.mesh.visible = kind === 'saw'
+    if (camera.aspect === eye.aspect && camera.fov === fov) return
+    camera.aspect = eye.aspect
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+  }
+
+  function wield(state: GadgetState, dt: number): true {
+    show('knife', KNIFE_FOV)
+    const { model } = knife
+    model.root.position.copy(blade.place.at)
+    model.root.quaternion.copy(blade.place.turn)
+    model.root.updateMatrix()
+    root.visible = true
+    const stance = { left: null, right: null, t: 0, pull: 0, aim: 0, busy: 0, fresh: stale, carry: KNIFE_CARRY }
+    stale = false
+    if (state.quick) held = null
+    return hold(dt, model.id, away.keep(stance), false)
+  }
+
   function hold(dt: number, id: HeldId, stance: Stance, both: boolean): true {
     reach.frame(dt, id, stance)
     root.updateMatrixWorld(true)
@@ -122,11 +160,17 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
     camera,
     reach,
     motion,
+    blade,
     ripper,
     box,
+    knife,
     fitted,
+    get fresh() {
+      return shown === 'knife' ? blade.fresh : motion.fresh
+    },
     reset() {
       motion.reset()
+      blade.reset()
       heading.reset()
       stale = true
     },
@@ -143,6 +187,7 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
         stale = true
         heading.reset()
         motion.kick.step(clamp(seconds || 0, 0, 0.1))
+        blade.kick.step(clamp(seconds || 0, 0, 0.1))
         held = null
         if (!state.weapon) shown = null
         return false
@@ -155,25 +200,20 @@ export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): 
       const dt = clamp(seconds || 0, 0, 0.1)
       follow(view)
       heading.step(root.position, root.quaternion, dt)
-      motion.step({ state, dt, aspect: view.aspect, rise: heading.rise, side: heading.side })
+      const carry = { state, dt, aspect: view.aspect, rise: heading.rise, side: heading.side }
+      if (state.weapon === 'knife' || blade.blow) blade.step(carry)
+      if (state.weapon !== 'knife') motion.step(carry)
 
-      if (held && (held !== state.weapon || state.leave !== undefined)) {
-        const last = held === 'saw' ? ripper.model : box.model
+      if (held && !state.quick && (held !== state.weapon || state.leave !== undefined)) {
+        const last = models[held]
         const going = state.leave ?? state.draw / PUT_AWAY[held]
         if (away.step(last.root, going)) return hold(dt, last.id, away.stance, held === 'saw')
       }
       held = state.weapon
+      if (state.weapon === 'knife') return wield(state, dt)
       const saw = motion.kind === 'saw'
-      const fov = FOV * lerp(1, saw ? 1.08 : 1.04, motion.aim)
-      if (camera.aspect !== eye.aspect || camera.fov !== fov) {
-        camera.aspect = eye.aspect
-        camera.fov = fov
-        camera.updateProjectionMatrix()
-      }
-      ripper.model.root.visible = saw
-      box.model.root.visible = !saw
-      reach.left.mesh.visible = saw
-      const model = saw ? ripper.model : box.model
+      show(motion.kind, FOV * lerp(1, saw ? 1.08 : 1.04, motion.aim))
+      const model = models[motion.kind]
       const a = motion.at
       model.root.position.set(a[0], a[1], a[2])
       model.root.quaternion.setFromEuler(turn.set(a[3], a[4], a[5], saw ? 'XYZ' : 'YXZ'))

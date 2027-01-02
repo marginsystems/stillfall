@@ -99,7 +99,8 @@ export function toothed(t: Teeth): Shape {
       points.push(polar(t.tip, a + step * 0.66), polar(t.root, a + step * 0.8))
     }
   }
-  return hole(outline(points), 0, 0, t.inner)
+  const s = outline(points)
+  return t.inner > 0 ? hole(s, 0, 0, t.inner) : s
 }
 
 export function spokes(rim: number, hub: number, arms: number): Shape[] {

@@ -1,12 +1,13 @@
 import { AWARDS } from '../sim/awards.ts'
 import type { AwardId } from '../sim/awards.ts'
-import { isGadget } from '../sim/kinds.ts'
-import type { ArmId, GadgetId, Part, WeaponId } from '../sim/kinds.ts'
+import { isBlade, isGadget } from '../sim/kinds.ts'
+import type { ArmId, Blow, GadgetId, Part, WeaponId } from '../sim/kinds.ts'
 import type { Surface } from '../sim/level.ts'
 import type { Cause, Kill, SimEvent } from '../sim/types.ts'
 import type { Reader, Writer } from './wire.ts'
 
-export const ARMS: readonly ArmId[] = ['sniper', 'carbine', 'pistol', 'heavy', 'saw', 'tools']
+export const ARMS: readonly ArmId[] = ['sniper', 'carbine', 'pistol', 'heavy', 'saw', 'tools', 'knife']
+export const BLOW_IDS: readonly Blow[] = ['quick', 'slash', 'return', 'stab', 'hack']
 const CAUSES: readonly Cause[] = ['blast', ...ARMS]
 const PARTS: readonly Part[] = ['head', 'chest', 'gut', 'arm', 'leg', 'pack']
 const SURFACES: readonly Surface[] = [
@@ -36,6 +37,8 @@ const KINDS = [
   'clash',
   'score',
   'chain',
+  'strike',
+  'cut',
 ] as const
 type Told = (typeof KINDS)[number]
 type News = Extract<SimEvent, { type: Told }>
@@ -43,6 +46,7 @@ type News = Extract<SimEvent, { type: Told }>
 const AWARD_IDS = Object.keys(AWARDS) as AwardId[]
 const FORCE = 20
 const NOTHING = 15
+const MOST_POWER = 2
 
 export interface Fresh {
   tick: number
@@ -61,7 +65,7 @@ const at = <T>(list: readonly T[], i: number): T => {
 
 const gunAt = (i: number): WeaponId => {
   const arm = at(ARMS, i)
-  if (isGadget(arm)) throw RangeError('The message shoots with a tool')
+  if (isGadget(arm) || isBlade(arm)) throw RangeError('The message shoots with a tool')
   return arm
 }
 
@@ -74,7 +78,8 @@ const gadgetAt = (i: number): GadgetId => {
 function writeKill(out: Writer, k: Kill): void {
   out.u8(k.by)
   out.u8(k.victim)
-  out.u8(CAUSES.indexOf(k.cause) | (Number(k.head) << 4) | (Number(k.glass) << 5) | (Number(k.slowed) << 6))
+  const how = (Number(k.head) << 4) | (Number(k.glass) << 5) | (Number(k.slowed) << 6) | (Number(!!k.behind) << 7)
+  out.u8(CAUSES.indexOf(k.cause) | how)
   out.u8(Math.min(255, k.distance))
 }
 
@@ -93,6 +98,7 @@ function readKill(r: Reader): Kill {
     head: (flags & 16) !== 0,
     glass: (flags & 32) !== 0,
     slowed: (flags & 64) !== 0,
+    ...((flags & 128) !== 0 && { behind: true }),
     distance: r.u8(),
   }
 }
@@ -136,7 +142,7 @@ function writeEvent(out: Writer, e: News): void {
     case 'hit':
       out.u8(e.id)
       out.u8(Math.max(0, e.by))
-      out.u8(PARTS.indexOf(e.part) | (Number(e.killed) << 4))
+      out.u8(PARTS.indexOf(e.part) | (Number(e.killed) << 4) | (Number(!!e.blade) << 5))
       out.u8(Math.min(255, Math.round(e.damage)))
       out.place(e.at)
       out.way(e.dir)
@@ -173,6 +179,18 @@ function writeEvent(out: Writer, e: News): void {
       out.u8(Math.min(255, e.streak))
       out.u8(Math.min(15, e.felled) | (Number(e.first) << 4) | (Number(e.bank) << 5))
       writeKill(out, e.kill)
+      break
+    case 'strike':
+      out.u8(e.id)
+      out.u8(BLOW_IDS.indexOf(e.blow))
+      break
+    case 'cut':
+      out.u8(e.id)
+      out.u8(SURFACES.indexOf(e.surface))
+      out.share(e.power / MOST_POWER)
+      out.place(e.at)
+      out.way(e.normal)
+      out.way(e.dir)
       break
   }
 }
@@ -230,7 +248,8 @@ function readEvent(r: Reader, type: Told): News {
       const flags = r.u8()
       const damage = r.u8()
       const part = at(PARTS, flags & 15)
-      return { type, id, by, part, damage, killed: (flags & 16) !== 0, at: r.place(), dir: r.way() }
+      const how = { killed: (flags & 16) !== 0, ...((flags & 32) !== 0 && { blade: true }) }
+      return { type, id, by, part, damage, ...how, at: r.place(), dir: r.way() }
     }
     case 'death': {
       const id = r.u8()
@@ -259,6 +278,14 @@ function readEvent(r: Reader, type: Told): News {
       const flags = r.u8()
       const how = { felled: flags & 15, first: (flags & 16) !== 0, bank: (flags & 32) !== 0 }
       return { type, count, streak, boss: false, kill: readKill(r), ...how }
+    }
+    case 'strike':
+      return { type, id: r.u8(), blow: at(BLOW_IDS, r.u8()) }
+    case 'cut': {
+      const id = r.u8()
+      const surface = at(SURFACES, r.u8())
+      const power = r.share() * MOST_POWER
+      return { type, id, surface, power, at: r.place(), normal: r.way(), dir: r.way() }
     }
   }
 }

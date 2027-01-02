@@ -1,12 +1,36 @@
 import { Group } from 'three'
 import type { Callout } from '../audio/contract.ts'
+import type { Input } from '../input.ts'
 import { FAR } from '../sim/awards.ts'
-import { isGadget } from '../sim/kinds.ts'
+import { gunOf } from '../sim/body.ts'
+import { isBlade, isGadget } from '../sim/kinds.ts'
 import type { ArmId, WeaponId } from '../sim/kinds.ts'
-import type { SimEvent } from '../sim/types.ts'
+import { BLOWS } from '../sim/melee.ts'
+import type { Actor, Controls, SimEvent } from '../sim/types.ts'
 import type { Arms, Gadgets } from '../view/contract.ts'
+import { LANDS } from '../view/soldiers/stroke.ts'
 
-export const gunFor = (id: ArmId): WeaponId => (isGadget(id) ? (id === 'saw' ? 'carbine' : 'pistol') : id)
+export function gunFor(id: ArmId): WeaponId {
+  if (isBlade(id)) return 'pistol'
+  if (isGadget(id)) return id === 'saw' ? 'carbine' : 'pistol'
+  return id
+}
+
+export function swingOf(a: Actor): number {
+  if (a.strike < 0) return -1
+  const { lands, time } = BLOWS[a.blow]
+  if (a.strike < lands) return (LANDS * a.strike) / lands
+  return Math.min(1, LANDS + ((1 - LANDS) * (a.strike - lands)) / (time - lands))
+}
+
+export function orders(input: Pick<Input, 'read' | 'lower'>, p: Actor): Controls {
+  const c = input.read()
+  const n = p.guns.length
+  if (!n) return c
+  if (isBlade(gunOf(p).id)) input.lower()
+  if (!c.swap) return c
+  return { ...c, slot: c.slot < 0 ? (p.slot + c.swap + n) % n : c.slot, swap: 0 }
+}
 
 export function bothHands(arms: Arms, gadgets: Gadgets): Arms {
   const root = new Group()
@@ -18,7 +42,7 @@ export function bothHands(arms: Arms, gadgets: Gadgets): Arms {
     ...arms,
     root,
     get camera() {
-      return gadgets.root.visible ? gadgets.camera : arms.camera
+      return gadgets.root.visible && !arms.root.visible ? gadgets.camera : arms.camera
     },
   }
 }
@@ -31,7 +55,8 @@ export function callouts(e: Extract<SimEvent, { type: 'chain' }>): Callout[] {
   else if (e.felled === 2) out.push('split')
   if (e.first) out.push('first')
   if (e.bank) out.push('bank')
-  if (k.cause !== 'blast' && isGadget(k.cause)) out.push(k.cause)
+  if (k.cause === 'saw' || k.cause === 'tools') out.push(k.cause)
+  if (k.cause === 'knife') out.push(k.behind ? 'behind' : 'knife')
   if (k.cause === 'blast') out.push('blast')
   if (k.head) out.push('head')
   if (k.distance >= FAR) out.push('long')

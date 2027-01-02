@@ -274,6 +274,25 @@ runBench(async (canvas) => {
       })
     },
   }
+  const strikes = (p: SoldierPose, pace: number): void => {
+    const marks = [0.12, 0.26, 0.34, 0.4, 0.5, 0.66]
+    reset(p)
+    strip(6, 2, (i) => {
+      if (i % 6 === 0) {
+        p.swing = -1
+        step(0.5)
+        p.swing = 0
+      }
+      while ((p.swing ?? 0) < marks[i % 6]) {
+        p.swing = (p.swing ?? 0) + pace
+        step(1 / 60)
+      }
+      return orbit(centre(p, 1.1), i < 6 ? 0.45 : -1.25, 4.4, 0.25, 30)
+    })
+  }
+  shots['strike-gun'] = () => strikes(put(stand(1)), 0.0145)
+  shots['strike-blade'] = () => strikes(put(Object.assign(stand(1), { blade: true })), 0.03)
+  shots['strike-run'] = () => strikes(walk(put(stand(3)), 4.2, 0), 0.0145)
   const GUN_OF: Record<SoldierPose['kind'], SoldierPose['weapon']> = {
     rifleman: 'carbine',
     marksman: 'sniper',

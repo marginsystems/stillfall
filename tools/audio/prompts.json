@@ -1958,5 +1958,166 @@
     "influence": 0.65,
     "loop": false,
     "kind": "multi"
+  },
+  "knife_draw_1": {
+    "text": "One single combat knife pulled quickly out of a leather sheath, short leather slide and then a thin bright ring of the steel blade, close microphone, dry, film foley",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "knife_draw_2": {
+    "text": "One single combat knife pulled quickly out of a leather sheath, short leather slide and then a thin bright ring of the steel blade, close microphone, dry, film foley",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "knife_draw_3": {
+    "text": "One single combat knife pulled quickly out of a leather sheath, short leather slide and then a thin bright ring of the steel blade, close microphone, dry, film foley",
+    "seconds": 1.0,
+    "influence": 0.6,
+    "loop": false,
+    "kind": "swell"
+  },
+  "knife_swing_1": {
+    "text": "One single very fast knife slash through the air, short sharp thin whoosh, close microphone, dry, no impact, film foley",
+    "seconds": 0.6,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "swell"
+  },
+  "knife_swing_2": {
+    "text": "One single very fast knife slash through the air, short sharp thin whoosh, close microphone, dry, no impact, film foley",
+    "seconds": 0.6,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "swell"
+  },
+  "knife_swing_3": {
+    "text": "One single very fast knife slash through the air, short sharp thin whoosh, close microphone, dry, no impact, film foley",
+    "seconds": 0.6,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "swell"
+  },
+  "knife_swing_4": {
+    "text": "One single very fast knife slash through the air, short sharp thin whoosh, close microphone, dry, no impact, film foley",
+    "seconds": 0.6,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "swell"
+  },
+  "knife_flesh_1": {
+    "text": "One single quick knife slash cutting through thick cloth and into flesh, sharp fabric rip with a short wet slicing hit, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_flesh_2": {
+    "text": "One single quick knife slash cutting through thick cloth and into flesh, sharp fabric rip with a short wet slicing hit, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_flesh_3": {
+    "text": "One single quick knife slash cutting through thick cloth and into flesh, sharp fabric rip with a short wet slicing hit, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_flesh_4": {
+    "text": "One single quick knife slash cutting through thick cloth and into flesh, sharp fabric rip with a short wet slicing hit, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_stab_1": {
+    "text": "One single heavy knife stab through a thick jacket into a body, dull punch with a short wet stab, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_stab_2": {
+    "text": "One single heavy knife stab through a thick jacket into a body, dull punch with a short wet stab, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_stab_3": {
+    "text": "One single heavy knife stab through a thick jacket into a body, dull punch with a short wet stab, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_metal_1": {
+    "text": "One single combat knife blade striking a steel plate, hard bright scrape and a short ring, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_metal_2": {
+    "text": "One single combat knife blade striking a steel plate, hard bright scrape and a short ring, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_metal_3": {
+    "text": "One single combat knife blade striking a steel plate, hard bright scrape and a short ring, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_stone_1": {
+    "text": "One single combat knife blade scraping hard across a concrete wall, gritty short scratch with small chips falling, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_stone_2": {
+    "text": "One single combat knife blade scraping hard across a concrete wall, gritty short scratch with small chips falling, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_stone_3": {
+    "text": "One single combat knife blade scraping hard across a concrete wall, gritty short scratch with small chips falling, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_wood_1": {
+    "text": "One single combat knife blade chopping into a wooden plank, tight thunk with a short splintering creak, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_wood_2": {
+    "text": "One single combat knife blade chopping into a wooden plank, tight thunk with a short splintering creak, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
+  },
+  "knife_wood_3": {
+    "text": "One single combat knife blade chopping into a wooden plank, tight thunk with a short splintering creak, close microphone, dry, film foley",
+    "seconds": 0.8,
+    "influence": 0.65,
+    "loop": false,
+    "kind": "strike"
   }
 }

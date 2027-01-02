@@ -32,6 +32,11 @@ export const THROWING: Limits = {
   thumbward: [-12, 12],
 }
 
+export const CUTTING: Limits = {
+  back: [-25, 25],
+  thumbward: [-30, 12],
+}
+
 const at = (o: Object3D): Vector3 => o.getWorldPosition(new Vector3())
 
 function bone(arm: Arm, name: string): Object3D {

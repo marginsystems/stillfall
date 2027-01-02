@@ -136,6 +136,25 @@ export const WEAPONS: Record<ArmId, Weapon> = {
     pierce: 0,
     move: 1.08,
   },
+  knife: {
+    name: 'M-12 Second Hand',
+    auto: true,
+    damage: 70,
+    speed: 0,
+    interval: 0.5,
+    cycle: 0,
+    mag: 1,
+    reserve: 0,
+    reload: 1,
+    hip: 0,
+    aimed: 0,
+    climb: 0,
+    zoom: 1,
+    aimTime: 0.12,
+    force: 1.7,
+    pierce: 0,
+    move: 1.12,
+  },
 }
 
 interface Geared {
@@ -144,6 +163,7 @@ interface Geared {
 
 export const specOf = (a: Geared | undefined, id: ArmId): Weapon => a?.gear?.[id] ?? WEAPONS[id]
 
-export const LOADOUT: CarryId[] = ['sniper', 'carbine', 'pistol', 'saw', 'tools']
+export const LOADOUT: CarryId[] = ['sniper', 'carbine', 'pistol', 'saw', 'tools', 'knife']
+export const KNIFE = LOADOUT.indexOf('knife')
 
 export const PART_SCALE: Record<Part, number> = { head: 2.6, chest: 1, gut: 0.9, arm: 0.75, leg: 0.7, pack: 3 }

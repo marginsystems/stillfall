@@ -1,3 +1,4 @@
+import { isBlade } from '../../sim/kinds.ts'
 import type { GadgetId } from '../../sim/kinds.ts'
 import { clearPose, createPose, perform } from '../arms/drill.ts'
 import type { Pose } from '../arms/drill.ts'
@@ -178,7 +179,7 @@ export function createGadgetMotion(): GadgetMotion {
     },
     step({ state: s, dt: seconds, rise, side, aspect }) {
       const dt = clamp(seconds, 0, 0.1)
-      if (s.weapon && s.weapon !== kind) use(s.weapon)
+      if (s.weapon && !isBlade(s.weapon) && s.weapon !== kind) use(s.weapon)
       const saw = kind === 'saw'
       fresh = settle
       const was = since

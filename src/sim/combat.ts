@@ -5,14 +5,14 @@ import { roundRate } from './bubble.ts'
 import { STREAK } from './fullstop.ts'
 import { behind, CARRY, crossing, legShare, legTime, lineUp, screened } from './collateral.ts'
 import { cast, clear, rayCylinder, rayPane } from './collide.ts'
-import { isGadget } from './kinds.ts'
+import { isBlade, isGadget } from './kinds.ts'
 import type { ArmId, Part } from './kinds.ts'
 import type { Vec3 } from './level.ts'
 import { asSeen, lateOf } from './past.ts'
 import { personOf } from './person.ts'
 import { between, rand } from './random.ts'
 import type { Seeded } from './random.ts'
-import type { Actor, Bullet, Cause, Cinema, Kill, Thrown, World } from './types.ts'
+import type { Actor, Bullet, Cause, Cinema, Kill, World } from './types.ts'
 import { add, clamp, copy, dist, dot, heading, len, lerp3, norm, scale, sub, up } from './vec.ts'
 import { PART_SCALE, specOf, WEAPONS } from './weapons.ts'
 
@@ -54,7 +54,7 @@ export function scatter(s: Seeded, dir: Vec3, spread: number): Vec3 {
 
 export function launch(w: World, a: Actor, dir: Vec3, spread: number): Bullet {
   const gun = gunOf(a)
-  if (isGadget(gun.id)) throw Error(`${gun.id} fires no rounds`)
+  if (isGadget(gun.id) || isBlade(gun.id)) throw Error(`${gun.id} fires no rounds`)
   const spec = specOf(a, gun.id)
   const me = personOf(w, a)
   const d = scatter(me, dir, spread)
@@ -192,6 +192,14 @@ export function endCinema(w: World): void {
   w.events.push({ type: 'cinema', on: false })
 }
 
+interface Means {
+  glass?: boolean
+  slowed?: boolean
+  behind?: boolean
+  bounces?: number
+  felled?: number[]
+}
+
 export function hurt(
   w: World,
   v: Actor,
@@ -201,7 +209,7 @@ export function hurt(
   at: Vec3,
   dir: Vec3,
   cause: Cause,
-  b?: Bullet | Thrown,
+  b?: Means,
 ): void {
   if (!v.alive || v.shield > 0 || w.rules.mirror) return
   if (v.human && (w.rules.god || w.cinema)) dmg = w.rules.god ? Math.min(dmg, Math.max(0, v.health - 35)) : 0
@@ -220,7 +228,8 @@ export function hurt(
     stats.hits++
     if (part === 'head') stats.heads++
   }
-  w.events.push({ type: 'hit', id: v.id, by: by?.id ?? -1, part, at, dir, damage: dmg, killed })
+  const blade = cause === 'knife' && { blade: true }
+  w.events.push({ type: 'hit', id: v.id, by: by?.id ?? -1, part, at, dir, damage: dmg, killed, ...blade })
   if (!killed) {
     if (by && !v.human) {
       alert(v, by)
@@ -238,8 +247,8 @@ export function hurt(
   v.deadFor = 0
   v.deaths++
   v.streak = 0
-  v.reload = -1
-  v.cycle = -1
+  v.reload = v.cycle = v.strike = -1
+  v.queued = null
   const force = cause === 'blast' ? 5 : WEAPONS[cause].force
   const c = w.cinema?.target === v.id ? w.cinema : null
   const next = c?.ahead?.[0]
@@ -277,6 +286,7 @@ export function hurt(
     distance: Math.round(dist(killer.pos, v.pos)),
     glass: b?.glass ?? false,
     slowed: b?.slowed ?? false,
+    ...(b?.behind && { behind: true }),
   }
   if (killer !== v) {
     killer.kills++
@@ -292,8 +302,8 @@ export function hurt(
   }
   if (killer.human && v !== killer)
     reward(w, killer, kill, v, {
-      bank: !!b && 'bounces' in b && b.bounces > 0,
-      felled: 1 + (b && 'felled' in b ? (b.felled?.length ?? 0) : 0),
+      bank: (b?.bounces ?? 0) > 0,
+      felled: 1 + (b?.felled?.length ?? 0),
     })
 }
 
@@ -321,6 +331,7 @@ function reward(w: World, p: Actor, k: Kill, v: Actor, how: Manner): void {
   if (k.glass) award(w, p, 50, 'glass')
   if (k.slowed) award(w, p, 50, 'slowed')
   if (k.cause === 'blast') award(w, p, 75, 'blast')
+  if (k.cause === 'knife') award(w, p, k.behind ? 125 : 75, k.behind ? 'behind' : 'knife')
   me.chain = w.real - me.chainAt < CHAIN ? me.chain + 1 : 1
   me.chainAt = w.real
   if (me.chain >= 2) award(w, p, Math.min(300, 50 * me.chain), chainAward(me.chain))

@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { isBlade } from '../sim/kinds.ts'
 import type { GadgetId } from '../sim/kinds.ts'
 import type { Surface, Vec3 } from '../sim/level.ts'
 import type { Flyer, GadgetState } from '../view/contract.ts'
@@ -6,6 +7,7 @@ import { loadGadgets } from '../view/gadgets/index.ts'
 import type { GadgetRig } from '../view/gadgets/rig.ts'
 import { runBench } from './bench.ts'
 import { stubStage } from './stub.ts'
+import { touches } from './touches.ts'
 
 interface Shot {
   weapon: GadgetId | null
@@ -144,7 +146,7 @@ runBench(async (canvas) => {
       cam.rotation.set(0, 0.5, 0)
       cam.updateMatrixWorld()
       run(0.8)
-      if (shot.fire !== undefined && state.weapon) {
+      if (shot.fire !== undefined && state.weapon && !isBlade(state.weapon)) {
         g.fire(state.weapon, state.variant, g.muzzle(new Vector3()).toArray(), [0, 0, -1])
         state.ammo--
         state.variant++
@@ -207,12 +209,6 @@ runBench(async (canvas) => {
       tick(dt)
       draw()
     },
-    info: () =>
-      Object.fromEntries(
-        Object.entries(rig.fitted).map(([k, f]) => [
-          k,
-          `${f.touches.map((t) => (t ? 'x' : '.')).join('')} ${f.gaps.map((x) => (x * 1000).toFixed(1)).join(',')}`,
-        ]),
-      ),
+    info: () => touches(rig.fitted),
   }
 })

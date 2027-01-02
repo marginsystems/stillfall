@@ -192,7 +192,7 @@ function serve(w: World, a: Actor, orders: readonly Order[]): void {
     const pressed = c.jump || (c.fire && !a.trigger)
     obey(w, a, c)
     if (c.stop) callHalt(w, a)
-    if (me.stats.shots > shots) a.shield = 0
+    if (me.stats.shots > shots || a.strike >= 0) a.shield = 0
     if (waits && pressed) deploy(w, a)
   }
 }

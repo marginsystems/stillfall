@@ -15,6 +15,7 @@ import type { Controls, Rules, SimEvent, World } from '../sim/types.ts'
 import { clamp, heading, wrap } from '../sim/vec.ts'
 import { createWorld, deploy, step, STEP, warm } from '../sim/world.ts'
 import type { Ground } from '../sim/world.ts'
+import { orders } from './carry.ts'
 import { createPresenter } from './present.ts'
 import type { Parts, Presenter, View } from './present.ts'
 import { LOBBY } from './standin.ts'
@@ -151,7 +152,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
       if (game.attract) c = idle()
       else if (game.auto) c = { ...pilot(w, game.auto, STEP) }
       else {
-        c = input.read()
+        c = orders(input, w.player)
         c.yaw += show.rig.swayX
         c.pitch += show.rig.swayY
       }

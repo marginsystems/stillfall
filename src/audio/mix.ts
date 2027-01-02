@@ -234,6 +234,11 @@ for (let v = 0; v < TOOL_COUNT; v++) {
   spec(`clank.${v}`, 'world', -23 + heavy, kit)
   spec(`bonk.${v}`, 'self', -18.5 + heavy, strike)
 }
+spec('knife.draw', 'hands', -31, { max: 2, kin: 'draw', send: 0.1 })
+spec('knife.swing', 'world', -26, { max: 4, kin: 'swing', gap: 0.05, bend: 0.06, vary: 1, near: 3, send: 0.1, rank: 5 })
+spec('knife.cut', 'self', -19, strike)
+spec('knife.stab', 'self', -18, strike)
+for (const s of ['metal', 'stone', 'wood']) spec(`knife.${s}`, 'world', -23, kit)
 spec('hurt', 'self', -22, { max: 2, gap: 0.08, bend: 0.06, send: 0, rank: 8 })
 spec('heart', 'self', -27, { max: 2, bend: 0.02, vary: 0.5, send: 0 })
 spec('down', 'self', -18, { ...still, max: 1, rank: 12 })
