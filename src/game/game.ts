@@ -18,11 +18,12 @@ import type { Controls, Rules, SimEvent, World } from '../sim/types.ts'
 import { clamp, heading, wrap } from '../sim/vec.ts'
 import { createWorld, deploy, step, STEP, warm } from '../sim/world.ts'
 import type { Ground } from '../sim/world.ts'
-import { orders } from './carry.ts'
+import { createOrders } from './carry.ts'
 import { createMuster } from './muster.ts'
 import type { Muster } from './muster.ts'
 import { createPresenter } from './present.ts'
 import type { Parts, Presenter, View } from './present.ts'
+import type { Holster } from './late.ts'
 import { LOBBY } from './standin.ts'
 
 export type Driver = (w: World, c: Controls) => Controls
@@ -57,7 +58,8 @@ const TITLE = { clock: 0.048, side: 0.27, sway: 0.05, push: 2, fov: 55 } as cons
 
 export const SILENT: Sound = { play() {}, listen() {}, mute() {}, resume() {} }
 
-export function createGame(ground: Ground, parts: Parts): Game {
+export function createGame(ground: Ground, parts: Parts, holster?: Holster): Game {
+  const orders = createOrders(holster)
   const bus: Sound = {
     play(cue: Cue) {
       if (game.tape) game.tape.push({ t: game.tapeTime, cue })
@@ -168,7 +170,6 @@ export function createGame(ground: Ground, parts: Parts): Game {
       game.wish = { outfit, rifle: wanted }
       worn = granted(game.wish, level)
       game.onWear(game.wish, worn)
-      parts.arms.bring(worn.rifle).catch((e: unknown) => console.warn('The rifle did not arrive', e))
       if (!game.attract && !game.live) dress(game.world.player, worn.outfit, worn.rifle)
     },
     tick() {

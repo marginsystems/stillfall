@@ -59,8 +59,8 @@ const idle = (): ArmsState => ({
 runBench(async (canvas) => {
   const stage = stubStage(canvas)
   const { renderer, scene, world, frame } = stage
-  const arms = await loadArms(scene, world)
-  const gadgets = await loadGadgets(scene, world)
+  const arms = await loadArms(scene, world, true)
+  const gadgets = await loadGadgets(scene, world, true)
   const hands = bothHands(arms, gadgets)
   const rig = gadgets.root.userData.rig as GadgetRig
   const swap = createSwap()

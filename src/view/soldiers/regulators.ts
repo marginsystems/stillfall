@@ -20,7 +20,13 @@ interface Batch {
   way: InstancedBufferAttribute
 }
 
+interface Chest {
+  kind: SoldierKind
+  chest: BufferGeometry[]
+}
+
 interface Regulators {
+  include(body: Chest): Object3D[]
   begin(): void
   add(kind: SoldierKind, a: Animator, t: Ticker, far: boolean): void
   end(): void
@@ -46,7 +52,7 @@ function chestFrame(a: Animator, m: Mount, out: Matrix4): Matrix4 {
 export function createRegulators(
   layer: Object3D,
   world: WorldView,
-  bodies: readonly { kind: SoldierKind; chest: BufferGeometry[] }[],
+  bodies: readonly Chest[],
   dial: Texture = makeDial(),
 ): Regulators {
   const material = regulatorMaterial(dial)
@@ -80,12 +86,16 @@ export function createRegulators(
     b.mesh.castShadow = false
     return b
   }
-  for (const { kind, chest } of bodies) {
+  const include = ({ kind, chest }: Chest): Object3D[] => {
     const geometry = regulatorGeometry(kind, chest)
-    small.set(kind, batch(kind, thin(geometry, 0.011)))
-    near.set(kind, batch(kind, geometry))
+    const both = [batch(kind, thin(geometry, 0.011)), batch(kind, geometry)] as const
+    small.set(kind, both[0])
+    near.set(kind, both[1])
+    return both.map((b) => b.mesh)
   }
+  bodies.forEach(include)
   return {
+    include,
     begin() {
       for (const b of all()) b.mesh.count = 0
     },

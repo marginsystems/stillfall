@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { orders } from '../src/game/carry.ts'
+import { createOrders } from '../src/game/carry.ts'
 import { createHost } from '../src/net/host.ts'
 import { createMirror } from '../src/net/mirror.ts'
 import { ARMS, isNews } from '../src/net/news.ts'
@@ -120,6 +120,7 @@ test('the wheel reaches the knife, but never on a page from before it', () => {
   assert.deepEqual([...old].sort(), [0, 1, 2, 3, 4])
   for (const swap of [1, -1]) {
     const wheel = { read: () => ({ ...idle(), swap }), lower: () => undefined }
+    const orders = createOrders()
     const taken = new Set<number>()
     for (let i = 0; i < 6; i++) {
       const c = orders(wheel, a)

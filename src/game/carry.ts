@@ -9,6 +9,8 @@ import { BLOWS } from '../sim/melee.ts'
 import type { Actor, Controls, SimEvent } from '../sim/types.ts'
 import type { Arms, Gadgets } from '../view/contract.ts'
 import { LANDS } from '../view/soldiers/stroke.ts'
+import { EMPTY } from './late.ts'
+import type { Holster } from './late.ts'
 
 export function gunFor(id: ArmId): WeaponId {
   if (isBlade(id)) return 'pistol'
@@ -23,13 +25,25 @@ export function swingOf(a: Actor): number {
   return Math.min(1, LANDS + ((1 - LANDS) * (a.strike - lands)) / (time - lands))
 }
 
-export function orders(input: Pick<Input, 'read' | 'lower'>, p: Actor): Controls {
-  const c = input.read()
-  const n = p.guns.length
-  if (!n) return c
-  if (isBlade(gunOf(p).id)) input.lower()
-  if (!c.swap) return c
-  return { ...c, slot: c.slot < 0 ? (p.slot + c.swap + n) % n : c.slot, swap: 0 }
+type Orders = (input: Pick<Input, 'read' | 'lower'>, p: Actor) => Controls
+
+export function createOrders(holster: Holster = EMPTY): Orders {
+  let wanted = -1
+  return (input, p) => {
+    const c = input.read()
+    const n = p.guns.length
+    if (!n || !p.alive) wanted = -1
+    if (!n) return c
+    if (isBlade(gunOf(p).id)) input.lower()
+    const pressed = c.slot < 0 && c.swap ? ((wanted < 0 ? p.slot : wanted) + c.swap + n) % n : c.slot
+    const slot = pressed < 0 ? wanted : pressed
+    const melee = c.melee && holster.has('knife')
+    if (c.melee && !melee) holster.want('knife')
+    const waits = slot >= 0 && slot < n && slot !== p.slot && !holster.has(p.guns[slot].id)
+    if (waits && pressed >= 0) holster.want(p.guns[slot].id)
+    wanted = waits ? slot : -1
+    return { ...c, melee, slot: waits ? -1 : slot, swap: 0 }
+  }
 }
 
 export function bothHands(arms: Arms, gadgets: Gadgets): Arms {

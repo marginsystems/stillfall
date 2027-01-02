@@ -23,6 +23,7 @@ import { ARMS_LAYER, UNMIRRORED_LAYER } from '../assets.ts'
 import type { Arms, CreateStage, Frame, Stage, WorldView } from '../contract.ts'
 import { makeAir } from './air.ts'
 import type { AirSwitches, ViewSlots } from './air.ts'
+import { makeIntroduction } from './aside.ts'
 import { balance, outdoorSpots, readWorld } from './calibrate.ts'
 import { FILM } from './film.ts'
 import { makeFocus } from './focus.ts'
@@ -463,6 +464,7 @@ export const createStage: CreateStage = (canvas) => {
       rehearsal = true
     },
     settled: (share, later) => warmth.settled(share, later),
+    introduce: makeIntroduction(renderer, scene, samples, warmth),
     draw,
     resize,
     report: () => ({

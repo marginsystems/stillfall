@@ -54,8 +54,7 @@ export interface GadgetRig {
   reset(): void
 }
 
-export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked): GadgetRig {
-  const root = new Group()
+export function createGadgetRig(skin: Object3D, scenes: Scenes, baked?: Baked, root = new Group()): GadgetRig {
   root.name = 'gadgets'
   const camera = new PerspectiveCamera(FOV, 16 / 9, 0.01, 20)
   const reach = createReach(skin)

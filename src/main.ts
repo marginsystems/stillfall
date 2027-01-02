@@ -8,10 +8,14 @@ import { autopilot, createGame, SILENT } from './game/game.ts'
 import type { Game } from './game/game.ts'
 import { hostSeed, tell } from './game/host.ts'
 import { createKeyMenu } from './game/keymenu.ts'
+import { createLate } from './game/late.ts'
+import type { Piece } from './game/late.ts'
 import { createLock } from './game/lock.ts'
 import { createOffer, wordsOf } from './game/offer.ts'
 import { createOnline, dialSocket } from './game/online.ts'
+import { rifleNow, outfitNow, SHELF } from './game/outfit.ts'
 import { createPace } from './game/pace.ts'
+import { piecesOf } from './game/pieces.ts'
 import { levelNow, progress as career } from './game/progress.ts'
 import { createVisit, sendVisit } from './game/report.ts'
 import { loadSettings, saveSettings } from './game/settings.ts'
@@ -21,18 +25,21 @@ import type { Told } from './net/messages.ts'
 import { PLAIN } from './sim/fittings.ts'
 import type { Kit } from './sim/fittings.ts'
 import { needOf, worth } from './sim/ladder.ts'
+import { WEAPONS } from './sim/weapons.ts'
 import { prepare } from './sim/world.ts'
 import type { Ground } from './sim/world.ts'
-import { loadArms } from './view/arms/index.ts'
+import { HELD } from './view/arms/feel.ts'
+import { gunFile, loadArms, SCOPES_FILE } from './view/arms/index.ts'
+import { lineRests } from './view/assets.ts'
 import { mintBadge } from './view/badge/index.ts'
 import { drawn, inGroups } from './view/render/ready.ts'
-import type { WorldView } from './view/contract.ts'
+import type { Arms, WorldView } from './view/contract.ts'
 import { createExchange } from './view/exchange.ts'
 import { loadGadgets } from './view/gadgets/index.ts'
 import { loadEffects } from './view/fx/index.ts'
 import { LAMPS } from './view/fx/light.ts'
 import { createHud } from './view/hud/hud.ts'
-import { sharpen, sharpenAtOnce } from './view/models.ts'
+import { loadModel, sharpen, sharpenAtOnce } from './view/models.ts'
 import { createStage } from './view/render/index.ts'
 import { loadSoldiers } from './view/soldiers/index.ts'
 import { loadWorld } from './view/world/index.ts'
@@ -59,10 +66,14 @@ const LEAST_PIXELS = 960 * 540
 const BLINK = 1e-4
 const LOST_FOR = 12
 const PAINT_MS = 3500
+const NEARLY_MS = 2000
+const KNOWN_MS = 1500
+const FIRST_MS = 8000
 
 const params = new URLSearchParams(location.search)
 const debug = params.has('debug') || params.has('film')
 const muted = debug || params.has('autoplay')
+const whole = muted && !params.has('late')
 const settings = loadSettings()
 if (params.has('mute')) settings.sound = false
 const unable = !debug && touchOnly((query) => matchMedia(query).matches)
@@ -178,26 +189,54 @@ async function boot(): Promise<void> {
     stage.prime(LAMPS)
     return [view, prepare(view.level)]
   }
-  const [[world, ground], soldiers, arms, gadgets, fx, badge] = await Promise.all([
+  const scoped = Object.values(outfitNow()).some((fit) => fit?.optic)
+  const weapons = async (): Promise<Arms> => {
+    const [made] = await Promise.all([loadArms(stage.scene, town, whole), scoped ? loadModel(SCOPES_FILE) : null])
+    if (scoped) await made.scopes?.()
+    return made
+  }
+  const people = part(() => loadSoldiers(stage.scene, town, whole))
+  const guns = part(weapons)
+  const tools = part(() => loadGadgets(stage.scene, town, whole))
+  const loading = Promise.all([
     stand(),
-    part(() => loadSoldiers(stage.scene, town)),
-    part(() => loadArms(stage.scene, town)),
-    part(() => loadGadgets(stage.scene, town)),
+    people,
+    guns,
+    tools,
     part(() => loadEffects(stage.renderer, stage.scene, town)),
     minted,
     fonts,
   ])
+  const lateParts = Promise.all([people, guns, tools]).then(([s, a, g]) => ({ soldiers: s, arms: a, gadgets: g }))
+  let sharper = (_piece: Piece): void => undefined
+  const late = createLate(whole ? [] : piecesOf(lateParts, rifleNow()), (piece) => sharper(piece))
+  void arrived.then(lineRests).then(() => {
+    performance.mark('late')
+    late.begin()
+  })
+  const [[world, ground], soldiers, arms, gadgets, fx, badge] = await loading
   if (!exchange) await sharpenAtOnce()
   progress(0.9, 0.92, WORDS.first)
   await nextFrame()
   stage.attach(world, bothHands(arms, gadgets))
   const hud = createHud(find('hud', HTMLCanvasElement), world.level)
-  const game = createGame(ground, { stage, world, soldiers, arms, gadgets, fx, hud, badge, sound: SILENT })
+  const game = createGame(
+    ground,
+    { stage, world, soldiers, arms, gadgets, fx, hud, badge, sound: SILENT },
+    {
+      has: (id) => late.has(id),
+      want(id) {
+        late.want(id)
+        hud.hint(`The ${WEAPONS[id].name} is still on its way.`)
+      },
+    },
+  )
   online.settle(ground)
   handlers.kit = () => game.wish
   game.onWear = (wanted, worn) => {
     online.wear(wanted)
     visit.wear(worn.outfit)
+    late.want(worn.rifle)
   }
   const sign = createLiveSign()
   const update = offerUpdate(window.OWA?.update, () => saveSettings(settings))
@@ -319,6 +358,10 @@ async function boot(): Promise<void> {
     renderer: stage.renderer,
     arms,
     gadgets: gadgets.root,
+    async bring() {
+      await Promise.all([gadgets.bring(), ...HELD.map((id) => arms.bring(id))])
+      await Promise.all(SHELF.map((id) => sharpenAtOnce(gunFile(id))))
+    },
     buttons: document.querySelectorAll<HTMLButtonElement>('[data-armory]'),
     wake,
     free: () => state !== 'play' && !leaving && !joining,
@@ -397,12 +440,24 @@ async function boot(): Promise<void> {
       })
     })
   }
+  const deploy = (): void => {
+    if (!alone && (online.open || online.standing === 'reaching')) enter()
+    else solo(!alone && online.standing === 'lost' ? 'The live match is out of reach. These are bots.' : '')
+  }
+  let press = 0
   const begin = (): void => {
     if (leaving || joining) return
     wake()
     if (!game.auto) lock.take()
-    if (!alone && (online.open || online.standing === 'reaching')) enter()
-    else solo(!alone && online.standing === 'lost' ? 'The live match is out of reach. These are bots.' : '')
+    if (late.done) return deploy()
+    joining = true
+    screens.show(null)
+    const mine = ++press
+    void late.settle(NEARLY_MS).then(() => {
+      if (!joining || mine !== press) return
+      joining = false
+      deploy()
+    })
   }
   const home = (): void =>
     leave(() => {
@@ -726,6 +781,8 @@ async function boot(): Promise<void> {
   } else {
     game.lobby(seed++)
   }
+  if (career.points > 0) await late.settle(KNOWN_MS)
+  await late.close()
   game.show.rehearse(true)
   stage.rehearse()
   game.frame(BLINK)
@@ -746,6 +803,9 @@ async function boot(): Promise<void> {
   handlers.lost = () => {
     if (state === 'play' && !game.auto) go('pause')
   }
+  late.open(async ({ roots }) => {
+    for (const root of roots) await stage.introduce(root)
+  })
   if (early?.close(document.hidden)) begin()
   else {
     if (state === 'title') go('title', SETTLE_MS + 300)
@@ -753,11 +813,13 @@ async function boot(): Promise<void> {
   }
   ready()
   visit.mark('ready')
-  if (exchange) {
-    void sharpen(exchange, 'arms/')
-    void world.refine()
-    void sharpen(exchange)
-  }
+  if (exchange)
+    void late.settle(FIRST_MS).then(() => {
+      sharper = ({ folder }) => void sharpen(exchange, folder)
+      void sharpen(exchange, 'arms/')
+      void world.refine()
+      void sharpen(exchange)
+    })
   if (visits) {
     autopilot(game, seed)
     begin()

@@ -2,8 +2,8 @@ import { Color, Vector3 } from 'three'
 import type { IUniform, Object3D, Texture } from 'three'
 import type { HeldId } from '../../sim/kinds.ts'
 import { ARMS_LAYER, loadJson, setLayer } from '../assets.ts'
-import type { LoadArms } from '../contract.ts'
-import { loadModel, sharpenAtOnce } from '../models.ts'
+import type { Arrival, LoadArms } from '../contract.ts'
+import { loadModel } from '../models.ts'
 import { MOVEMENT } from './chrono.ts'
 import { handShadows } from './contact.ts'
 import { FEEL, HELD } from './feel.ts'
@@ -17,25 +17,24 @@ import { createRig } from './rig.ts'
 import { loadRoom } from './room.ts'
 import { clamp, ease, smooth } from './spring.ts'
 
-const AT_ONCE = HELD.filter((id) => id !== 'repeater')
+const [FIRST] = HELD
 
-export const loadArms: LoadArms = async (scene, coming) => {
+export const gunFile = (id: HeldId): string => rooted(`arms/${id}.glb`)
+export const SCOPES_FILE = rooted('arms/optics.glb')
+
+export const loadArms: LoadArms = async (scene, coming, whole = false) => {
   const saved = loadJson(rooted('arms/grips.json')).then(
     (b) => b as Baked,
     () => ({}),
   )
   const room = loadRoom(rooted('arms/room.webp'))
-  const [skin, scopes, fittings, ...guns] = await Promise.all(
-    ['arms', 'optics', 'fittings', ...AT_ONCE].map((n) => loadModel(rooted(`arms/${n}.glb`))),
+  const [skin, fittings, first] = await Promise.all(
+    [rooted('arms/arms.glb'), rooted('arms/fittings.glb'), gunFile(FIRST)].map(loadModel),
   )
   await room
   const world = await coming
-  AT_ONCE.forEach((id, i) => seatFrontGrip(fittings.scene, id, guns[i].scene))
-  const rig = createRig(
-    skin.scene,
-    guns.map((g) => g.scene),
-    await saved,
-  )
+  seatFrontGrip(fittings.scene, FIRST, first.scene)
+  const rig = createRig(skin.scene, [first.scene], await saved)
   const { root, camera, motion } = rig
   camera.layers.set(ARMS_LAYER)
   const shadows = handShadows()
@@ -67,9 +66,6 @@ export const loadArms: LoadArms = async (scene, coming) => {
     return kit
   }
   const town: IUniform<Texture | null> = { value: null }
-  const glass = scopes.scene.clone()
-  glaze(glass, look.ambient, town)
-  rig.dress(createOptics(spare(glass)))
   rig.dress(createFittings(spare(fittings.scene.clone())))
   look.dress(rig.reach.root, { scale: 1, detail: 0, gloss: 0.7, contact: false })
   root.traverse((o) => {
@@ -80,12 +76,9 @@ export const loadArms: LoadArms = async (scene, coming) => {
   scene.add(root)
   root.userData.rig = rig
 
-  const fetched = new Map<HeldId, Promise<void>>()
-  const fetchGun = async (id: HeldId): Promise<void> => {
-    const path = rooted(`arms/${id}.glb`)
-    const { scene: gun } = await loadModel(path)
+  const fetchGun = async (id: HeldId): Promise<Arrival> => {
+    const { scene: gun } = await loadModel(gunFile(id))
     seatFrontGrip(fittings.scene, id, gun)
-    await sharpenAtOnce(path)
     const model = rig.add(id, gun)
     world.light(model.root)
     finish(model)
@@ -94,8 +87,27 @@ export const loadArms: LoadArms = async (scene, coming) => {
       o.receiveShadow = true
     })
     setLayer(model.root, ARMS_LAYER)
+    return { roots: [model.root] }
   }
-  const here = (id: HeldId): HeldId => (rig.models.has(id) ? id : 'carbine')
+  const fetchScopes = async (): Promise<Arrival> => {
+    const { scene: scopes } = await loadModel(SCOPES_FILE)
+    const glass = scopes.clone()
+    glaze(glass, look.ambient, town)
+    rig.dress(createOptics(spare(glass)))
+    return { roots: [glass] }
+  }
+  const fetched = new Map<HeldId | 'scopes', Promise<Arrival>>()
+  const once = (id: HeldId | 'scopes', work: () => Promise<Arrival>): Promise<Arrival> => {
+    const made = fetched.get(id) ?? work()
+    fetched.set(id, made)
+    made.catch(() => fetched.delete(id))
+    return made
+  }
+  const bring = (id: HeldId): Promise<Arrival> =>
+    id === FIRST ? Promise.resolve({ roots: [] }) : once(id, () => fetchGun(id))
+  const scopes = (): Promise<Arrival> => once('scopes', fetchScopes)
+  if (whole) await Promise.all([scopes(), ...HELD.map(bring)])
+  const here = (id: HeldId): HeldId => (rig.models.has(id) ? id : FIRST)
 
   const seen = new Color()
   let lit = false
@@ -103,14 +115,8 @@ export const loadArms: LoadArms = async (scene, coming) => {
     root,
     camera,
     town,
-    bring(id) {
-      if (rig.models.has(id)) return Promise.resolve()
-      const known = fetched.get(id)
-      if (known) return known
-      const made = fetchGun(id).finally(() => fetched.delete(id))
-      fetched.set(id, made)
-      return made
-    },
+    bring,
+    scopes,
     update(asked, frame) {
       const weapon = here(asked.weapon)
       const state = weapon === asked.weapon ? asked : { ...asked, weapon }

@@ -118,6 +118,17 @@ The title shows riflemen and marksmen only, so that was not enough for the Warde
 
 A soldier of a new kind needs an entry in `ABSENT` as well. `test/standin.test.ts` fails when a match brings one that neither the title nor the stand-ins have shown.
 
+### Late parts
+
+Nobody sees the second rifle, the pistol, the sights, the thrown tools, the saw and the Warden on the title, so the Deploy button does not wait for them. `src/game/pieces.ts` lists them in the order a player is likely to ask for them, `src/game/late.ts` brings them.
+
+- They are asked for when the last file of the start is in (`lineRests` in `assets.ts`), two at a time. So they never share the line with a file the button waits for, and they use the seconds in which the computer builds shaders.
+- What is there when the hidden frames begin takes part in them as before. `close` then shuts the door, so that no shader is asked for between the last look at the shaders and the title. Somebody who has played before has the files at hand. For them the start waits up to 1.5 s, so they get everything before the title as they always did.
+- What comes later goes through `Stage.introduce` (`aside.ts`): its shaders are built one material at a time, its pictures are sent in portions, and then it is drawn a few meshes at a time into a target of 8 x 8 pixels. That target has the format, the samples and the depth of the real one, because a shader is prepared once per kind of target. All lights of the scene get the layer used for it, because their number is part of the shader.
+- A match that starts before everything is there waits up to 2 s. After that a press on a weapon that is still missing is kept: the weapon in hand stays, a line says what is on its way, and the switch happens when it is there (`createOrders` in `src/game/carry.ts`). A strike with a knife that is missing is dropped. A file that does not arrive is asked for three times more, and again at the next press.
+- The sights belong to the start for somebody who wears one. The armory waits for all weapons.
+- `?debug`, `?film` and `?autoplay` load everything at once. `?debug&late` starts like the game.
+
 ## Slow computers
 
 A frame costs about 4 ms plus 3 ms per million pixels on an M4 Max. A chip with a seventh of that power would show 11 frames a second at the 2560 x 1440 a Retina laptop gets. `src/game/trim.ts` finds a resolution that runs, already behind the title screen.

@@ -662,7 +662,7 @@ function fakeArms(): Arms {
   return {
     root,
     camera,
-    bring: () => Promise.resolve(),
+    bring: () => Promise.resolve({ roots: [] }),
     update(_s, frame) {
       root.position.copy(frame.camera.position)
       root.quaternion.copy(frame.camera.quaternion)

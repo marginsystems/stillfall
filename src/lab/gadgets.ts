@@ -78,7 +78,7 @@ const idle = (): GadgetState => ({
 runBench(async (canvas) => {
   const stage = stubStage(canvas)
   const { renderer, scene, world, frame } = stage
-  const g = await loadGadgets(scene, world)
+  const g = await loadGadgets(scene, world, true)
   const rig = g.root.userData.rig as GadgetRig
   let state = idle()
   let shot: Shot = { weapon: null }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { orders } from '../src/game/carry.ts'
+import { createOrders } from '../src/game/carry.ts'
 import { createInput } from '../src/input.ts'
 import { awardsFor } from '../src/sim/awards.ts'
 import { eyeOf, partAt } from '../src/sim/body.ts'
@@ -292,6 +292,7 @@ test('a toggled aim is one stab for every press while the knife is in hand', () 
   const press = (): boolean[] => {
     keys.press('KeyZ')
     keys.release('KeyZ')
+    const orders = createOrders()
     return [orders(keys, p).aim, orders(keys, p).aim]
   }
   assert.deepEqual(
