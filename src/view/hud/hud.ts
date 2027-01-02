@@ -110,6 +110,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
   let marks: Mark[] = []
   let banner: Banner | null = null
   let fight = 0
+  let met = 0
   let total = 0
   let totalT = 9
   let marker = 9
@@ -291,10 +292,11 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       if (!a.alive || a === p) continue
       const seen = a.team === p.team ? 1 : clamp(1 - (now - (pings.get(a.id) ?? -9) - 1.5), 0, 1)
       if (seen <= 0 && a.kind !== 'warden') continue
-      g.globalAlpha = a.kind === 'warden' ? 1 : seen
+      g.globalAlpha = a.kind === 'warden' ? met : seen
       g.fillStyle = a.team === p.team ? FRIEND : FOE
       g.beginPath()
-      g.arc((a.pos[0] - p.pos[0]) * k, (a.pos[2] - p.pos[2]) * k, a.kind === 'warden' ? 5.5 : 3.2, 0, Math.PI * 2)
+      const size = a.kind === 'warden' ? mix(11, 5.5, met) : 3.2
+      g.arc((a.pos[0] - p.pos[0]) * k, (a.pos[2] - p.pos[2]) * k, size, 0, Math.PI * 2)
       g.fill()
     }
     g.restore()
@@ -532,10 +534,10 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
           text(a.name, v.x, v.y - 11, FRIEND, 'center', 1)
         }
       } else {
-        g.globalAlpha = boss ? 0.95 : w.slow
+        g.globalAlpha = boss ? 0.95 * met : w.slow
         g.strokeStyle = FOE
         g.lineWidth = 1.6
-        const r = boss ? 8 : 5
+        const r = boss ? mix(26, 8, met) : 5
         g.beginPath()
         g.moveTo(v.x, v.y - r)
         g.lineTo(v.x + r, v.y)
@@ -797,6 +799,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
           say(`ROUND ${e.number}`, `Everybody for themselves. First to ${w.rules.goal}.`, INK, 3)
           break
         case 'boss':
+          met = 0
           say('THE WARDEN', 'Heavy armour inbound. Hit the tanks on its back.', FOE, 4.5)
           break
         default:
@@ -820,6 +823,7 @@ export function createHud(canvas: HTMLCanvasElement, level: Level): Hud {
       const { feed, standings } = w.rules.free ? free : teams
       const ease = 1 - Math.exp(-dt * 12)
       fight += ((bossOf(w) && !banner ? 1 : 0) - fight) * (1 - Math.exp(-dt * 7))
+      met = damp(met, 1, 4, dt)
       const seat = medalGoal(w)
       for (const k of ['x', 'y', 'r'] as const) medal.at[k] += (seat[k] - medal.at[k]) * ease
       for (const q of plates) q.step(dt)

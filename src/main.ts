@@ -524,9 +524,12 @@ async function boot(): Promise<void> {
   } else {
     game.lobby(seed++)
   }
+  game.show.rehearse(true)
   stage.rehearse()
   game.frame(BLINK)
   await stage.settled((done) => progress(0.9 + done * 0.08, 0.92 + done * 0.07), soldiers.textures)
+  game.frame(1 / 20)
+  game.show.rehearse(false)
   game.frame(1 / 60)
   spread(
     screens.behind('title', () => name.needs('STILLFALL')),

@@ -1,8 +1,10 @@
+import { eyeOf } from './body.ts'
 import { createBrain, stepBot } from './bots.ts'
 import { clear, createField } from './collide.ts'
 import type { Field } from './collide.ts'
 import { stepBullets, stepHazards } from './combat.ts'
 import { stepThrown } from './gadgets.ts'
+import { ISSUED } from './kinds.ts'
 import type { ArmId, SoldierKind } from './kinds.ts'
 import type { Level, Spawn, Team, Vec3 } from './level.ts'
 import { createNav, locate, pointOf, reachable } from './nav.ts'
@@ -11,7 +13,7 @@ import { createPerson } from './person.ts'
 import { SLOW_SELF, stepPlayer, stepTime } from './player.ts'
 import { between, rand } from './random.ts'
 import type { Actor, Controls, Gun, Rules, SimEvent, World } from './types.ts'
-import { copy, dist, mix, sub, up, yawOf } from './vec.ts'
+import { add, copy, dist, mix, rightOf, sub, up, yawOf } from './vec.ts'
 import { LOADOUT, specOf } from './weapons.ts'
 
 export const STEP = 1 / 60
@@ -27,6 +29,8 @@ export const RULES: Rules = {
   cinemaGap: 22,
   god: false,
 }
+
+const BULK = [-0.8, 0, 0.8].flatMap((aside) => [0.3, 1.3, 2.3].map((high) => [aside, high]))
 
 const NAMES: [string[], string[]] = [
   ['Varga', 'Osei', 'Lindqvist', 'Moreau', 'Tanaka', 'Haddad', 'Brandt', 'Ilic'],
@@ -150,7 +154,7 @@ export function place(w: World, a: Actor, s: Spawn): void {
   if (a.human) {
     a.guns = LOADOUT.map((id) => gun(a, id))
   } else {
-    a.guns = [gun(a, a.kind === 'warden' ? 'heavy' : a.kind === 'marksman' ? 'sniper' : 'carbine')]
+    a.guns = [gun(a, ISSUED[a.kind])]
     a.slot = 0
     a.brain = createBrain(between(w, 0.3, 0.8))
     a.brain.anchor = copy(s.at)
@@ -244,11 +248,27 @@ export function deploy(w: World): void {
   place(w, w.player, first ? w.level.opening : forward(w))
 }
 
+export function inSight(w: World, at: Vec3): boolean {
+  const eye = eyeOf(w.player)
+  const side = rightOf(yawOf(sub(at, eye)))
+  return BULK.some(([aside, high]) => clear(w.field, eye, add(up(at, high), side, aside)))
+}
+
+function wayIn(w: World): Spawn {
+  const { boss, spawns } = w.level
+  const from =
+    (at: Vec3) =>
+    (m: Spawn, n: Spawn): number =>
+      dist(m.at, at) - dist(n.at, at)
+  const doors = [boss, ...spawns.filter((s) => s.team === boss.team)].sort(from(boss.at))
+  return doors.find((s) => !inSight(w, s.at)) ?? doors.sort(from(w.player.pos))[doors.length - 1]
+}
+
 export function callBoss(w: World): Actor {
   const a = actor(w, 'The Warden', 1, 'warden', false)
   w.actors.push(a)
   w.boss = 'here'
-  place(w, a, w.level.boss)
+  place(w, a, wayIn(w))
   w.events.push({ type: 'boss', id: a.id })
   return a
 }
@@ -291,7 +311,8 @@ export function step(w: World, c: Controls): SimEvent[] {
   if (p.life > 0 && !w.over) {
     w.clock += STEP
     if (!p.alive && p.deadFor > RESPAWN) deploy(w)
-    if (w.boss === 'waiting' && w.rules.bossAt < 999 && (w.score[0] >= w.rules.bossAt || w.clock > 200)) callBoss(w)
+    const due = w.rules.bossAt < 999 && (w.score[0] >= w.rules.bossAt || w.clock > 200)
+    if (due && w.boss === 'waiting' && p.alive && !w.cinema) callBoss(w)
     const done = w.score[0] >= w.rules.goal || w.score[1] >= w.rules.goal || w.clock >= w.rules.length
     if (done && !w.cinema) {
       w.over = true

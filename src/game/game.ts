@@ -17,6 +17,7 @@ import { createWorld, deploy, step, STEP, warm } from '../sim/world.ts'
 import type { Ground } from '../sim/world.ts'
 import { createPresenter } from './present.ts'
 import type { Parts, Presenter, View } from './present.ts'
+import { LOBBY } from './standin.ts'
 
 export type Driver = (w: World, c: Controls) => Controls
 
@@ -115,7 +116,7 @@ export function createGame(ground: Ground, parts: Parts): Game {
       deploy(game.world)
     },
     lobby(seed) {
-      fresh(seed, { allies: 5, foes: 6 }, 14)
+      fresh(seed, LOBBY, 14)
       game.attract = true
       drift = 0
     },

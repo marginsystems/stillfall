@@ -16,7 +16,7 @@ Metres, y up. The outdoor ground of the playable area is flat at y = 0. `level.h
 - `Puddle`: an ellipse of standing water at y = 0.
 - `Lamp`: a practical light, for reference by effects.
 - `sun`: unit vector toward the sun.
-- `opening`: the first spawn of the player, the hero shot. `boss`: where the warden enters.
+- `opening`: the first spawn of the player, the hero shot. `boss`: where the warden enters, unless the player can see that place.
 
 ## Frame
 

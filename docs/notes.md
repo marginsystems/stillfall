@@ -78,6 +78,8 @@ Bots look for targets four to six times a second. At most two prefer the player 
 
 Up to eight bodies stay on the ground for 30 seconds after their owner respawns.
 
+The Warden is called at twelve points for the player's side or after 200 s, but never during a bullet camera or while the player lies dead: the eye is not where the next picture is taken from then. He enters at `boss`, on the open street. If one of nine lines from the player's eye to a body of his size there is free, he takes the nearest hidden entrance of his side instead, or the one farthest from the player if all of them are in sight (`wayIn` in `src/sim/world.ts`). Before that he could stand in front of the player from one frame to the next. His marker and his dot on the radar close in on him within half a second.
+
 ## Staged takes
 
 `src/game/takes.ts`, `src/game/scenes.ts` and `src/game/showcase.ts` script short scenes for captures. A take may drive the free camera, and its frames then carry no overlay. `node tools/rehearse.ts` plays them without graphics and prints when each kill, blast and camera happens. Positions are chosen for this town and fall back to any clear line on another level.

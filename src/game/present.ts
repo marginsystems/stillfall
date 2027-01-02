@@ -35,6 +35,7 @@ import type {
 import type { Hud } from '../view/hud/hud.ts'
 import { scopeMask } from '../view/scope.ts'
 import { callouts, gunFor } from './carry.ts'
+import { standIns } from './standin.ts'
 import { createSwap } from './swap.ts'
 
 export interface Parts {
@@ -72,6 +73,7 @@ export interface Presenter {
   draw(w: World, alpha: number, dt: number, view: View, render?: boolean): void
   reset(w: World): void
   reveal(): void
+  rehearse(on: boolean): void
 }
 
 interface Exit {
@@ -156,6 +158,7 @@ export function createPresenter(parts: Parts): Presenter {
   let slowLook = 0
   let time = 0
   let warned = false
+  let rehearsal = false
   const cue = (c: Cue): void => parts.sound.play(c)
 
   function casing(w: World, id: WeaponId): void {
@@ -409,6 +412,9 @@ export function createPresenter(parts: Parts): Presenter {
     reveal() {
       fade = 0
     },
+    rehearse(on) {
+      rehearsal = on
+    },
     reset(w) {
       soldiers.clear()
       fallen = []
@@ -482,6 +488,7 @@ export function createPresenter(parts: Parts): Presenter {
         } else f.pose.pace = 1
         poses.push(f.pose)
       }
+      if (rehearsal) poses.push(...standIns(arr(stage.camera.position), arr(stage.camera.getWorldDirection(v))))
       soldiers.update(poses, frame)
 
       arms.kick(kick)
